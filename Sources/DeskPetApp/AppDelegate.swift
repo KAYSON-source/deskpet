@@ -60,6 +60,12 @@ import PetUI
         }
         // 开发用：启动时直接打开界面样板（DeskPet --open-ui-sample [light|dark] [frosted]）
         let args = CommandLine.arguments
+        // 开发用：DeskPet --style-preview <主题> [light|dark]：只开一张风格卡片
+        if let i = args.firstIndex(of: "--style-preview"), i + 1 < args.count {
+            DP.theme = DPTheme.named(args[i + 1]) ?? .clay
+            DesignSampleWindow.showStylePreview(pets: petInfos(),
+                                                appearance: args.contains("dark") ? .dark : args.contains("light") ? .light : .system)
+        }
         if args.contains("--open-ui-sample") {
             DesignSampleWindow.show(pets: petInfos(),
                                     appearance: args.contains("light") ? .light : args.contains("dark") ? .dark : .system,

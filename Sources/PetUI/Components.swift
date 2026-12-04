@@ -336,7 +336,7 @@ package struct DPAvatar: View {
                 } else {
                     Image(systemName: "pawprint.fill")
                         .font(.system(size: size * 0.38))
-                        .foregroundStyle(DP.accent)
+                        .foregroundStyle(DP.accentText)
                 }
             }
             .frame(width: size, height: size)
@@ -365,7 +365,7 @@ package struct DPSettingRow<Accessory: View>: View {
     let detail: String?
     let accessory: Accessory
 
-    package init(_ title: String, detail: String? = nil, symbol: String, tint: DPColor = DP.accent,
+    package init(_ title: String, detail: String? = nil, symbol: String, tint: DPColor = DP.accentText,
                  @ViewBuilder accessory: () -> Accessory) {
         self.title = title
         self.detail = detail
@@ -469,7 +469,7 @@ package struct DPActionTile: View {
     @ViewState private var hover = false
     @Environment(\.colorScheme) private var scheme
 
-    package init(_ title: String, symbol: String, tint: DPColor = DP.accent, keys: [String]? = nil,
+    package init(_ title: String, symbol: String, tint: DPColor = DP.accentText, keys: [String]? = nil,
                  action: @escaping () -> Void = {}) {
         self.title = title
         self.symbol = symbol
