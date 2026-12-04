@@ -15,7 +15,8 @@ open build/DeskPet.app
 
 | 操作 | 效果 |
 |---|---|
-| 菜单栏 🐾 / 右键桌宠 → 上传朋友照片 | 自动抠图，生成桌宠 |
+| 菜单栏 🐾 / 右键桌宠 → 上传朋友照片 | 自动抠图，新建一只桌宠 |
+| 菜单 → 切换桌宠 / 删除 | 可以养好几只，删除会移到废纸篓 |
 | 菜单 → A 大头Q版 / B 纸片人 | 切换风格 |
 | 鼠标在它头上来回滑 | 摸头，冒爱心 |
 | 拖起来 / 甩出去 | 有重力、会弹、落地会被压扁 |
@@ -24,6 +25,7 @@ open build/DeskPet.app
 | 把 Finder 里的文件拖到它身上 | 吃掉文件（移到废纸篓，可以找回） |
 | 3 分钟不碰电脑 | 自动睡觉，你一动就醒 |
 | 凌晨 0–5 点 | 催你睡觉 |
+| 25 秒不理它 | 躲到屏幕侧边只露半个头，鼠标靠近会探头 |
 
 ## 代码结构
 
@@ -37,4 +39,14 @@ open build/DeskPet.app
 | `PetStage` | 身体与舞台：`PetController`（状态机、物理、互动、躲边）、透明窗口、食物 |
 | `DeskPetApp` | 菜单栏、组装、调试命令 |
 
-调试：`.build/debug/DeskPet --snapshot <目录> [--photo <照片>]` 不开窗口，直接把两种风格的各个动作渲染成 `sheet.png`。
+## 数据
+
+存在 `~/Library/Application Support/DeskPet/`：`settings.json` + 每只桌宠一个文件夹 `pets/<id>/`。旧版数据会在第一次启动时自动迁移，旧文件备份在 `legacy-backup/`。
+
+## 开发
+
+```bash
+./test.sh                                              # 单元测试
+.build/debug/DeskPet --snapshot <目录> [--photo <照片>]   # 不开窗口，把各个动作渲染成 sheet.png
+DESKPET_DATA_DIR=<目录> .build/debug/DeskPet --list-pets  # 在指定数据目录上迁移并列出所有桌宠
+```

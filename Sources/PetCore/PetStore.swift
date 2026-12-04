@@ -1,0 +1,189 @@
+import Foundation
+import CoreGraphics
+
+/// 多桌宠存储。目录结构：
+///
+///     <root>/
+///     ├── settings.json
+///     ├── pets/<uuid>/profile.json, head.png, body.png, source.img
+///     └── legacy-backup/          ← 旧版（单桌宠）文件迁移后备份在这里
+///
+/// root 可以注入，测试时指向临时目录。
+package final class PetStore {
+    package let root: URL
+    private let fm = FileManager.default
+
+    package init(root: URL) {
+        self.root = root
+        try? fm.createDirectory(at: petsDir, withIntermediateDirectories: true)
+    }
+
+    /// 默认位置 ~/Library/Application Support/DeskPet；环境变量 DESKPET_DATA_DIR 可以覆盖（开发调试用）
+    package static func defaultRoot() -> URL {
+        if let custom = ProcessInfo.processInfo.environment["DESKPET_DATA_DIR"], !custom.isEmpty {
+            return URL(fileURLWithPath: custom, isDirectory: true)
+        }
+        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("DeskPet", isDirectory: true)
+    }
+
+    private var petsDir: URL { root.appendingPathComponent("pets", isDirectory: true) }
+    private var settingsURL: URL { root.appendingPathComponent("settings.json") }
+    private func dir(_ id: UUID) -> URL { petsDir.appendingPathComponent(id.uuidString, isDirectory: true) }
+    private func file(_ id: UUID, _ name: String) -> URL { dir(id).appendingPathComponent(name) }
+
+    // MARK: 设置
+
+    package func loadSettings() -> AppSettings {
+        guard let d = try? Data(contentsOf: settingsURL), let s = try? Self.decoder.decode(AppSettings.self, from: d) else {
+            return AppSettings()
+        }
+        return s
+    }
+
+    package func saveSettings(_ s: AppSettings) throws {
+        try Self.encoder.encode(s).write(to: settingsURL, options: .atomic)
+    }
+
+    // MARK: 桌宠
+
+    /// 所有桌宠，按创建时间排序；读不了的档案直接跳过
+    package func listPets() -> [PetProfile] {
+        let dirs = (try? fm.contentsOfDirectory(at: petsDir, includingPropertiesForKeys: nil)) ?? []
+        return dirs.compactMap { d in
+            guard let data = try? Data(contentsOf: d.appendingPathComponent("profile.json")) else { return nil }
+            return try? Self.decoder.decode(PetProfile.self, from: data)
+        }
+        .sorted { ($0.createdAt, $0.id.uuidString) < ($1.createdAt, $1.id.uuidString) }
+    }
+
+    package func profile(_ id: UUID) -> PetProfile? {
+        guard let d = try? Data(contentsOf: file(id, "profile.json")) else { return nil }
+        return try? Self.decoder.decode(PetProfile.self, from: d)
+    }
+
+    package func saveProfile(_ p: PetProfile) throws {
+        try fm.createDirectory(at: dir(p.id), withIntermediateDirectories: true)
+        try Self.encoder.encode(p).write(to: file(p.id, "profile.json"), options: .atomic)
+    }
+
+    package func loadAssets(_ p: PetProfile) -> PetAssets? {
+        guard let h = Bitmap.loadCG(file(p.id, "head.png")), let b = Bitmap.loadCG(file(p.id, "body.png")) else { return nil }
+        return PetAssets(head: h, body: b, shirt: p.shirt, skin: p.skin, hasFace: p.hasFace)
+    }
+
+    /// 新建一只：写图片、复制原图、写档案
+    @discardableResult
+    package func createPet(name: String, style: PetStyle, assets: PetAssets, algo: Int?, sourcePhoto: URL?,
+                           createdAt: Date = Date()) throws -> PetProfile {
+        // 取整到秒：JSON 里的 ISO8601 时间只精确到秒，这样存进去和读出来完全一致
+        let created = Date(timeIntervalSince1970: createdAt.timeIntervalSince1970.rounded(.down))
+        let p = PetProfile(name: name, style: style, shirt: assets.shirt, skin: assets.skin,
+                           hasFace: assets.hasFace, algo: algo, createdAt: created)
+        try fm.createDirectory(at: dir(p.id), withIntermediateDirectories: true)
+        writeImages(assets, for: p.id)
+        if let src = sourcePhoto { try copyReplacing(src, to: file(p.id, "source.img")) }
+        try saveProfile(p)
+        return p
+    }
+
+    /// 重新抠图后替换素材
+    @discardableResult
+    package func updateAssets(_ id: UUID, assets: PetAssets, algo: Int?) throws -> PetProfile {
+        guard var p = profile(id) else { throw CocoaError(.fileNoSuchFile) }
+        writeImages(assets, for: id)
+        p.shirt = assets.shirt; p.skin = assets.skin; p.hasFace = assets.hasFace; p.algo = algo
+        try saveProfile(p)
+        return p
+    }
+
+    /// 本机保存的原图（没有就返回 nil）
+    package func sourcePhotoURL(_ id: UUID) -> URL? {
+        let u = file(id, "source.img")
+        return fm.fileExists(atPath: u.path) ? u : nil
+    }
+
+    /// 删除一只。默认移到废纸篓（可以找回）
+    package func deletePet(_ id: UUID, toTrash: Bool = true) throws {
+        if toTrash { try fm.trashItem(at: dir(id), resultingItemURL: nil) } else { try fm.removeItem(at: dir(id)) }
+        var s = loadSettings()
+        if s.activePetID == id { s.activePetID = nil; try saveSettings(s) }
+    }
+
+    // MARK: 旧版数据迁移
+
+    private struct LegacyConfig: Decodable {
+        var style: PetStyle?
+        var shirt: RGB?
+        var skin: RGB?
+        var hasFace: Bool?
+        var algo: Int?
+        var autoHide: Bool?
+    }
+
+    private static let legacyFiles = ["config.json", "head.png", "body.png", "source.img"]
+
+    /// 旧版把唯一一只桌宠直接存在 root 下（config.json / head.png / body.png / source.img）。
+    /// 把它变成 pets/ 下的第一只，设置搬进 settings.json，旧文件挪到 legacy-backup/。
+    /// 没有旧文件时什么都不做，可以重复调用。返回迁移出来的桌宠（如果有）。
+    @discardableResult
+    package func migrateLegacyIfNeeded(now: Date = Date()) throws -> PetProfile? {
+        let present = Self.legacyFiles.filter { fm.fileExists(atPath: root.appendingPathComponent($0).path) }
+        guard !present.isEmpty else { return nil }
+
+        let cfg = (try? Data(contentsOf: root.appendingPathComponent("config.json")))
+            .flatMap { try? Self.decoder.decode(LegacyConfig.self, from: $0) }
+        var settings = loadSettings()
+        let hadSettings = fm.fileExists(atPath: settingsURL.path)
+        if !hadSettings, let a = cfg?.autoHide { settings.autoHide = a }
+
+        var migrated: PetProfile?
+        if let head = Bitmap.loadCG(root.appendingPathComponent("head.png")),
+           let body = Bitmap.loadCG(root.appendingPathComponent("body.png")) {
+            let assets = PetAssets(head: head, body: body, shirt: cfg?.shirt ?? PetDefaults.shirt,
+                                   skin: cfg?.skin ?? PetDefaults.skin, hasFace: cfg?.hasFace ?? false)
+            let src = root.appendingPathComponent("source.img")
+            let p = try createPet(name: "我的桌宠", style: cfg?.style ?? .chibi, assets: assets, algo: cfg?.algo,
+                                  sourcePhoto: fm.fileExists(atPath: src.path) ? src : nil, createdAt: now)
+            settings.activePetID = p.id
+            migrated = p
+        }
+        try saveSettings(settings)
+
+        // 新数据都写好了，才把旧文件挪走（不删除，留作备份）
+        let backup = root.appendingPathComponent("legacy-backup", isDirectory: true)
+        try fm.createDirectory(at: backup, withIntermediateDirectories: true)
+        for name in present {
+            let dst = backup.appendingPathComponent(name)
+            try? fm.removeItem(at: dst)
+            try fm.moveItem(at: root.appendingPathComponent(name), to: dst)
+        }
+        return migrated
+    }
+
+    // MARK: 工具
+
+    private func writeImages(_ a: PetAssets, for id: UUID) {
+        Bitmap.writePNG(a.head, to: file(id, "head.png"))
+        Bitmap.writePNG(a.body, to: file(id, "body.png"))
+    }
+
+    private func copyReplacing(_ src: URL, to dst: URL) throws {
+        if src.standardizedFileURL == dst.standardizedFileURL { return }
+        try? fm.removeItem(at: dst)
+        try fm.copyItem(at: src, to: dst)
+    }
+
+    private static let encoder: JSONEncoder = {
+        let e = JSONEncoder()
+        e.outputFormatting = [.prettyPrinted, .sortedKeys]
+        e.dateEncodingStrategy = .iso8601
+        return e
+    }()
+
+    private static let decoder: JSONDecoder = {
+        let d = JSONDecoder()
+        d.dateDecodingStrategy = .iso8601
+        return d
+    }()
+}

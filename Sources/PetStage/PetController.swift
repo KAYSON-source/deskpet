@@ -99,7 +99,6 @@ import PetRender
         rig = RigFactory.make(s, assets)
         view.rigHost.addSublayer(rig.root)
         style = s
-        Storage.setStyle(s)
         squashV -= 3
     }
 

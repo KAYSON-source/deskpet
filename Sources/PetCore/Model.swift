@@ -5,7 +5,7 @@ package enum PetStyle: String, Codable {
     case chibi, paper
 }
 
-package struct RGB: Codable {
+package struct RGB: Codable, Equatable {
     package var r: Double, g: Double, b: Double
     package init(r: Double, g: Double, b: Double) { self.r = r; self.g = g; self.b = b }
     package var cg: CGColor { CGColor(srgbRed: r, green: g, blue: b, alpha: 1) }

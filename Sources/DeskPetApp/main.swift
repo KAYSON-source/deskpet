@@ -1,4 +1,5 @@
 import AppKit
+import PetCore
 
 let args = CommandLine.arguments
 
@@ -8,6 +9,24 @@ if let i = args.firstIndex(of: "--snapshot") {
     let out = i + 1 < args.count ? args[i + 1] : "."
     let photo = args.firstIndex(of: "--photo").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
     MainActor.assumeIsolated { SnapshotCommand.run(outDir: out, photo: photo) }
+    exit(0)
+}
+
+// 调试模式：执行旧数据迁移并列出所有桌宠（配合 DESKPET_DATA_DIR 可以在副本上试）
+//   DeskPet --list-pets
+if args.contains("--list-pets") {
+    let store = PetStore(root: PetStore.defaultRoot())
+    do {
+        if let m = try store.migrateLegacyIfNeeded() { print("已迁移旧数据 → \(m.name) (\(m.id))") }
+    } catch { print("迁移失败: \(error)") }
+    let settings = store.loadSettings()
+    print("数据目录: \(store.root.path)")
+    print("自动躲边: \(settings.autoHide)")
+    for p in store.listPets() {
+        let mark = p.id == settings.activePetID ? "▶" : " "
+        let size = store.loadAssets(p).map { "头 \($0.head.width)x\($0.head.height), 身 \($0.body.width)x\($0.body.height)" } ?? "素材缺失"
+        print("\(mark) \(p.name)  风格=\(p.style.rawValue)  算法=v\(p.algo.map(String.init) ?? "-")  人脸=\(p.hasFace)  原图=\(store.sourcePhotoURL(p.id) != nil)  \(size)")
+    }
     exit(0)
 }
 

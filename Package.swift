@@ -18,5 +18,6 @@ let package = Package(
         .executableTarget(name: "DeskPet",
                           dependencies: ["PetCore", "PetStudio", "PetRender", "PetStage"],
                           path: "Sources/DeskPetApp"),
+        .testTarget(name: "PetCoreTests", dependencies: ["PetCore"]),
     ]
 )

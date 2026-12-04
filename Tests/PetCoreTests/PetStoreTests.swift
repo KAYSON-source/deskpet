@@ -1,0 +1,170 @@
+import Foundation
+import CoreGraphics
+import Testing
+@testable import PetCore
+
+/// 每个测试一个独立的临时目录
+private func makeStore() -> PetStore {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("DeskPetTests-\(UUID().uuidString)")
+    return PetStore(root: dir)
+}
+
+private func image(_ w: Int, _ h: Int) -> CGImage {
+    Bitmap.render(w, h) { c in
+        c.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))
+        c.fill(CGRect(x: 0, y: 0, width: w, height: h))
+    }
+}
+
+private func assets(shirt: RGB = RGB(r: 0.1, g: 0.2, b: 0.3)) -> PetAssets {
+    PetAssets(head: image(4, 6), body: image(8, 10), shirt: shirt, skin: RGB(r: 0.9, g: 0.8, b: 0.7), hasFace: true)
+}
+
+private func exists(_ u: URL) -> Bool { FileManager.default.fileExists(atPath: u.path) }
+
+// MARK: - 设置
+
+@Test func settingsDefaultWhenMissing() {
+    let s = makeStore().loadSettings()
+    #expect(s == AppSettings(autoHide: true, activePetID: nil))
+}
+
+@Test func settingsRoundTrip() throws {
+    let store = makeStore()
+    let s = AppSettings(autoHide: false, activePetID: UUID())
+    try store.saveSettings(s)
+    #expect(store.loadSettings() == s)
+}
+
+@Test func settingsToleratesMissingAndUnknownKeys() throws {
+    let store = makeStore()
+    try #"{"someFutureKey": 42}"#.data(using: .utf8)!.write(to: store.root.appendingPathComponent("settings.json"))
+    #expect(store.loadSettings() == AppSettings())
+}
+
+// MARK: - 桌宠
+
+@Test func createAndLoadPet() throws {
+    let store = makeStore()
+    let photo = store.root.appendingPathComponent("photo.jpg")
+    try Data("fake photo".utf8).write(to: photo)
+
+    let p = try store.createPet(name: "小明", style: .paper, assets: assets(), algo: 2, sourcePhoto: photo)
+
+    #expect(store.listPets() == [p])
+    #expect(store.profile(p.id) == p)
+    #expect(p.name == "小明" && p.style == .paper && p.algo == 2 && p.hasFace)
+    let a = try #require(store.loadAssets(p))
+    #expect(a.head.width == 4 && a.head.height == 6)
+    #expect(a.body.width == 8 && a.body.height == 10)
+    #expect(a.shirt == RGB(r: 0.1, g: 0.2, b: 0.3))
+    let src = try #require(store.sourcePhotoURL(p.id))
+    #expect(try Data(contentsOf: src) == Data("fake photo".utf8))
+}
+
+@Test func listPetsIsSortedAndSkipsCorruptProfiles() throws {
+    let store = makeStore()
+    let later = try store.createPet(name: "B", style: .chibi, assets: assets(), algo: 2, sourcePhoto: nil,
+                                    createdAt: Date(timeIntervalSince1970: 2_000))
+    let earlier = try store.createPet(name: "A", style: .chibi, assets: assets(), algo: 2, sourcePhoto: nil,
+                                      createdAt: Date(timeIntervalSince1970: 1_000))
+    let broken = store.root.appendingPathComponent("pets/not-a-pet")
+    try FileManager.default.createDirectory(at: broken, withIntermediateDirectories: true)
+    try Data("garbage".utf8).write(to: broken.appendingPathComponent("profile.json"))
+
+    #expect(store.listPets().map(\.name) == ["A", "B"])
+    #expect(store.listPets().map(\.id) == [earlier.id, later.id])
+}
+
+@Test func updateAssetsReplacesImagesAndColors() throws {
+    let store = makeStore()
+    let p = try store.createPet(name: "A", style: .chibi, assets: assets(), algo: 1, sourcePhoto: nil)
+    let newShirt = RGB(r: 0.5, g: 0.5, b: 0.5)
+    var updated = assets(shirt: newShirt)
+    updated.head = image(20, 30)
+
+    let q = try store.updateAssets(p.id, assets: updated, algo: 2)
+
+    #expect(q.algo == 2 && q.shirt == newShirt && q.name == "A")
+    let a = try #require(store.loadAssets(q))
+    #expect(a.head.width == 20)
+}
+
+@Test func deletePetClearsActiveID() throws {
+    let store = makeStore()
+    let p = try store.createPet(name: "A", style: .chibi, assets: assets(), algo: 2, sourcePhoto: nil)
+    try store.saveSettings(AppSettings(autoHide: true, activePetID: p.id))
+
+    try store.deletePet(p.id, toTrash: false)
+
+    #expect(store.listPets().isEmpty)
+    #expect(store.loadSettings().activePetID == nil)
+}
+
+// MARK: - 旧版迁移
+
+private func writeLegacy(in root: URL, config: String?, images: Bool, source: Bool) throws {
+    if let config { try config.data(using: .utf8)!.write(to: root.appendingPathComponent("config.json")) }
+    if images {
+        Bitmap.writePNG(image(4, 6), to: root.appendingPathComponent("head.png"))
+        Bitmap.writePNG(image(8, 10), to: root.appendingPathComponent("body.png"))
+    }
+    if source { try Data("original".utf8).write(to: root.appendingPathComponent("source.img")) }
+}
+
+@Test func migrationTurnsLegacyPetIntoFirstPet() throws {
+    let store = makeStore()
+    let root = store.root
+    try writeLegacy(in: root, config: """
+        {"style":"paper","shirt":{"r":0.2,"g":0.4,"b":0.6},"skin":{"r":1,"g":0.9,"b":0.8},
+         "hasFace":true,"algo":2,"autoHide":false}
+        """, images: true, source: true)
+
+    let p = try #require(try store.migrateLegacyIfNeeded())
+
+    // 档案内容来自旧 config
+    #expect(p.style == .paper && p.algo == 2 && p.hasFace && p.name == "我的桌宠")
+    #expect(p.shirt == RGB(r: 0.2, g: 0.4, b: 0.6))
+    // 设置搬过来了，并且它是当前桌宠
+    #expect(store.loadSettings() == AppSettings(autoHide: false, activePetID: p.id))
+    // 图片和原图都在新位置
+    #expect(store.listPets() == [p])
+    #expect(store.loadAssets(p)?.head.width == 4)
+    #expect(store.sourcePhotoURL(p.id) != nil)
+    // 旧文件从根目录挪进了备份
+    for f in ["config.json", "head.png", "body.png", "source.img"] {
+        #expect(!exists(root.appendingPathComponent(f)))
+        #expect(exists(root.appendingPathComponent("legacy-backup/\(f)")))
+    }
+    // 再调用一次什么都不发生
+    #expect(try store.migrateLegacyIfNeeded() == nil)
+    #expect(store.listPets().count == 1)
+}
+
+@Test func migrationWithOnlyConfigKeepsSettings() throws {
+    let store = makeStore()
+    try writeLegacy(in: store.root, config: #"{"style":"chibi","hasFace":false,"autoHide":false}"#, images: false, source: false)
+
+    #expect(try store.migrateLegacyIfNeeded() == nil)
+    #expect(store.listPets().isEmpty)
+    #expect(store.loadSettings().autoHide == false)
+    #expect(!exists(store.root.appendingPathComponent("config.json")))
+}
+
+@Test func migrationDoesNotOverrideExistingSettings() throws {
+    let store = makeStore()
+    try store.saveSettings(AppSettings(autoHide: true))
+    try writeLegacy(in: store.root, config: #"{"autoHide":false}"#, images: true, source: false)
+
+    let p = try #require(try store.migrateLegacyIfNeeded())
+
+    #expect(store.loadSettings() == AppSettings(autoHide: true, activePetID: p.id))
+    #expect(p.style == .chibi)   // 旧 config 没写风格就用默认
+}
+
+@Test func migrationWithoutLegacyFilesIsNoop() throws {
+    let store = makeStore()
+    #expect(try store.migrateLegacyIfNeeded() == nil)
+    #expect(!exists(store.root.appendingPathComponent("legacy-backup")))
+    #expect(!exists(store.root.appendingPathComponent("settings.json")))
+}
