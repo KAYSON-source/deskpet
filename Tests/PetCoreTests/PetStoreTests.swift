@@ -186,3 +186,11 @@ private func writeLegacy(in root: URL, config: String?, images: Bool, source: Bo
     try store.saveSettings(AppSettings(disabledSensors: ["idle"]))
     #expect(store.loadSettings().disabledSensors == ["idle"])
 }
+
+/// 新桌宠的默认名字不会和已有的撞
+@Test func defaultNamesNeverCollide() {
+    #expect(PetStore.nextDefaultName(taken: []) == "桌宠 1")
+    #expect(PetStore.nextDefaultName(taken: ["我的桌宠"]) == "桌宠 2")
+    // 有过 桌宠 2、桌宠 3，删掉了 桌宠 2：下一只不能又叫 桌宠 3
+    #expect(PetStore.nextDefaultName(taken: ["我的桌宠", "桌宠 3"]) == "桌宠 4")
+}

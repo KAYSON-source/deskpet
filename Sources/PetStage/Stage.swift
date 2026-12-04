@@ -21,13 +21,25 @@ import PetRender
     private var link: CADisplayLink?
     private var lastTS: CFTimeInterval = 0
     private var emojiCache: [String: CGImage] = [:]
+    /// 隐藏期间你离开 / 回来了：最后一次是哪个。显示时补告诉它们（不然睡着的会一直以为你不在）
+    private var missedPresence: PetEvent?
+    /// Mac 正在睡眠（合盖、休眠）
+    package private(set) var systemAsleep = false
 
     package init(bus: EventBus) {
         super.init()
         bus.subscribe { [weak self] e in
-            guard let self, !self.isConcealed else { return }
+            guard let self else { return }
+            guard !self.isConcealed else {
+                if e == .userAway || e == .userBack { self.missedPresence = e }   // 深夜催睡这种过了就算了
+                return
+            }
             for a in self.actors { a.handle(e) }
         }
+        let nc = NotificationCenter.default, ws = NSWorkspace.shared.notificationCenter
+        nc.addObserver(self, selector: #selector(screensDidChange), name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        ws.addObserver(self, selector: #selector(willSleep), name: NSWorkspace.willSleepNotification, object: nil)
+        ws.addObserver(self, selector: #selector(didWake), name: NSWorkspace.didWakeNotification, object: nil)
     }
 
     // MARK: 桌宠上场 / 下场
@@ -63,11 +75,20 @@ import PetRender
     // MARK: 全体操作
 
     package func start() {
-        guard link == nil, let scr = NSScreen.main ?? NSScreen.screens.first else { return }
+        guard link == nil else { return }
+        makeLink()
+    }
+
+    /// 每帧回调挂在一块屏幕上；那块屏幕被拔掉，回调就停了，所以屏幕变了要重新挂
+    private func makeLink() {
+        link?.invalidate()
+        link = nil
+        guard let scr = NSScreen.main ?? NSScreen.screens.first else { return }
         let l = scr.displayLink(target: self, selector: #selector(step(_:)))
         l.add(to: .main, forMode: .common)
-        l.isPaused = isConcealed
+        l.isPaused = isConcealed || systemAsleep
         link = l
+        lastTS = 0
     }
 
     /// 隐藏 / 显示全部桌宠。隐藏时地上的食物也收走
@@ -81,8 +102,47 @@ import PetRender
         } else {
             lastTS = 0
             for a in actors { a.unconceal() }
+            if let e = missedPresence { for a in actors { a.handle(e) } }
         }
-        link?.isPaused = on
+        missedPresence = nil
+        link?.isPaused = on || systemAsleep
+    }
+
+    // MARK: 系统事件
+
+    /// 接上 / 拔掉显示器、改分辨率：重新挂每帧回调；跑到已经不存在的屏幕上的桌宠叫回主屏幕
+    @objc package func screensDidChange() {
+        if link != nil { makeLink() }
+        let screens = NSScreen.screens.map(\.visibleFrame)
+        let vf = mainArea()
+        for a in actors {
+            a.screensChanged(stillVisible: Self.isVisible(a.windowFrame, on: screens),
+                             home: CGPoint(x: vf.midX, y: vf.maxY - 220))
+        }
+    }
+
+    /// Mac 睡着的这段时间按「不在桌面上」算（每小时饿 25，最多饿到 20），和 App 关着时一样
+    @objc package func willSleep() {
+        guard !systemAsleep else { return }
+        systemAsleep = true
+        link?.isPaused = true
+        for a in actors where !a.isConcealed { a.freezeStats() }
+    }
+
+    @objc package func didWake() {
+        guard systemAsleep else { return }
+        systemAsleep = false
+        lastTS = 0
+        for a in actors where !a.isConcealed { a.catchUpStats() }
+        link?.isPaused = isConcealed
+    }
+
+    /// 桌宠窗口在这些屏幕上能看到够大一块（躲边时只露半个也算）
+    nonisolated package static func isVisible(_ window: CGRect, on screens: [CGRect]) -> Bool {
+        screens.contains { s in
+            let i = s.intersection(window)
+            return !i.isNull && i.width >= 30 && i.height >= 30
+        }
     }
 
     package func recallAll() {

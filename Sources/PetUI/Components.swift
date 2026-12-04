@@ -41,7 +41,7 @@ private struct DPButtonBody: View {
     var body: some View {
         let pressed = configuration.isPressed
         configuration.label
-            .font(.system(size: size == .small ? 12 : 13, weight: .semibold))
+            .font(DP.text(size == .small ? 12 : 13, .semibold))
             .lineLimit(1)
             .foregroundStyle(foreground)
             .padding(.horizontal, size == .small ? 10 : size == .large ? 20 : 14)
@@ -208,7 +208,7 @@ package struct DPStatBar: View {
                     .foregroundStyle(DP.ink2)
                 if isLow, let t = stat.lowText {
                     Text(t)
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(DP.text(10, .semibold))
                         .foregroundStyle(tint)
                         .padding(.horizontal, 5).padding(.vertical, 1)
                         .background(tint.opacity(0.12), in: Capsule())
@@ -256,7 +256,7 @@ package struct DPChip: View {
         let c = color
         HStack(spacing: 4) {
             if let symbol { Image(systemName: symbol).font(.system(size: 9, weight: .bold)) }
-            Text(text).font(.system(size: 11, weight: .medium))
+            Text(text).font(DP.text(11, .medium))
         }
         .foregroundStyle(tone == .neutral ? DP.ink2.color(scheme) : c)
         .padding(.horizontal, 8)
@@ -486,11 +486,11 @@ package struct DPActionTile: View {
                     .foregroundStyle(tint)
                     .frame(width: 24, height: 24)
                     .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                Text(title).font(.system(size: 12, weight: .medium)).foregroundStyle(DP.ink)
+                Text(title).font(DP.text(12, .medium)).foregroundStyle(DP.ink)
                     .lineLimit(1).layoutPriority(1)
                 Spacer(minLength: 0)
                 // 方块里地方小：快捷键用一行淡淡的小字，不用键帽
-                if let keys { Text(keys.joined()).font(.system(size: 10, weight: .medium)).foregroundStyle(DP.ink3).lineLimit(1) }
+                if let keys { Text(keys.joined()).font(DP.text(10, .medium)).foregroundStyle(DP.ink3).lineLimit(1) }
             }
             .padding(.horizontal, 8)
             .frame(height: 38)

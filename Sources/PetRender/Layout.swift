@@ -28,7 +28,7 @@ package struct RigState {
     }
 }
 
-/// 桌宠的"骨骼"：A、B 两种风格各一个实现。坐标原点 = 脚底中心，y 向上
+/// 桌宠的"骨骼"：A、B 两种造型各一个实现。坐标原点 = 脚底中心，y 向上
 @MainActor package protocol PetRig: AnyObject {
     var root: CALayer { get }
     /// 身体可点击区域（相对脚底）

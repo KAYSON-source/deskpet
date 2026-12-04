@@ -51,3 +51,103 @@ import PetCore
     stage.spawnFood()
     #expect(stage.foods.isEmpty)
 }
+
+/// Mac 睡着（合盖）那段时间按离线算：每小时饿 25，最多饿到 20；醒来后接着正常饿
+@MainActor @Test func systemSleepCountsAsOffline() {
+    _ = NSApplication.shared
+    let stage = Stage(bus: EventBus())
+    let a = stage.add(id: nil, name: "一号", assets: tinyAssets(), style: .chibi)
+    defer { stage.remove(a) }
+    a.stats = PetStats(hunger: 80)
+    stage.willSleep()
+    #expect(stage.systemAsleep)
+    var s = a.stats
+    s.updatedAt = Date().addingTimeInterval(-8 * 3600)     // 假装睡了一整晚
+    a.stats = s
+    stage.didWake()
+    #expect(!stage.systemAsleep)
+    #expect(abs(a.stats.hunger - 20) < 0.1)                 // 饿到下限为止，没饿坏
+}
+
+/// 隐藏着的时候 Mac 睡了又醒：不重复补算（隐藏本身已经按离线算了）
+@MainActor @Test func sleepWhileConcealedDoesNotDoubleCount() {
+    _ = NSApplication.shared
+    let stage = Stage(bus: EventBus())
+    let a = stage.add(id: nil, name: "一号", assets: tinyAssets(), style: .chibi)
+    defer { stage.remove(a) }
+    a.stats = PetStats(hunger: 80)
+    stage.setConcealed(true)
+    var s = a.stats
+    s.updatedAt = Date().addingTimeInterval(-3600)          // 藏了 1 小时
+    a.stats = s
+    stage.willSleep(); stage.didWake()
+    #expect(a.stats.updatedAt < Date().addingTimeInterval(-3000))   // 睡眠没有动它的时间
+    stage.setConcealed(false)
+    #expect(abs(a.stats.hunger - 55) < 0.1)
+}
+
+/// 藏着的时候你离开又回来了：显示出来后它们知道你在（不会一直睡）
+@MainActor @Test func presenceChangesWhileConcealedAreDeliveredOnReveal() {
+    _ = NSApplication.shared
+    let bus = EventBus()
+    let stage = Stage(bus: bus)
+    let a = stage.add(id: nil, name: "一号", assets: tinyAssets(), style: .chibi)
+    defer { stage.remove(a) }
+    bus.publish(.userAway)
+    #expect(a.userAway)
+    stage.setConcealed(true)
+    bus.publish(.userBack)
+    #expect(a.userAway)                                     // 藏着：先不打扰
+    stage.setConcealed(false)
+    #expect(!a.userAway)
+
+    stage.setConcealed(true)                                // 反过来：藏着时你走了
+    bus.publish(.userAway)
+    bus.publish(.lateNight)                                 // 过时的催睡不补
+    stage.setConcealed(false)
+    #expect(a.userAway)
+}
+
+/// 拔掉显示器：窗口所在的屏幕没了 → 算看不见；躲边只露一半 → 还算看得见
+@Test func windowVisibilityAcrossScreens() {
+    let main = CGRect(x: 0, y: 0, width: 1440, height: 875)
+    let side = CGRect(x: 1440, y: 0, width: 1920, height: 1055)
+    let onSide = CGRect(x: 2000, y: 100, width: 320, height: 300)
+    #expect(Stage.isVisible(onSide, on: [main, side]))
+    #expect(!Stage.isVisible(onSide, on: [main]))           // 右边那块被拔了
+    let dockedLeft = CGRect(x: -160, y: 100, width: 320, height: 300)
+    #expect(Stage.isVisible(dockedLeft, on: [main]))
+    let sliver = CGRect(x: -310, y: 100, width: 320, height: 300)
+    #expect(!Stage.isVisible(sliver, on: [main]))           // 只剩 10 点宽：等于看不见
+}
+
+/// 屏幕布局变了、桌宠已经看不见：叫回主屏幕
+@MainActor @Test func lostPetIsRecalledWhenScreensChange() {
+    _ = NSApplication.shared
+    let stage = Stage(bus: EventBus())
+    let a = stage.add(id: nil, name: "一号", assets: tinyAssets(), style: .chibi)
+    defer { stage.remove(a) }
+    a.recall(to: CGPoint(x: -50_000, y: -50_000))           // 假装它在一块已经拔掉的屏幕上
+    a.screensChanged(stillVisible: false, home: CGPoint(x: 700, y: 600))
+    a.update(1.0 / 60, now: 0)
+    #expect(abs(a.windowFrame.midX - 700) < 5)
+}
+
+/// 真的接上了系统通知：系统说「要睡了 / 醒了」「屏幕变了」，舞台都会处理
+@MainActor @Test func stageListensToSystemNotifications() {
+    _ = NSApplication.shared
+    let stage = Stage(bus: EventBus())
+    let a = stage.add(id: nil, name: "一号", assets: tinyAssets(), style: .chibi)
+    defer { stage.remove(a) }
+    let ws = NSWorkspace.shared.notificationCenter
+    ws.post(name: NSWorkspace.willSleepNotification, object: NSWorkspace.shared)
+    #expect(stage.systemAsleep)
+    ws.post(name: NSWorkspace.didWakeNotification, object: NSWorkspace.shared)
+    #expect(!stage.systemAsleep)
+
+    a.recall(to: CGPoint(x: -50_000, y: -50_000))           // 在一块「不存在」的屏幕上
+    a.update(1.0 / 60, now: 0)
+    NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: NSApp)
+    a.update(1.0 / 60, now: 0)
+    #expect(Stage.isVisible(a.windowFrame, on: NSScreen.screens.map(\.visibleFrame)))
+}

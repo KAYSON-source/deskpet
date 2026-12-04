@@ -73,3 +73,23 @@ private final class MenuTarget: NSObject { @objc func pick(_ sender: NSMenuItem)
         if #available(macOS 14.4, *) { #expect(i.subtitle?.isEmpty == false) }
     }
 }
+
+/// 中文跟着风格：陶土的标题接宋体、奶糖接圆体，雾蓝用系统默认（苹方）
+@MainActor @Test func chineseFontsFollowTheTheme() throws {
+    #expect(DPFonts.cjkName(.serif, .semibold) == "STSongti-SC-Bold")
+    #expect(DPFonts.cjkName(.rounded, .regular) == "STYuanti-SC-Regular")
+    #expect(DPFonts.cjkName(.default, .semibold) == nil)
+
+    // 宋体是系统自带的：拼出来的标题字体里，中文真的会用宋体
+    let f = DPFonts.nsFont(26, .semibold, design: .serif)
+    let cascade = f.fontDescriptor.object(forKey: .cascadeList) as? [NSFontDescriptor]
+    #expect(cascade?.first?.postscriptName == "STSongti-SC-Bold")
+    let line = CTLineCreateWithAttributedString(NSAttributedString(string: "陶土", attributes: [.font: f]))
+    let run = try #require((CTLineGetGlyphRuns(line) as? [CTRun])?.first)
+    let used = (CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName] as! CTFont
+    #expect((CTFontCopyPostScriptName(used) as String).hasPrefix("STSongti"))
+
+    // 没有对应中文字体的风格：不接任何东西
+    let plain = DPFonts.nsFont(13, .regular, design: .default)
+    #expect(plain.fontDescriptor.object(forKey: .cascadeList) == nil)
+}

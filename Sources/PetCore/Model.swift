@@ -1,6 +1,7 @@
 import CoreGraphics
 
-/// A = 大头Q版（照片头 + 卡通身体），B = 纸片人（整张抠图做弹性形变）
+/// 桌宠的造型：A = 大头Q版（照片头 + 卡通身体），B = 纸片人（整张抠图做弹性形变）。
+/// 和界面风格（PetUI 的 DPTheme：陶土、奶糖……）不是一回事
 package enum PetStyle: String, Codable {
     case chibi, paper
 }

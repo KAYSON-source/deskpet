@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// DeskPet 的设计基础（颜色、字体、间距、圆角）。所有界面只用这里的值，不在页面里写死颜色和尺寸。
@@ -175,18 +176,91 @@ extension Color {
 
 extension DP {
     /// 页面大标题（字体风格跟主题）
-    package static var display: Font { .system(size: 26, weight: .semibold, design: theme.titleDesign) }
+    package static var display: Font { titleFont(26, .semibold) }
     /// 区块标题
-    package static var title: Font { .system(size: 19, weight: .semibold, design: theme.titleDesign) }
-    /// 卡片标题、桌宠名字
-    package static var headline: Font { .system(size: 14, weight: .semibold, design: theme.bodyDesign) }
-    package static var body: Font { .system(size: 13, design: theme.bodyDesign) }
-    package static var callout: Font { .system(size: 12, design: theme.bodyDesign) }
-    package static var caption: Font { .system(size: 11, weight: .medium, design: theme.bodyDesign) }
-    /// 属性数值：等宽数字，变化时不跳动
-    package static var number: Font { .system(size: 12, weight: .semibold, design: theme.bodyDesign).monospacedDigit() }
+    package static var title: Font { titleFont(19, .semibold) }
     /// 卡片里的名字（和标题同一种字体风格）
-    package static var name: Font { .system(size: 15, weight: .semibold, design: theme.titleDesign) }
+    package static var name: Font { titleFont(15, .semibold) }
+    /// 卡片标题、桌宠名字
+    package static var headline: Font { text(14, .semibold) }
+    package static var body: Font { text(13) }
+    package static var callout: Font { text(12) }
+    package static var caption: Font { text(11, .medium) }
+    /// 属性数值：等宽数字，变化时不跳动
+    package static var number: Font { text(12, .semibold).monospacedDigit() }
+
+    /// 标题字体：跟着主题的标题风格
+    package static func titleFont(_ size: CGFloat, _ weight: NSFont.Weight) -> Font {
+        Font(DPFonts.nsFont(size, weight, design: theme.titleDesign) as CTFont)
+    }
+
+    /// 正文字体（组件里个别特殊字号也用这个，别直接写 .system(size:)，不然中文不跟主题）
+    package static func text(_ size: CGFloat, _ weight: NSFont.Weight = .regular) -> Font {
+        Font(DPFonts.nsFont(size, weight, design: theme.bodyDesign) as CTFont)
+    }
+}
+
+/// 拼字体：英文和数字用系统字体的对应风格（衬线 = New York、圆体 = SF Rounded），
+/// 中文接上同风格的中文字体（衬线 → 宋体、圆体 → 圆体）。系统的 `.serif` / `.rounded` 只管英文，
+/// 中文会一律退回苹方，所以要自己接。
+package enum DPFonts {
+    nonisolated(unsafe) private static var cache: [String: NSFont] = [:]
+
+    /// 某种风格配的中文字体（PostScript 名）；nil = 用系统默认的苹方
+    package static func cjkName(_ design: Font.Design, _ weight: NSFont.Weight) -> String? {
+        let bold = weight.rawValue >= NSFont.Weight.semibold.rawValue
+        switch design {
+        case .serif: return bold ? "STSongti-SC-Bold" : "STSongti-SC-Regular"
+        case .rounded: return bold ? "STYuanti-SC-Bold" : "STYuanti-SC-Regular"
+        default: return nil
+        }
+    }
+
+    package static func nsFont(_ size: CGFloat, _ weight: NSFont.Weight, design: Font.Design) -> NSFont {
+        let key = "\(size)|\(weight.rawValue)|\(design)"
+        if let f = cache[key] { return f }
+        let base = NSFont.systemFont(ofSize: size, weight: weight)
+        var desc = base.fontDescriptor
+        let sys: NSFontDescriptor.SystemDesign? = switch design {
+        case .serif: .serif
+        case .rounded: .rounded
+        case .monospaced: .monospaced
+        default: nil
+        }
+        if let sys, let d = desc.withDesign(sys) { desc = d }
+        // 中文字体没装（圆体是按需下载的系统字体）就不接，退回苹方
+        if let name = cjkName(design, weight), NSFont(name: name, size: size) != nil {
+            desc = desc.addingAttributes([.cascadeList: [NSFontDescriptor(name: name, size: size)]])
+        }
+        let f = NSFont(descriptor: desc, size: size) ?? base
+        cache[key] = f
+        return f
+    }
+
+    /// 这套风格要用的中文字体里，还没装的（圆体在新 Mac 上可能还没下载）
+    package static func missing(for t: DPTheme) -> [String] {
+        let names = Set([t.titleDesign, t.bodyDesign].flatMap { d in
+            [NSFont.Weight.regular, .semibold].compactMap { cjkName(d, $0) }
+        })
+        return names.filter { NSFont(name: $0, size: 12) == nil }.sorted()
+    }
+
+    /// 请系统把缺的中文字体下载下来（和「字体册」里点「下载」一样，从 Apple 下载）。下好了调 done
+    package static func download(_ names: [String], done: @escaping @MainActor () -> Void) {
+        guard !names.isEmpty else { return }
+        let descs = names.map { CTFontDescriptorCreateWithNameAndSize($0 as CFString, 12) } as CFArray
+        CTFontDescriptorMatchFontDescriptorsWithProgressHandler(descs, nil) { state, _ in
+            if state == .didFinish {
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated {
+                        cache.removeAll()
+                        done()
+                    }
+                }
+            }
+            return true
+        }
+    }
 }
 
 // MARK: - 间距、圆角、阴影

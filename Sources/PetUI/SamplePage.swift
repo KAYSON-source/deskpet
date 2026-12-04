@@ -311,8 +311,8 @@ private struct Swatch: View {
                 .frame(width: 30, height: 30)
                 .overlay { RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(DP.hairline, lineWidth: outlined ? 1 : 0.5) }
             VStack(alignment: .leading, spacing: 1) {
-                Text(name).font(.system(size: 12, weight: .medium)).foregroundStyle(DP.ink)
-                Text(use).font(.system(size: 10)).foregroundStyle(DP.ink3)
+                Text(name).font(DP.text(12, .medium)).foregroundStyle(DP.ink)
+                Text(use).font(DP.text(10)).foregroundStyle(DP.ink3)
             }
             Spacer(minLength: 0)
         }
@@ -332,7 +332,7 @@ private struct TypeRow<Sample: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             sample.foregroundStyle(DP.ink).lineLimit(1)
-            Text(spec).font(.system(size: 10)).foregroundStyle(DP.ink3)
+            Text(spec).font(DP.text(10)).foregroundStyle(DP.ink3)
         }
     }
 }

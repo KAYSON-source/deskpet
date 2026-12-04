@@ -3,7 +3,7 @@ import PetCore
 
 let args = CommandLine.arguments
 
-// 调试模式：把两种风格的各个动作渲染成一张图，方便不启动 App 就检查外观
+// 调试模式：把两种造型（A/B）的各个动作渲染成一张图，方便不启动 App 就检查外观
 //   DeskPet --snapshot <输出目录> [--photo <照片路径> | --pet <桌宠名字或 id>]
 if let i = args.firstIndex(of: "--snapshot") {
     let out = i + 1 < args.count ? args[i + 1] : "."
@@ -33,7 +33,7 @@ if args.contains("--list-pets") {
     for p in store.listPets() {
         let mark = settings.activePetIDs.contains(p.id) ? "▶" : " "
         let size = store.loadAssets(p).map { "头 \($0.head.width)x\($0.head.height), 身 \($0.body.width)x\($0.body.height)" } ?? "素材缺失"
-        print("\(mark) \(p.name)  风格=\(p.style.rawValue)  算法=v\(p.algo.map(String.init) ?? "-")  人脸=\(p.hasFace)  原图=\(store.sourcePhotoURL(p.id) != nil)  \(size)")
+        print("\(mark) \(p.name)  造型=\(p.style.rawValue)  算法=v\(p.algo.map(String.init) ?? "-")  人脸=\(p.hasFace)  原图=\(store.sourcePhotoURL(p.id) != nil)  \(size)")
         if let st = store.loadStats(p.id) {
             let now = st.caughtUp(to: Date())
             print("    饱食度 \(Int(st.hunger)) → 补算到现在 \(Int(now.hunger))  亲密度 \(Int(st.affection))  摸头 \(st.timesPetted) 次  吃了 \(st.foodsEaten) 份食物 / \(st.filesEaten) 个文件  上次保存 \(st.updatedAt)")
