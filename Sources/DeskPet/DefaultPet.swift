@@ -1,0 +1,37 @@
+import CoreGraphics
+
+/// 还没上传照片时的默认形象：一个画出来的小团子
+enum DefaultPet {
+    static let skin = RGB(r: 1.0, g: 0.86, b: 0.74)
+    static let shirt = RGB(r: 0.55, g: 0.74, b: 0.96)
+
+    static func make() -> PetAssets {
+        let raw = ImageKit.render(300, 300) { c in
+            // 脸
+            c.setFillColor(skin.cg)
+            c.fillEllipse(in: CGRect(x: 30, y: 18, width: 240, height: 230))
+            // 头发（蘑菇头）
+            c.setFillColor(CGColor(srgbRed: 0.36, green: 0.25, blue: 0.2, alpha: 1))
+            c.fillEllipse(in: CGRect(x: 22, y: 150, width: 256, height: 140))
+            // 眼睛
+            c.setFillColor(CGColor(gray: 0.1, alpha: 1))
+            c.fillEllipse(in: CGRect(x: 98, y: 108, width: 24, height: 32))
+            c.fillEllipse(in: CGRect(x: 178, y: 108, width: 24, height: 32))
+            c.setFillColor(CGColor(gray: 1, alpha: 1))
+            c.fillEllipse(in: CGRect(x: 106, y: 125, width: 9, height: 9))
+            c.fillEllipse(in: CGRect(x: 186, y: 125, width: 9, height: 9))
+            // 腮红
+            c.setFillColor(CGColor(srgbRed: 0.98, green: 0.55, blue: 0.6, alpha: 0.5))
+            c.fillEllipse(in: CGRect(x: 60, y: 84, width: 46, height: 24))
+            c.fillEllipse(in: CGRect(x: 194, y: 84, width: 46, height: 24))
+            // ω 嘴
+            c.setStrokeColor(CGColor(srgbRed: 0.45, green: 0.25, blue: 0.2, alpha: 1))
+            c.setLineWidth(5); c.setLineCap(.round)
+            c.move(to: CGPoint(x: 134, y: 92)); c.addQuadCurve(to: CGPoint(x: 150, y: 92), control: CGPoint(x: 142, y: 80))
+            c.addQuadCurve(to: CGPoint(x: 166, y: 92), control: CGPoint(x: 158, y: 80))
+            c.strokePath()
+        }
+        let head = ImageKit.sticker(ImageKit.trim(raw) ?? raw, outline: 8)
+        return PetAssets(head: head, body: head, shirt: shirt, skin: skin, hasFace: false)
+    }
+}
