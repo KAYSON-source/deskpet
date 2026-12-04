@@ -1,4 +1,5 @@
 import AppKit
+import PetCore
 
 /// 路线 A：大头Q版 —— 照片里抠出的头 + 程序画的小身体（颜色取自照片里的衣服和肤色）
 @MainActor final class ChibiRig: PetRig {

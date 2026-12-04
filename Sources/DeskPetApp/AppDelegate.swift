@@ -1,4 +1,7 @@
 import AppKit
+import PetCore
+import PetStudio
+import PetStage
 
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
@@ -90,7 +93,7 @@ import AppKit
     private func finishUpload(_ result: Result<PetAssets, Error>) {
         switch result {
         case .success(let a):
-            Storage.saveAssets(a)
+            Storage.saveAssets(a, algo: Matting.version)
             pet.setAssets(a)
             pet.celebrate()
             pet.say(a.hasFace ? "我来啦!" : "没找到脸，先用整个人啦", duration: 3.5)

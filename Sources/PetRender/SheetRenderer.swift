@@ -1,32 +1,19 @@
 import AppKit
+import PetCore
 
-/// 调试用：不开窗口，把 A/B 两种风格的几个动作渲染到一张 sheet.png 里
-@MainActor enum Snapshot {
-    static func run(outDir: String, photo: String?) {
-        let dir = URL(fileURLWithPath: outDir)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        var assets = DefaultPet.make()
-        if let photo {
-            do {
-                assets = try Matting.process(url: URL(fileURLWithPath: photo))
-                print("抠图成功，检测到人脸: \(assets.hasFace)")
-            } catch {
-                print("抠图失败: \(error.localizedDescription)")
-            }
-            ImageKit.writePNG(assets.head, to: dir.appendingPathComponent("head.png"))
-            ImageKit.writePNG(assets.body, to: dir.appendingPathComponent("body.png"))
-        }
-
+/// 不开窗口，把 A/B 两种风格的几个动作渲染到一张图里（外观检查 / 回归对比用）
+@MainActor package enum SheetRenderer {
+    package static func render(_ assets: PetAssets) -> CGImage {
         let modes: [PetMode] = [.idle, .walking, .happy, .sleeping, .dragging, .eating, .docked]
         let cw = Int(K.winW), ch = Int(K.winH), sc = 2
         let W = cw * sc * modes.count, H = ch * sc * 2
-        let sheet = ImageKit.context(W, H)
+        let sheet = Bitmap.context(W, H)
         sheet.setFillColor(CGColor(srgbRed: 0.86, green: 0.89, blue: 0.93, alpha: 1))
         sheet.fill(CGRect(x: 0, y: 0, width: W, height: H))
 
         for (row, style) in [PetStyle.chibi, .paper].enumerated() {
             for (col, m) in modes.enumerated() {
-                let rig = PetController.makeRig(style, assets)
+                let rig = RigFactory.make(style, assets)
                 let host = CALayer()
                 host.bounds = CGRect(x: 0, y: 0, width: cw, height: ch)
                 rig.root.position = CGPoint(x: K.winW / 2, y: K.feetY)
@@ -39,8 +26,6 @@ import AppKit
                 sheet.restoreGState()
             }
         }
-        let out = dir.appendingPathComponent("sheet.png")
-        ImageKit.writePNG(sheet.makeImage()!, to: out)
-        print("已写入 \(out.path)")
+        return sheet.makeImage()!
     }
 }

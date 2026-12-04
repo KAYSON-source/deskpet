@@ -1,6 +1,7 @@
 import AppKit
 import CoreImage
 import Vision
+import PetCore
 
 enum MattingError: LocalizedError {
     case cannotLoad, noSubject
@@ -13,11 +14,11 @@ enum MattingError: LocalizedError {
 }
 
 /// 本地抠图：全部用 macOS 自带的 Vision 框架，照片不会离开这台电脑
-enum Matting {
+package enum Matting {
     /// 改了抠图算法就 +1，已上传的照片会在启动时自动重新抠
-    static let version = 2
+    package static let version = 2
 
-    static func process(url: URL) throws -> PetAssets {
+    package static func process(url: URL) throws -> PetAssets {
         // 1. 读图（自动转正方向），太大的先缩小
         guard var ci = CIImage(contentsOf: url, options: [.applyOrientationProperty: true]) else {
             throw MattingError.cannotLoad
@@ -26,7 +27,7 @@ enum Matting {
         if side > 1600 { ci = ci.transformed(by: CGAffineTransform(scaleX: 1600 / side, y: 1600 / side)) }
         ci = ci.transformed(by: CGAffineTransform(translationX: -ci.extent.minX, y: -ci.extent.minY))
         let ctx = CIContext()
-        guard let src = ctx.createCGImage(ci, from: ci.extent.integral, format: .RGBA8, colorSpace: ImageKit.sRGB) else {
+        guard let src = ctx.createCGImage(ci, from: ci.extent.integral, format: .RGBA8, colorSpace: Bitmap.sRGB) else {
             throw MattingError.cannotLoad
         }
 
@@ -46,7 +47,7 @@ enum Matting {
         }
         let buf = try obs.generateMaskedImage(ofInstances: instances, from: handler, croppedToInstancesExtent: false)
         let mci = CIImage(cvPixelBuffer: buf)
-        guard let masked = ctx.createCGImage(mci, from: mci.extent, format: .RGBA8, colorSpace: ImageKit.sRGB) else {
+        guard let masked = ctx.createCGImage(mci, from: mci.extent, format: .RGBA8, colorSpace: Bitmap.sRGB) else {
             throw MattingError.noSubject
         }
         let px = ImageKit.pixels(masked)
@@ -71,7 +72,7 @@ enum Matting {
                 .intersection(CGRect(x: 0, y: 0, width: W, height: H)).integral
             if let hc = masked.cropping(to: headRect) {
                 let clip = headClipPath(face: f, imageW: W, imageH: H, crop: headRect)
-                let clipped = ImageKit.render(hc.width, hc.height) { c in
+                let clipped = Bitmap.render(hc.width, hc.height) { c in
                     c.addPath(clip)
                     c.clip()
                     c.draw(hc, in: CGRect(x: 0, y: 0, width: hc.width, height: hc.height))

@@ -27,14 +27,14 @@ open build/DeskPet.app
 
 ## 代码结构
 
-| 文件 | 内容 |
+按模块拆分，设计思路见 [ARCHITECTURE.md](ARCHITECTURE.md)。依赖只能从上往下：
+
+| 模块 | 内容 |
 |---|---|
-| `Matting.swift` | Vision 抠图 + 人脸定位 + 取衣服颜色和肤色 |
-| `ImageKit.swift` | 裁边、缩放、白色贴纸描边 |
-| `Rigs.swift` | `ChibiRig`（A：照片头 + 程序画的身体）、`PaperRig`（B：整张抠图做挤压拉伸） |
-| `PetController.swift` | 状态机、物理、摸头、拖拽、喂食、吃文件 |
-| `PetView.swift` | 透明窗口、气泡、粒子特效、文件拖放 |
-| `Food.swift` | 食物小窗口 |
-| `Storage.swift` | 存到 `~/Library/Application Support/DeskPet/` |
+| `PetCore` | 数据模型、存储、位图读写（最底层，不依赖界面框架） |
+| `PetStudio` | 抠图：`Matting`（Vision 抠图 + 沿下巴裁头）、`ImageKit`（贴纸描边、取色）、`DefaultPet` |
+| `PetRender` | 外表：`ChibiRig`（A）、`PaperRig`（B）、气泡、emoji、`SheetRenderer` |
+| `PetStage` | 身体与舞台：`PetController`（状态机、物理、互动、躲边）、透明窗口、食物 |
+| `DeskPetApp` | 菜单栏、组装、调试命令 |
 
 调试：`.build/debug/DeskPet --snapshot <目录> [--photo <照片>]` 不开窗口，直接把两种风格的各个动作渲染成 `sheet.png`。

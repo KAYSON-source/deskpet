@@ -1,4 +1,6 @@
 import AppKit
+import PetCore
+import PetRender
 
 /// 一个食物：独立的小透明窗口，会掉到地上，可以用鼠标拖去喂桌宠
 @MainActor final class FoodItem {

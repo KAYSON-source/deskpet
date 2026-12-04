@@ -1,15 +1,17 @@
 import AppKit
+import PetCore
+import PetRender
 
 /// 桌宠的大脑：状态机 + 物理 + 互动，每帧（屏幕刷新率）跑一次 update
-@MainActor final class PetController: NSObject {
+@MainActor package final class PetController: NSObject {
     let panel: PetPanel
     let view: PetView
     private(set) var rig: PetRig
-    private(set) var style: PetStyle
+    package private(set) var style: PetStyle
     private(set) var assets: PetAssets
-    var menuProvider: (@MainActor () -> NSMenu)?
+    package var menuProvider: (@MainActor () -> NSMenu)?
 
-    private(set) var mode: PetMode = .idle
+    package private(set) var mode: PetMode = .idle
     private var modeTime = 0.0, modeDuration = 2.0
     private var feet = CGPoint.zero            // 脚底位置（屏幕坐标，左下角原点）
     private var vel = CGVector.zero
@@ -20,13 +22,13 @@ import AppKit
     private var squash: CGFloat = 1, squashV: CGFloat = 0
     private var swing: CGFloat = 0
     private var t = 0.0, lastTS: CFTimeInterval = 0
-    private(set) var hunger = 80.0             // 饱食度 0...100，大约一小时饿完
+    package private(set) var hunger = 80.0             // 饱食度 0...100，大约一小时饿完
     private(set) var manualSleep = false
     private var wasSleeping = false
 
     // 躲到侧边
-    var autoHide = true
-    var isHidden: Bool { mode == .docked || dockAfterWalk }
+    package var autoHide = true
+    package var isHidden: Bool { mode == .docked || dockAfterWalk }
     private static let autoHideDelay = 25.0      // 多久不理它就去躲起来（秒）
     private var lastInteract = 0.0
     private var dockSide: CGFloat = 1            // 1 = 右边，-1 = 左边
@@ -53,23 +55,19 @@ import AppKit
     private static let eatLines = ["好吃!", "嗷呜~", "还有吗?", "幸福~"]
     private static let hungryLines = ["好饿…", "肚子咕咕叫", "想吃饭团…", "喂我嘛"]
 
-    init(assets: PetAssets, style: PetStyle) {
+    package init(assets: PetAssets, style: PetStyle) {
         self.assets = assets
         self.style = style
         panel = PetPanel(size: NSSize(width: K.winW, height: K.winH))
         view = PetView(frame: NSRect(x: 0, y: 0, width: K.winW, height: K.winH))
-        rig = PetController.makeRig(style, assets)
+        rig = RigFactory.make(style, assets)
         super.init()
         panel.contentView = view
         view.controller = self
         view.rigHost.addSublayer(rig.root)
     }
 
-    static func makeRig(_ s: PetStyle, _ a: PetAssets) -> PetRig {
-        s == .chibi ? ChibiRig(assets: a) : PaperRig(assets: a)
-    }
-
-    func start() {
+    package func start() {
         let vf = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
         feet = CGPoint(x: vf.midX, y: vf.minY + 260)
         vel = .zero
@@ -90,34 +88,34 @@ import AppKit
 
     // MARK: - 公开操作（菜单调用）
 
-    func setAssets(_ a: PetAssets) {
+    package func setAssets(_ a: PetAssets) {
         assets = a
         rig.setAssets(a)
     }
 
-    func setStyle(_ s: PetStyle) {
+    package func setStyle(_ s: PetStyle) {
         guard s != style else { return }
         rig.root.removeFromSuperlayer()
-        rig = PetController.makeRig(s, assets)
+        rig = RigFactory.make(s, assets)
         view.rigHost.addSublayer(rig.root)
         style = s
         Storage.setStyle(s)
         squashV -= 3
     }
 
-    func celebrate() {
+    package func celebrate() {
         noteInteraction()
         setMode(.happy, duration: 2.4)
         burst("💗", count: 4)
     }
 
-    func toggleSleep() {
+    package func toggleSleep() {
         noteInteraction()
         if mode == .sleeping { wake("醒啦!") } else { sleep(manual: true) }
     }
 
     /// 用户和桌宠有互动：重新计时；如果躲着就出来
-    func noteInteraction() {
+    package func noteInteraction() {
         lastInteract = t
         if dockAfterWalk {
             dockAfterWalk = false
@@ -126,7 +124,7 @@ import AppKit
         if mode == .docked { undock() }
     }
 
-    func toggleHide() {
+    package func toggleHide() {
         if isHidden { noteInteraction(); say("出来玩啦!") } else { goDock() }
     }
 
@@ -163,7 +161,7 @@ import AppKit
         return preferRight ? 1 : -1
     }
 
-    func recall() {
+    package func recall() {
         noteInteraction()
         exitingDock = false
         let vf = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
@@ -174,7 +172,7 @@ import AppKit
         say("我回来啦!")
     }
 
-    func say(_ s: String, duration: Double = 2.8) {
+    package func say(_ s: String, duration: Double = 2.8) {
         // 气泡只放在屏幕内可见的那部分窗口里（躲边时窗口有一半在屏幕外）
         let vf = currentScreen().visibleFrame
         let ox = feet.x - K.winW / 2
@@ -184,7 +182,7 @@ import AppKit
                          visMin: visMin, visMax: visMax)
     }
 
-    func spawnFood() {
+    package func spawnFood() {
         noteInteraction()
         let vf = currentScreen().visibleFrame
         let side: CGFloat = Bool.random() ? 1 : -1
@@ -562,7 +560,7 @@ import AppKit
 
     private func emoji(_ s: String) -> CGImage {
         if let c = emojiCache[s] { return c }
-        let img = ImageKit.emoji(s, px: 96)
+        let img = Emoji.image(s, px: 96)
         emojiCache[s] = img
         return img
     }

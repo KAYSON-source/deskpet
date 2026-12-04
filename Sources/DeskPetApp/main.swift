@@ -7,7 +7,7 @@ let args = CommandLine.arguments
 if let i = args.firstIndex(of: "--snapshot") {
     let out = i + 1 < args.count ? args[i + 1] : "."
     let photo = args.firstIndex(of: "--photo").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
-    MainActor.assumeIsolated { Snapshot.run(outDir: out, photo: photo) }
+    MainActor.assumeIsolated { SnapshotCommand.run(outDir: out, photo: photo) }
     exit(0)
 }
 

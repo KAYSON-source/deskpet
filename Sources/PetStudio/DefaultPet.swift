@@ -1,12 +1,13 @@
 import CoreGraphics
+import PetCore
 
 /// 还没上传照片时的默认形象：一个画出来的小团子
-enum DefaultPet {
-    static let skin = RGB(r: 1.0, g: 0.86, b: 0.74)
-    static let shirt = RGB(r: 0.55, g: 0.74, b: 0.96)
+package enum DefaultPet {
+    static let skin = PetDefaults.skin
+    static let shirt = PetDefaults.shirt
 
-    static func make() -> PetAssets {
-        let raw = ImageKit.render(300, 300) { c in
+    package static func make() -> PetAssets {
+        let raw = Bitmap.render(300, 300) { c in
             // 脸
             c.setFillColor(skin.cg)
             c.fillEllipse(in: CGRect(x: 30, y: 18, width: 240, height: 230))

@@ -1,10 +1,22 @@
 // swift-tools-version:5.9
 import PackageDescription
 
+// 模块划分见 ARCHITECTURE.md
+//   PetCore    —— 数据模型、存储、基础位图工具（最底层，不依赖其它模块）
+//   PetStudio  —— 抠图：照片 → 素材
+//   PetRender  —— 外表：骨骼动画、气泡、特效
+//   PetStage   —— 身体与舞台：窗口、物理、互动
+//   DeskPet    —— App：菜单栏、组装（源码在 Sources/DeskPetApp）
 let package = Package(
     name: "DeskPet",
     platforms: [.macOS(.v14)],
     targets: [
-        .executableTarget(name: "DeskPet", path: "Sources/DeskPet")
+        .target(name: "PetCore"),
+        .target(name: "PetStudio", dependencies: ["PetCore"]),
+        .target(name: "PetRender", dependencies: ["PetCore"]),
+        .target(name: "PetStage", dependencies: ["PetCore", "PetRender"]),
+        .executableTarget(name: "DeskPet",
+                          dependencies: ["PetCore", "PetStudio", "PetRender", "PetStage"],
+                          path: "Sources/DeskPetApp"),
     ]
 )

@@ -1,23 +1,8 @@
-import AppKit
 import CoreGraphics
-import ImageIO
-import UniformTypeIdentifiers
+import PetCore
 
 /// 图片处理小工具：裁透明边、缩放、贴纸描边、取色、emoji 转图片
 enum ImageKit {
-    static let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
-
-    static func context(_ w: Int, _ h: Int) -> CGContext {
-        CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
-                  space: sRGB, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-    }
-
-    static func render(_ w: Int, _ h: Int, _ draw: (CGContext) -> Void) -> CGImage {
-        let c = context(w, h)
-        draw(c)
-        return c.makeImage()!
-    }
-
     /// RGBA 像素，第 0 行是图片顶部
     struct Pixels {
         let w: Int, h: Int
@@ -29,7 +14,7 @@ enum ImageKit {
         var data = [UInt8](repeating: 0, count: w * h * 4)
         data.withUnsafeMutableBytes { p in
             let c = CGContext(data: p.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
-                              space: sRGB, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+                              space: Bitmap.sRGB, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
             c.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))
         }
         return Pixels(w: w, h: h, data: data)
@@ -66,7 +51,7 @@ enum ImageKit {
         let s = maxSide / CGFloat(max(img.width, img.height))
         if s >= 1 { return img }
         let w = max(1, Int(CGFloat(img.width) * s)), h = max(1, Int(CGFloat(img.height) * s))
-        return render(w, h) { c in
+        return Bitmap.render(w, h) { c in
             c.interpolationQuality = .high
             c.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))
         }
@@ -76,14 +61,14 @@ enum ImageKit {
     static func sticker(_ img: CGImage, outline r: CGFloat) -> CGImage {
         let w = img.width, h = img.height
         let rect = CGRect(x: 0, y: 0, width: w, height: h)
-        let silhouette = render(w, h) { c in
+        let silhouette = Bitmap.render(w, h) { c in
             c.draw(img, in: rect)
             c.setBlendMode(.sourceIn)
             c.setFillColor(CGColor(gray: 1, alpha: 1))
             c.fill(rect)
         }
         let pad = Int(r * 2)
-        return render(w + pad * 2, h + pad * 2) { c in
+        return Bitmap.render(w + pad * 2, h + pad * 2) { c in
             let o = CGFloat(pad)
             c.setShadow(offset: CGSize(width: 0, height: -1.5), blur: r * 1.2, color: CGColor(gray: 0, alpha: 0.28))
             c.beginTransparencyLayer(auxiliaryInfo: nil)
@@ -121,28 +106,5 @@ enum ImageKit {
         }
         guard n > 20 else { return nil }
         return RGB(r: sr / n / 255, g: sg / n / 255, b: sb / n / 255)
-    }
-
-    @MainActor static func emoji(_ s: String, px: Int) -> CGImage {
-        render(px, px) { c in
-            let g = NSGraphicsContext(cgContext: c, flipped: false)
-            NSGraphicsContext.saveGraphicsState()
-            NSGraphicsContext.current = g
-            let str = NSAttributedString(string: s, attributes: [.font: NSFont.systemFont(ofSize: CGFloat(px) * 0.78)])
-            let b = str.size()
-            str.draw(at: NSPoint(x: (CGFloat(px) - b.width) / 2, y: (CGFloat(px) - b.height) / 2))
-            NSGraphicsContext.restoreGraphicsState()
-        }
-    }
-
-    static func writePNG(_ img: CGImage, to url: URL) {
-        guard let d = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else { return }
-        CGImageDestinationAddImage(d, img, nil)
-        CGImageDestinationFinalize(d)
-    }
-
-    static func loadCG(_ url: URL) -> CGImage? {
-        guard let s = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
-        return CGImageSourceCreateImageAtIndex(s, 0, nil)
     }
 }
