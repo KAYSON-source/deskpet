@@ -4,6 +4,7 @@ import PetStudio
 import PetStage
 import PetSensors
 import PetUI
+import PetRender
 
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
@@ -18,6 +19,9 @@ import PetUI
     func applicationDidFinishLaunching(_ notification: Notification) {
         do { try store.migrateLegacyIfNeeded() } catch { NSLog("DeskPet 迁移旧数据失败: \(error)") }
         settings = store.loadSettings()
+        DPThemeStore.shared.load(settings.themeID)
+        Bubble.style = ThemeBubble.style(DP.theme)
+        DPThemeStore.shared.onChange = { [weak self] t in self?.themeChanged(t) }
 
         stage = Stage(bus: bus)
         stage.autoHide = settings.autoHide
@@ -62,9 +66,14 @@ import PetUI
         let args = CommandLine.arguments
         // 开发用：DeskPet --style-preview <主题> [light|dark]：只开一张风格卡片
         if let i = args.firstIndex(of: "--style-preview"), i + 1 < args.count {
-            DP.theme = DPTheme.named(args[i + 1]) ?? .clay
+            DPThemeStore.shared.load(args[i + 1])   // 只是预览，不保存
             DesignSampleWindow.showStylePreview(pets: petInfos(),
                                                 appearance: args.contains("dark") ? .dark : args.contains("light") ? .light : .system)
+        }
+        // 开发用：DeskPet --switch-theme <主题>：3 秒后换风格（和在菜单里选一样，会保存）
+        if let i = args.firstIndex(of: "--switch-theme"), i + 1 < args.count {
+            let id = args[i + 1]
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { DPThemeStore.shared.select(id) }
         }
         if args.contains("--open-ui-sample") {
             DesignSampleWindow.show(pets: petInfos(),
@@ -171,6 +180,7 @@ import PetUI
         let linksItem = NSMenuItem(title: "电脑联动", action: nil, keyEquivalent: "")
         linksItem.submenu = links
         menu.addItem(linksItem)
+        menu.addItem(DPThemeStore.shared.menuItem(target: self, action: #selector(pickTheme(_:))))
         menu.addItem(item("界面样板…（新界面预览）", #selector(showDesignSample)))
         menu.addItem(.separator())
         menu.addItem(item("退出", #selector(quit)))
@@ -429,6 +439,20 @@ import PetUI
     @objc private func quit() { NSApp.terminate(nil) }
 
     // MARK: 新界面
+
+    @objc private func pickTheme(_ sender: NSMenuItem) {
+        if let id = sender.representedObject as? String { DPThemeStore.shared.select(id) }
+    }
+
+    /// 换了风格（菜单里或者样板页里）：记住，气泡换样子，让一只桌宠用新气泡说一句
+    private func themeChanged(_ t: DPTheme) {
+        settings.themeID = t.id
+        saveSettings()
+        Bubble.style = ThemeBubble.style(t)
+        if !stage.isConcealed, let a = stage.actors.first(where: { !$0.isHidden }) ?? stage.actors.first {
+            a.say("换成「\(t.name)」风格啦~")
+        }
+    }
 
     @objc private func showDesignSample() { DesignSampleWindow.show(pets: petInfos()) }
 

@@ -29,14 +29,17 @@ package struct AppSettings: Codable, Equatable {
     package var disabledSensors: [String]
     /// 桌宠全部隐藏了（只剩菜单栏图标）。重启后依然隐藏
     package var petsHidden: Bool
+    /// 界面风格（DPTheme.id）。认不出的值按默认风格处理
+    package var themeID: String
 
-    package init(autoHide: Bool = true, activePetIDs: [UUID] = [], disabledSensors: [String] = [], petsHidden: Bool = false) {
+    package init(autoHide: Bool = true, activePetIDs: [UUID] = [], disabledSensors: [String] = [], petsHidden: Bool = false,
+                 themeID: String = "clay") {
         self.autoHide = autoHide; self.activePetIDs = activePetIDs; self.disabledSensors = disabledSensors
-        self.petsHidden = petsHidden
+        self.petsHidden = petsHidden; self.themeID = themeID
     }
 
     private enum CodingKeys: String, CodingKey {
-        case autoHide, activePetIDs, disabledSensors, petsHidden
+        case autoHide, activePetIDs, disabledSensors, petsHidden, themeID
         case activePetID    // 旧版（只能放一只）的字段，只读不写
     }
 
@@ -51,6 +54,7 @@ package struct AppSettings: Codable, Equatable {
         }
         disabledSensors = try c.decodeIfPresent([String].self, forKey: .disabledSensors) ?? []
         petsHidden = try c.decodeIfPresent(Bool.self, forKey: .petsHidden) ?? false
+        themeID = try c.decodeIfPresent(String.self, forKey: .themeID) ?? "clay"
     }
 
     package func encode(to encoder: Encoder) throws {
@@ -59,5 +63,6 @@ package struct AppSettings: Codable, Equatable {
         try c.encode(activePetIDs, forKey: .activePetIDs)
         try c.encode(disabledSensors, forKey: .disabledSensors)
         try c.encode(petsHidden, forKey: .petsHidden)
+        try c.encode(themeID, forKey: .themeID)
     }
 }

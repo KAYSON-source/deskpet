@@ -141,6 +141,19 @@ package struct DPTheme: Sendable, Identifiable {
     package static let all: [DPTheme] = [.clay, .candy, .matcha, .mist, .sakura]
 
     package static func named(_ id: String) -> DPTheme? { all.first { $0.id == id || $0.name == id } }
+
+    /// 简介里讲配色的那一段（「米色纸面 + 陶土橙」）
+    package var palette: String { summary.components(separatedBy: " · ").first ?? summary }
+
+    /// 字体风格的中文叫法（样板页里的说明用）
+    package static func label(_ d: Font.Design, short: Bool = false) -> String {
+        switch d {
+        case .serif: short ? "衬线" : "衬线体"
+        case .rounded: short ? "圆体" : "圆体"
+        case .monospaced: short ? "等宽" : "等宽字体"
+        default: short ? "系统" : "系统字体"
+        }
+    }
 }
 
 extension DP {

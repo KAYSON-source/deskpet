@@ -32,6 +32,8 @@ package struct DesignSamplePage: View {
     let pets: [DPPetInfo]
     /// 切换浅色 / 深色时通知窗口（窗口的外观变了，系统控件和玻璃才会一起变）
     let onAppearance: (Appearance) -> Void
+    /// 切换玻璃效果时通知外面（换风格整页重建后还能保持原来的选择）
+    let onFrosted: (Bool) -> Void
     let staticRender: Bool
     /// 有的话，顶部显示「主题」选择（切换后整页用新主题重建）
     let themeID: Binding<String>?
@@ -42,8 +44,10 @@ package struct DesignSamplePage: View {
 
     /// staticRender = 离屏截图用：不画系统控件（离屏渲染画不出来），玻璃换成纸面
     package init(pets: [DPPetInfo], staticRender: Bool = false, appearance: Appearance = .system, frosted: Bool = false,
-                 themeID: Binding<String>? = nil, onAppearance: @escaping (Appearance) -> Void = { _ in }) {
+                 themeID: Binding<String>? = nil, onAppearance: @escaping (Appearance) -> Void = { _ in },
+                 onFrosted: @escaping (Bool) -> Void = { _ in }) {
         self.pets = pets
+        self.onFrosted = onFrosted
         self.themeID = themeID
         self.staticRender = staticRender
         self.onAppearance = onAppearance
@@ -85,7 +89,8 @@ package struct DesignSamplePage: View {
         HStack(alignment: .bottom) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("界面样板 · \(DP.theme.name)").font(DP.display).foregroundStyle(DP.ink)
-                Text("\(DP.theme.summary)。确认之后，菜单栏面板、我的桌宠、创建向导都用这一套。")
+                (Text("\(DP.theme.summary)。菜单栏 ") + Text(Image(systemName: "pawprint.fill"))
+                    + Text(" → 风格 里也能换，选了会一直记住。"))
                     .font(DP.body).foregroundStyle(DP.ink2)
             }
             Spacer(minLength: DP.Space.xl)
@@ -116,6 +121,7 @@ package struct DesignSamplePage: View {
                     .labelsHidden()
                     .frame(width: 170)
                     .disabled(!DP.hasLiquidGlass)
+                    .onChange(of: frosted) { _, v in onFrosted(v) }
                     .help(DP.hasLiquidGlass ? "macOS 14–15 上会显示成磨砂玻璃" : "这台 Mac 的系统不支持液态玻璃，显示的是磨砂玻璃")
                 }
             }
@@ -126,7 +132,7 @@ package struct DesignSamplePage: View {
 
     private var colors: some View {
         VStack(alignment: .leading, spacing: DP.Space.m) {
-            DPSectionHeader("颜色", detail: "米色纸面 + 陶土橙，属性色都偏暖")
+            DPSectionHeader("颜色", detail: "\(DP.theme.palette)，属性色每套风格都一样")
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                 Swatch("纸面", "窗口背景", DP.canvas, outlined: true)
                 Swatch("卡片", "卡片、面板", DP.surface, outlined: true)
@@ -144,11 +150,13 @@ package struct DesignSamplePage: View {
 
     private var type: some View {
         VStack(alignment: .leading, spacing: DP.Space.m) {
-            DPSectionHeader("字体", detail: "标题用衬线体，正文和数字用系统字体")
+            DPSectionHeader("字体", detail: DP.theme.titleDesign == DP.theme.bodyDesign
+                            ? "标题、正文都用\(DPTheme.label(DP.theme.titleDesign))"
+                            : "标题用\(DPTheme.label(DP.theme.titleDesign))，正文和数字用\(DPTheme.label(DP.theme.bodyDesign))")
             DPCard {
                 VStack(alignment: .leading, spacing: 10) {
-                    TypeRow(spec: "大标题 26 · 衬线") { Text("我的桌宠").font(DP.display) }
-                    TypeRow(spec: "标题 19 · 衬线") { Text("今天也很乖").font(DP.title) }
+                    TypeRow(spec: "大标题 26 · \(DPTheme.label(DP.theme.titleDesign, short: true))") { Text("我的桌宠").font(DP.display) }
+                    TypeRow(spec: "标题 19 · \(DPTheme.label(DP.theme.titleDesign, short: true))") { Text("今天也很乖").font(DP.title) }
                     TypeRow(spec: "名字 14 · 粗") { Text("小明").font(DP.headline) }
                     TypeRow(spec: "正文 13") { Text("把照片变成会走会吃的小家伙").font(DP.body) }
                     TypeRow(spec: "说明 12") { Text("照片只在这台 Mac 上处理").font(DP.callout).foregroundStyle(DP.ink2) }
