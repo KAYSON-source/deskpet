@@ -8,6 +8,12 @@ import PetRender
 
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
+    /// 右键菜单栏图标弹出的完整菜单（老样子，什么都能找到）
+    private let classicMenu = NSMenu()
+    /// 左键弹出的玻璃面板
+    private var panelModel: DPMenuModel!
+    private var panelWindow: DPMenuPanelWindow!
+    private var panelRefresh: Timer?
     private let store = PetStore(root: PetStore.defaultRoot())
     private var settings = AppSettings()
     private let bus = EventBus()
@@ -38,14 +44,18 @@ import PetRender
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem.button?.title = "🐾"
-        let m = NSMenu()
-        m.delegate = self
-        statusItem.menu = m
+        classicMenu.delegate = self
+        statusItem.button?.target = self
+        statusItem.button?.action = #selector(statusClicked)
+        statusItem.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         // 用数据副本调试时（DESKPET_DATA_DIR）不注册全局快捷键，免得抢走正在用的那个 DeskPet 的 ⌃⌥P
         if ProcessInfo.processInfo.environment["DESKPET_DATA_DIR"] == nil {
             hideKey = GlobalHotKey.hidePets { [weak self] in self?.togglePetsHidden() }
         }
         updateStatusIcon()
+        panelModel = DPMenuModel(hideKeys: hideKey == nil ? nil : ["⌃", "⌥", "P"]) { [weak self] in self?.perform($0) }
+        panelWindow = DPMenuPanelWindow(model: panelModel)
+        panelWindow.onClose = { [weak self] in self?.panelRefresh?.invalidate(); self?.panelRefresh = nil }
 
         stage.start()
         // Mac 要睡了：先存一次属性（睡着时可能没电关机）
@@ -79,6 +89,13 @@ import PetRender
         if let i = args.firstIndex(of: "--switch-theme"), i + 1 < args.count {
             let id = args[i + 1]
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { DPThemeStore.shared.select(id) }
+        }
+        // 开发用：DeskPet --open-menu-panel [light|dark] [主题]：1 秒后弹出菜单栏面板（截图检查用，不保存）
+        if let i = args.firstIndex(of: "--open-menu-panel") {
+            if args.contains("light") { NSApp.appearance = NSAppearance(named: .aqua) }
+            if args.contains("dark") { NSApp.appearance = NSAppearance(named: .darkAqua) }
+            if let t = args[(i + 1)...].first(where: { DPTheme.named($0) != nil }) { DPThemeStore.shared.load(t) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.showPanel() }
         }
         if args.contains("--open-ui-sample") {
             DesignSampleWindow.show(pets: petInfos(),
@@ -175,16 +192,7 @@ import PetRender
         if !stage.isConcealed { menu.addItem(item(many ? "全部回到屏幕中间" : "回到屏幕中间", #selector(recallAll))) }
         menu.addItem(.separator())
 
-        let links = NSMenu()
-        for s in sensors.sensors {
-            let i = item(s.title, #selector(toggleSensor(_:)), on: sensors.isEnabled(s.id))
-            i.representedObject = s.id
-            if let why = s.permission { i.toolTip = why }
-            links.addItem(i)
-        }
-        let linksItem = NSMenuItem(title: "电脑联动", action: nil, keyEquivalent: "")
-        linksItem.submenu = links
-        menu.addItem(linksItem)
+        menu.addItem(linksItem())
         menu.addItem(DPThemeStore.shared.menuItem(target: self, action: #selector(pickTheme(_:))))
         menu.addItem(item("界面样板…（新界面预览）", #selector(showDesignSample)))
         menu.addItem(.separator())
@@ -216,7 +224,7 @@ import PetRender
         if a.petID != nil {
             m.addItem(.separator())
             mine("收起（从桌面拿走）", #selector(putAway(_:))).isEnabled = stage.actors.count > 1
-            mine("删除「\(a.name)」…", #selector(deletePet(_:)))
+            mine("删除「\(a.name)」…", #selector(deletePetItem(_:)))
         }
         m.addItem(.separator())
         m.addItem(item("上传朋友照片…（新建一只）", #selector(uploadPhoto)))
@@ -304,10 +312,18 @@ import PetRender
             guard stage.actors.count > 1 else { return }
             takeOff(a)
         } else {
-            setPetsHidden(false)
-            let a = put(p, dropIn: true)
-            if !rematchIfOutdated(p) { a.say("\(p.name)来啦!") }
+            putOnDesk(p)
+            return
         }
+        saveDesk()
+    }
+
+    /// 把一只收起来的放到桌面上（从屏幕上方掉下来）
+    private func putOnDesk(_ p: PetProfile) {
+        guard stage.actor(id: p.id) == nil else { return }
+        setPetsHidden(false)
+        let a = put(p, dropIn: true)
+        if !rematchIfOutdated(p) { a.say("\(p.name)来啦!") }
         saveDesk()
     }
 
@@ -317,11 +333,18 @@ import PetRender
         saveDesk()
     }
 
-    @objc private func deletePet(_ sender: NSMenuItem) {
+    @objc private func deletePetItem(_ sender: NSMenuItem) {
         guard let a = actor(sender), let id = a.petID else { return }
+        deletePet(id)
+    }
+
+    /// 删除一只（桌面上的、收起来的都行）：先问一句，照片和素材移到废纸篓
+    private func deletePet(_ id: UUID) {
+        guard let p = store.profile(id) else { return }
+        let a = stage.actor(id: id)
         NSApp.activate()
         let alert = NSAlert()
-        alert.messageText = "删除「\(a.name)」？"
+        alert.messageText = "删除「\(p.name)」？"
         alert.informativeText = "它的照片和素材会移到废纸篓，需要的话可以从废纸篓找回。"
         alert.addButton(withTitle: "删除")
         alert.addButton(withTitle: "取消")
@@ -329,10 +352,10 @@ import PetRender
         do {
             try store.deletePet(id)
         } catch {
-            a.say("删除失败: \(error.localizedDescription)", duration: 4)
+            (a ?? stage.actors.first)?.say("删除失败: \(error.localizedDescription)", duration: 4)
             return
         }
-        stage.remove(a)
+        if let a { stage.remove(a) }
         refillIfEmpty()
         saveDesk()
     }
@@ -387,6 +410,9 @@ import PetRender
         settings.petsHidden = on
         saveSettings()
         updateStatusIcon()
+        panelModel = DPMenuModel(hideKeys: hideKey == nil ? nil : ["⌃", "⌥", "P"]) { [weak self] in self?.perform($0) }
+        panelWindow = DPMenuPanelWindow(model: panelModel)
+        panelWindow.onClose = { [weak self] in self?.panelRefresh?.invalidate(); self?.panelRefresh = nil }
         if !on { stage.actors.randomElement()?.say(["我在这儿~", "躲猫猫结束!", "想我了吗"].randomElement()!) }
     }
 
@@ -461,18 +487,122 @@ import PetRender
 
     @objc private func showDesignSample() { DesignSampleWindow.show(pets: petInfos()) }
 
+    /// 默认团子（没上传照片时那只）在界面里的 id：固定的，面板刷新时选中状态不会丢
+    private static let defaultPetID = UUID(uuidString: "00000000-0000-0000-0000-00000000D0D0")!
+
+    private func actor(for id: UUID) -> PetController? {
+        stage.actor(id: id == Self.defaultPetID ? nil : id)
+    }
+
     /// 给界面用的桌宠列表：桌面上的在前，收起来的在后
     private func petInfos() -> [DPPetInfo] {
         var out = stage.actors.map { a in
-            DPPetInfo(id: a.petID ?? UUID(), name: a.name, head: a.headImage, hunger: a.hunger,
+            DPPetInfo(id: a.petID ?? Self.defaultPetID, name: a.name, head: a.headImage, hunger: a.hunger,
                       affection: a.stats.affection,
-                      status: stage.isConcealed ? .hidden : a.mode == .sleeping ? .sleeping : .onDesk)
+                      status: stage.isConcealed ? .hidden : a.mode == .sleeping ? .sleeping : a.isHidden ? .docked : .onDesk,
+                      isDefault: a.petID == nil, isChibi: a.style == .chibi)
         }
         for p in store.listPets() where stage.actor(id: p.id) == nil {
             let s = (store.loadStats(p.id) ?? PetStats()).caughtUp(to: Date())
             out.append(DPPetInfo(id: p.id, name: p.name, head: store.loadAssets(p)?.head, hunger: s.hunger,
-                                 affection: s.affection, status: .stored))
+                                 affection: s.affection, status: .stored, isChibi: p.style == .chibi))
         }
         return out
+    }
+
+    // MARK: 菜单栏面板
+
+    /// 左键：开 / 关面板；右键（或按住 ⌃ 点）：完整菜单
+    @objc private func statusClicked() {
+        let e = NSApp.currentEvent
+        if e?.type == .rightMouseUp || e?.modifierFlags.contains(.control) == true {
+            panelWindow.close()
+            statusItem.menu = classicMenu      // 临时挂上菜单再点一下，菜单关掉后拿下来（不然左键也会弹菜单）
+            statusItem.button?.performClick(nil)
+            return
+        }
+        if panelWindow.isShown { panelWindow.close() } else if !panelWindow.justAutoClosed { showPanel() }
+    }
+
+    func menuDidClose(_ menu: NSMenu) {
+        if menu === classicMenu { statusItem.menu = nil }
+    }
+
+    private func showPanel() {
+        guard let b = statusItem.button else { return }
+        refreshPanel()
+        panelWindow.show(below: b)
+        // 开着的时候每半秒刷新一次（属性条、睡没睡、躲没躲）
+        panelRefresh?.invalidate()
+        let t = Timer(timeInterval: 0.5, repeats: true) { _ in MainActor.assumeIsolated { self.refreshPanel() } }
+        RunLoop.main.add(t, forMode: .common)
+        panelRefresh = t
+    }
+
+    private func refreshPanel() {
+        panelModel.update(pets: petInfos(), concealed: stage.isConcealed)
+    }
+
+    /// 面板上点了什么。会让人去看桌面的（投喂、叫回来、放上桌面……）做完就收起面板；哄睡、换造型这类留着看结果
+    private func perform(_ action: DPMenuAction) {
+        switch action {
+        case .feed(let id):
+            panelWindow.close()
+            stage.spawnFood(near: actor(for: id))
+        case .toggleSleep(let id):
+            actor(for: id)?.toggleSleep()
+        case .recall(let id):
+            panelWindow.close()
+            let vf = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
+            actor(for: id)?.recall(to: CGPoint(x: vf.midX, y: vf.maxY - 220))
+        case .putOnDesk(let id):
+            panelWindow.close()
+            if let p = store.profile(id) { putOnDesk(p) }
+        case .putAway(let id):
+            if let a = actor(for: id), stage.actors.count > 1 { takeOff(a); saveDesk() }
+        case .setChibi(let id, let chibi):
+            if let a = actor(for: id) { setStyle(a, chibi ? .chibi : .paper) }
+        case .delete(let id):
+            panelWindow.close()
+            deletePet(id)
+        case .toggleConcealed:
+            panelWindow.close()
+            togglePetsHidden()
+        case .newPet:
+            panelWindow.close()
+            uploadPhoto()
+        case .settings:
+            settingsMenu().popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+        }
+        if panelWindow.isShown { refreshPanel() }
+    }
+
+    /// 齿轮弹出的菜单：不常用的设置（1.4 做设置页后挪过去）
+    private func settingsMenu() -> NSMenu {
+        let m = NSMenu()
+        m.addItem(DPThemeStore.shared.menuItem(target: self, action: #selector(pickTheme(_:))))
+        m.addItem(linksItem())
+        m.addItem(.separator())
+        m.addItem(item("不用时自动躲到侧边", #selector(toggleAutoHide), on: stage.autoHide))
+        m.addItem(item(LoginItem.needsApproval ? "开机自动启动（需要在系统设置里允许）" : "开机自动启动",
+                       #selector(toggleLoginItem), on: LoginItem.isOn))
+        m.addItem(.separator())
+        m.addItem(item("界面样板…", #selector(showDesignSample)))
+        m.addItem(.separator())
+        m.addItem(item("退出 DeskPet", #selector(quit)))
+        return m
+    }
+
+    private func linksItem() -> NSMenuItem {
+        let links = NSMenu()
+        for s in sensors.sensors {
+            let i = item(s.title, #selector(toggleSensor(_:)), on: sensors.isEnabled(s.id))
+            i.representedObject = s.id
+            if let why = s.permission { i.toolTip = why }
+            links.addItem(i)
+        }
+        let linksItem = NSMenuItem(title: "电脑联动", action: nil, keyEquivalent: "")
+        linksItem.submenu = links
+        return linksItem
     }
 }

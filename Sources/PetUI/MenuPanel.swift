@@ -1,0 +1,337 @@
+import AppKit
+import Combine
+import SwiftUI
+
+// MARK: - 数据
+
+/// 菜单栏面板里能做的事。面板只负责「用户想干什么」，真正去做由 App 处理
+package enum DPMenuAction: Equatable {
+    case feed(UUID)
+    case toggleSleep(UUID)
+    case recall(UUID)
+    case putOnDesk(UUID)
+    case putAway(UUID)
+    case setChibi(UUID, Bool)
+    case delete(UUID)
+    /// 隐藏 / 显示全部桌宠（⌃⌥P）
+    case toggleConcealed
+    case newPet
+    /// 齿轮：风格、联动、开机启动……（以后挪到设置页）
+    case settings
+}
+
+/// 菜单栏面板的状态。App 打开面板时、面板开着时定时把最新的桌宠信息填进来
+@MainActor package final class DPMenuModel: ObservableObject {
+    @Published package private(set) var pets: [DPPetInfo] = []
+    @Published package private(set) var concealed = false
+    @Published package private(set) var selectedID: UUID?
+    /// 隐藏的快捷键（注册失败就是 nil，面板上不显示）
+    package var hideKeys: [String]?
+    /// 用户点了什么
+    package var perform: (DPMenuAction) -> Void
+
+    package init(hideKeys: [String]? = ["⌃", "⌥", "P"], perform: @escaping (DPMenuAction) -> Void = { _ in }) {
+        self.hideKeys = hideKeys
+        self.perform = perform
+    }
+
+    /// 填入最新状态。选中的那只还在就继续选它，不在了（被删掉了）就选桌面上的第一只
+    package func update(pets: [DPPetInfo], concealed: Bool) {
+        self.pets = pets
+        self.concealed = concealed
+        selectedID = Self.pick(selectedID, in: pets)
+    }
+
+    package func select(_ id: UUID) {
+        if pets.contains(where: { $0.id == id }) { selectedID = id }
+    }
+
+    package var selected: DPPetInfo? { pets.first { $0.id == selectedID } }
+
+    /// 桌面上有几只（最后一只不能收起）
+    package var onDeskCount: Int { pets.filter { $0.status.isOnDesk || $0.status == .hidden }.count }
+
+    /// 样板页、风格预览用：放几只示例桌宠，按钮点了什么都不做
+    package static func preview(_ pets: [DPPetInfo]) -> DPMenuModel {
+        let m = DPMenuModel()
+        m.update(pets: pets, concealed: false)
+        return m
+    }
+
+    nonisolated package static func pick(_ current: UUID?, in pets: [DPPetInfo]) -> UUID? {
+        if let current, pets.contains(where: { $0.id == current }) { return current }
+        return (pets.first { $0.status.isOnDesk || $0.status == .hidden } ?? pets.first)?.id
+    }
+
+    /// 选中的这只下面显示什么
+    package enum Body: Equatable {
+        /// 全部藏起来了：一个「显示桌宠」
+        case concealed
+        /// 收起来了：一个「放到桌面上」
+        case stored
+        /// 在桌面上：四个快捷按钮
+        case actions(sleeping: Bool)
+    }
+
+    nonisolated package static func body(for pet: DPPetInfo?, concealed: Bool) -> Body {
+        if concealed && pet?.status != .stored { return .concealed }
+        guard let pet else { return .concealed }
+        if pet.status == .stored { return .stored }
+        return .actions(sleeping: pet.status == .sleeping)
+    }
+}
+
+// MARK: - 界面
+
+/// 点菜单栏 🐾 弹出来的玻璃面板：选中那只的头像、属性、快捷按钮；底部切换桌宠、新建一只
+package struct DPMenuPanel: View {
+    @ObservedObject var model: DPMenuModel
+    static let width: CGFloat = 300
+
+    package init(model: DPMenuModel) { self.model = model }
+
+    package var body: some View {
+        let pet = model.selected
+        VStack(alignment: .leading, spacing: 14) {
+            header(pet)
+            if let pet {
+                VStack(spacing: 10) {
+                    DPStatBar(.hunger, value: pet.hunger)
+                    DPStatBar(.affection, value: pet.affection)
+                }
+            }
+            content(pet)
+            DPDivider()
+            footer
+        }
+        .padding(DP.Space.l)
+        .frame(width: Self.width)
+        .dpGlass(cornerRadius: DP.Radius.xl)
+    }
+
+    // MARK: 顶部：选中的那只
+
+    private func header(_ pet: DPPetInfo?) -> some View {
+        HStack(spacing: 10) {
+            DPAvatar(pet?.head, size: 44, status: pet?.status)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(pet?.name ?? "还没有桌宠").font(DP.name).foregroundStyle(DP.ink).lineLimit(1)
+                    // 状态标签永远完整显示，名字太长就让名字省略
+                    if let pet, pet.status != .onDesk { DPStatusChip(pet.status).fixedSize() }
+                }
+                Text(pet?.moodLine ?? "上传一张朋友的照片吧").font(DP.callout).foregroundStyle(DP.ink2).lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            DPIconButton("gearshape", help: "风格、电脑联动、开机启动…", size: 28) { model.perform(.settings) }
+        }
+    }
+
+    // MARK: 中间：能做的事
+
+    @ViewBuilder private func content(_ pet: DPPetInfo?) -> some View {
+        switch DPMenuModel.body(for: pet, concealed: model.concealed) {
+        case .concealed:
+            VStack(alignment: .leading, spacing: 8) {
+                Button { model.perform(.toggleConcealed) } label: {
+                    HStack {
+                        Image(systemName: "eye")
+                        Text(model.pets.filter { $0.status == .hidden }.count > 1 ? "显示全部桌宠" : "显示桌宠")
+                        if let k = model.hideKeys { Text(k.joined()).opacity(0.7) }
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .dpButton(.primary)
+                Text("藏起来的时候它们不动、不说话，也饿得很慢").font(DP.caption).foregroundStyle(DP.ink3)
+            }
+        case .stored:
+            VStack(alignment: .leading, spacing: 8) {
+                Button { if let pet { model.perform(.putOnDesk(pet.id)) } } label: {
+                    Label("放到桌面上", systemImage: "arrow.down.to.line").frame(maxWidth: .infinity)
+                }
+                .dpButton(.primary)
+                Text("它会从屏幕上方掉下来，和桌面上的一起玩").font(DP.caption).foregroundStyle(DP.ink3)
+            }
+        case .actions(let sleeping):
+            if let pet {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                    DPActionTile("投喂", symbol: "fork.knife", tint: DP.amber) { model.perform(.feed(pet.id)) }
+                    DPActionTile(sleeping ? "叫醒" : "哄睡", symbol: sleeping ? "sun.max.fill" : "moon.fill", tint: DP.ink2) {
+                        model.perform(.toggleSleep(pet.id))
+                    }
+                    DPActionTile(model.onDeskCount > 1 ? "全部隐藏" : "隐藏", symbol: "eye.slash", tint: DP.sage,
+                                 keys: model.hideKeys) { model.perform(.toggleConcealed) }
+                    DPActionTile("叫回来", symbol: "arrow.down.to.line", tint: DP.accentText) { model.perform(.recall(pet.id)) }
+                }
+            }
+        }
+    }
+
+    // MARK: 底部：所有桌宠 + 新建
+
+    private var footer: some View {
+        HStack(spacing: 8) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(model.pets) { p in avatarButton(p) }
+                }
+                .padding(3)   // 给选中的圈留地方
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button { model.perform(.newPet) } label: { Label("新建一只", systemImage: "plus") }
+                .dpButton(.primary, size: .small)
+                .fixedSize()
+        }
+    }
+
+    private func avatarButton(_ p: DPPetInfo) -> some View {
+        let selected = p.id == model.selectedID
+        return Button { model.select(p.id) } label: {
+            DPAvatar(p.head, size: 28)
+                .grayscale(p.status == .stored ? 0.9 : 0)          // 收起来的：灰掉，一眼能看出不在桌面上
+                .opacity(p.status == .stored ? 0.6 : 1)
+                .overlay { Circle().strokeBorder(DP.accent, lineWidth: selected ? 2 : 0).padding(-3) }
+        }
+        .buttonStyle(DPPressStyle())
+        .help(p.status == .stored ? "\(p.name)（收起来了）" : p.name)
+        .contextMenu { avatarMenu(p) }
+    }
+
+    @ViewBuilder private func avatarMenu(_ p: DPPetInfo) -> some View {
+        Text(p.name)
+        if p.status == .stored {
+            Button("放到桌面上") { model.perform(.putOnDesk(p.id)) }
+        } else if !p.isDefault {
+            Button("收起（从桌面拿走）") { model.perform(.putAway(p.id)) }
+                .disabled(model.onDeskCount <= 1)
+        }
+        if p.status != .stored {
+            Divider()
+            Button { model.perform(.setChibi(p.id, true)) } label: { Text("A · 大头Q版\(p.isChibi ? "  ✓" : "")") }
+            Button { model.perform(.setChibi(p.id, false)) } label: { Text("B · 纸片人\(p.isChibi ? "" : "  ✓")") }
+        }
+        if !p.isDefault {
+            Divider()
+            Button("删除「\(p.name)」…", role: .destructive) { model.perform(.delete(p.id)) }
+        }
+    }
+}
+
+// MARK: - 窗口
+
+/// 面板的窗口：挂在菜单栏图标下面；点别的地方、按 Esc、再点一次图标都会收起
+@MainActor package final class DPMenuPanelWindow {
+    /// 面板四周留给阴影的透明边
+    static let pad: CGFloat = 22
+    private let panel: Panel
+    private var monitors: [Any] = []
+    private var watch: AnyCancellable?
+    package var isShown: Bool { panel.isVisible }
+    private var autoClosedAt = Date.distantPast
+    /// 刚因为「点了别处」收起来（不到 0.4 秒）。点菜单栏图标时会先触发这个，
+    /// 图标自己的点击紧跟着到：这时应该保持收起，而不是又打开
+    package var justAutoClosed: Bool { Date().timeIntervalSince(autoClosedAt) < 0.4 }
+    /// 收起来了（App 用来停掉定时刷新）
+    package var onClose: (() -> Void)?
+
+    private final class Panel: NSPanel {
+        var onEscape: (() -> Void)?
+        override var canBecomeKey: Bool { true }
+        override func cancelOperation(_ sender: Any?) { onEscape?() }
+    }
+
+    package init(model: DPMenuModel) {
+        panel = Panel(contentRect: NSRect(x: 0, y: 0, width: DPMenuPanel.width, height: 400),
+                      styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false   // 系统的窗口阴影是按整个矩形算的，圆角外面会露出一圈直角边；阴影由面板自己画
+        panel.level = .popUpMenu
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
+        panel.isReleasedWhenClosed = false
+        panel.hidesOnDeactivate = false
+        panel.isMovable = false
+        let host = NSHostingView(rootView: DPMenuPanel(model: model)
+            .shadow(color: .black.opacity(0.22), radius: 16, y: 8)
+            .padding(Self.pad)          // 给阴影留地方（透明的地方点击会穿过去）
+            .dpThemedRoot())
+        host.sizingOptions = [.intrinsicContentSize]   // 只要它报自己多大；窗口大小由这里自己摆
+        panel.contentView = host
+        panel.onEscape = { [weak self] in self?.close() }
+        // 内容变了（换了一只、藏起来了）面板高度跟着变
+        watch = model.objectWillChange.sink { [weak self] _ in
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.fitHeight() } }
+        }
+    }
+
+    /// 在菜单栏图标下面弹出来
+    package func show(below button: NSStatusBarButton) {
+        guard let bw = button.window, let screen = bw.screen ?? NSScreen.main else { return }
+        let b = bw.convertToScreen(button.convert(button.bounds, to: nil))
+        position(under: b, on: screen)
+        panel.alphaValue = 0
+        panel.makeKeyAndOrderFront(nil)
+        NSAnimationContext.runAnimationGroup { c in
+            c.duration = 0.12
+            panel.animator().alphaValue = 1
+        }
+        startMonitors(statusButton: bw)
+    }
+
+    package func close() {
+        guard panel.isVisible else { return }
+        stopMonitors()
+        panel.orderOut(nil)
+        onClose?()
+    }
+
+    /// 面板里内容变了（换了一只、藏起来了……）高度会变：顶边贴着菜单栏不动
+    package func fitHeight() {
+        guard panel.isVisible, let host = panel.contentView else { return }
+        host.layoutSubtreeIfNeeded()
+        let h = host.fittingSize.height
+        var f = panel.frame
+        guard abs(f.height - h) > 0.5 else { return }
+        f.origin.y += f.height - h
+        f.size.height = h
+        panel.setFrame(f, display: true)
+    }
+
+    private func position(under b: NSRect, on screen: NSScreen) {
+        panel.contentView?.layoutSubtreeIfNeeded()
+        var size = panel.contentView?.fittingSize ?? .zero
+        if size.width < 10 || size.height < 10 { size = NSSize(width: DPMenuPanel.width + 2 * Self.pad, height: 400) }
+        let vf = screen.visibleFrame
+        let p = Self.pad
+        // 面板本身（不算阴影边）：在图标正下方，离菜单栏 6 点，左右不出屏幕
+        var x = b.midX - (size.width - 2 * p) / 2
+        x = min(max(x, vf.minX + 8), vf.maxX - (size.width - 2 * p) - 8)
+        let top = min(b.minY - 6, vf.maxY - 4)
+        panel.setFrame(NSRect(x: x - p, y: top + p - size.height, width: size.width, height: size.height), display: true)
+    }
+
+    private func startMonitors(statusButton: NSWindow) {
+        stopMonitors()
+        // 点了别的 App / 桌面：收起
+        if let m = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.autoClosedAt = Date()
+                self?.close()
+            }
+        }) { monitors.append(m) }
+        // 点了自己 App 里别的窗口（桌宠、样板页）：收起。点菜单栏图标由 App 自己处理（开关）
+        if let m = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] e in
+            MainActor.assumeIsolated {
+                guard let self, e.window !== self.panel, e.window !== statusButton else { return }
+                self.autoClosedAt = Date()
+                self.close()
+            }
+            return e
+        }) { monitors.append(m) }
+    }
+
+    private func stopMonitors() {
+        for m in monitors { NSEvent.removeMonitor(m) }
+        monitors.removeAll()
+    }
+}
