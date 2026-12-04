@@ -39,6 +39,8 @@ import PetRender
     private var mouseWasNear = false
     private var nextPeek = 50.0, peekUntil = 0.0
     private var wasDocked = false
+    private var dockY: CGFloat = 0               // 吸附在边上的高度（甩上去的可以挂在半空）
+    private var snapSide: CGFloat = 0            // 被甩向哪边、飞过去吸附：1 右，-1 左，0 没有
 
     private var dragOffset = CGVector.zero, dragStart = CGPoint.zero, dragStartTS: CFTimeInterval = 0
     private var dragSamples: [(p: CGPoint, ts: CFTimeInterval)] = []
@@ -149,9 +151,7 @@ import PetRender
     /// 选离得近的那一边；如果那一边连着另一块屏幕，就换另一边（免得露到隔壁屏幕上）
     private func dockSideFor(_ scr: NSScreen) -> CGFloat {
         let f = scr.frame
-        func blocked(_ probe: CGRect) -> Bool { NSScreen.screens.contains { $0 != scr && $0.frame.intersects(probe) } }
-        let leftBlocked = blocked(CGRect(x: f.minX - 20, y: f.minY, width: 20, height: f.height))
-        let rightBlocked = blocked(CGRect(x: f.maxX, y: f.minY, width: 20, height: f.height))
+        let leftBlocked = sideBlocked(scr, -1), rightBlocked = sideBlocked(scr, 1)
         let preferRight = feet.x > f.midX
         if preferRight && !rightBlocked { return 1 }
         if !preferRight && !leftBlocked { return -1 }
@@ -160,9 +160,34 @@ import PetRender
         return preferRight ? 1 : -1
     }
 
+    /// 这一侧是否紧挨着另一块屏幕
+    private func sideBlocked(_ scr: NSScreen, _ side: CGFloat) -> Bool {
+        let f = scr.frame
+        let probe = side > 0 ? CGRect(x: f.maxX, y: f.minY, width: 20, height: f.height)
+                             : CGRect(x: f.minX - 20, y: f.minY, width: 20, height: f.height)
+        return NSScreen.screens.contains { $0 != scr && $0.frame.intersects(probe) }
+    }
+
+    /// 立刻吸附到某一侧（在 y 这个高度），之后由 docked 状态平滑地缩进屏幕外
+    private func dock(side: CGFloat, y: CGFloat, screen scr: NSScreen) {
+        let vf = scr.visibleFrame
+        dockScreen = scr
+        dockSide = side
+        dockY = min(max(y, vf.minY), vf.maxY - 200)
+        facing = -side
+        reveal = 0
+        snapSide = 0
+        vel = .zero
+        exitingDock = false
+        dockAfterWalk = false
+        targetFood = nil
+        setMode(.docked)
+    }
+
     package func recall() {
         noteInteraction()
         exitingDock = false
+        snapSide = 0
         let vf = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
         feet = CGPoint(x: vf.midX, y: vf.maxY - 220)
         vel = .zero
@@ -214,6 +239,20 @@ import PetRender
             swing += (max(-1, min(1, v.dx / 1200)) - swing) * min(1, fdt * 10)
 
         case .falling:
+            if snapSide != 0 {
+                // 被甩向边上：重力很小、横向保持高速，像被"吸"过去；撞到边就贴住
+                vel.dy -= 600 * fdt
+                vel.dx = snapSide * max(abs(vel.dx), 1100)
+                feet.x += vel.dx * fdt
+                feet.y += vel.dy * fdt
+                if feet.y > vf.maxY - 200 { feet.y = vf.maxY - 200; vel.dy = min(vel.dy, 0) }
+                if feet.y <= ground { feet.y = ground; vel.dy = 0 }   // 先落地了就贴着地面滑过去
+                if (snapSide < 0 && feet.x <= vf.minX + 40) || (snapSide > 0 && feet.x >= vf.maxX - 40) {
+                    squashV -= 2.5
+                    dock(side: snapSide, y: feet.y, screen: dockScreen ?? currentScreen())
+                }
+                break
+            }
             vel.dy -= 2400 * fdt
             feet.x += vel.dx * fdt
             feet.y += vel.dy * fdt
@@ -244,10 +283,7 @@ import PetRender
                 eat(f)
             } else if abs(dx) < 2 {
                 if dockAfterWalk {
-                    dockAfterWalk = false
-                    facing = -dockSide
-                    reveal = 0
-                    setMode(.docked)
+                    dock(side: dockSide, y: ground, screen: dockScreen ?? currentScreen())
                 } else {
                     setMode(.idle, duration: .random(in: 1.5...4))
                 }
@@ -280,7 +316,8 @@ import PetRender
             let visible = 30 + reveal * 60          // 露在屏幕里的宽度
             let desired = dockSide > 0 ? vf.maxX - visible - ext.minX : vf.minX + visible - ext.maxX
             feet.x += (desired - feet.x) * min(1, fdt * 7)
-            feet.y = ground
+            dockY = max(dockY, ground)
+            feet.y = dockY
             if let f = nearestFood() { undock(); goTo(food: f) }
 
         case .sleeping:
@@ -296,17 +333,17 @@ import PetRender
 
         // 不在空中时始终贴地（Dock 变化、换屏幕等）
         if mode != .dragging && mode != .falling && mode != .docked {
-            if feet.y > ground + 1 { vel = .zero; setMode(.falling) }
-            feet.y = max(feet.y, ground)
             let lo = vf.minX + 40, hi = vf.maxX - 40
             if exitingDock {
-                // 从屏幕外滑回来，而不是瞬移
+                // 从屏幕外滑回来，而不是瞬移；挂在半空的要先滑回屏幕里再掉下去
                 if feet.x < lo { feet.x = min(lo, feet.x + 240 * fdt) }
                 else if feet.x > hi { feet.x = max(hi, feet.x - 240 * fdt) }
                 else { exitingDock = false }
             } else {
                 feet.x = min(max(feet.x, lo), hi)
             }
+            if !exitingDock && feet.y > ground + 1 { vel = .zero; setMode(.falling) }
+            feet.y = max(feet.y, ground)
         }
 
         // 深夜催睡觉 / 饿了要吃的
@@ -409,6 +446,7 @@ import PetRender
         dragSamples = [(m, now)]
         wasSleeping = mode == .sleeping
         wasDocked = mode == .docked
+        snapSide = 0
         lastInteract = t
         dockAfterWalk = false
         exitingDock = false
@@ -433,6 +471,30 @@ import PetRender
         var v = dragVelocity()
         let sp = hypot(v.dx, v.dy)
         if sp > 2600 { v.dx *= 2600 / sp; v.dy *= 2600 / sp }
+
+        // 边缘吸附 ①：直接松手在屏幕边上 → 立刻贴住
+        let scr = screen(containing: m)
+        let vf = scr.visibleFrame
+        let ext = rig.hitRect.union(rig.headRect)
+        let leftGap = (feet.x + ext.minX) - vf.minX, rightGap = vf.maxX - (feet.x + ext.maxX)
+        for side: CGFloat in [-1, 1] where (side < 0 ? leftGap : rightGap) < 24 && !sideBlocked(scr, side) {
+            dock(side: side, y: feet.y, screen: scr)
+            say(["藏好啦", "贴住了!", "我在这儿~"].randomElement()!, duration: 1.8)
+            return
+        }
+        // 边缘吸附 ②：朝边上用力一甩（横向为主）→ 飞过去贴住
+        if abs(v.dx) > 900 && abs(v.dx) > abs(v.dy) * 0.7 {
+            let side: CGFloat = v.dx > 0 ? 1 : -1
+            if !sideBlocked(scr, side) {
+                snapSide = side
+                dockScreen = scr
+                vel = v
+                setMode(.falling)
+                say(["咻——", "飞喽~", "去墙上待着!"].randomElement()!, duration: 1.5)
+                return
+            }
+        }
+
         vel = v
         setMode(.falling)
         if sp > 1400 { say(["哇啊啊——", "救命!", "飞起来啦!"].randomElement()!) }
