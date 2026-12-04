@@ -4,11 +4,11 @@ import PetCore
 let args = CommandLine.arguments
 
 // 调试模式：把两种风格的各个动作渲染成一张图，方便不启动 App 就检查外观
-//   DeskPet --snapshot <输出目录> [--photo <照片路径>]
+//   DeskPet --snapshot <输出目录> [--photo <照片路径> | --pet <桌宠名字或 id>]
 if let i = args.firstIndex(of: "--snapshot") {
     let out = i + 1 < args.count ? args[i + 1] : "."
-    let photo = args.firstIndex(of: "--photo").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
-    MainActor.assumeIsolated { SnapshotCommand.run(outDir: out, photo: photo) }
+    func value(_ flag: String) -> String? { args.firstIndex(of: flag).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } }
+    MainActor.assumeIsolated { SnapshotCommand.run(outDir: out, photo: value("--photo"), pet: value("--pet")) }
     exit(0)
 }
 

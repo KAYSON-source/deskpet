@@ -50,7 +50,7 @@ open build/DeskPet.app
 ## 开发
 
 ```bash
-./test.sh                                              # 单元测试（存储、大脑状态机、身体物理）
+./test.sh                                              # 单元测试（存储、大脑状态机、身体物理、Q版身体绘制）
 .build/debug/DeskPet --snapshot <目录> [--photo <照片>]   # 不开窗口，把各个动作渲染成 sheet.png
 DESKPET_DATA_DIR=<目录> .build/debug/DeskPet --list-pets  # 在指定数据目录上迁移并列出所有桌宠
 ```

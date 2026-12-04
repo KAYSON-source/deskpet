@@ -4,9 +4,11 @@ import PetCore
 /// 路线 A：大头Q版 —— 照片里抠出的头 + 程序画的小身体（颜色取自照片里的衣服和肤色）
 @MainActor final class ChibiRig: PetRig {
     let root = CALayer()
-    private let head = CALayer(), torso = CALayer()
-    private let legL = CALayer(), legR = CALayer(), shoeL = CALayer(), shoeR = CALayer()
-    private let armL = CALayer(), armR = CALayer(), handL = CALayer(), handR = CALayer()
+    private let head = CALayer()
+    /// 身体：每个部件一张图层，由 Core Animation 转动 / 移动（每帧不画图）。
+    /// 白色贴纸底单独一组叠在所有彩色部件下面，这一组带投影，所以描边是一整圈连起来的，和照片头的贴纸风格一致
+    private let whites = CALayer(), colors = CALayer()
+    private let torso = ChibiPart(), legL = ChibiPart(), legR = ChibiPart(), armL = ChibiPart(), armR = ChibiPart()
     private var headSize = CGSize(width: 110, height: 110)
     private let neckY: CGFloat = 50
 
@@ -14,36 +16,14 @@ import PetCore
     var hitRect: CGRect { CGRect(x: -38, y: 0, width: 76, height: neckY + 8) }
 
     init(assets: PetAssets) {
-        for l in [legL, legR] {
-            l.bounds = CGRect(x: 0, y: 0, width: 15, height: 26)
-            l.anchorPoint = CGPoint(x: 0.5, y: 1)      // 绕胯部转
-            l.cornerRadius = 7.5
-        }
-        legL.position = CGPoint(x: -11, y: 26)
-        legR.position = CGPoint(x: 11, y: 26)
-        for (leg, shoe) in [(legL, shoeL), (legR, shoeR)] {
-            shoe.frame = CGRect(x: -2.5, y: -3, width: 20, height: 10)
-            shoe.cornerRadius = 5
-            shoe.backgroundColor = CGColor(srgbRed: 0.22, green: 0.2, blue: 0.24, alpha: 1)
-            leg.addSublayer(shoe)
-        }
-
-        torso.bounds = CGRect(x: 0, y: 0, width: 58, height: 42)
-        torso.anchorPoint = CGPoint(x: 0.5, y: 0)
-        torso.position = CGPoint(x: 0, y: 18)
-        torso.cornerRadius = 18
-
-        for a in [armL, armR] {
-            a.bounds = CGRect(x: 0, y: 0, width: 13, height: 30)
-            a.anchorPoint = CGPoint(x: 0.5, y: 1)      // 绕肩膀转
-            a.cornerRadius = 6.5
-        }
-        armL.position = CGPoint(x: -26, y: 54)
-        armR.position = CGPoint(x: 26, y: 54)
-        for (a, h) in [(armL, handL), (armR, handR)] {
-            h.frame = CGRect(x: -1, y: -5, width: 15, height: 15)
-            h.cornerRadius = 7.5
-            a.addSublayer(h)
+        whites.shadowColor = .black
+        whites.shadowOpacity = ChibiBodyPainter.shadowOpacity
+        whites.shadowOffset = ChibiBodyPainter.shadowOffset
+        whites.shadowRadius = ChibiBodyPainter.shadowRadius
+        // 从后往前：腿 → 身体 → 手臂
+        for part in [legL, legR, torso, armL, armR] {
+            whites.addSublayer(part.white)
+            colors.addSublayer(part.color)
         }
 
         head.anchorPoint = CGPoint(x: 0.5, y: 0)       // 绕脖子转
@@ -51,9 +31,11 @@ import PetCore
         head.contentsGravity = .resizeAspect
         head.minificationFilter = .trilinear
 
-        // 叠放顺序：腿 → 手臂（藏在身体后面）→ 身体 → 头
-        for l in [legL, legR, armL, armR, torso, head] { root.addSublayer(l) }
+        root.addSublayer(whites)
+        root.addSublayer(colors)
+        root.addSublayer(head)
         setAssets(assets)
+        pose(ChibiPose())
     }
 
     func setAssets(_ a: PetAssets) {
@@ -62,14 +44,22 @@ import PetCore
         headSize = CGSize(width: iw * s, height: ih * s)
         head.bounds = CGRect(origin: .zero, size: headSize)
         head.contents = a.head
-        torso.backgroundColor = a.shirt.cg
-        armL.backgroundColor = a.shirt.scaled(0.9).cg
-        armR.backgroundColor = a.shirt.scaled(0.9).cg
-        handL.backgroundColor = a.skin.cg
-        handR.backgroundColor = a.skin.cg
-        let pants = RGB(r: 0.28, g: 0.33, b: 0.48).cg
-        legL.backgroundColor = pants
-        legR.backgroundColor = pants
+        let sp = ChibiBodyPainter(shirt: a.shirt, skin: a.skin).sprites()
+        torso.set(sp.torso, sp.torsoWhite)
+        legL.set(sp.legL, sp.legLWhite)
+        legR.set(sp.legR, sp.legRWhite)
+        armL.set(sp.arm, sp.armWhite)
+        armR.set(sp.arm, sp.armWhite)
+    }
+
+    /// 把身体各部件摆成这个姿势
+    private func pose(_ p: ChibiPose) {
+        typealias P = ChibiBodyPainter
+        torso.place(P.torsoPivot, CGAffineTransform(scaleX: 1, y: p.torsoSY))
+        legL.place(P.hipPivot(side: -1, lift: p.liftL), CGAffineTransform(rotationAngle: p.legL))
+        legR.place(P.hipPivot(side: 1, lift: p.liftR), CGAffineTransform(rotationAngle: p.legR))
+        armL.place(P.shoulderPivot(side: -1, torsoSY: p.torsoSY), CGAffineTransform(rotationAngle: p.armL))
+        armR.place(P.shoulderPivot(side: 1, torsoSY: p.torsoSY), CGAffineTransform(rotationAngle: p.armR))
     }
 
     func update(_ s: RigState) {
@@ -108,7 +98,7 @@ import PetCore
         case .eating:
             let c = abs(CGFloat(sin(s.modeTime * 13)))
             headDY = -c * 5
-            aL = -1.5 + c * 0.3; aR = 1.5 - c * 0.3
+            aL = 1.15 + c * 0.12; aR = -1.15 - c * 0.12     // 两只手捧在胸前
             tilt = CGFloat(sin(s.modeTime * 6)) * 0.05
         case .happy:
             let w = CGFloat(sin(t * 12))
@@ -131,15 +121,40 @@ import PetCore
             }
         }
 
-        legL.setAffineTransform(CGAffineTransform(translationX: 0, y: liftL).rotated(by: legA + walkLean))
-        legR.setAffineTransform(CGAffineTransform(translationX: 0, y: liftR).rotated(by: -legA + walkLean))
-        armL.setAffineTransform(CGAffineTransform(rotationAngle: aL))
-        armR.setAffineTransform(CGAffineTransform(rotationAngle: aR))
-        torso.setAffineTransform(CGAffineTransform(scaleX: 1, y: torsoSY))
+        pose(ChibiPose(legL: legA + walkLean, legR: -legA + walkLean, liftL: liftL, liftR: liftR,
+                       armL: aL, armR: aR, torsoSY: torsoSY))
         head.position = CGPoint(x: 0, y: neckY + headDY)
         head.setAffineTransform(CGAffineTransform(rotationAngle: tilt))
         // 落地挤压：变矮的同时变宽，以脚底为支点
         root.setAffineTransform(CGAffineTransform(translationX: 0, y: bob).rotated(by: lean).scaledBy(x: 2 - s.squash, y: s.squash))
+    }
+}
+
+/// 大头Q版身体的一个部件：白色贴纸底 + 彩色本体两张图层，总是摆在同一个位置
+@MainActor private final class ChibiPart {
+    let white = CALayer(), color = CALayer()
+
+    init() {
+        for l in [white, color] { l.contentsScale = ChibiBodyPainter.scale }
+    }
+
+    func set(_ c: ChibiSprite, _ w: ChibiSprite) {
+        Self.apply(c, to: color)
+        Self.apply(w, to: white)
+    }
+
+    /// 图层的锚点 = 部件的支点（图片坐标原点），这样旋转 / 伸缩都绕着胯、肩、下摆
+    private static func apply(_ s: ChibiSprite, to l: CALayer) {
+        l.contents = s.image
+        l.bounds = CGRect(origin: .zero, size: s.rect.size)
+        l.anchorPoint = CGPoint(x: -s.rect.minX / s.rect.width, y: -s.rect.minY / s.rect.height)
+    }
+
+    func place(_ pivot: CGPoint, _ t: CGAffineTransform) {
+        for l in [white, color] {
+            l.position = pivot
+            l.setAffineTransform(t)
+        }
     }
 }
 
