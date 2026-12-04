@@ -16,8 +16,8 @@ open build/DeskPet.app
 | 操作 | 效果 |
 |---|---|
 | 菜单栏 🐾 / 右键桌宠 → 上传朋友照片 | 自动抠图，新建一只桌宠 |
-| 菜单 → 切换桌宠 / 删除 | 可以养好几只，删除会移到废纸篓 |
-| 菜单 → A 大头Q版 / B 纸片人 | 切换风格 |
+| 菜单栏 🐾 → 桌面上的桌宠 | 勾选好几只，同时在桌面上玩（它们会抢食物） |
+| 右键某一只 | 单独给它换风格（A 大头Q版 / B 纸片人）、投喂、哄睡、收起、删除（移到废纸篓） |
 | 鼠标在它头上来回滑 | 摸头，冒爱心 |
 | 拖起来 / 甩出去 | 有重力、会弹、落地会被压扁 |
 | 拖着往屏幕边上一甩 / 在边上松手 | 飞过去吸附在边上（甩到多高就贴在多高），缩进去只露半个头 |
@@ -38,7 +38,7 @@ open build/DeskPet.app
 | `PetCore` | 数据模型、存储、位图读写、**大脑** `PetBrain`（状态机、饱食度、台词）（最底层，不依赖界面框架） |
 | `PetStudio` | 抠图：`Matting`（Vision 抠图 + 沿下巴裁头）、`ImageKit`（贴纸描边、取色）、`DefaultPet` |
 | `PetRender` | 外表：`ChibiRig`（A）、`PaperRig`（B）、气泡、emoji、`SheetRenderer` |
-| `PetStage` | **身体** `PetBody`（重力、走路、躲边定位、拖拽和甩）、`PetController`（把大脑、身体、外表、窗口连起来）、透明窗口、食物 |
+| `PetStage` | **舞台** `Stage`（桌面上所有桌宠和食物）、**身体** `PetBody`（重力、走路、躲边定位、拖拽和甩）、`PetController`（把大脑、身体、外表、窗口连起来）、透明窗口、食物 |
 | `PetSensors` | 感官：`IdleSensor`（你离开 / 回来）、`LateNightSensor`（深夜），通过 `EventBus` 把事件发给桌宠 |
 | `DeskPetApp` | 菜单栏、组装、调试命令 |
 

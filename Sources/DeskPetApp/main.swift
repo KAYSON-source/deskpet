@@ -23,7 +23,7 @@ if args.contains("--list-pets") {
     print("数据目录: \(store.root.path)")
     print("自动躲边: \(settings.autoHide)")
     for p in store.listPets() {
-        let mark = p.id == settings.activePetID ? "▶" : " "
+        let mark = settings.activePetIDs.contains(p.id) ? "▶" : " "
         let size = store.loadAssets(p).map { "头 \($0.head.width)x\($0.head.height), 身 \($0.body.width)x\($0.body.height)" } ?? "素材缺失"
         print("\(mark) \(p.name)  风格=\(p.style.rawValue)  算法=v\(p.algo.map(String.init) ?? "-")  人脸=\(p.hasFace)  原图=\(store.sourcePhotoURL(p.id) != nil)  \(size)")
     }

@@ -11,13 +11,13 @@ import PetRender
     var onGround = false
     var held = false
 
-    init(image: CGImage, at p: CGPoint, controller: PetController) {
+    init(image: CGImage, at p: CGPoint, stage: Stage) {
         pos = p
         panel = PetPanel(size: NSSize(width: 56, height: 56))
         view = FoodView(image: image)
         panel.contentView = view
         view.item = self
-        view.controller = controller
+        view.stage = stage
         applyPosition()
         panel.orderFrontRegardless()
     }
@@ -28,7 +28,7 @@ import PetRender
 
 @MainActor final class FoodView: NSView {
     weak var item: FoodItem?
-    weak var controller: PetController?
+    weak var stage: Stage?
     private var grab = CGVector.zero
 
     init(image: CGImage) {
@@ -64,6 +64,6 @@ import PetRender
         guard let it = item else { return }
         it.held = false
         it.vy = 0
-        controller?.foodReleased(it)
+        stage?.foodReleased(it)
     }
 }

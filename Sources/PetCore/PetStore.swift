@@ -103,11 +103,11 @@ package final class PetStore {
         return fm.fileExists(atPath: u.path) ? u : nil
     }
 
-    /// 删除一只。默认移到废纸篓（可以找回）
+    /// 删除一只（同时从桌面上拿走）。默认移到废纸篓（可以找回）
     package func deletePet(_ id: UUID, toTrash: Bool = true) throws {
         if toTrash { try fm.trashItem(at: dir(id), resultingItemURL: nil) } else { try fm.removeItem(at: dir(id)) }
         var s = loadSettings()
-        if s.activePetID == id { s.activePetID = nil; try saveSettings(s) }
+        if s.activePetIDs.contains(id) { s.activePetIDs.removeAll { $0 == id }; try saveSettings(s) }
     }
 
     // MARK: 旧版数据迁移
@@ -145,7 +145,7 @@ package final class PetStore {
             let src = root.appendingPathComponent("source.img")
             let p = try createPet(name: "我的桌宠", style: cfg?.style ?? .chibi, assets: assets, algo: cfg?.algo,
                                   sourcePhoto: fm.fileExists(atPath: src.path) ? src : nil, createdAt: now)
-            settings.activePetID = p.id
+            if !settings.activePetIDs.contains(p.id) { settings.activePetIDs.append(p.id) }
             migrated = p
         }
         try saveSettings(settings)

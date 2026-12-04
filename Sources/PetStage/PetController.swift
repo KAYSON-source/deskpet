@@ -3,8 +3,9 @@ import PetCore
 import PetRender
 
 /// 一只桌宠在桌面上的"组装件"：把大脑（PetBrain）、身体（PetBody）、外表（PetRig）和窗口连起来。
+/// 由 Stage 创建和驱动（桌面上可以同时有好几只）。
 ///
-/// 每帧：读鼠标 / 空闲时间 → 大脑决定想干什么 → 身体按状态移动 → 身体的反馈交回大脑 → 画出来。
+/// 每帧：读鼠标 → 大脑决定想干什么 → 身体按状态移动 → 身体的反馈交回大脑 → 画出来。
 /// 这里只做"读系统状态"和"执行效果"，行为逻辑都在 PetBrain / PetBody 里。
 @MainActor package final class PetController: NSObject {
     let panel: PetPanel
@@ -12,16 +13,15 @@ import PetRender
     private(set) var rig: PetRig
     package private(set) var style: PetStyle
     private(set) var assets: PetAssets
-    package var menuProvider: (@MainActor () -> NSMenu)?
+    /// 对应的桌宠档案；nil = 没上传照片时的默认团子
+    package let petID: UUID?
+    package var name: String
+    private weak var stage: Stage?
 
     private let brain = PetBrain()
     private let body = PetBody()
     private var rub = RubDetector()
     private weak var dockScreen: NSScreen?
-    private var foods: [FoodItem] = []
-    private var link: CADisplayLink?
-    private var lastTS: CFTimeInterval = 0
-    private var emojiCache: [String: CGImage] = [:]
 
     package var mode: PetMode { brain.mode }
     package var hunger: Double { brain.hunger }
@@ -31,7 +31,10 @@ import PetRender
         set { brain.autoHide = newValue }
     }
 
-    package init(assets: PetAssets, style: PetStyle) {
+    init(id: UUID?, name: String, assets: PetAssets, style: PetStyle, stage: Stage) {
+        self.petID = id
+        self.name = name
+        self.stage = stage
         self.assets = assets
         self.style = style
         panel = PetPanel(size: NSSize(width: K.winW, height: K.winH))
@@ -43,23 +46,20 @@ import PetRender
         view.rigHost.addSublayer(rig.root)
     }
 
-    package func start() {
-        let vf = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
-        body.place(at: CGPoint(x: vf.midX, y: vf.minY + 260))
+    func start(at p: CGPoint) {
+        body.place(at: p)
         brain.start()
         applyWindowPosition()
         panel.orderFrontRegardless()
-        let l = view.displayLink(target: self, selector: #selector(step(_:)))
-        l.add(to: .main, forMode: .common)
-        link = l
     }
 
-    @objc private func step(_ l: CADisplayLink) {
-        let now = CACurrentMediaTime()
-        let dt = lastTS == 0 ? 1.0 / 60 : min(0.05, now - lastTS)
-        lastTS = now
-        update(dt, now: now)
+    func stop() {
+        view.bubble.hide()
+        panel.orderOut(nil)
     }
+
+    /// 右键菜单
+    func contextMenu() -> NSMenu? { stage?.menuProvider?(self) }
 
     // MARK: - 公开操作（菜单调用）
 
@@ -85,9 +85,8 @@ import PetRender
     /// 电脑上发生了什么（来自 EventBus）
     package func handle(_ e: PetEvent) { brain.react(to: e); flush() }
 
-    package func recall() {
-        let vf = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
-        body.place(at: CGPoint(x: vf.midX, y: vf.maxY - 220))
+    package func recall(to p: CGPoint) {
+        body.place(at: p)
         brain.recall()
         flush()
     }
@@ -102,8 +101,9 @@ import PetRender
                          visMin: visMin, visMax: visMax)
     }
 
-    package func spawnFood() {
-        brain.foodSpawned()
+    /// 在它旁边找个地方掉食物（先让它从躲着的地方出来）
+    func foodDropPoint() -> CGPoint {
+        brain.interacted()
         flush()
         let vf = currentScreen().visibleFrame
         let feet = body.feet
@@ -111,17 +111,17 @@ import PetRender
         var x = feet.x + side * CGFloat.random(in: 120...220)
         if x < vf.minX + 40 || x > vf.maxX - 40 { x = feet.x - side * 170 }
         x = min(max(x, vf.minX + 60), vf.maxX - 60)
-        let e = ["🍙", "🍰", "🍓", "🍗", "🍩", "🧋", "🍜"].randomElement()!
-        foods.append(FoodItem(image: emoji(e), at: CGPoint(x: x, y: min(vf.maxY - 60, feet.y + 260)), controller: self))
+        return CGPoint(x: x, y: min(vf.maxY - 60, feet.y + 260))
     }
+
+    /// 看到有吃的了
+    func noticeFood() { brain.foodSpawned(); flush() }
 
     // MARK: - 每帧更新
 
-    private func update(_ dt: Double, now: Double) {
+    func update(_ dt: Double, now: Double) {
         let mouse = NSEvent.mouseLocation
-
         let over = updateMouse(mouse, dt: dt)
-        updateFoods(dt)
 
         brain.tick(BrainInput(dt: dt, feetX: body.feet.x,
                               area: currentScreen().visibleFrame, foodAvailable: nearestFood() != nil,
@@ -226,40 +226,24 @@ import PetRender
         flush()
     }
 
-    // MARK: - 食物
-
-    private func updateFoods(_ dt: Double) {
-        let fdt = CGFloat(dt)
-        for f in foods where !f.held && !f.onGround {
-            f.vy -= 2400 * fdt
-            f.pos.y += f.vy * fdt
-            let g = screen(containing: f.pos).visibleFrame.minY
-            if f.pos.y <= g {
-                f.pos.y = g
-                if f.vy < -350 { f.vy = -f.vy * 0.3 } else { f.vy = 0; f.onGround = true }
-            }
-            f.applyPosition()
-        }
-    }
+    // MARK: - 食物（食物归 Stage 管，大家共享）
 
     private func nearestFood() -> FoodItem? {
         let x = body.feet.x
-        return foods.filter { $0.onGround && !$0.held }.min { abs($0.pos.x - x) < abs($1.pos.x - x) }
+        return stage?.edibleFoods.min { abs($0.pos.x - x) < abs($1.pos.x - x) }
     }
 
-    /// 把食物直接拖到桌宠身上 = 亲手喂
-    func foodReleased(_ f: FoodItem) {
-        brain.interacted()
-        flush()
+    /// 食物被拖到它身上松手 = 亲手喂。返回是否吃了
+    func tryHandFeed(_ f: FoodItem) -> Bool {
         let r = shape.offsetBy(dx: body.feet.x, dy: body.feet.y).insetBy(dx: -12, dy: -12)
-        if brain.mode != .dragging, r.contains(CGPoint(x: f.pos.x, y: f.pos.y + 24)) {
-            eat(f, handFed: true)
-        }
+        guard brain.mode != .dragging, r.contains(CGPoint(x: f.pos.x, y: f.pos.y + 24)) else { return false }
+        brain.interacted()
+        eat(f, handFed: true)
+        return true
     }
 
     private func eat(_ f: FoodItem, handFed: Bool = false) {
-        foods.removeAll { $0 === f }
-        f.remove()
+        stage?.removeFood(f)
         brain.ate(handFed: handFed)
         flush()
     }
@@ -291,9 +275,6 @@ import PetRender
         return screen(containing: body.feet)
     }
 
-    private func screen(containing p: CGPoint) -> NSScreen {
-        NSScreen.screens.first { $0.frame.insetBy(dx: 0, dy: -1).contains(p) } ?? NSScreen.main ?? NSScreen.screens[0]
-    }
 
     // MARK: - 工具
 
@@ -309,12 +290,7 @@ import PetRender
         }
     }
 
-    private func emoji(_ s: String) -> CGImage {
-        if let c = emojiCache[s] { return c }
-        let img = Emoji.image(s, px: 96)
-        emojiCache[s] = img
-        return img
-    }
+    private func emoji(_ s: String) -> CGImage { stage?.emoji(s) ?? Emoji.image(s, px: 96) }
 
     private func applyWindowPosition() {
         panel.setFrameOrigin(NSPoint(x: body.feet.x - K.winW / 2, y: body.feet.y - K.feetY))

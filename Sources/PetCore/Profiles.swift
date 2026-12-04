@@ -23,20 +23,36 @@ package struct PetProfile: Codable, Identifiable, Equatable {
 package struct AppSettings: Codable, Equatable {
     /// 不用时自动躲到侧边
     package var autoHide: Bool
-    /// 当前在桌面上的那只
-    package var activePetID: UUID?
+    /// 现在在桌面上的桌宠（按上场顺序）
+    package var activePetIDs: [UUID]
     /// 被用户关掉的电脑联动（Sensor.id）
     package var disabledSensors: [String]
 
-    package init(autoHide: Bool = true, activePetID: UUID? = nil, disabledSensors: [String] = []) {
-        self.autoHide = autoHide; self.activePetID = activePetID; self.disabledSensors = disabledSensors
+    package init(autoHide: Bool = true, activePetIDs: [UUID] = [], disabledSensors: [String] = []) {
+        self.autoHide = autoHide; self.activePetIDs = activePetIDs; self.disabledSensors = disabledSensors
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case autoHide, activePetIDs, disabledSensors
+        case activePetID    // 旧版（只能放一只）的字段，只读不写
     }
 
     // 读的时候缺字段就用默认值：以后加新设置项，旧的 settings.json 依然能读
     package init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         autoHide = try c.decodeIfPresent(Bool.self, forKey: .autoHide) ?? true
-        activePetID = try c.decodeIfPresent(UUID.self, forKey: .activePetID)
+        if let ids = try c.decodeIfPresent([UUID].self, forKey: .activePetIDs) {
+            activePetIDs = ids
+        } else {
+            activePetIDs = (try c.decodeIfPresent(UUID.self, forKey: .activePetID)).map { [$0] } ?? []
+        }
         disabledSensors = try c.decodeIfPresent([String].self, forKey: .disabledSensors) ?? []
+    }
+
+    package func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(autoHide, forKey: .autoHide)
+        try c.encode(activePetIDs, forKey: .activePetIDs)
+        try c.encode(disabledSensors, forKey: .disabledSensors)
     }
 }

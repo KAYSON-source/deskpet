@@ -26,12 +26,12 @@ private func exists(_ u: URL) -> Bool { FileManager.default.fileExists(atPath: u
 
 @Test func settingsDefaultWhenMissing() {
     let s = makeStore().loadSettings()
-    #expect(s == AppSettings(autoHide: true, activePetID: nil))
+    #expect(s == AppSettings(autoHide: true, activePetIDs: []))
 }
 
 @Test func settingsRoundTrip() throws {
     let store = makeStore()
-    let s = AppSettings(autoHide: false, activePetID: UUID())
+    let s = AppSettings(autoHide: false, activePetIDs: [UUID(), UUID()], disabledSensors: ["x"])
     try store.saveSettings(s)
     #expect(store.loadSettings() == s)
 }
@@ -90,15 +90,24 @@ private func exists(_ u: URL) -> Bool { FileManager.default.fileExists(atPath: u
     #expect(a.head.width == 20)
 }
 
-@Test func deletePetClearsActiveID() throws {
+@Test func deletePetTakesItOffTheDesk() throws {
     let store = makeStore()
     let p = try store.createPet(name: "A", style: .chibi, assets: assets(), algo: 2, sourcePhoto: nil)
-    try store.saveSettings(AppSettings(autoHide: true, activePetID: p.id))
+    let q = try store.createPet(name: "B", style: .chibi, assets: assets(), algo: 2, sourcePhoto: nil)
+    try store.saveSettings(AppSettings(autoHide: true, activePetIDs: [p.id, q.id]))
 
     try store.deletePet(p.id, toTrash: false)
 
-    #expect(store.listPets().isEmpty)
-    #expect(store.loadSettings().activePetID == nil)
+    #expect(store.listPets() == [q])
+    #expect(store.loadSettings().activePetIDs == [q.id])
+}
+
+@Test func oldSingleActivePetSettingIsUnderstood() throws {
+    let store = makeStore()
+    let id = UUID()
+    try #"{"autoHide": false, "activePetID": "\#(id.uuidString)"}"#.data(using: .utf8)!
+        .write(to: store.root.appendingPathComponent("settings.json"))
+    #expect(store.loadSettings() == AppSettings(autoHide: false, activePetIDs: [id]))
 }
 
 // MARK: - 旧版迁移
@@ -126,7 +135,7 @@ private func writeLegacy(in root: URL, config: String?, images: Bool, source: Bo
     #expect(p.style == .paper && p.algo == 2 && p.hasFace && p.name == "我的桌宠")
     #expect(p.shirt == RGB(r: 0.2, g: 0.4, b: 0.6))
     // 设置搬过来了，并且它是当前桌宠
-    #expect(store.loadSettings() == AppSettings(autoHide: false, activePetID: p.id))
+    #expect(store.loadSettings() == AppSettings(autoHide: false, activePetIDs: [p.id]))
     // 图片和原图都在新位置
     #expect(store.listPets() == [p])
     #expect(store.loadAssets(p)?.head.width == 4)
@@ -158,7 +167,7 @@ private func writeLegacy(in root: URL, config: String?, images: Bool, source: Bo
 
     let p = try #require(try store.migrateLegacyIfNeeded())
 
-    #expect(store.loadSettings() == AppSettings(autoHide: true, activePetID: p.id))
+    #expect(store.loadSettings() == AppSettings(autoHide: true, activePetIDs: [p.id]))
     #expect(p.style == .chibi)   // 旧 config 没写风格就用默认
 }
 

@@ -100,7 +100,7 @@ final class PetPanel: NSPanel {
     override func mouseDragged(with event: NSEvent) { controller?.dragMoved() }
     override func mouseUp(with event: NSEvent) { controller?.endDrag() }
     override func rightMouseDown(with event: NSEvent) {
-        if let m = controller?.menuProvider?() { NSMenu.popUpContextMenu(m, with: event, for: self) }
+        if let m = controller?.contextMenu() { NSMenu.popUpContextMenu(m, with: event, for: self) }
     }
 
     // MARK: 把文件拖给桌宠 = 喂它吃掉（移到废纸篓）

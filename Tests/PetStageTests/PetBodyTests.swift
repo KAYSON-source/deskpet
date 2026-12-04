@@ -178,3 +178,18 @@ private func isSettled(_ e: BodyEvent) -> Bool { if case .landed(_, true) = e { 
     _ = drag(b, from: CGPoint(x: 700, y: 250), to: CGPoint(x: 700, y: 750), duration: 0.1)   // 5000 点/秒往上
     #expect(abs(hypot(b.vel.dx, b.vel.dy) - 2600) < 1)
 }
+
+// MARK: - 舞台：多只桌宠怎么排开
+
+@Test func spreadCentersPetsWithGaps() {
+    #expect(Stage.spread(count: 1, in: screen) == [720])
+    #expect(Stage.spread(count: 3, in: screen) == [540, 720, 900])
+    #expect(Stage.spread(count: 0, in: screen).isEmpty)
+}
+
+@Test func spreadSqueezesOnSmallScreen() {
+    let small = CGRect(x: 100, y: 0, width: 600, height: 400)
+    let xs = Stage.spread(count: 6, in: small)
+    #expect(xs.count == 6)
+    #expect(xs.first! >= small.minX + 100 && xs.last! <= small.maxX - 100)
+}
