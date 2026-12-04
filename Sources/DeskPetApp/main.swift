@@ -12,6 +12,14 @@ if let i = args.firstIndex(of: "--snapshot") {
     exit(0)
 }
 
+// 调试模式：离屏渲染「界面样板」页（浅色、深色各一张），不开窗口检查界面
+//   DeskPet --ui-sample <输出目录>
+if let i = args.firstIndex(of: "--ui-sample") {
+    let out = i + 1 < args.count ? args[i + 1] : "."
+    MainActor.assumeIsolated { SnapshotCommand.uiSample(outDir: out) }
+    exit(0)
+}
+
 // 调试模式：执行旧数据迁移并列出所有桌宠（配合 DESKPET_DATA_DIR 可以在副本上试）
 //   DeskPet --list-pets
 if args.contains("--list-pets") {

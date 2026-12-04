@@ -3,6 +3,7 @@ import PetCore
 import PetStudio
 import PetStage
 import PetSensors
+import PetUI
 
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
@@ -36,7 +37,10 @@ import PetSensors
         let m = NSMenu()
         m.delegate = self
         statusItem.menu = m
-        hideKey = GlobalHotKey.hidePets { [weak self] in self?.togglePetsHidden() }
+        // 用数据副本调试时（DESKPET_DATA_DIR）不注册全局快捷键，免得抢走正在用的那个 DeskPet 的 ⌃⌥P
+        if ProcessInfo.processInfo.environment["DESKPET_DATA_DIR"] == nil {
+            hideKey = GlobalHotKey.hidePets { [weak self] in self?.togglePetsHidden() }
+        }
         updateStatusIcon()
 
         stage.start()
@@ -53,6 +57,13 @@ import PetSensors
             } else {
                 a.say("嗨! 点菜单栏的 🐾\n上传朋友的照片吧", duration: 7)
             }
+        }
+        // 开发用：启动时直接打开界面样板（DeskPet --open-ui-sample [light|dark] [frosted]）
+        let args = CommandLine.arguments
+        if args.contains("--open-ui-sample") {
+            DesignSampleWindow.show(pets: petInfos(),
+                                    appearance: args.contains("light") ? .light : args.contains("dark") ? .dark : .system,
+                                    frosted: args.contains("frosted"))
         }
     }
 
@@ -154,6 +165,7 @@ import PetSensors
         let linksItem = NSMenuItem(title: "电脑联动", action: nil, keyEquivalent: "")
         linksItem.submenu = links
         menu.addItem(linksItem)
+        menu.addItem(item("界面样板…（新界面预览）", #selector(showDesignSample)))
         menu.addItem(.separator())
         menu.addItem(item("退出", #selector(quit)))
     }
@@ -409,4 +421,23 @@ import PetSensors
     }
 
     @objc private func quit() { NSApp.terminate(nil) }
+
+    // MARK: 新界面
+
+    @objc private func showDesignSample() { DesignSampleWindow.show(pets: petInfos()) }
+
+    /// 给界面用的桌宠列表：桌面上的在前，收起来的在后
+    private func petInfos() -> [DPPetInfo] {
+        var out = stage.actors.map { a in
+            DPPetInfo(id: a.petID ?? UUID(), name: a.name, head: a.headImage, hunger: a.hunger,
+                      affection: a.stats.affection,
+                      status: stage.isConcealed ? .hidden : a.mode == .sleeping ? .sleeping : .onDesk)
+        }
+        for p in store.listPets() where stage.actor(id: p.id) == nil {
+            let s = (store.loadStats(p.id) ?? PetStats()).caughtUp(to: Date())
+            out.append(DPPetInfo(id: p.id, name: p.name, head: store.loadAssets(p)?.head, hunger: s.hunger,
+                                 affection: s.affection, status: .stored))
+        }
+        return out
+    }
 }

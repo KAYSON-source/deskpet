@@ -13,6 +13,8 @@ import PetRender
     private(set) var rig: PetRig
     package private(set) var style: PetStyle
     private(set) var assets: PetAssets
+    /// 抠好的头（界面里当头像用）
+    package var headImage: CGImage { assets.head }
     /// 对应的桌宠档案；nil = 没上传照片时的默认团子
     package let petID: UUID?
     package var name: String
