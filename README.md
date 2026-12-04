@@ -57,8 +57,12 @@ open build/DeskPet.app
 DESKPET_DATA_DIR=<目录> .build/debug/DeskPet --list-pets  # 在指定数据目录上迁移并列出所有桌宠
 .build/debug/DeskPet --ui-sample <目录>                 # 不开窗口，把界面样板页渲染成 ui-light.png / ui-dark.png（玻璃换成纸面）
 .build/debug/DeskPet --open-ui-sample [light|dark] [frosted]   # 启动并直接打开界面样板窗口（真玻璃效果）
+.build/debug/DeskPet --style-preview <主题> [light|dark]        # 只开一张某个风格的预览卡片（不保存）
+.build/debug/DeskPet --switch-theme <主题>                       # 3 秒后换风格（和菜单里选一样，会保存）
 ```
 
 用 `DESKPET_DATA_DIR` 调试时不会注册全局快捷键 ⌃⌥P，免得和正在用的 DeskPet 抢。
 
-菜单栏 🐾 → **界面样板…** 可以看新界面的颜色、字体、组件，能切换浅色 / 深色、液态玻璃 / 旧系统效果。
+菜单栏 🐾 → **风格** 可以换界面风格（陶土 / 奶糖 / 抹茶 / 雾蓝 / 樱花），桌宠的对话气泡也会跟着变，重启后记住。
+
+菜单栏 🐾 → **界面样板…** 可以看新界面的颜色、字体、组件，能切换风格、浅色 / 深色、液态玻璃 / 旧系统效果。

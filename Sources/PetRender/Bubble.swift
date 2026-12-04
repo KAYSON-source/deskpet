@@ -1,7 +1,31 @@
 import AppKit
 
+/// 气泡的样子（App 按用户选的界面风格设置，见 `Bubble.style`）。
+///
+/// 气泡一直是浅色纸面，不跟深色模式变：桌宠贴纸本身是白边的，浅色气泡和它是一套；
+/// 深色壁纸上浅色气泡也最显眼（比较过深色气泡，在黑色壁纸上轮廓看不清、几种风格也分不出来）
+package struct BubbleStyle: Sendable, Equatable {
+    /// 底色、文字、描边（sRGB 十六进制）
+    package var fill: UInt32
+    package var ink: UInt32
+    package var edge: UInt32
+    package var cornerRadius: CGFloat
+    package var rounded: Bool
+
+    package init(fill: UInt32, ink: UInt32, edge: UInt32, cornerRadius: CGFloat, rounded: Bool) {
+        self.fill = fill; self.ink = ink; self.edge = edge
+        self.cornerRadius = cornerRadius; self.rounded = rounded
+    }
+
+    /// 没设置风格时：白底深灰字，没有描边
+    package static let plain = BubbleStyle(fill: 0xFFFFFF, ink: 0x262626, edge: 0xFFFFFF, cornerRadius: 12, rounded: false)
+}
+
 /// 对话气泡（到时间由控制器的 tick 隐藏）
 @MainActor package final class Bubble {
+    /// 所有气泡共用的样子。改了以后，下一句话就用新样子
+    package static var style = BubbleStyle.plain
+
     package let container = CALayer()
     private let shape = CAShapeLayer()
     private let text = CATextLayer()
@@ -13,7 +37,8 @@ import AppKit
         container.shadowOpacity = 0.18
         container.shadowRadius = 4
         container.shadowOffset = CGSize(width: 0, height: -1)
-        shape.fillColor = CGColor(gray: 1, alpha: 0.97)
+        shape.lineWidth = 1
+        shape.lineJoin = .round
         text.contentsScale = 2
         text.isWrapped = true
         text.alignmentMode = .center
@@ -23,9 +48,11 @@ import AppKit
 
     package func show(_ s: String, anchorX: CGFloat, bottomY: CGFloat, until: Double,
               visMin: CGFloat = 0, visMax: CGFloat = K.winW) {
-        let font = NSFont.systemFont(ofSize: 13, weight: .medium)
+        let st = Bubble.style
+        var font = NSFont.systemFont(ofSize: 13, weight: .medium)
+        if st.rounded, let d = font.fontDescriptor.withDesign(.rounded) { font = NSFont(descriptor: d, size: 13) ?? font }
         let attr = NSAttributedString(string: s, attributes: [
-            .font: font, .foregroundColor: NSColor(calibratedWhite: 0.15, alpha: 1)
+            .font: font, .foregroundColor: Bubble.color(st.ink, 1)
         ])
         let br = attr.boundingRect(with: NSSize(width: 176, height: 300), options: [.usesLineFragmentOrigin, .usesFontLeading])
         let tw = ceil(br.width) + 4, th = ceil(br.height) + 2
@@ -36,14 +63,9 @@ import AppKit
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         container.frame = CGRect(x: x, y: y, width: w, height: h + tail)
-        let path = CGMutablePath()
-        path.addRoundedRect(in: CGRect(x: 0, y: tail, width: w, height: h), cornerWidth: 12, cornerHeight: 12)
-        let tx = min(max(anchorX - x, 16), w - 16)
-        path.move(to: CGPoint(x: tx - 7, y: tail + 1))
-        path.addLine(to: CGPoint(x: tx, y: 0))
-        path.addLine(to: CGPoint(x: tx + 7, y: tail + 1))
-        path.closeSubpath()
-        shape.path = path
+        shape.path = Bubble.outline(width: w, height: h, tail: tail, radius: st.cornerRadius, tailX: anchorX - x)
+        shape.fillColor = Bubble.color(st.fill, 0.97)
+        shape.strokeColor = Bubble.color(st.edge, 0.55)
         text.string = attr
         text.frame = CGRect(x: 11, y: tail + 7, width: tw, height: th)
         CATransaction.commit()
@@ -52,6 +74,31 @@ import AppKit
     }
 
     package func hide() { container.opacity = 0 }
+
+    /// 气泡外框：圆角矩形 + 下面的小尖角，一笔画完（描边时尖角和矩形之间不会多出一条线）
+    nonisolated package static func outline(width w: CGFloat, height h: CGFloat, tail: CGFloat, radius: CGFloat, tailX: CGFloat) -> CGPath {
+        let r = min(radius, h / 2, w / 2)
+        let half: CGFloat = 7
+        // 尖角不能压到圆角上；气泡太窄放不下时就放正中间
+        let lo = r + half + 1, hi = w - r - half - 1
+        let tx = lo <= hi ? min(max(tailX, lo), hi) : w / 2
+        let top = tail + h
+        let p = CGMutablePath()
+        p.move(to: CGPoint(x: tx + half, y: tail))
+        p.addArc(tangent1End: CGPoint(x: w, y: tail), tangent2End: CGPoint(x: w, y: top), radius: r)
+        p.addArc(tangent1End: CGPoint(x: w, y: top), tangent2End: CGPoint(x: 0, y: top), radius: r)
+        p.addArc(tangent1End: CGPoint(x: 0, y: top), tangent2End: CGPoint(x: 0, y: tail), radius: r)
+        p.addArc(tangent1End: CGPoint(x: 0, y: tail), tangent2End: CGPoint(x: w, y: tail), radius: r)
+        p.addLine(to: CGPoint(x: tx - half, y: tail))
+        p.addLine(to: CGPoint(x: tx, y: 0.5))
+        p.closeSubpath()
+        return p
+    }
+
+    private static func color(_ hex: UInt32, _ a: CGFloat) -> CGColor {
+        CGColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
+                blue: CGFloat(hex & 0xFF) / 255, alpha: a)
+    }
 
     package func tick(_ t: Double) {
         if container.opacity > 0 && t > hideAt { container.opacity = 0 }

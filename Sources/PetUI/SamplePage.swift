@@ -32,7 +32,11 @@ package struct DesignSamplePage: View {
     let pets: [DPPetInfo]
     /// 切换浅色 / 深色时通知窗口（窗口的外观变了，系统控件和玻璃才会一起变）
     let onAppearance: (Appearance) -> Void
+    /// 切换玻璃效果时通知外面（换风格整页重建后还能保持原来的选择）
+    let onFrosted: (Bool) -> Void
     let staticRender: Bool
+    /// 有的话，顶部显示「主题」选择（切换后整页用新主题重建）
+    let themeID: Binding<String>?
 
     @ViewState private var appearance: Appearance = .system
     @ViewState private var frosted = !DP.hasLiquidGlass
@@ -40,8 +44,11 @@ package struct DesignSamplePage: View {
 
     /// staticRender = 离屏截图用：不画系统控件（离屏渲染画不出来），玻璃换成纸面
     package init(pets: [DPPetInfo], staticRender: Bool = false, appearance: Appearance = .system, frosted: Bool = false,
-                 onAppearance: @escaping (Appearance) -> Void = { _ in }) {
+                 themeID: Binding<String>? = nil, onAppearance: @escaping (Appearance) -> Void = { _ in },
+                 onFrosted: @escaping (Bool) -> Void = { _ in }) {
         self.pets = pets
+        self.onFrosted = onFrosted
+        self.themeID = themeID
         self.staticRender = staticRender
         self.onAppearance = onAppearance
         _appearance = ViewState(wrappedValue: appearance)
@@ -72,6 +79,7 @@ package struct DesignSamplePage: View {
         }
         .padding(DP.Space.xxl)
         .background { Backdrop() }
+        .fontDesign(DP.theme.bodyDesign)
         .environment(\.dpGlassMode, glassMode)
     }
 
@@ -80,13 +88,21 @@ package struct DesignSamplePage: View {
     private var header: some View {
         HStack(alignment: .bottom) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("界面样板").font(DP.display).foregroundStyle(DP.ink)
-                Text("DeskPet 1.0 视觉风格：颜色、字体和组件。确认之后，菜单栏面板、我的桌宠、创建向导都用这一套。")
+                Text("界面样板 · \(DP.theme.name)").font(DP.display).foregroundStyle(DP.ink)
+                (Text("\(DP.theme.summary)。菜单栏 ") + Text(Image(systemName: "pawprint.fill"))
+                    + Text(" → 风格 里也能换，选了会一直记住。"))
                     .font(DP.body).foregroundStyle(DP.ink2)
             }
             Spacer(minLength: DP.Space.xl)
             if !staticRender {
                 HStack(spacing: DP.Space.m) {
+                    if let themeID {
+                        Picker("主题", selection: themeID) {
+                            ForEach(DPTheme.all) { Text($0.name).tag($0.id) }
+                        }
+                        .labelsHidden()
+                        .frame(width: 90)
+                    }
                     Picker("外观", selection: $appearance) {
                         Text("跟随系统").tag(Appearance.system)
                         Text("浅色").tag(Appearance.light)
@@ -105,6 +121,7 @@ package struct DesignSamplePage: View {
                     .labelsHidden()
                     .frame(width: 170)
                     .disabled(!DP.hasLiquidGlass)
+                    .onChange(of: frosted) { _, v in onFrosted(v) }
                     .help(DP.hasLiquidGlass ? "macOS 14–15 上会显示成磨砂玻璃" : "这台 Mac 的系统不支持液态玻璃，显示的是磨砂玻璃")
                 }
             }
@@ -115,12 +132,12 @@ package struct DesignSamplePage: View {
 
     private var colors: some View {
         VStack(alignment: .leading, spacing: DP.Space.m) {
-            DPSectionHeader("颜色", detail: "米色纸面 + 陶土橙，属性色都偏暖")
+            DPSectionHeader("颜色", detail: "\(DP.theme.palette)，属性色每套风格都一样")
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                 Swatch("纸面", "窗口背景", DP.canvas, outlined: true)
                 Swatch("卡片", "卡片、面板", DP.surface, outlined: true)
                 Swatch("墨色", "正文", DP.ink)
-                Swatch("陶土橙", "主要操作", DP.accent)
+                Swatch("强调色", "主要操作", DP.accent)
                 Swatch("琥珀", "饱食", DP.amber)
                 Swatch("玫瑰", "亲密", DP.rose)
                 Swatch("鼠尾草", "心情、在线", DP.sage)
@@ -133,11 +150,13 @@ package struct DesignSamplePage: View {
 
     private var type: some View {
         VStack(alignment: .leading, spacing: DP.Space.m) {
-            DPSectionHeader("字体", detail: "标题用衬线体，正文和数字用系统字体")
+            DPSectionHeader("字体", detail: DP.theme.titleDesign == DP.theme.bodyDesign
+                            ? "标题、正文都用\(DPTheme.label(DP.theme.titleDesign))"
+                            : "标题用\(DPTheme.label(DP.theme.titleDesign))，正文和数字用\(DPTheme.label(DP.theme.bodyDesign))")
             DPCard {
                 VStack(alignment: .leading, spacing: 10) {
-                    TypeRow(spec: "大标题 26 · 衬线") { Text("我的桌宠").font(DP.display) }
-                    TypeRow(spec: "标题 19 · 衬线") { Text("今天也很乖").font(DP.title) }
+                    TypeRow(spec: "大标题 26 · \(DPTheme.label(DP.theme.titleDesign, short: true))") { Text("我的桌宠").font(DP.display) }
+                    TypeRow(spec: "标题 19 · \(DPTheme.label(DP.theme.titleDesign, short: true))") { Text("今天也很乖").font(DP.title) }
                     TypeRow(spec: "名字 14 · 粗") { Text("小明").font(DP.headline) }
                     TypeRow(spec: "正文 13") { Text("把照片变成会走会吃的小家伙").font(DP.body) }
                     TypeRow(spec: "说明 12") { Text("照片只在这台 Mac 上处理").font(DP.callout).foregroundStyle(DP.ink2) }
@@ -208,7 +227,7 @@ package struct DesignSamplePage: View {
                         groupLabel("设置行")
                         VStack(spacing: 0) {
                             DPSettingRow("不用时自动躲到侧边", detail: "25 秒没理它就去边上待着", symbol: "rectangle.righthalf.inset.filled",
-                                         tint: DP.accent) {
+                                         tint: DP.accentText) {
                                 toggle($demoToggle1)
                             }
                             DPDivider().padding(.leading, 40)
@@ -319,7 +338,7 @@ private struct TypeRow<Sample: View>: View {
 }
 
 /// 整页背景：纸面 + 两团很淡的暖色光，让玻璃有东西可以透
-private struct Backdrop: View {
+struct Backdrop: View {
     @Environment(\.colorScheme) private var scheme
     var body: some View {
         ZStack {
@@ -333,7 +352,7 @@ private struct Backdrop: View {
 }
 
 /// 一小块「桌面」：暖色渐变壁纸 + 几个模糊的窗口影子，菜单栏面板浮在上面
-private struct DesktopScene: View {
+struct DesktopScene: View {
     @Environment(\.colorScheme) private var scheme
     var body: some View {
         let dark = scheme == .dark
@@ -364,7 +383,7 @@ private struct DesktopScene: View {
 }
 
 /// 菜单栏面板的样子（1.1 会把它做成真的）
-private struct MenuPanelMock: View {
+struct MenuPanelMock: View {
     let pets: [DPPetInfo]
     @ViewState private var selected = 0
 
@@ -390,7 +409,7 @@ private struct MenuPanelMock: View {
                 DPActionTile("投喂", symbol: "fork.knife", tint: DP.amber)
                 DPActionTile("哄睡", symbol: "moon.fill", tint: DP.ink2)
                 DPActionTile("隐藏", symbol: "eye.slash", tint: DP.sage, keys: ["⌃", "⌥", "P"])
-                DPActionTile("叫回来", symbol: "arrow.down.to.line", tint: DP.accent)
+                DPActionTile("叫回来", symbol: "arrow.down.to.line", tint: DP.accentText)
             }
             DPDivider()
             HStack(spacing: 6) {
@@ -413,7 +432,7 @@ private struct MenuPanelMock: View {
 }
 
 /// 「我的桌宠」里的一张卡片（1.2 会做成真的）
-private struct PetCardMock: View {
+struct PetCardMock: View {
     let pet: DPPetInfo
     var body: some View {
         DPCard(padding: DP.Space.m + 2) {
@@ -424,7 +443,7 @@ private struct PetCardMock: View {
                     DPChip("Lv \(1 + Int(pet.affection) / 20)", symbol: "star.fill", tone: .accent)
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(pet.name).font(.system(size: 15, weight: .semibold, design: .serif)).foregroundStyle(DP.ink)
+                    Text(pet.name).font(DP.name).foregroundStyle(DP.ink)
                     Text(pet.moodLine).font(DP.callout).foregroundStyle(DP.ink3)
                 }
                 DPStatBar(.hunger, value: pet.hunger, compact: true)
@@ -436,5 +455,58 @@ private struct PetCardMock: View {
                 }
             }
         }
+    }
+}
+
+// MARK: - 风格对比卡片
+
+/// 一张紧凑的「风格卡片」：菜单栏面板 + 桌宠卡片 + 按钮、标签、设置行。几种主题各截一张并排比较
+package struct StylePreviewCard: View {
+    let pets: [DPPetInfo]
+    @Environment(\.colorScheme) private var scheme
+
+    package init(pets: [DPPetInfo]) { self.pets = pets }
+
+    package var body: some View {
+        HStack(alignment: .top, spacing: DP.Space.xl) {
+            ZStack(alignment: .top) {
+                DesktopScene()
+                MenuPanelMock(pets: pets).padding(.top, 26).padding(.horizontal, 18)
+            }
+            .frame(width: 326, height: 438)
+            .clipShape(RoundedRectangle(cornerRadius: DP.Radius.l, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: DP.Radius.l, style: .continuous).strokeBorder(DP.hairline, lineWidth: 0.5) }
+
+            VStack(alignment: .leading, spacing: DP.Space.l) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(DP.theme.name).font(DP.display).foregroundStyle(DP.ink)
+                    Text(DP.theme.summary).font(DP.callout).foregroundStyle(DP.ink2)
+                }
+                HStack(spacing: 8) {
+                    Button("上传照片") {}.dpButton(.primary)
+                    Button("稍后") {}.dpButton(.secondary)
+                    Button("了解更多") {}.dpButton(.ghost)
+                }
+                HStack(spacing: 6) {
+                    DPStatusChip(.onDesk)
+                    DPChip("Lv 3", symbol: "star.fill", tone: .accent)
+                    DPChip("饿了", symbol: "exclamationmark", tone: .bad)
+                }
+                if let pet = pets.first { PetCardMock(pet: pet).frame(width: 200) }
+                DPCard(padding: DP.Space.m) {
+                    DPSettingRow("不用时自动躲到侧边", symbol: "rectangle.righthalf.inset.filled") {
+                        Capsule().fill(DP.accent.color(scheme))
+                            .frame(width: 32, height: 18)
+                            .overlay(alignment: .trailing) {
+                                Circle().fill(.white).padding(2).shadow(color: .black.opacity(0.15), radius: 1, y: 0.5)
+                            }
+                    }
+                }
+            }
+            .frame(width: 290, alignment: .leading)
+        }
+        .padding(DP.Space.xl)
+        .background { Backdrop() }
+        .fontDesign(DP.theme.bodyDesign)
     }
 }
