@@ -168,3 +168,9 @@ private func writeLegacy(in root: URL, config: String?, images: Bool, source: Bo
     #expect(!exists(store.root.appendingPathComponent("legacy-backup")))
     #expect(!exists(store.root.appendingPathComponent("settings.json")))
 }
+
+@Test func settingsKeepDisabledSensors() throws {
+    let store = makeStore()
+    try store.saveSettings(AppSettings(disabledSensors: ["idle"]))
+    #expect(store.loadSettings().disabledSensors == ["idle"])
+}

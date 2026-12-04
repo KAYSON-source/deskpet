@@ -6,6 +6,7 @@ import PackageDescription
 //   PetStudio  —— 抠图：照片 → 素材
 //   PetRender  —— 外表：骨骼动画、气泡、特效
 //   PetStage   —— 身体与舞台：窗口、物理、互动
+//   PetSensors —— 感官：感知电脑上发生的事，变成事件
 //   DeskPet    —— App：菜单栏、组装（源码在 Sources/DeskPetApp）
 let package = Package(
     name: "DeskPet",
@@ -15,10 +16,12 @@ let package = Package(
         .target(name: "PetStudio", dependencies: ["PetCore"]),
         .target(name: "PetRender", dependencies: ["PetCore"]),
         .target(name: "PetStage", dependencies: ["PetCore", "PetRender"]),
+        .target(name: "PetSensors", dependencies: ["PetCore"]),
         .executableTarget(name: "DeskPet",
-                          dependencies: ["PetCore", "PetStudio", "PetRender", "PetStage"],
+                          dependencies: ["PetCore", "PetStudio", "PetRender", "PetStage", "PetSensors"],
                           path: "Sources/DeskPetApp"),
         .testTarget(name: "PetCoreTests", dependencies: ["PetCore"]),
         .testTarget(name: "PetStageTests", dependencies: ["PetStage", "PetCore"]),
+        .testTarget(name: "PetSensorsTests", dependencies: ["PetSensors", "PetCore"]),
     ]
 )

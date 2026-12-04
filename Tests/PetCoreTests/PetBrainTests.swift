@@ -176,13 +176,17 @@ private func dockedBrain() -> PetBrain {
     let b = makeBrain()
     b.autoHide = false
     b.start()
-    run(b, seconds: 10, BrainInput(dt: frame, userIdle: 200), until: { $0.mode == .sleeping })
+    run(b, seconds: 5)
+    #expect(b.mode != .sleeping)
+    b.react(to: .userAway)
+    run(b, seconds: 10, until: { $0.mode == .sleeping })
     #expect(b.mode == .sleeping && !b.manualSleep)
-    run(b, seconds: 1, BrainInput(dt: frame, userIdle: 200))
+    run(b, seconds: 5)
     #expect(b.mode == .sleeping)
-    let e = run(b, seconds: 5, BrainInput(dt: frame, userIdle: 0), until: { $0.mode != .sleeping })
+    _ = b.drain()
+    b.react(to: .userBack)
     #expect(b.mode == .idle)
-    #expect(lines(e).contains("你回来啦!"))
+    #expect(lines(b.drain()) == ["你回来啦!"])
 }
 
 @Test func manualSleepIgnoresUserActivityAndPetting() {
@@ -190,7 +194,8 @@ private func dockedBrain() -> PetBrain {
     b.start(); run(b, seconds: 1)
     b.toggleSleep()
     #expect(b.mode == .sleeping && b.manualSleep)
-    run(b, seconds: 10, BrainInput(dt: frame, userIdle: 0))
+    b.react(to: .userBack)
+    run(b, seconds: 10)
     #expect(b.mode == .sleeping)
     _ = b.drain()
     b.petted()
@@ -272,14 +277,18 @@ private func dockedBrain() -> PetBrain {
 
 // MARK: - 其它
 
-@Test func nagsToSleepLateAtNight() {
+@Test func lateNightNagWaitsUntilPetIsFree() {
+    let isNag: (String) -> Bool = { PetBrain.nagLines.contains($0) }
     let b = makeBrain()
     b.autoHide = false
     b.start()
-    let e = run(b, seconds: 35, BrainInput(dt: frame, hour: 2))
-    #expect(lines(e).contains { PetBrain.nagLines.contains($0) })
-    let day = makeBrain(); day.autoHide = false; day.start()
-    #expect(!lines(run(day, seconds: 35, BrainInput(dt: frame, hour: 14))).contains { PetBrain.nagLines.contains($0) })
+    #expect(!lines(run(b, seconds: 35)).contains(where: isNag))   // 没有事件就不催
+    b.beginDrag()                        // 正被拖着：先不说
+    b.react(to: .lateNight)
+    #expect(b.drain().isEmpty)
+    b.released(.thrown(speed: 0))
+    let e = run(b, seconds: 2)           // 落地闲下来了才说，而且只说一次
+    #expect(lines(e).filter(isNag).count == 1)
 }
 
 @Test func wanderTargetStaysOnScreen() {

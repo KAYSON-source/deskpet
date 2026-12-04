@@ -25,9 +25,11 @@ package struct AppSettings: Codable, Equatable {
     package var autoHide: Bool
     /// 当前在桌面上的那只
     package var activePetID: UUID?
+    /// 被用户关掉的电脑联动（Sensor.id）
+    package var disabledSensors: [String]
 
-    package init(autoHide: Bool = true, activePetID: UUID? = nil) {
-        self.autoHide = autoHide; self.activePetID = activePetID
+    package init(autoHide: Bool = true, activePetID: UUID? = nil, disabledSensors: [String] = []) {
+        self.autoHide = autoHide; self.activePetID = activePetID; self.disabledSensors = disabledSensors
     }
 
     // 读的时候缺字段就用默认值：以后加新设置项，旧的 settings.json 依然能读
@@ -35,5 +37,6 @@ package struct AppSettings: Codable, Equatable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         autoHide = try c.decodeIfPresent(Bool.self, forKey: .autoHide) ?? true
         activePetID = try c.decodeIfPresent(UUID.self, forKey: .activePetID)
+        disabledSensors = try c.decodeIfPresent([String].self, forKey: .disabledSensors) ?? []
     }
 }

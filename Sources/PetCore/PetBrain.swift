@@ -37,21 +37,20 @@ package enum ReleaseOutcome: Equatable {
     case thrown(speed: Double)   // 普通地扔出去
 }
 
-/// 每一帧大脑需要知道的外界情况。全部由外面传进来，大脑自己不读系统状态，所以可以用假数据测试
+/// 每一帧大脑需要知道的桌宠周围的情况。全部由外面传进来，大脑自己不读系统状态，所以可以用假数据测试。
+/// （电脑上发生的事不在这里，而是通过 PetEvent 告诉大脑，见 react(to:)）
 package struct BrainInput {
     package var dt: Double
-    package var userIdle: Double          // 用户多久没碰键盘鼠标（秒）
-    package var hour: Int                 // 现在几点（0–23）
     package var feetX: CGFloat            // 桌宠现在的横坐标
     package var area: CGRect              // 当前屏幕的可用区域
     package var foodAvailable: Bool       // 地上有没有能吃的
     package var mouseOverPet: Bool        // 鼠标停在它身上
     package var mouseNearPet: Bool        // 躲边时鼠标靠近露出来的那部分
 
-    package init(dt: Double, userIdle: Double = 0, hour: Int = 12, feetX: CGFloat = 700,
+    package init(dt: Double, feetX: CGFloat = 700,
                  area: CGRect = CGRect(x: 0, y: 0, width: 1440, height: 875),
                  foodAvailable: Bool = false, mouseOverPet: Bool = false, mouseNearPet: Bool = false) {
-        self.dt = dt; self.userIdle = userIdle; self.hour = hour; self.feetX = feetX; self.area = area
+        self.dt = dt; self.feetX = feetX; self.area = area
         self.foodAvailable = foodAvailable; self.mouseOverPet = mouseOverPet; self.mouseNearPet = mouseNearPet
     }
 }
@@ -78,7 +77,6 @@ package struct PetRandom: RandomNumberGenerator {
 /// 用法：每帧 `tick(input)`；有事发生就调对应的方法；然后 `drain()` 取出要执行的效果。
 package final class PetBrain {
     package static let autoHideDelay = 25.0      // 多久不理它就去躲起来（秒）
-    package static let sleepAfterUserIdle = 180.0 // 用户离开多久它就睡觉（秒）
 
     package static let idleLines = ["今天也要加油鸭", "你在干嘛呀", "陪我玩~", "(发呆)", "好无聊…", "摸摸我的头嘛"]
     package static let petLines = ["嘿嘿~", "好舒服", "再摸摸!", "(蹭蹭)", "喜欢你~"]
@@ -97,12 +95,14 @@ package final class PetBrain {
     package private(set) var manualSleep = false
     package var autoHide = true
     package private(set) var wantsReveal = false // 躲边时要不要多探出来一点
+    package private(set) var userAway = false    // 用户离开了电脑（由 .userAway / .userBack 事件更新）
 
     private var lastInteract = 0.0
     private var wasSleeping = false, wasDocked = false
     private var mouseWasNear = false
     private var nextPeek = 50.0, peekUntil = 0.0
-    private var nextZ = 0.0, nextNag = 30.0, nextHungry = 60.0
+    private var nextZ = 0.0, nextHungry = 60.0
+    private var pendingNag = false               // 有一句"快去睡觉"等着说（等它闲下来）
     private var rng: PetRandom
     private var outbox: [PetEffect] = []
 
@@ -137,7 +137,7 @@ package final class PetBrain {
         case .idle:
             if i.foodAvailable { goToFood() }
             else if autoHide && t - lastInteract > Self.autoHideDelay { goDock() }
-            else if i.userIdle > Self.sleepAfterUserIdle { sleep(manual: false) }
+            else if userAway { sleep(manual: false) }
             else if modeTime > modeDuration { decideNext(i) }
 
         case .docked:
@@ -150,8 +150,7 @@ package final class PetBrain {
             if i.foodAvailable { undock(); goToFood() }
 
         case .sleeping:
-            if !manualSleep && i.userIdle < 0.5 && modeTime > 2 { wake("你回来啦!") }
-            else if t > nextZ { nextZ = t + 1.4; emit(.burst("💤", count: 1, size: 18, rise: 50)) }
+            if t > nextZ { nextZ = t + 1.4; emit(.burst("💤", count: 1, size: 18, rise: 50)) }
 
         case .eating, .happy:
             if modeTime > modeDuration { setMode(.idle, duration: rand(1...3)) }
@@ -162,13 +161,27 @@ package final class PetBrain {
 
         // 深夜催睡觉 / 饿了要吃的
         if mode == .idle {
-            if t > nextNag, i.userIdle < 30, i.hour < 5 {
-                nextNag = t + 900
+            if pendingNag {
+                pendingNag = false
                 say(pick(Self.nagLines))
             } else if hunger < 25 && t > nextHungry {
                 nextHungry = t + 90
                 say(pick(Self.hungryLines))
             }
+        }
+    }
+
+    // MARK: 电脑上发生的事
+
+    package func react(to e: PetEvent) {
+        switch e {
+        case .userAway:
+            userAway = true          // 下次闲着的时候就去睡觉
+        case .userBack:
+            userAway = false
+            if mode == .sleeping && !manualSleep { wake("你回来啦!") }
+        case .lateNight:
+            pendingNag = true        // 等它闲下来再说，不打断正在做的事
         }
     }
 

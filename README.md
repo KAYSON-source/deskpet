@@ -26,6 +26,7 @@ open build/DeskPet.app
 | 把 Finder 里的文件拖到它身上 | 吃掉文件（移到废纸篓，可以找回） |
 | 3 分钟不碰电脑 | 自动睡觉，你一动就醒 |
 | 凌晨 0–5 点 | 催你睡觉 |
+| 菜单 → 电脑联动 | 单独开关每一项联动（离开时睡觉、深夜催睡） |
 | 25 秒不理它 | 躲到屏幕侧边只露半个头，鼠标靠近会探头 |
 
 ## 代码结构
@@ -38,6 +39,7 @@ open build/DeskPet.app
 | `PetStudio` | 抠图：`Matting`（Vision 抠图 + 沿下巴裁头）、`ImageKit`（贴纸描边、取色）、`DefaultPet` |
 | `PetRender` | 外表：`ChibiRig`（A）、`PaperRig`（B）、气泡、emoji、`SheetRenderer` |
 | `PetStage` | **身体** `PetBody`（重力、走路、躲边定位、拖拽和甩）、`PetController`（把大脑、身体、外表、窗口连起来）、透明窗口、食物 |
+| `PetSensors` | 感官：`IdleSensor`（你离开 / 回来）、`LateNightSensor`（深夜），通过 `EventBus` 把事件发给桌宠 |
 | `DeskPetApp` | 菜单栏、组装、调试命令 |
 
 ## 数据

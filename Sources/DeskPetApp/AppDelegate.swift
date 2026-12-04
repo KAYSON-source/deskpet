@@ -2,12 +2,15 @@ import AppKit
 import PetCore
 import PetStudio
 import PetStage
+import PetSensors
 
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
     private var pet: PetController!
     private let store = PetStore(root: PetStore.defaultRoot())
     private var settings = AppSettings()
+    private let bus = EventBus()
+    private var sensors: SensorHub!
     /// 当前在桌面上的那只；nil = 还没有上传过照片，显示默认团子
     private var active: PetProfile?
 
@@ -29,6 +32,9 @@ import PetStage
         statusItem.menu = m
 
         pet.start()
+        bus.subscribe { [weak self] e in self?.pet.handle(e) }
+        sensors = SensorHub.standard(bus: bus)
+        sensors.start(disabled: settings.disabledSensors)
         if let p = active {
             if !rematchIfOutdated(p) { pet.say("我回来啦~") }
         } else {
@@ -87,6 +93,18 @@ import PetStage
         m.addItem(item(pet.isHidden ? "出来玩" : "躲到边上", #selector(toggleHide)))
         m.addItem(item("不用时自动躲到侧边", #selector(toggleAutoHide), on: pet.autoHide))
         m.addItem(item("回到屏幕中间", #selector(recall)))
+        m.addItem(.separator())
+
+        let links = NSMenu()
+        for s in sensors.sensors {
+            let i = item(s.title, #selector(toggleSensor(_:)), on: sensors.isEnabled(s.id))
+            i.representedObject = s.id
+            if let why = s.permission { i.toolTip = why }
+            links.addItem(i)
+        }
+        let linksItem = NSMenuItem(title: "电脑联动", action: nil, keyEquivalent: "")
+        linksItem.submenu = links
+        m.addItem(linksItem)
         m.addItem(.separator())
         m.addItem(item("退出", #selector(quit)))
     }
@@ -206,6 +224,14 @@ import PetStage
         saveSettings()
         pet.noteInteraction()
         pet.say(pet.autoHide ? "好~ 不理我我就去边上待着" : "那我就一直陪着你")
+    }
+    @objc private func toggleSensor(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        let on = !sensors.isEnabled(id)
+        sensors.setEnabled(id, on)
+        settings.disabledSensors.removeAll { $0 == id }
+        if !on { settings.disabledSensors.append(id) }
+        saveSettings()
     }
     @objc private func quit() { NSApp.terminate(nil) }
 }

@@ -21,7 +21,6 @@ import PetRender
     private var foods: [FoodItem] = []
     private var link: CADisplayLink?
     private var lastTS: CFTimeInterval = 0
-    private var hour = 12, nextHourCheck = 0.0
     private var emojiCache: [String: CGImage] = [:]
 
     package var mode: PetMode { brain.mode }
@@ -83,6 +82,9 @@ import PetRender
     package func toggleHide() { brain.toggleHide(); flush() }
     package func noteInteraction() { brain.interacted(); flush() }
 
+    /// 电脑上发生了什么（来自 EventBus）
+    package func handle(_ e: PetEvent) { brain.react(to: e); flush() }
+
     package func recall() {
         let vf = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
         body.place(at: CGPoint(x: vf.midX, y: vf.maxY - 220))
@@ -117,18 +119,11 @@ import PetRender
 
     private func update(_ dt: Double, now: Double) {
         let mouse = NSEvent.mouseLocation
-        // 距离用户上次操作键鼠过了多久（不需要任何权限）
-        let idleSec = CGEventSource.secondsSinceLastEventType(.combinedSessionState,
-                                                              eventType: CGEventType(rawValue: ~0) ?? .mouseMoved)
-        if brain.t >= nextHourCheck {
-            hour = Calendar.current.component(.hour, from: Date())
-            nextHourCheck = brain.t + 30
-        }
 
         let over = updateMouse(mouse, dt: dt)
         updateFoods(dt)
 
-        brain.tick(BrainInput(dt: dt, userIdle: idleSec, hour: hour, feetX: body.feet.x,
+        brain.tick(BrainInput(dt: dt, feetX: body.feet.x,
                               area: currentScreen().visibleFrame, foodAvailable: nearestFood() != nil,
                               mouseOverPet: over, mouseNearPet: brain.mode == .docked && mouseNearDocked(mouse)))
         flush()
