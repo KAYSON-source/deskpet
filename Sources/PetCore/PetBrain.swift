@@ -1,0 +1,401 @@
+import CoreGraphics
+
+// MARK: - 大脑和外界交流用的类型
+
+/// 走路的目的地（只在 mode == .walking 时有意义）
+package enum WalkGoal: Equatable {
+    case wander(CGFloat)   // 随便走走，走到这个 x
+    case food              // 去吃最近的食物
+    case dock              // 走到侧边躲起来
+}
+
+/// 大脑想让身体 / 界面做的事
+package enum PetEffect: Equatable {
+    case say(String, duration: Double)
+    case burst(String, count: Int, size: Double, rise: Double)   // 冒出一串 emoji 粒子
+    case squash(Double)          // 给挤压弹簧一个冲量（负数 = 压扁）
+    case hop(Double)             // 原地往上蹦，参数是竖直初速度
+    case undock                  // 从边上滑出来
+    case chooseDockSide          // 选躲哪一边（要看有几块屏幕，交给外面决定）
+    case hideBubble
+}
+
+/// 身体（物理）告诉大脑发生了什么
+package enum BodyEvent: Equatable {
+    case landed(impact: Double, settled: Bool)   // 落地；settled = 不再弹了
+    case arrived                                 // 随便走走走到了
+    case reachedFood                             // 走到食物跟前了
+    case docked                                  // 已经贴在屏幕边上
+    case lostGround                              // 脚下悬空（比如挂在半空的躲边状态滑出来）
+}
+
+/// 松开鼠标那一下是什么手势（由身体根据速度和位置判断）
+package enum ReleaseOutcome: Equatable {
+    case poke                    // 点了一下
+    case dockedAtEdge            // 在屏幕边上松手，直接贴住
+    case flung                   // 朝边上用力一甩，正飞过去
+    case thrown(speed: Double)   // 普通地扔出去
+}
+
+/// 每一帧大脑需要知道的外界情况。全部由外面传进来，大脑自己不读系统状态，所以可以用假数据测试
+package struct BrainInput {
+    package var dt: Double
+    package var userIdle: Double          // 用户多久没碰键盘鼠标（秒）
+    package var hour: Int                 // 现在几点（0–23）
+    package var feetX: CGFloat            // 桌宠现在的横坐标
+    package var area: CGRect              // 当前屏幕的可用区域
+    package var foodAvailable: Bool       // 地上有没有能吃的
+    package var mouseOverPet: Bool        // 鼠标停在它身上
+    package var mouseNearPet: Bool        // 躲边时鼠标靠近露出来的那部分
+
+    package init(dt: Double, userIdle: Double = 0, hour: Int = 12, feetX: CGFloat = 700,
+                 area: CGRect = CGRect(x: 0, y: 0, width: 1440, height: 875),
+                 foodAvailable: Bool = false, mouseOverPet: Bool = false, mouseNearPet: Bool = false) {
+        self.dt = dt; self.userIdle = userIdle; self.hour = hour; self.feetX = feetX; self.area = area
+        self.foodAvailable = foodAvailable; self.mouseOverPet = mouseOverPet; self.mouseNearPet = mouseNearPet
+    }
+}
+
+/// 可以指定种子的随机数，测试时结果固定
+package struct PetRandom: RandomNumberGenerator {
+    private var state: UInt64
+    package init(seed: UInt64) { state = seed }
+    package init() { state = UInt64.random(in: .min ... .max) }
+    package mutating func next() -> UInt64 {   // SplitMix64
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
+    }
+}
+
+// MARK: - 大脑
+
+/// 桌宠的大脑：状态机 + 饱食度 + 台词。
+///
+/// 只决定"想干什么"，不管"怎么动"（那是 PetBody 的事），也不碰窗口、鼠标、系统时间。
+/// 用法：每帧 `tick(input)`；有事发生就调对应的方法；然后 `drain()` 取出要执行的效果。
+package final class PetBrain {
+    package static let autoHideDelay = 25.0      // 多久不理它就去躲起来（秒）
+    package static let sleepAfterUserIdle = 180.0 // 用户离开多久它就睡觉（秒）
+
+    package static let idleLines = ["今天也要加油鸭", "你在干嘛呀", "陪我玩~", "(发呆)", "好无聊…", "摸摸我的头嘛"]
+    package static let petLines = ["嘿嘿~", "好舒服", "再摸摸!", "(蹭蹭)", "喜欢你~"]
+    package static let pokeLines = ["干嘛~", "嗯?", "戳我做什么", "哼!", "别闹~"]
+    package static let eatLines = ["好吃!", "嗷呜~", "还有吗?", "幸福~"]
+    package static let hungryLines = ["好饿…", "肚子咕咕叫", "想吃饭团…", "喂我嘛"]
+    package static let ouchLines = ["哎哟!", "好痛…", "摔死我了"]
+    package static let nagLines = ["都几点了，快去睡觉!", "熬夜会变秃哦…", "我都困了你还不睡"]
+
+    package private(set) var mode: PetMode = .idle
+    package private(set) var modeTime = 0.0
+    package private(set) var modeDuration = 2.0
+    package private(set) var goal: WalkGoal = .wander(0)
+    package private(set) var t = 0.0
+    package var hunger = 80.0                    // 饱食度 0...100，大约一小时饿完
+    package private(set) var manualSleep = false
+    package var autoHide = true
+    package private(set) var wantsReveal = false // 躲边时要不要多探出来一点
+
+    private var lastInteract = 0.0
+    private var wasSleeping = false, wasDocked = false
+    private var mouseWasNear = false
+    private var nextPeek = 50.0, peekUntil = 0.0
+    private var nextZ = 0.0, nextNag = 30.0, nextHungry = 60.0
+    private var rng: PetRandom
+    private var outbox: [PetEffect] = []
+
+    package init(rng: PetRandom = PetRandom()) { self.rng = rng }
+
+    package var isHidden: Bool { mode == .docked || (mode == .walking && goal == .dock) }
+    package var walkSpeed: CGFloat { mode == .walking && goal == .food ? 95 : (hunger < 20 ? 35 : 58) }
+
+    /// 取出（并清空）累积的效果
+    package func drain() -> [PetEffect] {
+        defer { outbox.removeAll() }
+        return outbox
+    }
+
+    // MARK: 每帧
+
+    package func start() { setMode(.falling) }
+
+    package func tick(_ i: BrainInput) {
+        t += i.dt; modeTime += i.dt
+        hunger = max(0, hunger - i.dt / 36)
+        if i.mouseOverPet && mode != .docked { lastInteract = t }   // 鼠标停在它身上也算在陪它玩
+
+        switch mode {
+        case .walking:
+            if goal == .food {
+                if !i.foodAvailable { setMode(.idle, duration: 1) }   // 食物被拿走了
+            } else if i.foodAvailable {
+                goToFood()
+            }
+
+        case .idle:
+            if i.foodAvailable { goToFood() }
+            else if autoHide && t - lastInteract > Self.autoHideDelay { goDock() }
+            else if i.userIdle > Self.sleepAfterUserIdle { sleep(manual: false) }
+            else if modeTime > modeDuration { decideNext(i) }
+
+        case .docked:
+            if i.mouseNearPet && !mouseWasNear && rand() < 0.35 {
+                say(pick(["叫我吗?", "嘿嘿", "被你发现了", "(偷看)"]), 1.8)
+            }
+            mouseWasNear = i.mouseNearPet
+            if t > nextPeek { peekUntil = t + 1.6; nextPeek = t + rand(35...70) }   // 偶尔自己偷看一眼
+            wantsReveal = i.mouseNearPet || t < peekUntil
+            if i.foodAvailable { undock(); goToFood() }
+
+        case .sleeping:
+            if !manualSleep && i.userIdle < 0.5 && modeTime > 2 { wake("你回来啦!") }
+            else if t > nextZ { nextZ = t + 1.4; emit(.burst("💤", count: 1, size: 18, rise: 50)) }
+
+        case .eating, .happy:
+            if modeTime > modeDuration { setMode(.idle, duration: rand(1...3)) }
+
+        case .dragging, .falling, .excited:
+            break
+        }
+
+        // 深夜催睡觉 / 饿了要吃的
+        if mode == .idle {
+            if t > nextNag, i.userIdle < 30, i.hour < 5 {
+                nextNag = t + 900
+                say(pick(Self.nagLines))
+            } else if hunger < 25 && t > nextHungry {
+                nextHungry = t + 90
+                say(pick(Self.hungryLines))
+            }
+        }
+    }
+
+    // MARK: 用户操作
+
+    /// 用户和桌宠有互动：重新计时；如果躲着就出来
+    package func interacted() {
+        lastInteract = t
+        if mode == .walking && goal == .dock { setMode(.idle, duration: 1) }
+        if mode == .docked { undock() }
+    }
+
+    package func celebrate() {
+        interacted()
+        setMode(.happy, duration: 2.4)
+        emit(.burst("💗", count: 4, size: 22, rise: 60))
+    }
+
+    package func toggleSleep() {
+        interacted()
+        if mode == .sleeping { wake("醒啦!") } else { sleep(manual: true) }
+    }
+
+    package func toggleHide() {
+        if isHidden { interacted(); say("出来玩啦!") } else { goDock() }
+    }
+
+    /// 召回到屏幕中间（身体由外面直接放过去，这里只管状态）
+    package func recall() {
+        lastInteract = t
+        manualSleep = false
+        setMode(.falling)
+        say("我回来啦!")
+    }
+
+    package func petted() {
+        interacted()
+        if mode == .sleeping {
+            if manualSleep { say("唔…再睡五分钟"); return }
+            wake("嘿嘿 被摸醒了")
+        }
+        setMode(.happy, duration: 2.2)
+        emit(.burst("💗", count: 3, size: 22, rise: 60))
+        say(pick(Self.petLines))
+    }
+
+    package func foodSpawned() {
+        interacted()
+        if mode == .sleeping { wake("闻到香味了!") } else { say("哇! 有吃的!") }
+    }
+
+    /// 吃到一份食物（自己走过去吃的，或者被直接喂到嘴边）
+    package func ate(handFed: Bool) {
+        if handFed { manualSleep = false }
+        let wasHungry = hunger < 25
+        hunger = min(100, hunger + 35)
+        setMode(.eating, duration: 1.8)
+        emit(.squash(-1.5))
+        emit(.burst("✨", count: 3, size: 16, rise: 40))
+        if wasHungry { say("终于有饭吃了 T_T") }
+        else if hunger >= 99 { say("撑…撑不下了") }
+        else { say(pick((handFed ? ["啊~ 张嘴", "你喂的最好吃!"] : []) + Self.eatLines)) }
+    }
+
+    /// 有文件拖到它身上（on）/ 拖走了（off）
+    package func fileHover(_ on: Bool) {
+        if on {
+            interacted()
+            if mode != .dragging && mode != .excited {
+                setMode(.excited)
+                say("这是给我吃的吗?", 5)
+            }
+        } else if mode == .excited {
+            setMode(.idle, duration: 1.5)
+            emit(.hideBubble)
+        }
+    }
+
+    /// 吃掉了 n 个文件（已经移到废纸篓）；n == 0 表示一个都没吃成
+    package func ateFiles(_ n: Int) {
+        if n > 0 {
+            setMode(.eating, duration: 2.0)
+            emit(.squash(-2))
+            hunger = min(100, hunger + Double(5 * n))
+            emit(.burst("📄", count: min(n, 4), size: 18, rise: 40))
+            say("嗝~ 吃掉了 \(n) 个文件\n(废纸篓里还能找回)", 4)
+        } else {
+            setMode(.idle, duration: 1.5)
+            say("这个…咬不动")
+        }
+    }
+
+    // MARK: 拖拽
+
+    package func beginDrag() {
+        wasSleeping = mode == .sleeping
+        wasDocked = mode == .docked
+        lastInteract = t
+        setMode(.dragging)
+    }
+
+    package func released(_ r: ReleaseOutcome) {
+        switch r {
+        case .poke:
+            if wasDocked {
+                // 点一下躲着的它：自己从边上滑出来
+                undock()
+                setMode(.idle, duration: 2)
+                say(pick(["被发现了!", "嘿嘿 出来啦", "找我玩吗?"]))
+            } else if wasSleeping {
+                wake("被你吵醒了…")
+                emit(.hop(300))
+                setMode(.falling)
+            } else {
+                emit(.hop(420))
+                setMode(.falling)
+                emit(.squash(-2.5))
+                say(pick(Self.pokeLines))
+            }
+        case .dockedAtEdge:
+            setMode(.docked)
+            say(pick(["藏好啦", "贴住了!", "我在这儿~"]), 1.8)
+        case .flung:
+            setMode(.falling)
+            say(pick(["咻——", "飞喽~", "去墙上待着!"]), 1.5)
+        case .thrown(let speed):
+            setMode(.falling)
+            if speed > 1400 { say(pick(["哇啊啊——", "救命!", "飞起来啦!"])) }
+        }
+    }
+
+    // MARK: 身体的反馈
+
+    package func handle(_ e: BodyEvent) {
+        switch e {
+        case .landed(let impact, let settled):
+            if impact > 1700 { say(pick(Self.ouchLines)) }
+            if settled { setMode(.idle, duration: rand(1...2.5)) }
+        case .arrived:
+            setMode(.idle, duration: rand(1.5...4))
+        case .reachedFood:
+            break   // 由外面把食物拿走后调用 ate(handFed:)
+        case .docked:
+            setMode(.docked)
+        case .lostGround:
+            setMode(.falling)
+        }
+    }
+
+    // MARK: 内部
+
+    private func setMode(_ m: PetMode, duration: Double = 0) {
+        mode = m; modeTime = 0; modeDuration = duration
+    }
+
+    private func decideNext(_ i: BrainInput) {
+        let r = rand()
+        if r < 0.55 {
+            let x = min(max(i.feetX + CGFloat(rand(-380...380)), i.area.minX + 60), i.area.maxX - 60)
+            goal = .wander(x)
+            setMode(.walking)
+        } else {
+            setMode(.idle, duration: rand(2...5))
+            if r > 0.9 { say(pick(Self.idleLines)) }
+        }
+    }
+
+    private func goToFood() {
+        goal = .food
+        setMode(.walking)
+    }
+
+    private func goDock() {
+        guard mode != .dragging && mode != .falling else { return }
+        manualSleep = false
+        goal = .dock
+        setMode(.walking)
+        emit(.chooseDockSide)
+    }
+
+    private func undock() {
+        emit(.undock)
+        if mode == .docked { setMode(.idle, duration: 1.5) }
+    }
+
+    private func sleep(manual: Bool) {
+        manualSleep = manual
+        setMode(.sleeping)
+        nextZ = t + 0.5
+        say("晚安… zzZ", 2)
+    }
+
+    private func wake(_ line: String) {
+        manualSleep = false
+        setMode(.idle, duration: 2)
+        emit(.squash(-1.5))
+        say(line)
+    }
+
+    private func say(_ s: String, _ duration: Double = 2.8) { emit(.say(s, duration: duration)) }
+    private func emit(_ e: PetEffect) { outbox.append(e) }
+    private func rand() -> Double { Double.random(in: 0..<1, using: &rng) }
+    private func rand(_ r: ClosedRange<Double>) -> Double { Double.random(in: r, using: &rng) }
+    private func pick(_ a: [String]) -> String { a.randomElement(using: &rng)! }
+}
+
+// MARK: - 摸头检测
+
+/// 鼠标在头上来回滑动 = 摸头。来回换方向比一直往一个方向划更容易触发
+package struct RubDetector {
+    private var rub: CGFloat = 0, dir: CGFloat = 0, last = CGPoint.zero
+
+    package init() {}
+
+    /// onHead：鼠标在头上、没按键、没在拖。返回 true = 刚完成一次摸头
+    package mutating func update(mouse m: CGPoint, onHead: Bool, dt: Double) -> Bool {
+        if onHead {
+            let dx = m.x - last.x
+            if abs(dx) > 0.5 {
+                rub += abs(dx)
+                let d: CGFloat = dx > 0 ? 1 : -1
+                if d != dir { rub += 12; dir = d }
+            }
+        }
+        rub = max(0, rub - 110 * CGFloat(dt))
+        last = m
+        if rub > 280 { rub = 0; return true }
+        return false
+    }
+}

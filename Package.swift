@@ -19,5 +19,6 @@ let package = Package(
                           dependencies: ["PetCore", "PetStudio", "PetRender", "PetStage"],
                           path: "Sources/DeskPetApp"),
         .testTarget(name: "PetCoreTests", dependencies: ["PetCore"]),
+        .testTarget(name: "PetStageTests", dependencies: ["PetStage", "PetCore"]),
     ]
 )

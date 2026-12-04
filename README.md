@@ -34,10 +34,10 @@ open build/DeskPet.app
 
 | 模块 | 内容 |
 |---|---|
-| `PetCore` | 数据模型、存储、位图读写（最底层，不依赖界面框架） |
+| `PetCore` | 数据模型、存储、位图读写、**大脑** `PetBrain`（状态机、饱食度、台词）（最底层，不依赖界面框架） |
 | `PetStudio` | 抠图：`Matting`（Vision 抠图 + 沿下巴裁头）、`ImageKit`（贴纸描边、取色）、`DefaultPet` |
 | `PetRender` | 外表：`ChibiRig`（A）、`PaperRig`（B）、气泡、emoji、`SheetRenderer` |
-| `PetStage` | 身体与舞台：`PetController`（状态机、物理、互动、躲边）、透明窗口、食物 |
+| `PetStage` | **身体** `PetBody`（重力、走路、躲边定位、拖拽和甩）、`PetController`（把大脑、身体、外表、窗口连起来）、透明窗口、食物 |
 | `DeskPetApp` | 菜单栏、组装、调试命令 |
 
 ## 数据
@@ -47,7 +47,7 @@ open build/DeskPet.app
 ## 开发
 
 ```bash
-./test.sh                                              # 单元测试
+./test.sh                                              # 单元测试（存储、大脑状态机、身体物理）
 .build/debug/DeskPet --snapshot <目录> [--photo <照片>]   # 不开窗口，把各个动作渲染成 sheet.png
 DESKPET_DATA_DIR=<目录> .build/debug/DeskPet --list-pets  # 在指定数据目录上迁移并列出所有桌宠
 ```
