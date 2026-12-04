@@ -15,6 +15,8 @@ import PetRender
     package var autoHide = true {
         didSet { for a in actors { a.autoHide = autoHide } }
     }
+    /// 全部隐藏（只剩菜单栏图标）：窗口都拿走，每帧更新也停掉（不占 CPU），电脑上的事件也不理
+    package private(set) var isConcealed = false
 
     private var link: CADisplayLink?
     private var lastTS: CFTimeInterval = 0
@@ -23,7 +25,8 @@ import PetRender
     package init(bus: EventBus) {
         super.init()
         bus.subscribe { [weak self] e in
-            for a in self?.actors ?? [] { a.handle(e) }
+            guard let self, !self.isConcealed else { return }
+            for a in self.actors { a.handle(e) }
         }
     }
 
@@ -34,6 +37,7 @@ import PetRender
     package func add(id: UUID?, name: String, assets: PetAssets, style: PetStyle, dropIn: Bool = false) -> PetController {
         let a = PetController(id: id, name: name, assets: assets, style: style, stage: self)
         a.autoHide = autoHide
+        if isConcealed { a.conceal() }
         actors.append(a)
         let vf = mainArea()
         let xs = Self.spread(count: actors.count, in: vf)
@@ -62,7 +66,23 @@ import PetRender
         guard link == nil, let scr = NSScreen.main ?? NSScreen.screens.first else { return }
         let l = scr.displayLink(target: self, selector: #selector(step(_:)))
         l.add(to: .main, forMode: .common)
+        l.isPaused = isConcealed
         link = l
+    }
+
+    /// 隐藏 / 显示全部桌宠。隐藏时地上的食物也收走
+    package func setConcealed(_ on: Bool) {
+        guard on != isConcealed else { return }
+        isConcealed = on
+        if on {
+            for f in foods { f.remove() }
+            foods.removeAll()
+            for a in actors { a.conceal() }
+        } else {
+            lastTS = 0
+            for a in actors { a.unconceal() }
+        }
+        link?.isPaused = on
     }
 
     package func recallAll() {
@@ -84,7 +104,7 @@ import PetRender
 
     /// 在某只桌宠旁边掉一份食物；nil = 随便挑一只
     package func spawnFood(near a: PetController? = nil) {
-        guard let a = a ?? actors.randomElement() else { return }
+        guard !isConcealed, let a = a ?? actors.randomElement() else { return }
         let p = a.foodDropPoint()
         let e = ["🍙", "🍰", "🍓", "🍗", "🍩", "🧋", "🍜"].randomElement()!
         foods.append(FoodItem(image: emoji(e), at: p, stage: self))

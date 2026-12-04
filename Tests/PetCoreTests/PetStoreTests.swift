@@ -31,7 +31,7 @@ private func exists(_ u: URL) -> Bool { FileManager.default.fileExists(atPath: u
 
 @Test func settingsRoundTrip() throws {
     let store = makeStore()
-    let s = AppSettings(autoHide: false, activePetIDs: [UUID(), UUID()], disabledSensors: ["x"])
+    let s = AppSettings(autoHide: false, activePetIDs: [UUID(), UUID()], disabledSensors: ["x"], petsHidden: true)
     try store.saveSettings(s)
     #expect(store.loadSettings() == s)
 }
@@ -40,6 +40,7 @@ private func exists(_ u: URL) -> Bool { FileManager.default.fileExists(atPath: u
     let store = makeStore()
     try #"{"someFutureKey": 42}"#.data(using: .utf8)!.write(to: store.root.appendingPathComponent("settings.json"))
     #expect(store.loadSettings() == AppSettings())
+    #expect(store.loadSettings().petsHidden == false)    // 旧版设置文件里没有这一项：默认不隐藏
 }
 
 // MARK: - 桌宠

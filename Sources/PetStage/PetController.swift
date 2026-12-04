@@ -31,6 +31,8 @@ import PetRender
         set { brain.stats = newValue }
     }
     package var isHidden: Bool { brain.isHidden }
+    /// 整个从桌面上隐藏了（菜单栏「隐藏桌宠」）。和「躲到边上」不同：一点都不露，也不动、不说话
+    package private(set) var isConcealed = false
     package var autoHide: Bool {
         get { brain.autoHide }
         set { brain.autoHide = newValue }
@@ -54,6 +56,28 @@ import PetRender
     func start(at p: CGPoint) {
         body.place(at: p)
         brain.start()
+        applyWindowPosition()
+        if !isConcealed { panel.orderFrontRegardless() }
+    }
+
+    /// 隐藏：拿走窗口，属性停在这一刻（之后按离线补算）
+    func conceal() {
+        guard !isConcealed else { return }
+        if brain.mode == .dragging { endDrag() }   // 拖着的时候被隐藏：先松手，不然窗口收走后收不到松开鼠标
+        isConcealed = true
+        view.bubble.hide()
+        panel.orderOut(nil)
+        brain.stats.updatedAt = Date()
+    }
+
+    /// 重新出现：补算隐藏期间的饥饿；躲在边上的也出来
+    func unconceal() {
+        guard isConcealed else { return }
+        isConcealed = false
+        brain.stats = brain.stats.caughtUp(to: Date())
+        view.bubble.hide()
+        brain.interacted()
+        flush()
         applyWindowPosition()
         panel.orderFrontRegardless()
     }

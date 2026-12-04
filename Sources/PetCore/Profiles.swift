@@ -27,13 +27,16 @@ package struct AppSettings: Codable, Equatable {
     package var activePetIDs: [UUID]
     /// 被用户关掉的电脑联动（Sensor.id）
     package var disabledSensors: [String]
+    /// 桌宠全部隐藏了（只剩菜单栏图标）。重启后依然隐藏
+    package var petsHidden: Bool
 
-    package init(autoHide: Bool = true, activePetIDs: [UUID] = [], disabledSensors: [String] = []) {
+    package init(autoHide: Bool = true, activePetIDs: [UUID] = [], disabledSensors: [String] = [], petsHidden: Bool = false) {
         self.autoHide = autoHide; self.activePetIDs = activePetIDs; self.disabledSensors = disabledSensors
+        self.petsHidden = petsHidden
     }
 
     private enum CodingKeys: String, CodingKey {
-        case autoHide, activePetIDs, disabledSensors
+        case autoHide, activePetIDs, disabledSensors, petsHidden
         case activePetID    // 旧版（只能放一只）的字段，只读不写
     }
 
@@ -47,6 +50,7 @@ package struct AppSettings: Codable, Equatable {
             activePetIDs = (try c.decodeIfPresent(UUID.self, forKey: .activePetID)).map { [$0] } ?? []
         }
         disabledSensors = try c.decodeIfPresent([String].self, forKey: .disabledSensors) ?? []
+        petsHidden = try c.decodeIfPresent(Bool.self, forKey: .petsHidden) ?? false
     }
 
     package func encode(to encoder: Encoder) throws {
@@ -54,5 +58,6 @@ package struct AppSettings: Codable, Equatable {
         try c.encode(autoHide, forKey: .autoHide)
         try c.encode(activePetIDs, forKey: .activePetIDs)
         try c.encode(disabledSensors, forKey: .disabledSensors)
+        try c.encode(petsHidden, forKey: .petsHidden)
     }
 }

@@ -12,6 +12,7 @@ import PetSensors
     private var sensors: SensorHub!
     private var stage: Stage!
     private var autosave: Timer?
+    private var hideKey: GlobalHotKey?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         do { try store.migrateLegacyIfNeeded() } catch { NSLog("DeskPet 迁移旧数据失败: \(error)") }
@@ -20,6 +21,7 @@ import PetSensors
         stage = Stage(bus: bus)
         stage.autoHide = settings.autoHide
         stage.menuProvider = { [weak self] a in self?.petMenu(for: a) ?? NSMenu() }
+        if settings.petsHidden { stage.setConcealed(true) }   // 上次是隐藏着退出的：继续藏着
 
         // 上次在桌面上的那几只；一只都没有就放第一只；还没上传过照片就放默认团子
         let pets = store.listPets()
@@ -34,6 +36,8 @@ import PetSensors
         let m = NSMenu()
         m.delegate = self
         statusItem.menu = m
+        hideKey = GlobalHotKey.hidePets { [weak self] in self?.togglePetsHidden() }
+        updateStatusIcon()
 
         stage.start()
         // 属性每 30 秒存一次（退出、收起时也会存）
@@ -45,7 +49,7 @@ import PetSensors
 
         for a in stage.actors {
             if let id = a.petID, let p = store.profile(id) {
-                if !rematchIfOutdated(p) { a.say("我回来啦~") }
+                if !rematchIfOutdated(p) && !stage.isConcealed { a.say("我回来啦~") }
             } else {
                 a.say("嗨! 点菜单栏的 🐾\n上传朋友的照片吧", duration: 7)
             }
@@ -76,7 +80,8 @@ import PetSensors
     private func saveStats(_ a: PetController) {
         guard let id = a.petID else { return }
         var s = a.stats
-        s.updatedAt = Date()
+        // 隐藏着的时候属性是冻住的：按离线补算到现在再存，下次启动接着算
+        if a.isConcealed { s = s.caughtUp(to: Date()) } else { s.updatedAt = Date() }
         do { try store.saveStats(id, s) } catch { NSLog("DeskPet 保存属性失败: \(error)") }
     }
 
@@ -105,6 +110,8 @@ import PetSensors
         menu.removeAllItems()
         for a in stage.actors { menu.addItem(infoItem(a)) }
         menu.addItem(.separator())
+        menu.addItem(hideItem())
+        menu.addItem(.separator())
 
         menu.addItem(item("上传朋友照片…（新建一只）", #selector(uploadPhoto)))
         let pets = store.listPets()
@@ -125,14 +132,16 @@ import PetSensors
         menu.addItem(.separator())
 
         let many = stage.actors.count > 1
-        menu.addItem(item("投喂 🍙", #selector(feedAny)))
-        menu.addItem(item(stage.allHidden ? (many ? "全部出来玩" : "出来玩") : (many ? "全部躲到边上" : "躲到边上"),
-                          #selector(toggleHideAll)))
+        if !stage.isConcealed {   // 隐藏着的时候这几项没意义
+            menu.addItem(item("投喂 🍙", #selector(feedAny)))
+            menu.addItem(item(stage.allHidden ? (many ? "全部出来玩" : "出来玩") : (many ? "全部躲到边上" : "躲到边上"),
+                              #selector(toggleHideAll)))
+        }
         menu.addItem(item("不用时自动躲到侧边", #selector(toggleAutoHide), on: stage.autoHide))
         let login = item(LoginItem.needsApproval ? "开机自动启动（需要在系统设置里允许）" : "开机自动启动",
                          #selector(toggleLoginItem), on: LoginItem.isOn)
         menu.addItem(login)
-        menu.addItem(item(many ? "全部回到屏幕中间" : "回到屏幕中间", #selector(recallAll)))
+        if !stage.isConcealed { menu.addItem(item(many ? "全部回到屏幕中间" : "回到屏幕中间", #selector(recallAll))) }
         menu.addItem(.separator())
 
         let links = NSMenu()
@@ -170,6 +179,7 @@ import PetSensors
         mine(a.mode == .sleeping ? "叫醒它" : "哄它睡觉", #selector(toggleSleep(_:)))
         mine(a.isHidden ? "出来玩" : "躲到边上", #selector(toggleHide(_:)))
         mine("回到屏幕中间", #selector(recallOne(_:)))
+        m.addItem(hideItem())
         if a.petID != nil {
             m.addItem(.separator())
             mine("收起（从桌面拿走）", #selector(putAway(_:))).isEnabled = stage.actors.count > 1
@@ -188,7 +198,7 @@ import PetSensors
     }
 
     private func infoItem(_ a: PetController) -> NSMenuItem {
-        let mood = a.isHidden ? "躲起来了" : (a.mode == .sleeping ? "睡觉中" : (a.hunger < 25 ? "饿了" : "开心"))
+        let mood = a.isConcealed ? "藏起来了" : a.isHidden ? "躲在边上" : (a.mode == .sleeping ? "睡觉中" : (a.hunger < 25 ? "饿了" : "开心"))
         let love = a.petID == nil ? "" : " · 亲密度 \(Int(a.stats.affection))"
         let i = NSMenuItem(title: "\(a.name) · 饱食度 \(Int(a.hunger))%\(love) · \(mood)", action: nil, keyEquivalent: "")
         i.isEnabled = false
@@ -204,6 +214,7 @@ import PetSensors
         panel.allowsMultipleSelection = false
         panel.message = "选一张朋友的照片（人物清晰、脸朝前效果最好）"
         guard panel.runModal() == .OK, let url = panel.url else { return }
+        setPetsHidden(false)   // 要看新来的那只，先全部叫出来
         let speaker = stage.actors.last
         speaker?.say("正在抠图…", duration: 30)
         runMatting(url, speaker: speaker) { [weak self] a in
@@ -260,6 +271,7 @@ import PetSensors
             guard stage.actors.count > 1 else { return }
             takeOff(a)
         } else {
+            setPetsHidden(false)
             let a = put(p, dropIn: true)
             if !rematchIfOutdated(p) { a.say("\(p.name)来啦!") }
         }
@@ -318,6 +330,40 @@ import PetSensors
     @objc private func feedAny() { stage.spawnFood() }
     @objc private func toggleHideAll() { stage.toggleHideAll() }
     @objc private func recallAll() { stage.recallAll() }
+
+    // MARK: 隐藏（整个从桌面上消失，只剩菜单栏图标）
+
+    /// 「隐藏桌宠 / 显示桌宠」菜单项，带上全局快捷键的提示
+    private func hideItem() -> NSMenuItem {
+        let many = stage.actors.count > 1
+        let title = stage.isConcealed ? (many ? "显示全部桌宠" : "显示桌宠") : (many ? "隐藏全部桌宠" : "隐藏桌宠")
+        let i = item(title, #selector(togglePetsHidden))
+        if let k = hideKey {
+            i.keyEquivalent = k.keyEquivalent
+            i.keyEquivalentModifierMask = k.modifierMask
+        }
+        return i
+    }
+
+    @objc private func togglePetsHidden() { setPetsHidden(!stage.isConcealed) }
+
+    private func setPetsHidden(_ on: Bool) {
+        guard on != stage.isConcealed else { return }
+        if on { saveAllStats() }
+        stage.setConcealed(on)
+        settings.petsHidden = on
+        saveSettings()
+        updateStatusIcon()
+        if !on { stage.actors.randomElement()?.say(["我在这儿~", "躲猫猫结束!", "想我了吗"].randomElement()!) }
+    }
+
+    /// 隐藏时菜单栏图标变淡，提示「桌宠在这里，点开能叫出来」
+    private func updateStatusIcon() {
+        guard let b = statusItem?.button else { return }
+        b.appearsDisabled = stage.isConcealed
+        let key = hideKey == nil ? "" : "（⌃⌥P）"
+        b.toolTip = stage.isConcealed ? "桌宠藏起来了，点这里可以叫出来\(key)" : "DeskPet\(key.isEmpty ? "" : " · ⌃⌥P 隐藏桌宠")"
+    }
 
     @objc private func toggleAutoHide() {
         stage.autoHide.toggle()
