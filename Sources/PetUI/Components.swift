@@ -279,12 +279,17 @@ package struct DPChip: View {
 
 /// 桌宠现在在哪 / 在干嘛（头像右下角的小圆点）
 package enum DPPetStatus: Sendable {
-    case onDesk, sleeping, hidden, stored
+    /// 在桌面上 / 睡觉中 / 躲在屏幕边上 / 全部藏起来了（菜单栏「隐藏桌宠」）/ 收起来了（不在桌面上）
+    case onDesk, sleeping, docked, hidden, stored
+
+    /// 在桌面上（睡觉、躲边都算）
+    package var isOnDesk: Bool { self == .onDesk || self == .sleeping || self == .docked }
 
     var chip: (String, String, DPChipTone) {
         switch self {
         case .onDesk: return ("在桌面上", "circle.fill", .good)
         case .sleeping: return ("睡觉中", "moon.fill", .neutral)
+        case .docked: return ("躲在边上", "rectangle.righthalf.inset.filled", .neutral)
         case .hidden: return ("藏起来了", "eye.slash.fill", .neutral)
         case .stored: return ("收起来了", "archivebox.fill", .neutral)
         }
@@ -292,7 +297,7 @@ package enum DPPetStatus: Sendable {
 
     var dot: DPColor? {
         switch self {
-        case .onDesk: return DP.sage
+        case .onDesk, .docked: return DP.sage
         case .sleeping: return DP.ink3
         case .hidden, .stored: return nil
         }

@@ -8,16 +8,23 @@ package struct DPPetInfo: Identifiable, Sendable {
     package var hunger: Double
     package var affection: Double
     package var status: DPPetStatus
+    /// 没上传照片时的默认团子（不能收起、删除）
+    package var isDefault: Bool
+    /// 现在是哪种造型（A 大头Q版 = true）
+    package var isChibi: Bool
 
-    package init(id: UUID = UUID(), name: String, head: CGImage?, hunger: Double, affection: Double, status: DPPetStatus) {
+    package init(id: UUID = UUID(), name: String, head: CGImage?, hunger: Double, affection: Double, status: DPPetStatus,
+                 isDefault: Bool = false, isChibi: Bool = true) {
         self.id = id; self.name = name; self.head = head
         self.hunger = hunger; self.affection = affection; self.status = status
+        self.isDefault = isDefault; self.isChibi = isChibi
     }
 
     /// 一句话心情（和桌面上桌宠说话的口吻一致）
     package var moodLine: String {
         switch status {
         case .sleeping: return "呼呼大睡中"
+        case .docked: return "在屏幕边上偷看你"
         case .hidden: return "躲在菜单栏里"
         case .stored: return "在小窝里休息"
         case .onDesk: return hunger < 25 ? "肚子咕咕叫" : affection > 60 ? "黏着你不放" : "心情不错"
@@ -382,53 +389,18 @@ struct DesktopScene: View {
     }
 }
 
-/// 菜单栏面板的样子（1.1 会把它做成真的）
+
+/// 样板页里的菜单栏面板：就是真的那个面板，喂的是示例数据
 struct MenuPanelMock: View {
     let pets: [DPPetInfo]
-    @ViewState private var selected = 0
+    @StateObject private var model: DPMenuModel
 
-    var body: some View {
-        let pet = pets.indices.contains(selected) ? pets[selected] : pets.first
-        VStack(alignment: .leading, spacing: 14) {
-            if let pet {
-                HStack(spacing: 10) {
-                    DPAvatar(pet.head, size: 42, status: pet.status)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(pet.name).font(DP.headline).foregroundStyle(DP.ink)
-                        Text(pet.moodLine).font(DP.callout).foregroundStyle(DP.ink2)
-                    }
-                    Spacer()
-                    DPIconButton("gearshape", help: "设置", size: 26) {}
-                }
-                VStack(spacing: 10) {
-                    DPStatBar(.hunger, value: pet.hunger)
-                    DPStatBar(.affection, value: pet.affection)
-                }
-            }
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-                DPActionTile("投喂", symbol: "fork.knife", tint: DP.amber)
-                DPActionTile("哄睡", symbol: "moon.fill", tint: DP.ink2)
-                DPActionTile("隐藏", symbol: "eye.slash", tint: DP.sage, keys: ["⌃", "⌥", "P"])
-                DPActionTile("叫回来", symbol: "arrow.down.to.line", tint: DP.accentText)
-            }
-            DPDivider()
-            HStack(spacing: 6) {
-                ForEach(Array(pets.prefix(4).enumerated()), id: \.offset) { i, p in
-                    Button { selected = i } label: {
-                        DPAvatar(p.head, size: 26)
-                            .overlay { Circle().strokeBorder(DP.accent, lineWidth: i == selected ? 2 : 0).padding(-2) }
-                    }
-                    .buttonStyle(DPPressStyle())
-                    .help(p.name)
-                }
-                Spacer()
-                Button("新建一只") {}.dpButton(.primary, size: .small)
-            }
-        }
-        .padding(DP.Space.l)
-        .frame(width: 290)
-        .dpGlass(cornerRadius: DP.Radius.xl)
+    init(pets: [DPPetInfo]) {
+        self.pets = pets
+        _model = StateObject(wrappedValue: DPMenuModel.preview(pets))
     }
+
+    var body: some View { DPMenuPanel(model: model) }
 }
 
 /// 「我的桌宠」里的一张卡片（1.2 会做成真的）

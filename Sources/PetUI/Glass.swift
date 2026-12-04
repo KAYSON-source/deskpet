@@ -34,7 +34,7 @@ extension View {
         modifier(DPGlassBackground(shape: shape, tint: tint, interactive: interactive, paper: false))
     }
 
-    /// 玻璃面板（大圆角矩形）。液态玻璃上加一层很淡的纸面色：
+    /// 玻璃面板（大圆角矩形）。液态玻璃上铺一层半透明的纸面色：
     /// 面板浮在任意壁纸上，纯透明的玻璃在花哨的壁纸上字会看不清，也会被壁纸染色
     package func dpGlass(cornerRadius: CGFloat = DP.Radius.xl, tint: Color? = nil) -> some View {
         modifier(DPGlassBackground(shape: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous),
@@ -52,8 +52,11 @@ private struct DPGlassBackground<S: Shape>: ViewModifier {
 
     func body(content: Content) -> some View {
         if #available(macOS 26, *), mode == .automatic {
-            let t = tint ?? (paper ? DP.surface.color(scheme).opacity(scheme == .dark ? 0.30 : 0.50) : nil)
-            content.glassEffect(Glass.regular.tint(t).interactive(interactive), in: shape)
+            // 纸面色不能当玻璃的 tint 用：液态玻璃会把 tint 的色相放大，近白的纸色（樱花 #FFF9FA）会被染成整块粉红。
+            // 所以玻璃本身不染色，纸面色作为一层半透明底铺在玻璃上面、内容下面
+            content
+                .background { if paper { shape.fill(DP.surface.color(scheme).opacity(scheme == .dark ? 0.40 : 0.60)) } }
+                .glassEffect(Glass.regular.tint(tint).interactive(interactive), in: shape)
         } else {
             content
                 .background {
