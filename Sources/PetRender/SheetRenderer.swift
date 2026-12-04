@@ -1,7 +1,7 @@
 import AppKit
 import PetCore
 
-/// 不开窗口，把 A/B 两种风格的几个动作渲染到一张图里（外观检查 / 回归对比用）
+/// 不开窗口，把 A/B 两种造型的几个动作渲染到一张图里（外观检查 / 回归对比用）
 @MainActor package enum SheetRenderer {
     package static func render(_ assets: PetAssets) -> CGImage {
         let modes: [PetMode] = [.idle, .walking, .happy, .sleeping, .dragging, .falling, .eating, .excited, .docked]

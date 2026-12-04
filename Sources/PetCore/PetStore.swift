@@ -115,6 +115,13 @@ package final class PetStore {
     }
 
     /// 删除一只（同时从桌面上拿走）。默认移到废纸篓（可以找回）
+    /// 新桌宠的默认名字：按第几只起「桌宠 N」；删过桌宠以后这个号可能已经有了，就往后找一个没用过的
+    package static func nextDefaultName(taken: [String]) -> String {
+        var n = taken.count + 1
+        while taken.contains("桌宠 \(n)") { n += 1 }
+        return "桌宠 \(n)"
+    }
+
     package func deletePet(_ id: UUID, toTrash: Bool = true) throws {
         if toTrash { try fm.trashItem(at: dir(id), resultingItemURL: nil) } else { try fm.removeItem(at: dir(id)) }
         var s = loadSettings()

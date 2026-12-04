@@ -11,10 +11,12 @@ package struct BubbleStyle: Sendable, Equatable {
     package var edge: UInt32
     package var cornerRadius: CGFloat
     package var rounded: Bool
+    /// 中文用的字体（PostScript 名，比如圆体）；nil 或者没装 = 苹方
+    package var cjkFont: String?
 
-    package init(fill: UInt32, ink: UInt32, edge: UInt32, cornerRadius: CGFloat, rounded: Bool) {
+    package init(fill: UInt32, ink: UInt32, edge: UInt32, cornerRadius: CGFloat, rounded: Bool, cjkFont: String? = nil) {
         self.fill = fill; self.ink = ink; self.edge = edge
-        self.cornerRadius = cornerRadius; self.rounded = rounded
+        self.cornerRadius = cornerRadius; self.rounded = rounded; self.cjkFont = cjkFont
     }
 
     /// 没设置风格时：白底深灰字，没有描边
@@ -50,7 +52,12 @@ package struct BubbleStyle: Sendable, Equatable {
               visMin: CGFloat = 0, visMax: CGFloat = K.winW) {
         let st = Bubble.style
         var font = NSFont.systemFont(ofSize: 13, weight: .medium)
-        if st.rounded, let d = font.fontDescriptor.withDesign(.rounded) { font = NSFont(descriptor: d, size: 13) ?? font }
+        var desc = font.fontDescriptor
+        if st.rounded, let d = desc.withDesign(.rounded) { desc = d }
+        if let name = st.cjkFont, NSFont(name: name, size: 13) != nil {
+            desc = desc.addingAttributes([.cascadeList: [NSFontDescriptor(name: name, size: 13)]])
+        }
+        font = NSFont(descriptor: desc, size: 13) ?? font
         let attr = NSAttributedString(string: s, attributes: [
             .font: font, .foregroundColor: Bubble.color(st.ink, 1)
         ])

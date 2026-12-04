@@ -48,6 +48,11 @@ import PetRender
         updateStatusIcon()
 
         stage.start()
+        // Mac 要睡了：先存一次属性（睡着时可能没电关机）
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil,
+                                                          queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.saveAllStats() }
+        }
         // 属性每 30 秒存一次（退出、收起时也会存）
         let t = Timer(timeInterval: 30, repeats: true) { _ in MainActor.assumeIsolated { self.saveAllStats() } }
         RunLoop.main.add(t, forMode: .common)
@@ -247,7 +252,7 @@ import PetRender
         speaker?.say("正在抠图…", duration: 30)
         runMatting(url, speaker: speaker) { [weak self] a in
             guard let self else { return }
-            let p = try self.store.createPet(name: "桌宠 \(self.store.listPets().count + 1)",
+            let p = try self.store.createPet(name: PetStore.nextDefaultName(taken: self.store.listPets().map(\.name)),
                                              style: speaker?.style ?? .chibi,
                                              assets: a, algo: Matting.version, sourcePhoto: url)
             speaker?.say("新朋友来啦!", duration: 2)

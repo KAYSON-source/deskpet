@@ -6,6 +6,8 @@ import SwiftUI
     package static let shared = DPThemeStore()
 
     @Published package private(set) var theme: DPTheme = DP.theme
+    /// 字体下载好了等「样子变了但风格没变」的时候 +1，让界面重建
+    @Published package private(set) var revision = 0
     /// 用户换了风格（App 用来保存设置、刷新气泡）。启动时 `load` 不会触发
     package var onChange: ((DPTheme) -> Void)?
 
@@ -16,6 +18,7 @@ import SwiftUI
         let t = DPTheme.named(id) ?? .clay
         DP.theme = t
         theme = t
+        fetchFonts(for: t)
     }
 
     /// 用户选了某个风格
@@ -23,7 +26,18 @@ import SwiftUI
         guard let t = DPTheme.named(id), t.id != theme.id else { return }
         DP.theme = t
         theme = t
+        fetchFonts(for: t)
         onChange?(t)
+    }
+
+    /// 这套风格的中文字体还没装：后台请系统下载，下好了整页刷新（下载期间先用苹方）
+    private func fetchFonts(for t: DPTheme) {
+        let missing = DPFonts.missing(for: t)
+        guard !missing.isEmpty else { return }
+        DPFonts.download(missing) { [weak self] in
+            guard let self else { return }
+            self.revision += 1   // 气泡不用管：它每说一句话都重新找字体
+        }
     }
 }
 
@@ -88,6 +102,6 @@ private struct DPThemedRoot<Content: View>: View {
     var body: some View {
         content
             .fontDesign(store.theme.bodyDesign)
-            .id(store.theme.id)
+            .id("\(store.theme.id)#\(store.revision)")
     }
 }

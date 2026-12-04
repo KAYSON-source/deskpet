@@ -89,6 +89,32 @@ import PetRender
         panel.orderOut(nil)
     }
 
+    /// 窗口现在在哪（屏幕坐标）
+    var windowFrame: CGRect { panel.frame }
+    /// 大脑以为你离开了电脑
+    var userAway: Bool { brain.userAway }
+
+    /// Mac 要睡了：属性停在这一刻（醒来后按离线补算）
+    func freezeStats() { brain.stats.updatedAt = Date() }
+    /// Mac 醒了：补算睡着那段时间
+    func catchUpStats() { brain.stats = brain.stats.caughtUp(to: Date()) }
+
+    /// 屏幕布局变了。窗口已经看不见（那块屏幕被拔了）就回到 home；躲边用的屏幕换成窗口现在所在的那块
+    func screensChanged(stillVisible: Bool, home: CGPoint) {
+        if !stillVisible {
+            dockScreen = nil
+            recall(to: home)
+            return
+        }
+        if dockScreen != nil {
+            let f = panel.frame
+            dockScreen = NSScreen.screens.max { a, b in
+                let ia = a.frame.intersection(f), ib = b.frame.intersection(f)
+                return (ia.isNull ? 0 : ia.width * ia.height) < (ib.isNull ? 0 : ib.width * ib.height)
+            }
+        }
+    }
+
     /// 右键菜单
     func contextMenu() -> NSMenu? { stage?.menuProvider?(self) }
 
