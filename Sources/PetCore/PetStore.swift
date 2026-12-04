@@ -5,7 +5,7 @@ import CoreGraphics
 ///
 ///     <root>/
 ///     ├── settings.json
-///     ├── pets/<uuid>/profile.json, head.png, body.png, source.img
+///     ├── pets/<uuid>/profile.json, stats.json, head.png, body.png, source.img
 ///     └── legacy-backup/          ← 旧版（单桌宠）文件迁移后备份在这里
 ///
 /// root 可以注入，测试时指向临时目录。
@@ -70,6 +70,17 @@ package final class PetStore {
     package func loadAssets(_ p: PetProfile) -> PetAssets? {
         guard let h = Bitmap.loadCG(file(p.id, "head.png")), let b = Bitmap.loadCG(file(p.id, "body.png")) else { return nil }
         return PetAssets(head: h, body: b, shirt: p.shirt, skin: p.skin, hasFace: p.hasFace)
+    }
+
+    /// 属性；没存过（或读不了）就是 nil
+    package func loadStats(_ id: UUID) -> PetStats? {
+        guard let d = try? Data(contentsOf: file(id, "stats.json")) else { return nil }
+        return try? Self.decoder.decode(PetStats.self, from: d)
+    }
+
+    package func saveStats(_ id: UUID, _ s: PetStats) throws {
+        guard fm.fileExists(atPath: dir(id).path) else { return }   // 已经删掉了就不再写
+        try Self.encoder.encode(s).write(to: file(id, "stats.json"), options: .atomic)
     }
 
     /// 新建一只：写图片、复制原图、写档案

@@ -11,6 +11,7 @@ import PetSensors
     private let bus = EventBus()
     private var sensors: SensorHub!
     private var stage: Stage!
+    private var autosave: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         do { try store.migrateLegacyIfNeeded() } catch { NSLog("DeskPet 迁移旧数据失败: \(error)") }
@@ -35,6 +36,10 @@ import PetSensors
         statusItem.menu = m
 
         stage.start()
+        // 属性每 30 秒存一次（退出、收起时也会存）
+        let t = Timer(timeInterval: 30, repeats: true) { _ in MainActor.assumeIsolated { self.saveAllStats() } }
+        RunLoop.main.add(t, forMode: .common)
+        autosave = t
         sensors = SensorHub.standard(bus: bus)
         sensors.start(disabled: settings.disabledSensors)
 
@@ -47,12 +52,36 @@ import PetSensors
         }
     }
 
+    func applicationWillTerminate(_ notification: Notification) {
+        saveAllStats()
+    }
+
     // MARK: 桌面上有哪几只
 
     @discardableResult
     private func put(_ p: PetProfile, dropIn: Bool = false) -> PetController {
         let assets = store.loadAssets(p) ?? DefaultPet.make()
-        return stage.add(id: p.id, name: p.name, assets: assets, style: p.style, dropIn: dropIn)
+        let a = stage.add(id: p.id, name: p.name, assets: assets, style: p.style, dropIn: dropIn)
+        // 读回属性，补算不在桌面上的这段时间
+        a.stats = (store.loadStats(p.id) ?? PetStats()).caughtUp(to: Date())
+        return a
+    }
+
+    /// 从桌面拿走（先存属性）
+    private func takeOff(_ a: PetController) {
+        saveStats(a)
+        stage.remove(a)
+    }
+
+    private func saveStats(_ a: PetController) {
+        guard let id = a.petID else { return }
+        var s = a.stats
+        s.updatedAt = Date()
+        do { try store.saveStats(id, s) } catch { NSLog("DeskPet 保存属性失败: \(error)") }
+    }
+
+    private func saveAllStats() {
+        for a in stage.actors { saveStats(a) }
     }
 
     private func putDefault() {
@@ -100,6 +129,9 @@ import PetSensors
         menu.addItem(item(stage.allHidden ? (many ? "全部出来玩" : "出来玩") : (many ? "全部躲到边上" : "躲到边上"),
                           #selector(toggleHideAll)))
         menu.addItem(item("不用时自动躲到侧边", #selector(toggleAutoHide), on: stage.autoHide))
+        let login = item(LoginItem.needsApproval ? "开机自动启动（需要在系统设置里允许）" : "开机自动启动",
+                         #selector(toggleLoginItem), on: LoginItem.isOn)
+        menu.addItem(login)
         menu.addItem(item(many ? "全部回到屏幕中间" : "回到屏幕中间", #selector(recallAll)))
         menu.addItem(.separator())
 
@@ -157,7 +189,8 @@ import PetSensors
 
     private func infoItem(_ a: PetController) -> NSMenuItem {
         let mood = a.isHidden ? "躲起来了" : (a.mode == .sleeping ? "睡觉中" : (a.hunger < 25 ? "饿了" : "开心"))
-        let i = NSMenuItem(title: "\(a.name) · 饱食度 \(Int(a.hunger))% · \(mood)", action: nil, keyEquivalent: "")
+        let love = a.petID == nil ? "" : " · 亲密度 \(Int(a.stats.affection))"
+        let i = NSMenuItem(title: "\(a.name) · 饱食度 \(Int(a.hunger))%\(love) · \(mood)", action: nil, keyEquivalent: "")
         i.isEnabled = false
         return i
     }
@@ -225,7 +258,7 @@ import PetSensors
         guard let id = sender.representedObject as? UUID, let p = store.profile(id) else { return }
         if let a = stage.actor(id: id) {
             guard stage.actors.count > 1 else { return }
-            stage.remove(a)
+            takeOff(a)
         } else {
             let a = put(p, dropIn: true)
             if !rematchIfOutdated(p) { a.say("\(p.name)来啦!") }
@@ -235,7 +268,7 @@ import PetSensors
 
     @objc private func putAway(_ sender: NSMenuItem) {
         guard let a = actor(sender), stage.actors.count > 1 else { return }
-        stage.remove(a)
+        takeOff(a)
         saveDesk()
     }
 
@@ -292,6 +325,28 @@ import PetSensors
         saveSettings()
         for a in stage.actors { a.noteInteraction() }
         stage.actors.first?.say(stage.autoHide ? "好~ 不理我我就去边上待着" : "那我就一直陪着你")
+    }
+
+    @objc private func toggleLoginItem() {
+        guard LoginItem.available else {
+            alert("现在不是从 DeskPet.app 启动的", "请先运行 ./build_app.sh，再打开 build/DeskPet.app，然后再开这个选项。")
+            return
+        }
+        if LoginItem.needsApproval { LoginItem.openSystemSettings(); return }
+        do {
+            try LoginItem.set(!LoginItem.isOn)
+            if LoginItem.needsApproval { LoginItem.openSystemSettings() }
+        } catch {
+            alert("没能修改开机启动", error.localizedDescription)
+        }
+    }
+
+    private func alert(_ title: String, _ text: String) {
+        NSApp.activate()
+        let a = NSAlert()
+        a.messageText = title
+        a.informativeText = text
+        a.runModal()
     }
 
     @objc private func toggleSensor(_ sender: NSMenuItem) {

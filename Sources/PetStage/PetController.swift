@@ -25,6 +25,11 @@ import PetRender
 
     package var mode: PetMode { brain.mode }
     package var hunger: Double { brain.hunger }
+    /// 属性（读出来存盘 / 启动时写回去）
+    package var stats: PetStats {
+        get { brain.stats }
+        set { brain.stats = newValue }
+    }
     package var isHidden: Bool { brain.isHidden }
     package var autoHide: Bool {
         get { brain.autoHide }

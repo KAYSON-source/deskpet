@@ -91,7 +91,11 @@ package final class PetBrain {
     package private(set) var modeDuration = 2.0
     package private(set) var goal: WalkGoal = .wander(0)
     package private(set) var t = 0.0
-    package var hunger = 80.0                    // 饱食度 0...100，大约一小时饿完
+    package var stats = PetStats()               // 饱食度、亲密度、计数（存盘由外面负责）
+    package var hunger: Double {                 // 饱食度 0...100，大约一小时饿完
+        get { stats.hunger }
+        set { stats.hunger = newValue }
+    }
     package private(set) var manualSleep = false
     package var autoHide = true
     package private(set) var wantsReveal = false // 躲边时要不要多探出来一点
@@ -219,6 +223,8 @@ package final class PetBrain {
 
     package func petted() {
         interacted()
+        stats.timesPetted += 1
+        stats.affection = min(100, stats.affection + 2)
         if mode == .sleeping {
             if manualSleep { say("唔…再睡五分钟"); return }
             wake("嘿嘿 被摸醒了")
@@ -238,6 +244,8 @@ package final class PetBrain {
         if handFed { manualSleep = false }
         let wasHungry = hunger < 25
         hunger = min(100, hunger + 35)
+        stats.foodsEaten += 1
+        stats.affection = min(100, stats.affection + (handFed ? 3 : 1))
         setMode(.eating, duration: 1.8)
         emit(.squash(-1.5))
         emit(.burst("✨", count: 3, size: 16, rise: 40))
@@ -266,6 +274,7 @@ package final class PetBrain {
             setMode(.eating, duration: 2.0)
             emit(.squash(-2))
             hunger = min(100, hunger + Double(5 * n))
+            stats.filesEaten += n
             emit(.burst("📄", count: min(n, 4), size: 18, rise: 40))
             say("嗝~ 吃掉了 \(n) 个文件\n(废纸篓里还能找回)", 4)
         } else {

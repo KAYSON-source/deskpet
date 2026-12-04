@@ -26,6 +26,7 @@ open build/DeskPet.app
 | 把 Finder 里的文件拖到它身上 | 吃掉文件（移到废纸篓，可以找回） |
 | 3 分钟不碰电脑 | 自动睡觉，你一动就醒 |
 | 凌晨 0–5 点 | 催你睡觉 |
+| 菜单 → 开机自动启动 | 登录 Mac 后自动出现（第一次可能要在系统设置 → 登录项里允许） |
 | 菜单 → 电脑联动 | 单独开关每一项联动（离开时睡觉、深夜催睡） |
 | 25 秒不理它 | 躲到屏幕侧边只露半个头，鼠标靠近会探头 |
 
@@ -44,7 +45,7 @@ open build/DeskPet.app
 
 ## 数据
 
-存在 `~/Library/Application Support/DeskPet/`：`settings.json` + 每只桌宠一个文件夹 `pets/<id>/`。旧版数据会在第一次启动时自动迁移，旧文件备份在 `legacy-backup/`。
+存在 `~/Library/Application Support/DeskPet/`：`settings.json` + 每只桌宠一个文件夹 `pets/<id>/`（档案、属性 `stats.json`、图片、原图）。属性每 30 秒和退出时保存；App 关着的时候它也会慢慢饿（每小时 25），但最多饿到 20。旧版数据会在第一次启动时自动迁移，旧文件备份在 `legacy-backup/`。
 
 ## 开发
 
