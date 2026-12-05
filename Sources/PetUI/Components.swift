@@ -369,6 +369,8 @@ package struct DPSettingRow<Accessory: View>: View {
     let title: String
     let detail: String?
     let accessory: Accessory
+    /// 有的话用这张图代替符号（比如 App 图标）
+    var image: NSImage?
 
     package init(_ title: String, detail: String? = nil, symbol: String, tint: DPColor = DP.accentText,
                  @ViewBuilder accessory: () -> Accessory) {
@@ -379,13 +381,27 @@ package struct DPSettingRow<Accessory: View>: View {
         self.accessory = accessory()
     }
 
+    /// 用一张图（App 图标）当左边的图标
+    package init(_ title: String, detail: String? = nil, image: NSImage?, fallbackSymbol: String,
+                 @ViewBuilder accessory: () -> Accessory) {
+        self.init(title, detail: detail, symbol: fallbackSymbol, accessory: accessory)
+        self.image = image
+    }
+
     package var body: some View {
         HStack(spacing: DP.Space.m) {
-            Image(systemName: symbol)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(tint)
-                .frame(width: 28, height: 28)
-                .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            if let image {
+                // 图标本身四周留了阴影的空，放大一点让方块和别的行的小方块一样大
+                Image(nsImage: image).resizable().interpolation(.high)
+                    .frame(width: 34, height: 34)
+                    .frame(width: 28, height: 28)
+            } else {
+                Image(systemName: symbol)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(tint)
+                    .frame(width: 28, height: 28)
+                    .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(DP.body).foregroundStyle(DP.ink)
                 if let detail { Text(detail).font(DP.callout).foregroundStyle(DP.ink3).fixedSize(horizontal: false, vertical: true) }
