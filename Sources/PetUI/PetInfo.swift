@@ -1,0 +1,75 @@
+import Foundation
+import CoreGraphics
+
+/// 界面用到的一只桌宠的信息（界面层不直接碰存储，由 App 填好传进来）
+package struct DPPetInfo: Identifiable, Sendable {
+    package let id: UUID
+    package var name: String
+    package var head: CGImage?
+    package var hunger: Double
+    package var affection: Double
+    package var status: DPPetStatus
+    /// 没上传照片时的默认团子（不能收起、删除、改名）
+    package var isDefault: Bool
+    /// 现在是哪种造型（A 大头Q版 = true）
+    package var isChibi: Bool
+    /// 小档案：摸头次数、吃了几份零食、吃掉几个文件
+    package var timesPetted: Int
+    package var foodsEaten: Int
+    package var filesEaten: Int
+    /// 什么时候来的（默认团子没有）
+    package var createdAt: Date?
+
+    package init(id: UUID = UUID(), name: String, head: CGImage?, hunger: Double, affection: Double, status: DPPetStatus,
+                 isDefault: Bool = false, isChibi: Bool = true, timesPetted: Int = 0, foodsEaten: Int = 0,
+                 filesEaten: Int = 0, createdAt: Date? = nil) {
+        self.id = id; self.name = name; self.head = head
+        self.hunger = hunger; self.affection = affection; self.status = status
+        self.isDefault = isDefault; self.isChibi = isChibi
+        self.timesPetted = timesPetted; self.foodsEaten = foodsEaten; self.filesEaten = filesEaten
+        self.createdAt = createdAt
+    }
+
+    /// 一句话心情（和桌面上桌宠说话的口吻一致）
+    package var moodLine: String {
+        switch status {
+        case .sleeping: return "呼呼大睡中"
+        case .docked: return "在屏幕边上偷看你"
+        case .hidden: return "躲在菜单栏里"
+        case .stored: return "在小窝里休息"
+        case .onDesk: return hunger < 25 ? "肚子咕咕叫" : affection > 60 ? "黏着你不放" : "心情不错"
+        }
+    }
+
+    // MARK: 亲密等级
+
+    /// 亲密度每 20 点升一级：Lv 1（0–19）… Lv 5（80–99），满 100 是 Lv 6
+    package var level: Int { DPBond.level(affection) }
+    package var bondTitle: String { DPBond.title(level) }
+
+    /// 认识第几天（来的那天算第 1 天）；默认团子没有
+    package func dayCount(now: Date = Date(), calendar: Calendar = .current) -> Int? {
+        guard let createdAt else { return nil }
+        let d = calendar.dateComponents([.day], from: calendar.startOfDay(for: createdAt), to: calendar.startOfDay(for: now)).day ?? 0
+        return max(1, d + 1)
+    }
+}
+
+/// 亲密等级：只是把亲密度换个说法，不另外存
+package enum DPBond {
+    package static let titles = ["刚认识", "混熟了", "好朋友", "死党", "形影不离", "灵魂搭档"]
+    package static let maxLevel = titles.count
+
+    package static func level(_ affection: Double) -> Int {
+        min(maxLevel, 1 + Int(max(0, affection) / 20))
+    }
+
+    package static func title(_ level: Int) -> String { titles[min(max(level, 1), maxLevel) - 1] }
+
+    /// 还差多少亲密度升下一级；满级 nil
+    package static func toNext(_ affection: Double) -> Int? {
+        let l = level(affection)
+        guard l < maxLevel else { return nil }
+        return max(1, Int((Double(l * 20) - affection).rounded(.up)))
+    }
+}

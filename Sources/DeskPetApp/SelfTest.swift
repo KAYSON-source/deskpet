@@ -1,0 +1,228 @@
+import AppKit
+import PetCore
+import PetUI
+
+/// `DeskPet --self-test-pets [--shots <目录>]`：自动走一遍「我的桌宠」和菜单栏面板的操作，逐项检查，打印结果后退出。
+///
+/// 为什么要有它：界面上的按钮最终都是发一个 `DPPetAction` 给 `AppDelegate.perform`，
+/// 这里直接发同样的动作，再去查存档、桌面上的桌宠、界面状态是不是都对。
+/// 不模拟鼠标键盘（用户可能正在用电脑，模拟的按键会打到别的 App 里），窗口也不抢焦点。
+/// 只能在数据副本上跑（DESKPET_DATA_DIR），因为它会改名、换造型、删掉一只
+@MainActor final class PetsSelfTest {
+    private let app: AppDelegate
+    private let shotsDir: String?
+    private var passed = 0, failed = 0
+    private var shotIndex = 0
+
+    init(app: AppDelegate, shotsDir: String?) {
+        self.app = app
+        self.shotsDir = shotsDir
+    }
+
+    func start() {
+        guard app.isTestCopy else {
+            print("自测会修改数据，只能在数据副本上跑：DESKPET_DATA_DIR=<副本目录> DeskPet --self-test-pets")
+            exit(2)
+        }
+        Task { @MainActor in
+            await run()
+            print("\n自测结束：\(passed) 项通过，\(failed) 项失败")
+            exit(failed == 0 ? 0 : 1)
+        }
+    }
+
+    // MARK: 检查工具
+
+    private func check(_ name: String, _ ok: Bool, _ detail: @autoclosure () -> String = "") {
+        if ok { passed += 1 } else { failed += 1 }
+        let d = detail()
+        print("\(ok ? "✅" : "❌") \(name)\(ok || d.isEmpty ? "" : "  —  \(d)")")
+    }
+
+    private func section(_ s: String) { print("\n【\(s)】") }
+
+    private func wait(_ ms: Int = 350) async {
+        try? await Task.sleep(for: .milliseconds(ms))
+    }
+
+    /// 只截「我的桌宠」这一个窗口（不截屏幕上别的东西）
+    private func shot(_ name: String) {
+        guard let dir = shotsDir, app.petsWindow.isShown else { return }
+        shotIndex += 1
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        p.arguments = ["-x", "-o", "-l", "\(app.petsWindow.nsWindow.windowNumber)", "\(dir)/\(String(format: "%02d", shotIndex))-\(name).png"]
+        try? p.run()
+        p.waitUntilExit()
+    }
+
+    /// 等它从空中落稳（最多 5 秒）
+    private func waitLanded(_ id: UUID) async {
+        for _ in 0..<50 {
+            if let m = app.stage.actor(id: id)?.mode, m != .falling && m != .dragging { break }
+            await wait(100)
+        }
+        await wait(200)
+    }
+
+    private var model: DPPetsModel { app.petsModel }
+    private func info(_ id: UUID) -> DPPetInfo? { model.pets.first { $0.id == id } }
+    private func savedDesk() -> [UUID] { app.store.loadSettings().activePetIDs }
+
+    // MARK: 测试步骤
+
+    private func run() async {
+        await wait(800)
+        let profiles = app.store.listPets()
+        guard let deskPet = profiles.first(where: { app.stage.actor(id: $0.id) != nil }),
+              let stored = profiles.first(where: { app.stage.actor(id: $0.id) == nil }) else {
+            check("准备：数据里至少要有一只在桌面上、一只收起来的", false, "现在有 \(profiles.count) 只")
+            return
+        }
+        print("桌面上的：\(deskPet.name)　收起来的：\(stored.name)")
+
+        section("打开")
+        app.perform(.showPets(nil))
+        await wait(600)
+        check("「我的桌宠」窗口打开了", app.petsWindow.isShown)
+        check("打开的是卡片墙", model.openID == nil)
+        check("卡片数 = 桌宠数", model.pets.count == profiles.count, "\(model.pets.count) vs \(profiles.count)")
+        check("窗口没有抢焦点", !app.petsWindow.nsWindow.isKeyWindow)
+        check("开着时会定时刷新", app.petsRefresh != nil)
+        shot("卡片墙")
+
+        app.perform(.showPets(stored.id))
+        await wait(600)
+        check("进入「\(stored.name)」的详情", model.openID == stored.id)
+        check("详情里显示「收起来了」", model.opened?.status == .stored)
+        check("A、B 两种造型都有全身照", app.portrait(stored.id, chibi: true) != nil && app.portrait(stored.id, chibi: false) != nil)
+        shot("详情-收起来的")
+
+        section("改名")
+        check("名字整理：去掉首尾空白和换行", DPPetsModel.cleanName("  小胖墩\n") == "小胖墩")
+        check("名字整理：全是空白不改名", DPPetsModel.cleanName("  \n ") == nil)
+        check("名字整理：太长截到 \(DPPetsModel.maxNameLength) 个字",
+              DPPetsModel.cleanName(String(repeating: "长", count: 30))?.count == DPPetsModel.maxNameLength)
+        app.perform(.rename(stored.id, "小胖墩"))
+        await wait()
+        check("收起来的改名后存档里是新名字", app.store.profile(stored.id)?.name == "小胖墩", app.store.profile(stored.id)?.name ?? "nil")
+        check("详情页马上显示新名字", model.opened?.name == "小胖墩", model.opened?.name ?? "nil")
+        shot("改名后")
+        app.perform(.rename(deskPet.id, "阿呆"))
+        await wait()
+        check("桌面上的改名：存档", app.store.profile(deskPet.id)?.name == "阿呆")
+        check("桌面上的改名：桌面上那只也改了", app.stage.actor(id: deskPet.id)?.name == "阿呆")
+
+        section("换造型")
+        let wasChibi = info(stored.id)?.isChibi ?? true
+        app.perform(.setChibi(stored.id, !wasChibi))
+        await wait()
+        check("收起来的也能换造型（存档）", app.store.profile(stored.id)?.style == (wasChibi ? .paper : .chibi))
+        check("界面上选中的造型跟着变", info(stored.id)?.isChibi == !wasChibi)
+        shot("换造型后")
+
+        section("放到桌面上 / 收起")
+        app.perform(.putOnDesk(stored.id))
+        await wait(300)
+        app.perform(.toggleSleep(stored.id))   // 还在往下掉的时候就哄睡
+        await waitLanded(stored.id)
+        let actor = app.stage.actor(id: stored.id)
+        check("掉下来的途中哄睡：落稳就睡着", actor?.mode == .sleeping, "\(String(describing: actor?.mode))")
+        app.perform(.toggleSleep(stored.id))
+        await wait()
+        check("放上桌面了", actor != nil)
+        check("用的是刚换的造型", actor?.style == (wasChibi ? .paper : .chibi))
+        check("记住了（重启后还在桌面上）", savedDesk().contains(stored.id))
+        check("详情页变成「在桌面上」的按钮", DPMenuModel.body(for: model.opened, concealed: false) != .stored)
+        check("放上桌面后窗口还开着、还在这只的详情", app.petsWindow.isShown && model.openID == stored.id)
+        shot("放上桌面后")
+
+        app.perform(.toggleSleep(stored.id))
+        await wait()
+        check("哄睡：状态变成睡觉中", info(stored.id)?.status == .sleeping, "\(String(describing: info(stored.id)?.status))")
+        app.perform(.toggleSleep(stored.id))
+        await wait()
+        check("叫醒：不再是睡觉中", info(stored.id)?.status != .sleeping)
+
+        app.perform(.putAway(stored.id))
+        await wait()
+        check("收起：从桌面上拿走了", app.stage.actor(id: stored.id) == nil)
+        check("收起：记住了", !savedDesk().contains(stored.id))
+        check("收起：界面显示收起来了", info(stored.id)?.status == .stored)
+
+        let onDesk = app.stage.actors.compactMap(\.petID)
+        if onDesk.count == 1, let last = onDesk.first {
+            check("最后一只不让收起（按钮是灰的）", info(last).map { !DPPetsModel.canPutAway($0, in: model.pets) } == true)
+            app.perform(.putAway(last))
+            await wait()
+            check("最后一只就算发了「收起」也还在桌面上", app.stage.actor(id: last) != nil)
+        }
+
+        section("全部隐藏")
+        app.perform(.toggleConcealed)
+        await wait()
+        check("隐藏后界面知道「都藏起来了」", model.concealed)
+        app.perform(.showPets(deskPet.id))
+        await wait()
+        check("藏着时详情页只给「显示桌宠」", DPMenuModel.body(for: model.opened, concealed: model.concealed) == .concealed)
+        shot("全部隐藏")
+        app.perform(.toggleConcealed)
+        await wait()
+        check("再按一次就都出来了", !model.concealed && !app.stage.isConcealed)
+
+        section("键盘")
+        app.perform(.showPets(stored.id))
+        await wait()
+        let w = app.petsWindow.nsWindow
+        if let esc = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                                      windowNumber: w.windowNumber, context: nil, characters: "\u{1b}",
+                                      charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53) {
+            // 直接交给这个窗口，不经过系统（不会打到别的 App）。顺序和系统一样：先当快捷键，没人要再当普通按键
+            if !w.performKeyEquivalent(with: esc) { w.sendEvent(esc) }
+        }
+        await wait(500)
+        check("Esc：从详情回到卡片墙", model.openID == nil, "openID = \(String(describing: model.openID))")
+        check("主菜单里有「编辑」（输入框里 ⌘C ⌘V ⌘A 要靠它）",
+              ["cut:", "copy:", "paste:", "selectAll:", "undo:"].allSatisfy { sel in menuItem { $0.action == Selector(sel) } != nil })
+        if let close = menuItem({ $0.keyEquivalent == "w" && $0.keyEquivalentModifierMask == .command }), let action = close.action {
+            NSApp.sendAction(action, to: w, from: close)
+            await wait(500)
+            check("⌘W：关掉窗口", !app.petsWindow.isShown)
+            check("关掉后停止刷新", app.petsRefresh == nil)
+        } else {
+            check("主菜单里有 ⌘W", false)
+        }
+
+        section("从菜单栏面板进来")
+        app.showPanel()
+        await wait(500)
+        app.panelModel.perform(.showPets(stored.id))
+        await wait(600)
+        check("点面板上的头像 / 网格：面板收起", !app.panelWindow.isShown)
+        check("「我的桌宠」打开在这只的详情", app.petsWindow.isShown && model.openID == stored.id)
+
+        section("删除")
+        let doomed = profiles.first { $0.id != stored.id && $0.id != deskPet.id } ?? stored
+        app.perform(.showPets(doomed.id))
+        await wait()
+        app.deletePet(doomed.id, ask: false)
+        await wait()
+        check("删掉后存档没有了", app.store.profile(doomed.id) == nil)
+        check("界面上也没有了", info(doomed.id) == nil)
+        check("正在看它的详情：回到卡片墙", model.openID == nil)
+        check("桌面上至少还有一只", !app.stage.actors.isEmpty)
+        shot("删除后")
+    }
+
+    /// 在主菜单里找一项
+    private func menuItem(_ match: (NSMenuItem) -> Bool) -> NSMenuItem? {
+        func find(_ m: NSMenu?) -> NSMenuItem? {
+            for i in m?.items ?? [] {
+                if match(i) { return i }
+                if let f = find(i.submenu) { return f }
+            }
+            return nil
+        }
+        return find(NSApp.mainMenu)
+    }
+}

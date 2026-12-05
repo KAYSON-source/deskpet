@@ -163,6 +163,27 @@ private func dockedBrain() -> PetBrain {
     #expect(lines(b.drain()).isEmpty)
 }
 
+@Test func sleepRequestedMidAirHappensAfterLanding() {
+    let b = makeBrain()
+    b.start()                       // 刚出来，还在往下掉
+    #expect(b.mode == .falling)
+    b.toggleSleep()
+    #expect(b.mode == .falling)     // 不会在半空睡着
+    b.handle(.landed(impact: 2000, settled: false))
+    #expect(b.mode == .falling)     // 还在弹
+    b.handle(.landed(impact: 200, settled: true))
+    #expect(b.mode == .sleeping && b.manualSleep)   // 落稳就睡
+}
+
+@Test func sleepRequestMidAirCanBeCancelled() {
+    let b = makeBrain()
+    b.start()
+    b.toggleSleep()
+    b.toggleSleep()                 // 又按了一次：算了
+    b.handle(.landed(impact: 200, settled: true))
+    #expect(b.mode == .idle)
+}
+
 @Test func cannotStartHidingMidAir() {
     let b = makeBrain()
     b.start()

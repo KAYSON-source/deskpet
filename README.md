@@ -16,6 +16,7 @@ open build/DeskPet.app
 | 操作 | 效果 |
 |---|---|
 | 单击菜单栏 🐾 | 弹出玻璃面板：当前这只的饱食 / 亲密、投喂 / 哄睡 / 隐藏 / 叫回来，底部一排头像切换哪一只（灰的是收起来的，点它再点「放到桌面上」）。点外面或按 Esc 关掉 |
+| 面板右上角网格 / 点面板里的头像和名字 | 打开「我的桌宠」：所有桌宠的卡片墙，点一张看详情——改名、换造型、亲密等级、认识第几天、小档案、放上桌面 / 收起、删除。Esc 返回，⌘W 关窗口 |
 | 面板里右键某个头像 | 放到桌面上 / 收起、换造型（A 大头Q版 / B 纸片人）、删除（收起来的也能删） |
 | 面板右上角 ⚙ | 风格、电脑联动、自动躲到侧边、开机自动启动、界面样板、退出 |
 | 右键（或 ⌃ 单击）菜单栏 🐾 | 老的完整菜单，所有功能都在里面 |
@@ -44,7 +45,7 @@ open build/DeskPet.app
 |---|---|
 | `PetCore` | 数据模型、存储、位图读写、**大脑** `PetBrain`（状态机、饱食度、台词）（最底层，不依赖界面框架） |
 | `PetStudio` | 抠图：`Matting`（Vision 抠图 + 沿下巴裁头）、`ImageKit`（贴纸描边、取色）、`DefaultPet` |
-| `PetRender` | 外表：`ChibiRig`（A）、`PaperRig`（B）、气泡、emoji、`SheetRenderer` |
+| `PetRender` | 外表：`ChibiRig`（A）、`PaperRig`（B）、气泡、emoji、`SheetRenderer`、`Portrait`（界面里的全身照） |
 | `PetStage` | **舞台** `Stage`（桌面上所有桌宠和食物）、**身体** `PetBody`（重力、走路、躲边定位、拖拽和甩）、`PetController`（把大脑、身体、外表、窗口连起来）、透明窗口、食物 |
 | `PetSensors` | 感官：`IdleSensor`（你离开 / 回来）、`LateNightSensor`（深夜），通过 `EventBus` 把事件发给桌宠 |
 | `PetUI` | 界面（SwiftUI）：设计基础（颜色、字体、间距）、5 套界面风格、液态玻璃 / 磨砂玻璃、组件库、界面样板页 |
@@ -65,9 +66,11 @@ DESKPET_DATA_DIR=<目录> .build/debug/DeskPet --list-pets  # 在指定数据目
 .build/debug/DeskPet --style-preview <主题> [light|dark]        # 只开一张某个风格的预览卡片（不保存）
 .build/debug/DeskPet --switch-theme <主题>                       # 3 秒后换风格（和菜单里选一样，会保存）
 .build/debug/DeskPet --open-menu-panel [light|dark] [主题]      # 1 秒后弹出菜单栏面板（截图检查用，风格不保存）
+.build/debug/DeskPet --open-pets [light|dark] [主题] [detail|stored]   # 1 秒后打开「我的桌宠」（detail / stored：直接进第一只 / 第一只收起来的详情）
+DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --self-test-pets [--shots <目录>]   # 自测：自动走一遍「我的桌宠」的操作，逐项打印 ✅ / ❌（会改数据，只能用副本）
 ```
 
-用 `DESKPET_DATA_DIR` 调试时不会注册全局快捷键 ⌃⌥P，免得和正在用的 DeskPet 抢。
+用 `DESKPET_DATA_DIR` 调试时不会注册全局快捷键 ⌃⌥P，免得和正在用的 DeskPet 抢；打开的窗口和面板也不抢焦点（只放到最前面，键盘还在你正在用的 App 里），删除的桌宠直接删、不进废纸篓。
 
 面板 ⚙ → **风格** 可以换界面风格（陶土 / 奶糖 / 抹茶 / 雾蓝 / 樱花），桌宠的对话气泡也会跟着变，重启后记住。
 

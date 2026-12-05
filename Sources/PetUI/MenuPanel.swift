@@ -4,8 +4,8 @@ import SwiftUI
 
 // MARK: - 数据
 
-/// 菜单栏面板里能做的事。面板只负责「用户想干什么」，真正去做由 App 处理
-package enum DPMenuAction: Equatable {
+/// 界面里（菜单栏面板、我的桌宠）能对桌宠做的事。界面只负责「用户想干什么」，真正去做由 App 处理
+package enum DPPetAction: Equatable {
     case feed(UUID)
     case toggleSleep(UUID)
     case recall(UUID)
@@ -13,6 +13,10 @@ package enum DPMenuAction: Equatable {
     case putAway(UUID)
     case setChibi(UUID, Bool)
     case delete(UUID)
+    /// 改名（已经去掉首尾空格、检查过长度，见 `DPPetsModel.cleanName`）
+    case rename(UUID, String)
+    /// 打开「我的桌宠」；带 id 就直接进那只的详情
+    case showPets(UUID?)
     /// 隐藏 / 显示全部桌宠（⌃⌥P）
     case toggleConcealed
     case newPet
@@ -28,9 +32,9 @@ package enum DPMenuAction: Equatable {
     /// 隐藏的快捷键（注册失败就是 nil，面板上不显示）
     package var hideKeys: [String]?
     /// 用户点了什么
-    package var perform: (DPMenuAction) -> Void
+    package var perform: (DPPetAction) -> Void
 
-    package init(hideKeys: [String]? = ["⌃", "⌥", "P"], perform: @escaping (DPMenuAction) -> Void = { _ in }) {
+    package init(hideKeys: [String]? = ["⌃", "⌥", "P"], perform: @escaping (DPPetAction) -> Void = { _ in }) {
         self.hideKeys = hideKeys
         self.perform = perform
     }
@@ -113,16 +117,23 @@ package struct DPMenuPanel: View {
 
     private func header(_ pet: DPPetInfo?) -> some View {
         HStack(spacing: 10) {
-            DPAvatar(pet?.head, size: 44, status: pet?.status)
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(pet?.name ?? "还没有桌宠").font(DP.name).foregroundStyle(DP.ink).lineLimit(1)
-                    // 状态标签永远完整显示，名字太长就让名字省略
-                    if let pet, pet.status != .onDesk { DPStatusChip(pet.status).fixedSize() }
+            // 点头像、名字：去「我的桌宠」看这只的详情
+            HStack(spacing: 10) {
+                DPAvatar(pet?.head, size: 44, status: pet?.status)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        Text(pet?.name ?? "还没有桌宠").font(DP.name).foregroundStyle(DP.ink).lineLimit(1)
+                        // 状态标签永远完整显示，名字太长就让名字省略
+                        if let pet, pet.status != .onDesk { DPStatusChip(pet.status).fixedSize() }
+                    }
+                    Text(pet?.moodLine ?? "上传一张朋友的照片吧").font(DP.callout).foregroundStyle(DP.ink2).lineLimit(1)
                 }
-                Text(pet?.moodLine ?? "上传一张朋友的照片吧").font(DP.callout).foregroundStyle(DP.ink2).lineLimit(1)
             }
+            .contentShape(Rectangle())
+            .onTapGesture { if let pet { model.perform(.showPets(pet.id)) } }
+            .help(pet.map { "查看「\($0.name)」的详情" } ?? "")
             Spacer(minLength: 4)
+            DPIconButton("square.grid.2x2", help: "我的桌宠", size: 28) { model.perform(.showPets(nil)) }
             DPIconButton("gearshape", help: "风格、电脑联动、开机启动…", size: 28) { model.perform(.settings) }
         }
     }
@@ -199,6 +210,7 @@ package struct DPMenuPanel: View {
 
     @ViewBuilder private func avatarMenu(_ p: DPPetInfo) -> some View {
         Text(p.name)
+        Button("详情…") { model.perform(.showPets(p.id)) }
         if p.status == .stored {
             Button("放到桌面上") { model.perform(.putOnDesk(p.id)) }
         } else if !p.isDefault {
@@ -265,12 +277,13 @@ package struct DPMenuPanel: View {
     }
 
     /// 在菜单栏图标下面弹出来
-    package func show(below button: NSStatusBarButton) {
+    /// focus = false：只显示，不变成接收键盘的窗口（数据副本测试用）
+    package func show(below button: NSStatusBarButton, focus: Bool = true) {
         guard let bw = button.window, let screen = bw.screen ?? NSScreen.main else { return }
         let b = bw.convertToScreen(button.convert(button.bounds, to: nil))
         position(under: b, on: screen)
         panel.alphaValue = 0
-        panel.makeKeyAndOrderFront(nil)
+        if focus { panel.makeKeyAndOrderFront(nil) } else { panel.orderFrontRegardless() }
         NSAnimationContext.runAnimationGroup { c in
             c.duration = 0.12
             panel.animator().alphaValue = 1
