@@ -130,6 +130,7 @@ final class MochiBodyPainter {
 
     private var tilted = CGAffineTransform.identity
     var headRect: CGRect { head.rect(neckY: neckY).applying(tilted) }
+    var faceShown: Int? { head.faceShown }
     var hitRect: CGRect { CGRect(x: -34, y: 0, width: 68, height: neckY + 8).applying(tilted) }
     private var figure = Figure(head: nil, body: .zero)
 
@@ -143,7 +144,7 @@ final class MochiBodyPainter {
     }
 
     func setAssets(_ a: PetAssets) {
-        head.set(a.head)
+        head.set(a.head, face: a.face)
         figure = Figure(head: (a.head, head.rect(neckY: neckY)), body: MochiBodyPainter.inkBounds(MochiPose()).insetBy(dx: 5, dy: 5))
         let sp = MochiBodyPainter(main: template.main.resolve(shirt: a.shirt)).sprites()
         body.set(sp.body)
@@ -262,6 +263,7 @@ final class MochiBodyPainter {
         pose(p)
         head.layer.position = CGPoint(x: 0, y: neck(p) + headDY)
         head.layer.setAffineTransform(CGAffineTransform(rotationAngle: tilt))
+        head.express(s)
         root.setAffineTransform(turn.concatenating(CGAffineTransform(translationX: 0, y: hop)).rotated(by: lean)
             .scaledBy(x: 2 - s.squash, y: s.squash))
         tilted = s.mode == .rolling ? turn : .identity

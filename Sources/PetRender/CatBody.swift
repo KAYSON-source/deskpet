@@ -218,6 +218,7 @@ final class CatBodyPainter {
 
     private var tilted = CGAffineTransform.identity
     var headRect: CGRect { head.rect(neckY: neckY).applying(tilted) }
+    var faceShown: Int? { head.faceShown }
     var hitRect: CGRect { CGRect(x: -36, y: 0, width: 72, height: neckY + 8).applying(tilted) }
     private var figure = Figure(head: nil, body: .zero)
 
@@ -233,7 +234,7 @@ final class CatBodyPainter {
     }
 
     func setAssets(_ a: PetAssets) {
-        head.set(a.head)
+        head.set(a.head, face: a.face)
         figure = Figure(head: (a.head, head.rect(neckY: neckY)), body: CatBodyPainter.bodyPath().boundingBox)   // 不算尾巴
         let sp = CatBodyPainter(main: template.main.resolve(shirt: a.shirt), accent: template.accent.resolve(shirt: a.shirt)).sprites()
         body.set(sp.body); tail.set(sp.tail)
@@ -354,6 +355,7 @@ final class CatBodyPainter {
         pose(p)
         head.layer.position = CGPoint(x: 0, y: neckY + headDY)
         head.layer.setAffineTransform(CGAffineTransform(rotationAngle: tilt))
+        head.express(s)
         root.setAffineTransform(turn.concatenating(CGAffineTransform(translationX: 0, y: bob)).rotated(by: lean)
             .scaledBy(x: 2 - s.squash, y: s.squash))
         tilted = s.mode == .rolling ? turn : .identity

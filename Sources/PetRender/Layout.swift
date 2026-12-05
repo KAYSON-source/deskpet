@@ -24,12 +24,17 @@ package struct RigState {
     package var perched: Bool = false
     /// 同一个动作的第几种样子（大脑每次换动作时随机挑）
     package var variant: Int = 0
+    /// 正在说话（气泡刚冒出来那一会儿）：嘴一张一合
+    package var talking: Bool = false
+    /// 眨眼节奏的错开量：几只桌宠不会同时眨眼
+    package var blinkSeed: Double = 0
 
     package init(mode: PetMode, t: Double, modeTime: Double, facing: CGFloat, walkPhase: Double,
-                 squash: CGFloat, swing: CGFloat, reveal: CGFloat = 0, perched: Bool = false, variant: Int = 0) {
+                 squash: CGFloat, swing: CGFloat, reveal: CGFloat = 0, perched: Bool = false, variant: Int = 0,
+                 talking: Bool = false, blinkSeed: Double = 0) {
         self.mode = mode; self.t = t; self.modeTime = modeTime; self.facing = facing
         self.walkPhase = walkPhase; self.squash = squash; self.swing = swing; self.reveal = reveal
-        self.perched = perched; self.variant = variant
+        self.perched = perched; self.variant = variant; self.talking = talking; self.blinkSeed = blinkSeed
     }
 
     /// 一次性动作（伸懒腰）的进度包络：0 → 1（慢慢伸开）→ 保持 → 1 → 0（收回来）
@@ -114,6 +119,12 @@ package struct Figure {
     var headRect: CGRect { get }
     func setAssets(_ a: PetAssets)
     func update(_ s: RigState)
+    /// 照片头现在显示的是第几张表情（眼睛 × 3 + 嘴）；没有表情图时 nil
+    var faceShown: Int? { get }
+}
+
+extension PetRig {
+    package var faceShown: Int? { nil }
 }
 
 @MainActor package enum RigFactory {

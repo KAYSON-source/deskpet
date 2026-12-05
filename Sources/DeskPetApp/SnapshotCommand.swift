@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import PetCore
 import PetStudio
@@ -26,6 +27,24 @@ import PetUI
             }
             Bitmap.writePNG(assets.head, to: dir.appendingPathComponent("head.png"))
             Bitmap.writePNG(assets.body, to: dir.appendingPathComponent("body.png"))
+        }
+        // 表情：3×3（行：睁 / 半闭 / 闭眼，列：闭 / 微张 / 张大嘴）
+        if assets.face == nil { assets.face = FaceRig.frames(for: assets.head) }
+        if assets.bodyFace == nil { assets.bodyFace = FaceRig.frames(for: assets.body) }
+        print("表情：头 \(assets.face == nil ? "没有" : "有")，全身照 \(assets.bodyFace == nil ? "没有" : "有")")
+        if let ff = assets.face {
+            let w = assets.head.width, h = assets.head.height
+            Bitmap.writePNG(Bitmap.render(w * 3, h * 3) { c in
+                c.setFillColor(CGColor(gray: 0.55, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: w * 3, height: h * 3))
+                for e in FaceFrames.Eyes.allCases {
+                    for m in FaceFrames.Mouth.allCases {
+                        c.draw(ff.image(e, m), in: CGRect(x: m.rawValue * w, y: (2 - e.rawValue) * h, width: w, height: h))
+                    }
+                }
+            }, to: dir.appendingPathComponent("faces.png"))
+            print("表情：已写入 faces.png")
+        } else {
+            print("表情：头图上没找到眼睛和嘴")
         }
         let out = dir.appendingPathComponent("sheet.png")
         Bitmap.writePNG(SheetRenderer.render(assets), to: out)

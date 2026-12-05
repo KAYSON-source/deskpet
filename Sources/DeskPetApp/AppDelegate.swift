@@ -59,6 +59,7 @@ import PetRender
         stage.petScale = settings.petScale
         stage.reminders = settings.reminders
         stage.menuProvider = { [weak self] a in self?.petMenu(for: a) ?? NSMenu() }
+        stage.faceMaker = { FaceRig.frames(for: $0) }
         if settings.petsHidden { stage.setConcealed(true) }   // 上次是隐藏着退出的：继续藏着
 
         // 上次在桌面上的那几只；一只都没有就放第一只；还没上传过照片就放默认团子
@@ -559,7 +560,7 @@ import PetRender
     }
 
     /// 把一只收起来的放到桌面上（从屏幕上方掉下来）
-    private func putOnDesk(_ p: PetProfile) {
+    func putOnDesk(_ p: PetProfile) {
         guard stage.actor(id: p.id) == nil else { return }
         setPetsHidden(false)
         let a = put(p, dropIn: true)
