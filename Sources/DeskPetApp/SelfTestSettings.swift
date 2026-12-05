@@ -78,7 +78,8 @@ import PetUI
         check("菜单栏面板收起来了", !app.panelWindow.isShown)
         let st = model.state
         check("显示的是现在的设置", st.themeID == DP.theme.id && st.petScale == original.petScale
-              && st.autoHide == original.autoHide && st.reminders == original.reminders && st.hotKey == original.hideHotKey)
+              && st.autoHide == original.autoHide && st.windowPlay == original.windowPlay
+              && st.reminders == original.reminders && st.hotKey == original.hideHotKey)
         check("每种电脑联动一行，名字、说明、图标都有",
               st.sensors.map(\.id) == ["idle", "lateNight"] && st.sensors.allSatisfy { !$0.name.isEmpty && !$0.detail.isEmpty && !$0.symbol.isEmpty },
               "\(st.sensors.map(\.name))")
@@ -133,6 +134,12 @@ import PetUI
         check("自动躲边：改了", app.stage.autoHide == !original.autoHide && saved.autoHide == !original.autoHide)
         model.send(.setAutoHide(original.autoHide))
         check("自动躲边：改回来", app.stage.autoHide == original.autoHide && saved.autoHide == original.autoHide)
+        model.send(.setWindowPlay(!original.windowPlay))
+        check("在窗口上玩：改了", app.stage.windowPlay == !original.windowPlay && saved.windowPlay == !original.windowPlay
+              && model.state.windowPlay == !original.windowPlay)
+        if !app.stage.windowPlay { check("关掉后不再读窗口位置", app.stage.platforms.isEmpty) }
+        model.send(.setWindowPlay(original.windowPlay))
+        check("在窗口上玩：改回来", app.stage.windowPlay == original.windowPlay && saved.windowPlay == original.windowPlay)
         model.send(.setReminders(.more))
         check("提醒多一点：每只桌宠都知道", actors.allSatisfy { $0.reminders == .more })
         check("提醒多一点：深夜提醒也知道", app.sensors.reminders == .more)
@@ -216,7 +223,7 @@ import PetUI
         section("收尾")
         let end = saved
         check("设置都回到原样", end.themeID == original.themeID && end.petScale == original.petScale
-              && end.autoHide == original.autoHide && end.reminders == original.reminders
+              && end.autoHide == original.autoHide && end.windowPlay == original.windowPlay && end.reminders == original.reminders
               && end.hideHotKey == original.hideHotKey && end.hideHotKeyOn == original.hideHotKeyOn
               && Set(end.disabledSensors) == Set(original.disabledSensors))
         w.close()

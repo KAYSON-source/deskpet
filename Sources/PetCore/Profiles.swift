@@ -29,6 +29,8 @@ package struct PetProfile: Codable, Identifiable, Equatable {
 package struct AppSettings: Codable, Equatable {
     /// 不用时自动躲到侧边
     package var autoHide: Bool
+    /// 在别的 App 的窗口顶上走、坐、跳上去
+    package var windowPlay: Bool
     /// 现在在桌面上的桌宠（按上场顺序）
     package var activePetIDs: [UUID]
     /// 被用户关掉的电脑联动（Sensor.id）
@@ -50,8 +52,9 @@ package struct AppSettings: Codable, Equatable {
 
     package init(autoHide: Bool = true, activePetIDs: [UUID] = [], disabledSensors: [String] = [], petsHidden: Bool = false,
                  themeID: String = "clay", petScale: Double = PetSize.standard, reminders: ReminderFrequency = .normal,
-                 hideHotKey: HotKeySpec = .hidePetsDefault, hideHotKeyOn: Bool = true, onboarded: Bool = false) {
-        self.autoHide = autoHide; self.activePetIDs = activePetIDs; self.disabledSensors = disabledSensors
+                 hideHotKey: HotKeySpec = .hidePetsDefault, hideHotKeyOn: Bool = true, onboarded: Bool = false,
+                 windowPlay: Bool = true) {
+        self.autoHide = autoHide; self.windowPlay = windowPlay; self.activePetIDs = activePetIDs; self.disabledSensors = disabledSensors
         self.petsHidden = petsHidden; self.themeID = themeID
         self.petScale = PetSize.clamp(petScale); self.reminders = reminders
         self.hideHotKey = hideHotKey; self.hideHotKeyOn = hideHotKeyOn
@@ -63,7 +66,7 @@ package struct AppSettings: Codable, Equatable {
 
     private enum CodingKeys: String, CodingKey {
         case autoHide, activePetIDs, disabledSensors, petsHidden, themeID
-        case petScale, reminders, hideHotKey, hideHotKeyOn, onboarded
+        case petScale, reminders, hideHotKey, hideHotKeyOn, onboarded, windowPlay
         case activePetID    // 旧版（只能放一只）的字段，只读不写
     }
 
@@ -86,6 +89,7 @@ package struct AppSettings: Codable, Equatable {
         hideHotKey = hk.flatMap { $0.problem == nil ? $0 : nil } ?? .hidePetsDefault
         hideHotKeyOn = (try? c.decodeIfPresent(Bool.self, forKey: .hideHotKeyOn)) ?? true
         onboarded = (try? c.decodeIfPresent(Bool.self, forKey: .onboarded)) ?? false
+        windowPlay = (try? c.decodeIfPresent(Bool.self, forKey: .windowPlay)) ?? true
     }
 
     package func encode(to encoder: Encoder) throws {
@@ -100,5 +104,6 @@ package struct AppSettings: Codable, Equatable {
         try c.encode(hideHotKey, forKey: .hideHotKey)
         try c.encode(hideHotKeyOn, forKey: .hideHotKeyOn)
         try c.encode(onboarded, forKey: .onboarded)
+        try c.encode(windowPlay, forKey: .windowPlay)
     }
 }

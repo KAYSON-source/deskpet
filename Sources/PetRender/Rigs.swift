@@ -12,8 +12,11 @@ import PetCore
     private let neckY: CGFloat = 50
     private let template: BodyTemplate
 
-    var headRect: CGRect { headL.rect(neckY: neckY) }
-    var hitRect: CGRect { CGRect(x: -38, y: 0, width: 76, height: neckY + 8) }
+    /// 整个身体现在的变换（躺下、打滚时转过去了，点击和摸头的范围跟着转）
+    private var tilted = CGAffineTransform.identity
+    var headRect: CGRect { headL.rect(neckY: neckY).applying(tilted) }
+    var hitRect: CGRect { CGRect(x: -38, y: 0, width: 76, height: neckY + 8).applying(tilted) }
+
 
     init(assets: PetAssets, template: BodyTemplate = BodyCatalog.template(.hoodie)) {
         self.template = template
@@ -27,6 +30,7 @@ import PetCore
 
     func setAssets(_ a: PetAssets) {
         headL.set(a.head)
+        figure = Figure(head: (a.head, headL.rect(neckY: neckY)), body: ChibiBodyPainter.inkBounds(ChibiPose()).insetBy(dx: 5, dy: 5))
         let pal = ChibiPalette(outfit: template.outfit, main: template.main.resolve(shirt: a.shirt),
                                accent: template.accent.resolve(shirt: a.shirt), skin: a.skin)
         let sp = ChibiBodyPainter(pal).sprites()
@@ -41,77 +45,144 @@ import PetCore
     private func pose(_ p: ChibiPose) {
         typealias P = ChibiBodyPainter
         torso.place(P.torsoPivot, CGAffineTransform(scaleX: 1, y: p.torsoSY))
-        legL.place(P.hipPivot(side: -1, lift: p.liftL), CGAffineTransform(rotationAngle: p.legL))
-        legR.place(P.hipPivot(side: 1, lift: p.liftR), CGAffineTransform(rotationAngle: p.legR))
+        legL.place(P.hipPivot(side: -1, lift: p.liftL), CGAffineTransform(rotationAngle: p.legL).scaledBy(x: 1, y: p.legSYL))
+        legR.place(P.hipPivot(side: 1, lift: p.liftR), CGAffineTransform(rotationAngle: p.legR).scaledBy(x: 1, y: p.legSYR))
         armL.place(P.shoulderPivot(side: -1, torsoSY: p.torsoSY), CGAffineTransform(rotationAngle: p.armL))
         armR.place(P.shoulderPivot(side: 1, torsoSY: p.torsoSY), CGAffineTransform(rotationAngle: p.armR))
+        for part in [torso, legL, legR] { part.isHidden = p.bodyHidden }
     }
+
+    /// 打滚、侧躺时绕着转的身体中心（脚底往上），半宽
+    private var figure = Figure(head: nil, body: .zero)
 
     func update(_ s: RigState) {
         CATransaction.begin(); CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
         let t = s.t
         let br = CGFloat(sin(t * 2.4))   // 呼吸
-        var legA: CGFloat = 0, aL: CGFloat = -0.14, aR: CGFloat = 0.14
-        var tilt: CGFloat = 0, bob: CGFloat = 0, headDY: CGFloat = 0, torsoSY: CGFloat = 1
-        var liftL: CGFloat = 0, liftR: CGFloat = 0, walkLean: CGFloat = 0, lean: CGFloat = 0
+        var p = ChibiPose()
+        var legA: CGFloat = 0
+        var tilt: CGFloat = 0, bob: CGFloat = 0, headDY: CGFloat = 0
+        var walkLean: CGFloat = 0, lean: CGFloat = 0
+        var turn = CGAffineTransform.identity     // 侧躺 / 打滚：整个身体绕中心转
+        var legsShown = false                     // 身子藏起来时腿还要露出来（趴着翘脚）
 
         switch s.mode {
         case .idle:
-            aL = -0.14 - br * 0.05; aR = 0.14 + br * 0.05
-            tilt = CGFloat(sin(t * 0.9)) * 0.05; torsoSY = 1 + br * 0.025; headDY = br * 1.0
+            p.armL = -0.14 - br * 0.05; p.armR = 0.14 + br * 0.05
+            tilt = CGFloat(sin(t * 0.9)) * 0.05; p.torsoSY = 1 + br * 0.025; headDY = br * 1.0
         case .walking:
-            let p = CGFloat(sin(s.walkPhase))
+            let w = CGFloat(sin(s.walkPhase))
             // 两条腿轮流抬起（正面视角下比剪刀式摆腿自然，不会交叉）
-            liftL = max(0, p) * 7; liftR = max(0, -p) * 7
+            p.liftL = max(0, w) * 7; p.liftR = max(0, -w) * 7
             walkLean = -s.facing * 0.12
-            aL = -0.12 - p * 0.45; aR = 0.12 - p * 0.45
-            bob = abs(p) * 3
-            tilt = -s.facing * 0.07 + p * 0.03
+            p.armL = -0.12 - w * 0.45; p.armR = 0.12 - w * 0.45
+            bob = abs(w) * 3
+            tilt = -s.facing * 0.07 + w * 0.03
         case .sleeping:
             let b2 = CGFloat(sin(t * 1.3))
-            tilt = 0.38; headDY = -4 + b2 * 1.2; torsoSY = 1 + b2 * 0.03
-            aL = -0.06; aR = 0.06
+            tilt = 0.38; headDY = -4 + b2 * 1.2; p.torsoSY = 1 + b2 * 0.03
+            p.armL = -0.06; p.armR = 0.06
         case .dragging:
             let w = CGFloat(sin(t * 10))
             legA = w * 0.35 + s.swing * 0.5
-            aL = -2.3 + w * 0.35; aR = 2.3 + w * 0.35
+            p.armL = -2.3 + w * 0.35; p.armR = 2.3 + w * 0.35
             tilt = -s.swing * 0.35
         case .falling:
             let w = CGFloat(sin(t * 14))
-            aL = -2.1 + w * 0.2; aR = 2.1 - w * 0.2; legA = -0.25
+            p.armL = -2.1 + w * 0.2; p.armR = 2.1 - w * 0.2; legA = -0.25
         case .eating:
             let c = abs(CGFloat(sin(s.modeTime * 13)))
             headDY = -c * 5
-            aL = 1.15 + c * 0.12; aR = -1.15 - c * 0.12     // 两只手捧在胸前
+            p.armL = 1.15 + c * 0.12; p.armR = -1.15 - c * 0.12     // 两只手捧在胸前
             tilt = CGFloat(sin(s.modeTime * 6)) * 0.05
         case .happy:
             let w = CGFloat(sin(t * 12))
-            aL = -2.5 + w * 0.35; aR = 2.5 + w * 0.35
+            p.armL = -2.5 + w * 0.35; p.armR = 2.5 + w * 0.35
             tilt = CGFloat(sin(t * 9)) * 0.13
             bob = abs(CGFloat(sin(t * 9))) * 7
         case .excited:
             let w = CGFloat(sin(t * 9))
-            aL = -1.1 + w * 0.15; aR = 1.1 - w * 0.15
+            p.armL = -1.1 + w * 0.15; p.armR = 1.1 - w * 0.15
             bob = abs(CGFloat(sin(t * 8))) * 3
             tilt = CGFloat(sin(t * 5)) * 0.06
         case .docked:
             // 身子往屏幕里歪，像从墙后面探头
             lean = -s.facing * 0.16
             tilt = -s.facing * 0.12 + CGFloat(sin(t * 0.9)) * 0.03
-            torsoSY = 1 + br * 0.025
+            p.torsoSY = 1 + br * 0.025
             if s.reveal > 0.5 {   // 探出头时，靠里的那只手挥一挥
                 let wave = -1.8 + CGFloat(sin(t * 12)) * 0.35
-                if s.facing < 0 { aL = wave } else { aR = -wave }
+                if s.facing < 0 { p.armL = wave } else { p.armR = -wave }
             }
+        case .sitting:
+            // 一屁股坐下：整个人往下沉，下摆贴地
+            let e = s.ease(0.3)
+            bob = (s.perched ? -24 : -16) * e
+            tilt = CGFloat(sin(t * 0.8)) * 0.06
+            p.torsoSY = 1 + br * 0.02; headDY = br * 0.8
+            if s.perched {
+                // 坐在窗口顶边上：两条腿垂下来，一前一后地晃（正面看就是脚一伸一缩）
+                let k = CGFloat(sin(t * 3.2))
+                p.legSYL = 1 - e * (0.12 + 0.14 * k); p.legSYR = 1 - e * (0.12 - 0.14 * k)
+                p.legL = -0.08 * e; p.legR = 0.08 * e
+                p.armL = -0.5; p.armR = 0.5       // 手撑在两边
+            } else {
+                // 坐在地上：腿朝前伸（正面看缩短了），手放在腿边
+                p.legSYL = 1 - 0.5 * e; p.legSYR = 1 - 0.5 * e
+                p.legL = -0.35 * e; p.legR = 0.35 * e
+                p.armL = -0.32; p.armR = 0.32
+            }
+        case .lying:
+            let e = s.ease(0.45)
+            if s.variant % 2 == 1 {
+                // 趴着：下巴搁在两只手上，身子藏在大头后面，两只小脚从头后面翘起来轮流晃
+                bob = -38 * e
+                p.bodyHidden = e > 0.6
+                p.armL = 1.25 * e; p.armR = -1.25 * e
+                tilt = CGFloat(sin(t * 0.7)) * 0.08
+                headDY = -9 * e + br * 0.8      // 下巴压在手上
+                let k = CGFloat(sin(t * 2.4))
+                // 胯挪到头顶附近（藏在头后面），脚尖从头顶冒出来
+                let lift = neckY + headL.size.height - 20 - ChibiBodyPainter.hipY
+                p.liftL = lift * e; p.liftR = lift * e
+                p.legL = (-.pi + 0.75 + k * 0.25) * e
+                p.legR = (.pi - 0.75 + k * 0.25) * e
+                legsShown = true
+            } else {
+                // 侧躺：整个人往脸朝的那边倒下，两条腿轮流蹬一蹬
+                turn = figure.grounded(s.facing * (.pi / 2) * e)
+                let k = CGFloat(sin(t * 2.6))
+                legA = k * 0.25 * e
+                p.armL = -0.5 - br * 0.05; p.armR = 0.9
+                tilt = -s.facing * 0.1 * e
+                p.torsoSY = 1 + br * 0.02
+            }
+        case .rolling:
+            // 抱成一团往前滚
+            turn = figure.grounded(s.rollAngle(radius: figure.center))
+            p.armL = 0.9; p.armR = -0.9
+            legA = 0.2
+        case .stretching:
+            // 伸懒腰：两只手举过头顶，身子拉长，踮一踮脚
+            let k = s.stretchAmount
+            p.armL = -0.14 - k * 2.8; p.armR = 0.14 + k * 2.8
+            p.torsoSY = 1 + 0.07 * k
+            headDY = 4 * k
+            bob = 2.5 * k
+            tilt = CGFloat(sin(s.modeTime * 3)) * 0.06 * k
+            p.legL = -0.05 * k; p.legR = 0.05 * k
         }
 
-        pose(ChibiPose(legL: legA + walkLean, legR: -legA + walkLean, liftL: liftL, liftR: liftR,
-                       armL: aL, armR: aR, torsoSY: torsoSY))
+        p.legL += legA + walkLean; p.legR += -legA + walkLean
+        pose(p)
+        if legsShown { legL.isHidden = false; legR.isHidden = false }
         head.position = CGPoint(x: 0, y: neckY + headDY)
         head.setAffineTransform(CGAffineTransform(rotationAngle: tilt))
         // 落地挤压：变矮的同时变宽，以脚底为支点
-        root.setAffineTransform(CGAffineTransform(translationX: 0, y: bob).rotated(by: lean).scaledBy(x: 2 - s.squash, y: s.squash))
+        root.setAffineTransform(turn.concatenating(CGAffineTransform(translationX: 0, y: bob)).rotated(by: lean)
+            .scaledBy(x: 2 - s.squash, y: s.squash))
+        tilted = s.mode == .lying || s.mode == .rolling ? turn.concatenating(CGAffineTransform(translationX: 0, y: bob)) : .identity
     }
 }
 
@@ -121,8 +192,11 @@ import PetCore
     private let img = CALayer()
     private var size = CGSize(width: 150, height: 190)
 
-    var headRect: CGRect { CGRect(x: -size.width * 0.4, y: size.height * 0.6, width: size.width * 0.8, height: size.height * 0.4) }
-    var hitRect: CGRect { CGRect(x: -size.width / 2, y: 0, width: size.width, height: size.height) }
+    private var tilted = CGAffineTransform.identity
+    var headRect: CGRect {
+        CGRect(x: -size.width * 0.4, y: size.height * 0.6, width: size.width * 0.8, height: size.height * 0.4).applying(tilted)
+    }
+    var hitRect: CGRect { CGRect(x: -size.width / 2, y: 0, width: size.width, height: size.height).applying(tilted) }
 
     init(assets: PetAssets) {
         img.anchorPoint = CGPoint(x: 0.5, y: 0)
@@ -133,12 +207,16 @@ import PetCore
         setAssets(assets)
     }
 
+    private var figure = Figure(head: nil, body: .zero)
+
     func setAssets(_ a: PetAssets) {
         let iw = CGFloat(a.body.width), ih = CGFloat(a.body.height)
         let s = min(150 / iw, 190 / ih)
         size = CGSize(width: iw * s, height: ih * s)
         img.bounds = CGRect(origin: .zero, size: size)
         img.contents = a.body
+        // 整张纸的轮廓就是照片里不透明的部分（身子当成很窄的一条，只为了让脚底在 y = 0）
+        figure = Figure(head: (a.body, CGRect(origin: CGPoint(x: -size.width / 2, y: 0), size: size)), body: CGRect(x: -1, y: 0, width: 2, height: 1))
     }
 
     func update(_ s: RigState) {
@@ -147,6 +225,7 @@ import PetCore
         let t = s.t
         let br = CGFloat(sin(t * 2.4))
         var hop: CGFloat = 0, rot: CGFloat = 0, sx: CGFloat = 1, sy: CGFloat = 1
+        var turn = CGAffineTransform.identity
 
         switch s.mode {
         case .idle:
@@ -177,10 +256,28 @@ import PetCore
             rot = -s.facing * 0.2 + CGFloat(sin(t * 0.9)) * 0.02
             sy = 1 + br * 0.02
             if s.reveal > 0.5 { hop = abs(CGFloat(sin(t * 7))) * 5 }
+        case .sitting:
+            // 纸片人没有腿，坐下就是往下一蹲、轻轻晃
+            let e = s.ease(0.3)
+            sy = 1 - 0.1 * e + br * 0.02; sx = 1 + 0.04 * e
+            rot = CGFloat(sin(t * (s.perched ? 3.2 : 0.8))) * (s.perched ? 0.05 : 0.03)
+            if s.perched { hop = -8 * e }
+        case .lying:
+            // 整张纸往脸朝的那边倒下，平躺着一起一伏
+            let e = s.ease(0.45)
+            turn = figure.grounded(s.facing * (.pi / 2) * e)
+            sy = 1 + CGFloat(sin(t * 1.4)) * 0.015
+        case .rolling:
+            turn = figure.grounded(s.rollAngle(radius: (size.width + size.height) / 4))
+        case .stretching:
+            let k = s.stretchAmount
+            sy = 1 + 0.12 * k; sx = 1 - 0.05 * k
+            rot = CGFloat(sin(s.modeTime * 3)) * 0.05 * k
         }
 
         sy *= s.squash
         sx *= 2 - s.squash
-        root.setAffineTransform(CGAffineTransform(translationX: 0, y: hop).rotated(by: rot).scaledBy(x: sx, y: sy))
+        root.setAffineTransform(turn.concatenating(CGAffineTransform(translationX: 0, y: hop)).rotated(by: rot).scaledBy(x: sx, y: sy))
+        tilted = s.mode == .lying || s.mode == .rolling ? turn : .identity
     }
 }

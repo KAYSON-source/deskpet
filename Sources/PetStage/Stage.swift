@@ -23,6 +23,16 @@ import PetRender
     package var reminders = ReminderFrequency.normal {
         didSet { for a in actors { a.reminders = reminders } }
     }
+    /// 在别的窗口顶上玩（设置页「在窗口上玩」）。关掉后站在窗口上的会掉下来
+    package var windowPlay = true {
+        didSet { if !windowPlay { platforms = [] } }
+    }
+    /// 现在能站的窗口顶边（定时读一次窗口位置）
+    package private(set) var platforms: [Platform] = []
+    private var lastPlatformPoll: CFTimeInterval = 0
+    /// 自测：自己开的假窗口也当成别的 App 的窗口
+    package var testPlatformWindows: Set<Int> = []
+
     /// 全部隐藏（只剩菜单栏图标）：窗口都拿走，每帧更新也停掉（不占 CPU），电脑上的事件也不理
     package private(set) var isConcealed = false
 
@@ -202,7 +212,8 @@ import PetRender
         let dt = lastTS == 0 ? 1.0 / 60 : min(0.05, now - lastTS)
         lastTS = now
         updateFoods(dt)
-        for a in actors { a.update(dt, now: now) }
+        pollPlatforms(now)
+        for a in actors { a.update(dt, now: now, platforms: platforms) }
         setCalm(foods.isEmpty && actors.allSatisfy(\.isCalm))
         if Self.logFPS { logFrame(now) }
     }
@@ -238,6 +249,16 @@ import PetRender
     private static func frameRange(calm: Bool) -> CAFrameRateRange {
         calm ? CAFrameRateRange(minimum: 20, maximum: 30, preferred: 30)
              : CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+    }
+
+    /// 读窗口位置：平时一秒 4 次；有桌宠站在窗口上时一秒 15 次，拖动窗口时它跟得上
+    private func pollPlatforms(_ now: CFTimeInterval) {
+        guard windowPlay else { return }
+        let perched = actors.contains { $0.isPerched }
+        guard now - lastPlatformPoll >= (perched ? 1.0 / 15 : 0.25) else { return }
+        lastPlatformPoll = now
+        platforms = PlatformFinder.platforms(from: PlatformFinder.onScreenWindows(alsoOwn: testPlatformWindows),
+                                             areas: NSScreen.screens.map(\.visibleFrame), headroom: 200 * CGFloat(petScale))
     }
 
     private func updateFoods(_ dt: Double) {

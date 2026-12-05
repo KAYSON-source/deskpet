@@ -5,9 +5,9 @@ import PetCore
 package enum K {
     /// 桌宠窗口大小。窗口跟着桌宠移动，只比桌宠本身大一圈（留给气泡和特效）
     package static let winW: CGFloat = 320
-    package static let winH: CGFloat = 300
-    /// 脚底距离窗口底边的距离
-    package static let feetY: CGFloat = 14
+    package static let winH: CGFloat = 330
+    /// 脚底距离窗口底边的距离（坐在窗口顶边上时腿要垂到脚底下面，所以留得多）
+    package static let feetY: CGFloat = 44
 }
 
 /// 每帧传给骨骼（rig）的状态
@@ -20,11 +20,88 @@ package struct RigState {
     package var squash: CGFloat     // 1 = 正常，<1 = 被压扁
     package var swing: CGFloat      // 被拖拽时的左右甩动 -1...1
     package var reveal: CGFloat     // 躲边时探出来的程度 0...1
+    /// 站在别的 App 的窗口顶边上（坐下时腿垂下来）
+    package var perched: Bool = false
+    /// 同一个动作的第几种样子（大脑每次换动作时随机挑）
+    package var variant: Int = 0
 
     package init(mode: PetMode, t: Double, modeTime: Double, facing: CGFloat, walkPhase: Double,
-                 squash: CGFloat, swing: CGFloat, reveal: CGFloat = 0) {
+                 squash: CGFloat, swing: CGFloat, reveal: CGFloat = 0, perched: Bool = false, variant: Int = 0) {
         self.mode = mode; self.t = t; self.modeTime = modeTime; self.facing = facing
         self.walkPhase = walkPhase; self.squash = squash; self.swing = swing; self.reveal = reveal
+        self.perched = perched; self.variant = variant
+    }
+
+    /// 一次性动作（伸懒腰）的进度包络：0 → 1（慢慢伸开）→ 保持 → 1 → 0（收回来）
+    package var stretchAmount: CGFloat {
+        let up = min(1, modeTime / 0.45), down = min(1, max(0, (Self.stretchLength - modeTime) / 0.4))
+        let k = CGFloat(min(up, down))
+        return k * k * (3 - 2 * k)
+    }
+    /// 伸懒腰一次多久（大脑按这个时间切回发呆）
+    package static let stretchLength = PetBrain.stretchLength
+
+    /// 打滚转了多少（弧度，朝前滚是顺时针）。按走过的路程算：walkPhase × 16 = 走了多少点
+    package func rollAngle(radius: CGFloat) -> CGFloat { -facing * CGFloat(walkPhase * 16) / radius }
+
+    /// 刚进入某个姿势的过渡 0 → 1（坐下、趴下不是一下子变过去）
+    package func ease(_ seconds: Double = 0.3) -> CGFloat {
+        let k = CGFloat(min(1, modeTime / seconds))
+        return k * k * (3 - 2 * k)
+    }
+}
+
+/// 整个桌宠的大致轮廓（打滚、侧躺时找最低点用）：头是个椭圆，身子是个方块，脚底在 y = 0
+package struct Figure {
+    package let points: [CGPoint]
+    /// 绕着转的中心高度（整个轮廓上下的中间）
+    package let center: CGFloat
+
+    /// - head: 头图和它摆在哪（用图里不透明的部分当轮廓）；nil = 没有头（纸片人）
+    /// - body: 身子的范围（脚底在 y = 0）
+    package init(head: (image: CGImage, rect: CGRect)?, body: CGRect) {
+        var pts = [CGPoint(x: body.minX, y: 0), CGPoint(x: body.maxX, y: 0),
+                   CGPoint(x: body.minX, y: body.maxY), CGPoint(x: body.maxX, y: body.maxY)]
+        if let h = head { pts += Self.outline(of: h.image, in: h.rect) }
+        points = pts
+        let ys = pts.map(\.y)
+        center = (ys.min()! + ys.max()!) / 2
+    }
+
+    /// 图里不透明部分的边缘点（缩到 48 格以内扫一遍，每行最左最右、每列最上最下），放到 rect 里
+    static func outline(of img: CGImage, in rect: CGRect) -> [CGPoint] {
+        let n = 48
+        let w = max(1, min(n, img.width)), h = max(1, min(n, img.height))
+        let c = Bitmap.context(w, h)
+        c.interpolationQuality = .medium
+        c.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))
+        guard let data = c.data else { return [] }
+        let px = data.assumingMemoryBound(to: UInt8.self)
+        func solid(_ x: Int, _ y: Int) -> Bool { px[y * c.bytesPerRow + x * 4 + 3] > 64 }   // y = 0 是最上面一行
+        func point(_ x: Int, _ y: Int) -> CGPoint {
+            CGPoint(x: rect.minX + (CGFloat(x) + 0.5) / CGFloat(w) * rect.width,
+                    y: rect.maxY - (CGFloat(y) + 0.5) / CGFloat(h) * rect.height)
+        }
+        var pts: [CGPoint] = []
+        for y in 0..<h {
+            if let l = (0..<w).first(where: { solid($0, y) }), let r = (0..<w).last(where: { solid($0, y) }) {
+                pts += [point(l, y), point(r, y)]
+            }
+        }
+        for x in 0..<w {
+            if let t = (0..<h).first(where: { solid(x, $0) }), let b = (0..<h).last(where: { solid(x, $0) }) {
+                pts += [point(x, t), point(x, b)]
+            }
+        }
+        return pts.isEmpty ? [CGPoint(x: rect.minX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.maxY)] : pts
+    }
+
+    /// 绕中心转 angle，再上下挪一挪让最低点刚好贴地。angle = 0 时就是原样
+    package func grounded(_ angle: CGFloat) -> CGAffineTransform {
+        guard angle != 0 else { return .identity }
+        let turn = CGAffineTransform(rotationAngle: angle).translatedBy(x: 0, y: -center)
+        let low = points.map { $0.applying(turn).y }.min() ?? -center
+        return CGAffineTransform(translationX: 0, y: -low).rotated(by: angle).translatedBy(x: 0, y: -center)
     }
 }
 

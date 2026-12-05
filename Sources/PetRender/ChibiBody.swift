@@ -8,6 +8,8 @@ struct ChibiPose {
     var liftL: CGFloat = 0, liftR: CGFloat = 0
     var armL: CGFloat = -0.14, armR: CGFloat = 0.14
     var torsoSY: CGFloat = 1        // 呼吸：身体以下摆为支点微微伸缩
+    var legSYL: CGFloat = 1, legSYR: CGFloat = 1   // 腿朝前伸 / 晃的时候正面看变短
+    var bodyHidden = false          // 趴着时身子藏在头后面
 }
 
 /// Q版人身体用的一套颜色。卫衣：从照片里取的衣服色和肤色推出来；西装、校服：按模板的主色 / 点缀色

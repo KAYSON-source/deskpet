@@ -220,6 +220,11 @@ private struct BehaviorSection: View {
                       symbol: "arrow.right.to.line",
                       isOn: Binding(get: { model.state.autoHide }, set: { model.send(.setAutoHide($0)) }))
             DPDivider()
+            ToggleRow(title: "在窗口上玩",
+                      detail: "跳到别的窗口顶上走走、坐在边上晃腿。只看窗口在哪，不看内容",
+                      symbol: "macwindow",
+                      isOn: Binding(get: { model.state.windowPlay }, set: { model.send(.setWindowPlay($0)) }))
+            DPDivider()
             DPSettingRow("提醒频率", detail: model.state.reminders.detail, symbol: "bell.fill", tint: DP.amber) {
                 DPSegmented(ReminderFrequency.allCases, selection: model.state.reminders, title: \.title) {
                     model.send(.setReminders($0))
