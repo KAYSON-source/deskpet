@@ -199,7 +199,7 @@ package struct DPStatBar: View {
         let tint = (isLow ? DP.brick : stat.tint).color(scheme)
         VStack(alignment: .leading, spacing: compact ? 4 : 6) {
             HStack(spacing: 6) {
-                Image(systemName: stat.symbol)
+                Image(systemName: stat.symbol).accessibilityHidden(true)
                     .font(.system(size: 10, weight: .bold))
                     .foregroundStyle(tint)
                     .frame(width: 14)
@@ -255,7 +255,7 @@ package struct DPChip: View {
     package var body: some View {
         let c = color
         HStack(spacing: 4) {
-            if let symbol { Image(systemName: symbol).font(.system(size: 9, weight: .bold)) }
+            if let symbol { Image(systemName: symbol).font(.system(size: 9, weight: .bold)).accessibilityHidden(true) }
             Text(text).font(DP.text(11, .medium))
         }
         .foregroundStyle(tone == .neutral ? DP.ink2.color(scheme) : c)
@@ -339,7 +339,7 @@ package struct DPAvatar: View {
                         .padding(size * 0.07)
                         .offset(y: size * 0.03)
                 } else {
-                    Image(systemName: "pawprint.fill")
+                    Image(systemName: "pawprint.fill").accessibilityHidden(true)
                         .font(.system(size: size * 0.38))
                         .foregroundStyle(DP.accentText)
                 }
@@ -395,8 +395,9 @@ package struct DPSettingRow<Accessory: View>: View {
                 Image(nsImage: image).resizable().interpolation(.high)
                     .frame(width: 34, height: 34)
                     .frame(width: 28, height: 28)
+                    .accessibilityHidden(true)
             } else {
-                Image(systemName: symbol)
+                Image(systemName: symbol).accessibilityHidden(true)
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(tint)
                     .frame(width: 28, height: 28)
@@ -502,7 +503,7 @@ package struct DPActionTile: View {
     package var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                Image(systemName: symbol)
+                Image(systemName: symbol).accessibilityHidden(true)
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(tint)
                     .frame(width: 24, height: 24)

@@ -76,7 +76,7 @@ package struct DPOnboardingPage: View {
         HStack(spacing: DP.Space.s) {
             if model.isLast {
                 Button("先用团子玩玩") { model.skip() }.dpButton(.ghost)
-                    .help("以后随时可以从菜单栏的小脚印新建")
+                    .help("以后随时可以从菜单栏的小爪印新建")
             } else {
                 Button("跳过介绍") { model.skip() }.dpButton(.ghost)
             }
@@ -88,6 +88,8 @@ package struct DPOnboardingPage: View {
                         .frame(width: i == model.page ? 18 : 7, height: 7)
                         .onTapGesture { model.go(i) }
                         .accessibilityLabel("第 \(i + 1) 页")
+                        .accessibilityAddTraits(i == model.page ? [.isButton, .isSelected] : .isButton)
+                        .accessibilityAction { model.go(i) }
                 }
             }
             Spacer()
@@ -150,6 +152,8 @@ private struct WelcomePage: View {
                     .opacity(appeared ? 1 : 0)
             }
             .frame(height: 230)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("插图：一张朋友的照片，变成了会打招呼的小团子")
             Heading(title: "把朋友变成桌宠",
                     text: "选一张朋友的照片，DeskPet 会自动把人抠出来，\n做成一个在你桌面上走来走去、会说话、会撒娇的小家伙。")
             Spacer(minLength: 0)
@@ -246,7 +250,7 @@ private struct Feature: View {
     let tint: DPColor
     var body: some View {
         HStack(spacing: DP.Space.s + 2) {
-            Image(systemName: symbol)
+            Image(systemName: symbol).accessibilityHidden(true)
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(tint)
                 .frame(width: 34, height: 34)
@@ -287,6 +291,8 @@ private struct MenuBarHint: View {
             .frame(height: 26)
             .background(Color(white: dark ? 0.1 : 0.97), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             .overlay { RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(dark ? .white.opacity(0.12) : .black.opacity(0.08), lineWidth: 0.5) }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("菜单栏示意图：爪印图标在 Wi-Fi、电池和时间旁边")
             VStack(alignment: .leading, spacing: 2) {
                 Text("它住在右上角的菜单栏里").font(DP.text(13, .semibold)).foregroundStyle(DP.ink)
                 HStack(spacing: 4) {
@@ -344,6 +350,8 @@ private struct PhotoPage: View {
         .frame(height: 210)
         .contentShape(shape)
         .onTapGesture { model.pickPhoto() }
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { model.pickPhoto() }
         .onDrop(of: [.fileURL, .image], isTargeted: $targeted) { providers in
             DPPhotoDrop.receive(providers) { url in model.choose(url) }
         }
@@ -371,7 +379,7 @@ private struct TipRow: View {
     let text: String
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: symbol).font(.system(size: 12, weight: .semibold)).foregroundStyle(DP.accentText).frame(width: 18)
+            Image(systemName: symbol).font(.system(size: 12, weight: .semibold)).foregroundStyle(DP.accentText).accessibilityHidden(true).frame(width: 18)
             Text(text).font(DP.callout).foregroundStyle(DP.ink2).fixedSize(horizontal: false, vertical: true)
         }
     }

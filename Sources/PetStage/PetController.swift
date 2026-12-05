@@ -23,6 +23,9 @@ import PetRender
     private let brain = PetBrain()
     private let body = PetBody()
     private var rub = RubDetector()
+    /// 鼠标在它附近（要摸头、要拖了）：这时保持满帧率，手感不打折
+    private var mouseNear = false
+    private var lastOrigin: NSPoint?
     private weak var dockScreen: NSScreen?
 
     package var mode: PetMode { brain.mode }
@@ -254,6 +257,7 @@ import PetRender
         let bodyRect = hitRect.offsetBy(dx: body.feet.x, dy: body.feet.y)
         // 鼠标不在桌宠身上时让点击穿透到下面的窗口
         let over = head.contains(m) || bodyRect.contains(m)
+        mouseNear = panel.frame.insetBy(dx: -120, dy: -120).contains(m)
         let ignore = !(over || brain.mode == .dragging)
         if panel.ignoresMouseEvents != ignore { panel.ignoresMouseEvents = ignore }
 
@@ -381,7 +385,24 @@ import PetRender
     private func emoji(_ s: String) -> CGImage { stage?.emoji(s) ?? Emoji.image(s, px: 96) }
 
     private func applyWindowPosition() {
-        panel.setFrameOrigin(NSPoint(x: body.feet.x - winSize.width / 2, y: body.feet.y - K.feetY))
+        let o = NSPoint(x: body.feet.x - winSize.width / 2, y: body.feet.y - K.feetY)
+        guard o != lastOrigin || panel.frame.origin != o else { return }   // 没动就不挪窗口（挪一次窗口不便宜）
+        panel.setFrameOrigin(o)
+        lastOrigin = o
+    }
+
+    /// 开发用：安静判断的各项（帧率日志里看）
+    var calmDebug: String {
+        String(format: "%@ near=%d sq=%.4f v=(%.2f,%.2f)", "\(brain.mode)", mouseNear ? 1 : 0, body.squash, body.vel.dx, body.vel.dy)
+    }
+
+    /// 安静：站着 / 睡着 / 躲在边上，身子不在动，鼠标也不在旁边。全部安静时舞台降到 30 帧，省电
+    var isCalm: Bool {
+        switch brain.mode {
+        case .idle, .sleeping, .docked: break
+        default: return false
+        }
+        return !mouseNear && abs(body.squash - 1) < 0.003 && abs(body.vel.dx) < 0.5 && abs(body.vel.dy) < 0.5
     }
 }
 
