@@ -1,12 +1,14 @@
 import AppKit
 
 /// App 的主菜单。DeskPet 是菜单栏小工具，屏幕顶上不显示这排菜单，
-/// 但窗口里的快捷键要靠它：输入框里 ⌘C / ⌘V / ⌘A / ⌘Z、⌘W 关窗口、⌘Q 退出
+/// 但窗口里的快捷键要靠它：输入框里 ⌘C / ⌘V / ⌘A / ⌘Z、⌘W 关窗口、⌘Q 退出、⌘, 设置
 @MainActor enum MainMenu {
     static func make() -> NSMenu {
         let main = NSMenu()
 
         let app = NSMenu(title: "DeskPet")
+        app.addItem(withTitle: "设置…", action: #selector(AppDelegate.showSettingsItem), keyEquivalent: ",")
+        app.addItem(.separator())
         app.addItem(withTitle: "退出 DeskPet", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         main.addItem(sub(app))
 

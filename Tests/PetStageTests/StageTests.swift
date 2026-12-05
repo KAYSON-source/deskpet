@@ -151,3 +151,39 @@ import PetCore
     a.update(1.0 / 60, now: 0)
     #expect(Stage.isVisible(a.windowFrame, on: NSScreen.screens.map(\.visibleFrame)))
 }
+
+/// 设置页改大小：所有桌宠马上变，脚底不动；之后上场的也是这个大小。窗口只放大、不缩小
+@MainActor @Test func petScaleAppliesToEveryPetAndKeepsFeetInPlace() {
+    _ = NSApplication.shared
+    let stage = Stage(bus: EventBus())
+    let a = stage.add(id: nil, name: "一号", assets: tinyAssets(), style: .chibi)
+    defer { for x in stage.actors { stage.remove(x) } }
+    let f0 = a.windowFrame
+    #expect(a.scale == 1 && f0.width == 320 && f0.height == 300)
+
+    stage.petScale = 1.5
+    let f1 = a.windowFrame
+    #expect(a.scale == 1.5)
+    #expect(f1.width == 480 && f1.height == 450)
+    #expect(abs(f1.midX - f0.midX) < 0.5 && f1.minY == f0.minY)   // 脚底中心没动
+
+    stage.petScale = 0.7
+    #expect(a.scale == 0.7 && a.windowFrame.width == 320)          // 小一点时窗口还是标准大小（气泡要地方放）
+    let b = stage.add(id: nil, name: "二号", assets: tinyAssets(), style: .paper)
+    #expect(b.scale == 0.7)
+
+    stage.petScale = 9                                              // 超出范围：夹住
+    #expect(a.scale == 1.5 && b.scale == 1.5)
+}
+
+@MainActor @Test func reminderFrequencyReachesEveryPet() {
+    _ = NSApplication.shared
+    let stage = Stage(bus: EventBus())
+    let a = stage.add(id: nil, name: "一号", assets: tinyAssets(), style: .chibi)
+    defer { for x in stage.actors { stage.remove(x) } }
+    #expect(a.reminders == .normal)
+    stage.reminders = .more
+    #expect(a.reminders == .more)
+    let b = stage.add(id: nil, name: "二号", assets: tinyAssets(), style: .chibi)
+    #expect(b.reminders == .more)
+}

@@ -1,0 +1,130 @@
+import AppKit
+import PetCore
+import PetUI
+
+/// 设置页 ↔ App：设置页发 `DPSettingsAction`，这里去改真正的设置、存盘，再把最新状态填回设置页
+extension AppDelegate {
+    @objc func showSettingsItem() { showSettings() }
+
+    /// 打开设置；带 section 就滚到那一块
+    func showSettings(_ section: DPSettingsSection? = nil) {
+        refreshSettings(force: true)
+        settingsWindow.show(focus: !isTestCopy)
+        if let section {
+            DispatchQueue.main.async { self.settingsModel.scrollTarget = section }
+        }
+    }
+
+    /// 设置页开着就把最新状态填回去（菜单里改了自动躲边、风格……也会同步过来）
+    func refreshSettings(force: Bool = false) {
+        guard let m = settingsModel, force || settingsWindow?.isShown == true else { return }
+        let s = settingsState()
+        if m.state != s { m.state = s }
+    }
+
+    func settingsState() -> DPSettingsState {
+        let hotKeyState: DPHotKeyState
+        if !settings.hideHotKeyOn {
+            hotKeyState = .off
+        } else if isTestCopy {
+            hotKeyState = .unavailable("这是测试用的数据副本，不注册全局快捷键（免得和正在用的 DeskPet 抢）")
+        } else if hideKey == nil && !hotKeyPaused {
+            hotKeyState = .unavailable("\(settings.hideHotKey.display) 被别的 App 占用了，换一个吧。菜单栏 🐾 里依然可以隐藏桌宠")
+        } else {
+            hotKeyState = .active
+        }
+        let login: DPLoginItemState = !LoginItem.available ? .unavailable
+            : LoginItem.needsApproval ? .needsApproval : LoginItem.isOn ? .on : .off
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        var path = store.root.path
+        if path.hasPrefix(home) { path = "~" + path.dropFirst(home.count) }
+        return DPSettingsState(
+            themeID: DP.theme.id, petScale: settings.petScale, autoHide: settings.autoHide, reminders: settings.reminders,
+            sensors: sensors.sensors.map {
+                DPSensorInfo(id: $0.id, name: $0.name, detail: $0.title, symbol: $0.symbol, permission: $0.permission,
+                             isOn: sensors.isEnabled($0.id))
+            },
+            hotKey: settings.hideHotKey, hotKeyOn: settings.hideHotKeyOn, hotKeyState: hotKeyState, hotKeyNote: hotKeyNote,
+            loginItem: login, dataPath: path,
+            version: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
+    }
+
+    func performSetting(_ a: DPSettingsAction) {
+        switch a {
+        case .setTheme(let id):
+            DPThemeStore.shared.select(id)          // 存盘、换气泡在 themeChanged 里
+        case .setPetScale(let v, let done):
+            let s = PetSize.clamp(v)
+            stage.petScale = s
+            if done && s != settings.petScale {
+                settings.petScale = s
+                saveSettings()
+                if !stage.isConcealed, let p = stage.actors.first(where: { !$0.isHidden }) {
+                    p.say(s > 1.05 ? "长高啦~" : s < 0.95 ? "变得小小的~" : "这样刚刚好~")
+                }
+            }
+        case .setAutoHide(let on):
+            setAutoHide(on)
+        case .setReminders(let f):
+            guard f != settings.reminders else { break }
+            settings.reminders = f
+            stage.reminders = f
+            sensors.setReminders(f)
+            saveSettings()
+        case .setSensor(let id, let on):
+            setSensor(id, on)
+        case .setLoginItem(let on):
+            setLoginItem(on)
+        case .openLoginItemSettings:
+            LoginItem.openSystemSettings()
+        case .setHotKey(let k):
+            changeHotKey(to: k)
+        case .resetHotKey:
+            changeHotKey(to: .hidePetsDefault)
+        case .setHotKeyOn(let on):
+            hotKeyNote = nil
+            settings.hideHotKeyOn = on
+            saveSettings()
+            applyHotKey()
+        case .recordingHotKey(let on):
+            hotKeyPaused = on
+            applyHotKey()
+        case .revealData:
+            NSWorkspace.shared.activateFileViewerSelecting([store.root])
+        case .quit:
+            NSApp.terminate(nil)
+        }
+        refreshSettings()
+    }
+
+    /// 换快捷键：先试着注册新的；被占用就留着原来的，并在设置页里说一声
+    private func changeHotKey(to k: HotKeySpec) {
+        hotKeyNote = nil
+        guard k.problem == nil else { return }
+        let old = settings.hideHotKey
+        settings.hideHotKey = k
+        settings.hideHotKeyOn = true
+        applyHotKey()
+        if !isTestCopy && hideKey == nil && k != old {
+            hotKeyNote = "\(k.display) 被别的 App 占用了，还在用原来的 \(old.display)"
+            settings.hideHotKey = old
+            applyHotKey()
+        }
+        saveSettings()
+    }
+
+    /// 按设置注册（或放开）全局快捷键，再更新面板、菜单里显示的键
+    func applyHotKey() {
+        hideKey?.unregister()
+        hideKey = nil
+        if settings.hideHotKeyOn && !hotKeyPaused && !isTestCopy {
+            hideKey = GlobalHotKey(settings.hideHotKey) { [weak self] in self?.togglePetsHidden() }
+        }
+        hotKeyTaken = settings.hideHotKeyOn && !hotKeyPaused && !isTestCopy && hideKey == nil
+        let caps = hideKey?.spec.caps
+        panelModel?.hideKeys = caps
+        petsModel?.hideKeys = caps
+        updateStatusIcon()
+        refreshUI()
+    }
+}

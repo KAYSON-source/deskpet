@@ -1,0 +1,474 @@
+import AppKit
+import SwiftUI
+import PetCore
+
+// MARK: - 页面
+
+/// 设置：一页从上滚到下。改了马上生效、自动保存，没有「确定」按钮
+package struct DPSettingsPage: View {
+    @ObservedObject var model: DPSettingsModel
+
+    package init(model: DPSettingsModel) { self.model = model }
+
+    package var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: DP.Space.xl) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("设置").font(DP.display).foregroundStyle(DP.ink)
+                        Text("改了马上生效，会自动保存").font(DP.callout).foregroundStyle(DP.ink2)
+                    }
+                    .id("top")
+                    AppearanceSection(model: model).id(DPSettingsSection.appearance)
+                    BehaviorSection(model: model).id(DPSettingsSection.behavior)
+                    LinksSection(model: model).id(DPSettingsSection.links)
+                    HotKeySection(model: model).id(DPSettingsSection.hotKey)
+                    GeneralSection(model: model).id(DPSettingsSection.general)
+                }
+                .frame(maxWidth: 620, alignment: .leading)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 28)
+                .padding(.top, DP.Space.xs)
+                .padding(.bottom, 32)
+            }
+            // 标题栏（红绿灯）的位置：内容从它下面开始，往上滚时从它底下穿过；滚到某一块时也停在它下面
+            .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 36) }
+            .onChange(of: model.scrollTarget) { _, t in
+                guard let t else { return }
+                // 第一块直接回到页面最上面（连页面标题一起看到）
+                withAnimation(.easeInOut(duration: 0.3)) {
+                    if t == .appearance { proxy.scrollTo("top", anchor: .top) } else { proxy.scrollTo(t, anchor: .top) }
+                }
+                model.scrollTarget = nil
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(DP.canvas)
+    }
+
+}
+
+
+/// 一个区块：标题 + 一张卡片
+private struct Section<Content: View>: View {
+    let title: String
+    let detail: String?
+    let content: Content
+
+    init(_ title: String, detail: String? = nil, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.detail = detail
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DP.Space.s + 2) {
+            DPSectionHeader(title, detail: detail)
+            DPCard(padding: DP.Space.l) {
+                VStack(alignment: .leading, spacing: DP.Space.s) { content }
+            }
+        }
+    }
+}
+
+/// 设置行 + 右边一个开关
+private struct ToggleRow: View {
+    let title: String
+    let detail: String?
+    let symbol: String
+    var tint: DPColor = DP.accentText
+    @Binding var isOn: Bool
+    var disabled = false
+
+    var body: some View {
+        DPSettingRow(title, detail: detail, symbol: symbol, tint: tint) {
+            DPToggle(title, isOn: $isOn).disabled(disabled)
+        }
+    }
+}
+
+// MARK: 外观
+
+private struct AppearanceSection: View {
+    @ObservedObject var model: DPSettingsModel
+
+    var body: some View {
+        Section("外观") {
+            Text("风格").font(DP.headline).foregroundStyle(DP.ink)
+            Text("窗口、面板和桌宠的对话气泡一起换").font(DP.callout).foregroundStyle(DP.ink3)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 100, maximum: 140), spacing: DP.Space.s + 2)],
+                      alignment: .leading, spacing: DP.Space.s + 2) {
+                ForEach(DPTheme.all) { t in
+                    ThemeTile(theme: t, selected: model.state.themeID == t.id) { model.send(.setTheme(t.id)) }
+                }
+            }
+            .padding(.top, 4)
+            .padding(.bottom, DP.Space.s)
+            DPDivider()
+            SizeRow(model: model).padding(.top, DP.Space.xs)
+        }
+    }
+}
+
+/// 一种风格的小样：用它自己的颜色和字体画一张迷你卡片
+private struct ThemeTile: View {
+    let theme: DPTheme
+    let selected: Bool
+    let action: () -> Void
+    @ViewState private var hover = false
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let t = theme
+        let r = 12 * t.roundness
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 7) {
+                ZStack(alignment: .topTrailing) {
+                    // 迷你卡片：纸面 + 标题 + 强调色按钮 + 三个属性色
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("Aa 桌宠")
+                            .font(Font(DPFonts.nsFont(13, .semibold, design: t.titleDesign) as CTFont))
+                            .foregroundStyle(t.ink.color(scheme))
+                            .lineLimit(1)
+                        HStack(spacing: 3) {
+                            ForEach([t.amber, t.rose, t.sage].indices, id: \.self) { i in
+                                Circle().fill([t.amber, t.rose, t.sage][i].color(scheme)).frame(width: 6, height: 6)
+                            }
+                        }
+                        Capsule().fill(t.accent.color(scheme)).frame(width: 34, height: 9)
+                    }
+                    .padding(8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(t.surface.color(scheme), in: RoundedRectangle(cornerRadius: r * 0.7, style: .continuous))
+                    .padding(7)
+                    .frame(maxWidth: .infinity)
+                    .background(t.canvas.color(scheme), in: RoundedRectangle(cornerRadius: r, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: r, style: .continuous)
+                            .strokeBorder(selected ? DP.accent : (hover ? DP.ink3.opacity(0.6) : DP.hairline),
+                                          lineWidth: selected ? 2 : (hover ? 1 : 0.5))
+                    }
+                    if selected {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 15, weight: .semibold))
+                            .symbolRenderingMode(.palette)
+                            .foregroundStyle(DP.onAccent, DP.accent)
+                            .offset(x: 5, y: -5)
+                    }
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(t.id == DPTheme.default.id ? "\(t.name) · 默认" : t.name)
+                        .font(DP.text(12, selected ? .semibold : .medium)).foregroundStyle(DP.ink)
+                    Text(t.palette).font(DP.text(10)).foregroundStyle(DP.ink3).lineLimit(1)
+                }
+                .padding(.horizontal, 2)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(DPPressStyle())
+        .onHover { hover = $0 }
+        .help(t.summary)
+        .accessibilityLabel("风格：\(t.name)")
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// 桌宠大小：滑块拖的时候桌面上的桌宠跟着变
+private struct SizeRow: View {
+    @ObservedObject var model: DPSettingsModel
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let v = model.state.petScale
+        VStack(alignment: .leading, spacing: DP.Space.s) {
+            DPSettingRow("桌宠大小", detail: PetSize.label(v), symbol: "arrow.up.left.and.arrow.down.right") {
+                if v != PetSize.standard {
+                    Button("恢复标准") { model.send(.setPetScale(PetSize.standard, done: true)) }
+                        .dpButton(.ghost, size: .small)
+                }
+            }
+            HStack(spacing: DP.Space.m) {
+                Image(systemName: "figure.stand").font(.system(size: 11)).foregroundStyle(DP.ink3)
+                    .frame(width: 18)
+                Slider(value: Binding(get: { model.state.petScale },
+                                      set: { model.send(.setPetScale($0, done: false)) }),
+                       in: PetSize.range, step: 0.05,
+                       onEditingChanged: { editing in
+                           if !editing { model.send(.setPetScale(model.state.petScale, done: true)) }
+                       })
+                    .tint(DP.accent.color(scheme))
+                    .controlSize(.small)
+                    .accessibilityLabel("桌宠大小")
+                    .accessibilityValue(PetSize.label(v))
+                Image(systemName: "figure.stand").font(.system(size: 19)).foregroundStyle(DP.ink3)
+                    .frame(width: 18)
+            }
+            .padding(.leading, 40)
+        }
+    }
+}
+
+// MARK: 桌宠行为
+
+private struct BehaviorSection: View {
+    @ObservedObject var model: DPSettingsModel
+
+    var body: some View {
+        Section("桌宠行为") {
+            ToggleRow(title: "不用时自动躲到侧边",
+                      detail: "一阵子不理它，它就走到屏幕边上探头看你。黏人的不太舍得走",
+                      symbol: "arrow.right.to.line",
+                      isOn: Binding(get: { model.state.autoHide }, set: { model.send(.setAutoHide($0)) }))
+            DPDivider()
+            DPSettingRow("提醒频率", detail: model.state.reminders.detail, symbol: "bell.fill", tint: DP.amber) {
+                DPSegmented(ReminderFrequency.allCases, selection: model.state.reminders, title: \.title) {
+                    model.send(.setReminders($0))
+                }
+            }
+        }
+    }
+}
+
+/// 几个选项选一个（胶囊底 + 浮起来的选中项）
+private struct DPSegmented<T: Hashable>: View {
+    let options: [T]
+    let selection: T
+    let title: (T) -> String
+    let pick: (T) -> Void
+    @Environment(\.colorScheme) private var scheme
+
+    init(_ options: [T], selection: T, title: KeyPath<T, String>, pick: @escaping (T) -> Void) {
+        self.options = options
+        self.selection = selection
+        self.title = { $0[keyPath: title] }
+        self.pick = pick
+    }
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(options, id: \.self) { o in
+                let on = o == selection
+                Button { pick(o) } label: {
+                    Text(title(o))
+                        .font(DP.text(12, on ? .semibold : .regular))
+                        .foregroundStyle(on ? DP.ink : DP.ink2)
+                        .padding(.horizontal, 10)
+                        .frame(height: 24)
+                        .background {
+                            if on {
+                                RoundedRectangle(cornerRadius: DP.Radius.s - 1, style: .continuous)
+                                    .fill(DP.raised.color(scheme))
+                                    .shadow(color: .black.opacity(scheme == .dark ? 0.3 : 0.1), radius: 1.5, y: 1)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(2)
+        .background(DP.ink.opacity(0.07), in: RoundedRectangle(cornerRadius: DP.Radius.s + 1, style: .continuous))
+        .animation(.easeOut(duration: 0.15), value: selection)
+        .fixedSize()
+    }
+}
+
+// MARK: 电脑联动
+
+private struct LinksSection: View {
+    @ObservedObject var model: DPSettingsModel
+
+    var body: some View {
+        let needPermission = model.state.sensors.contains { $0.permission != nil }
+        Section("电脑联动", detail: needPermission ? "桌宠会对你在电脑上做的事有反应。需要权限的会写明用途"
+                                                  : "桌宠会对你在电脑上做的事有反应。都在本机判断，不需要任何权限") {
+            ForEach(Array(model.state.sensors.enumerated()), id: \.element.id) { i, s in
+                if i > 0 { DPDivider() }
+                ToggleRow(title: s.name, detail: s.permission.map { "\(s.detail)\n需要权限：\($0)" } ?? s.detail,
+                          symbol: s.symbol, tint: DP.sage,
+                          isOn: Binding(get: { s.isOn }, set: { model.send(.setSensor(s.id, $0)) }))
+            }
+        }
+    }
+}
+
+// MARK: 快捷键
+
+private struct HotKeySection: View {
+    @ObservedObject var model: DPSettingsModel
+
+    var body: some View {
+        let st = model.state
+        Section("快捷键") {
+            DPSettingRow("隐藏 / 显示全部桌宠", detail: st.hotKeyDetail, symbol: "eye.slash.fill",
+                         tint: warn ? DP.brick : DP.accentText) {
+                HStack(spacing: DP.Space.m) {
+                    DPKeyCaps(st.hotKey.caps).opacity(st.hotKeyOn && !model.recording ? 1 : 0.4)
+                    DPToggle("快捷键", isOn: Binding(get: { st.hotKeyOn }, set: { model.send(.setHotKeyOn($0)) }))
+                }
+            }
+            if st.hotKeyOn {
+                if model.recording {
+                    Recorder(model: model).padding(.leading, 40)
+                } else {
+                    HStack(spacing: DP.Space.s) {
+                        Button("修改…") { model.startRecording() }.dpButton(.secondary, size: .small)
+                        if st.hotKey != .hidePetsDefault {
+                            Button("恢复默认 \(HotKeySpec.hidePetsDefault.display)") { model.send(.resetHotKey) }
+                                .dpButton(.ghost, size: .small)
+                        }
+                        Spacer()
+                    }
+                    .padding(.leading, 40)
+                }
+            }
+            if let note = st.hotKeyNote {
+                Label(note, systemImage: "exclamationmark.triangle.fill")
+                    .font(DP.callout).foregroundStyle(DP.brick)
+                    .padding(.leading, 40)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var warn: Bool {
+        if case .unavailable = model.state.hotKeyState { return model.state.hotKeyOn }
+        return false
+    }
+}
+
+/// 录新快捷键：虚线框里显示已经按住的修饰键
+private struct Recorder: View {
+    @ObservedObject var model: DPSettingsModel
+    @ViewState private var pulse = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: DP.Space.m) {
+                HStack(spacing: 8) {
+                    Circle().fill(DP.brick).frame(width: 7, height: 7).opacity(pulse ? 1 : 0.35)
+                    if model.heldModifiers.isEmpty {
+                        Text("按下新的组合键…").font(DP.body).foregroundStyle(DP.ink2)
+                    } else {
+                        DPKeyCaps(model.heldModifiers + ["…"])
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 10)
+                .frame(height: 32)
+                .frame(maxWidth: 260)
+                .background(DP.accentSoft, in: RoundedRectangle(cornerRadius: DP.Radius.m, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: DP.Radius.m, style: .continuous)
+                        .strokeBorder(DP.accent, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                }
+                Button("取消") { model.cancelRecording() }.dpButton(.ghost, size: .small)
+                Spacer(minLength: 0)
+            }
+            Text(model.recordProblem ?? "要带上 ⌃、⌥ 或 ⌘，比如 ⌃⌥P。按 Esc 取消")
+                .font(DP.callout)
+                .foregroundStyle(model.recordProblem == nil ? DP.ink3 : DP.brick)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .onAppear {
+            withAnimation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true)) { pulse = true }
+        }
+    }
+}
+
+// MARK: 通用
+
+private struct GeneralSection: View {
+    @ObservedObject var model: DPSettingsModel
+
+    var body: some View {
+        let st = model.state
+        Section("通用") {
+            DPSettingRow("开机自动启动", detail: loginDetail, symbol: "power", tint: DP.sage) {
+                HStack(spacing: DP.Space.s) {
+                    if st.loginItem == .needsApproval {
+                        Button("去允许") { model.send(.openLoginItemSettings) }.dpButton(.secondary, size: .small)
+                    }
+                    DPToggle("开机自动启动", isOn: Binding(get: { st.loginItem == .on || st.loginItem == .needsApproval },
+                                                     set: { model.send(.setLoginItem($0)) }))
+                        .disabled(st.loginItem == .unavailable)
+                }
+            }
+            DPDivider()
+            DPSettingRow("数据", detail: "桌宠、照片和设置都存在 \(st.dataPath)", symbol: "folder.fill", tint: DP.ink2) {
+                Button("在访达中显示") { model.send(.revealData) }.dpButton(.secondary, size: .small)
+            }
+            DPDivider()
+            DPSettingRow("DeskPet", detail: st.version.isEmpty ? "朋友照片做成的桌宠" : "版本 \(st.version) · 朋友照片做成的桌宠",
+                         symbol: "pawprint.fill") {
+                Button("退出 DeskPet") { model.send(.quit) }.dpButton(.ghost, size: .small)
+            }
+        }
+    }
+
+    private var loginDetail: String {
+        switch model.state.loginItem {
+        case .unavailable: return "要从 DeskPet.app 打开才能设置"
+        case .off: return "登录 Mac 后桌宠自己出来"
+        case .on: return "登录 Mac 后桌宠自己出来"
+        case .needsApproval: return "还差一步：在系统设置的「登录项」里允许 DeskPet"
+        }
+    }
+}
+
+// MARK: - 窗口
+
+/// 设置窗口（只有一个，关了再开还是它）
+@MainActor package final class DPSettingsWindow {
+    private let window: NSWindow
+    package let model: DPSettingsModel
+    package var isShown: Bool { window.isVisible }
+    /// 窗口关了
+    package var onClose: (() -> Void)?
+
+    private static let frameName = "DeskPet.Settings"
+    private var restored = false
+
+    package init(model: DPSettingsModel) {
+        self.model = model
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 760),
+                          styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                          backing: .buffered, defer: true)
+        window.title = "设置"
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.isReleasedWhenClosed = false
+        window.minSize = NSSize(width: 560, height: 480)
+        window.collectionBehavior = [.fullScreenNone]
+        restored = window.setFrameUsingName(Self.frameName)
+        window.setFrameAutosaveName(Self.frameName)
+        window.contentView = NSHostingView(rootView: DPSettingsPage(model: model).ignoresSafeArea().dpThemedRoot())
+        NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.model.cancelRecording()   // 录到一半关窗口：放回原来的快捷键
+                self?.onClose?()
+            }
+        }
+    }
+
+    /// 打开（开着就拿到最前面）。focus = false：只放到最前面，不抢键盘（测试副本用）
+    package func show(focus: Bool = true) {
+        if !window.isVisible {
+            let onScreen = NSScreen.screens.contains { $0.visibleFrame.intersects(window.frame.insetBy(dx: 40, dy: 40)) }
+            if !restored || !onScreen { window.center() }
+            restored = true
+        }
+        if focus {
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate()
+        } else {
+            window.orderFrontRegardless()
+        }
+    }
+
+    package func close() { window.close() }
+
+    /// 自测用
+    package var nsWindow: NSWindow { window }
+}

@@ -25,7 +25,7 @@ package enum DPPetAction: Equatable {
     case setPersonality(UUID, PetPersonality)
     /// 重新修图（打开修图向导）
     case editCutout(UUID)
-    /// 齿轮：风格、联动、开机启动……（以后挪到设置页）
+    /// 齿轮：打开设置页
     case settings
 }
 
@@ -139,7 +139,7 @@ package struct DPMenuPanel: View {
             .help(pet.map { "查看「\($0.name)」的详情" } ?? "")
             Spacer(minLength: 4)
             DPIconButton("square.grid.2x2", help: "我的桌宠", size: 28) { model.perform(.showPets(nil)) }
-            DPIconButton("gearshape", help: "风格、电脑联动、开机启动…", size: 28) { model.perform(.settings) }
+            DPIconButton("gearshape", help: "设置（⌘,）：风格、大小、提醒、快捷键…", size: 28) { model.perform(.settings) }
         }
     }
 

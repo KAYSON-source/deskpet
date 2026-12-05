@@ -8,14 +8,24 @@ import PetCore
 @MainActor package protocol Sensor: AnyObject {
     /// 稳定的英文 id，存在设置里（关掉了哪些）
     var id: String { get }
-    /// 给用户看的名字，比如"你离开时它会睡觉"
+    /// 设置页里的短名字，比如"离开时睡觉"
+    var name: String { get }
+    /// 给用户看的说明，比如"你离开电脑一会儿它就睡着……"（菜单里也用它）
     var title: String { get }
+    /// SF Symbol
+    var symbol: String { get }
     /// 需要什么系统权限、为什么要；nil = 不需要任何权限
     var permission: String? { get }
     /// 开始感知；有事就调用 publish
     func start(publish: @escaping (PetEvent) -> Void)
     /// 停止感知（被用户关掉时）。如果有"进行中"的状态，应该发一个收尾事件
     func stop()
+    /// 提醒频率变了（只有会「提醒」的感官关心）
+    func apply(reminders: ReminderFrequency)
+}
+
+package extension Sensor {
+    func apply(reminders: ReminderFrequency) {}
 }
 
 /// 管理所有感官：统一开关，把它们的事件发到同一条 EventBus 上
@@ -37,6 +47,14 @@ import PetCore
     /// 启动除了 disabled 以外的所有感官
     package func start(disabled: [String]) {
         for s in sensors where !disabled.contains(s.id) { setEnabled(s.id, true) }
+    }
+
+    /// 提醒频率：转给每个感官（关着的也给，下次打开就按新的来）
+    package private(set) var reminders = ReminderFrequency.normal
+
+    package func setReminders(_ f: ReminderFrequency) {
+        reminders = f
+        for s in sensors { s.apply(reminders: f) }
     }
 
     package func isEnabled(_ id: String) -> Bool { running.contains(id) }

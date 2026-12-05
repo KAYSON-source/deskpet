@@ -102,6 +102,8 @@ package final class PetBrain {
     package var autoHide = true
     /// 性格（影响走动、发呆、话多不多、躲边、亲密度、台词）
     package var personality: PetPersonality = .easygoing
+    /// 饿了多久念叨一次（秒，按设置里的提醒频率）
+    package var hungerNagInterval = ReminderFrequency.normal.hungerInterval
     /// 慵懒的自己打盹：到这个时间自己醒
     package private(set) var napUntil: Double?
     package private(set) var wantsReveal = false // 躲边时要不要多探出来一点
@@ -180,7 +182,7 @@ package final class PetBrain {
                 pendingNag = false
                 say(pick(Self.nagLines))
             } else if hunger < 25 && t > nextHungry {
-                nextHungry = t + 90
+                nextHungry = t + hungerNagInterval
                 say(pick(Self.hungryLines))
             }
         }

@@ -37,15 +37,27 @@ package struct AppSettings: Codable, Equatable {
     package var petsHidden: Bool
     /// 界面风格（DPTheme.id）。认不出的值按默认风格处理
     package var themeID: String
+    /// 桌宠大小（1 = 标准，见 `PetSize`）
+    package var petScale: Double
+    /// 提醒频率
+    package var reminders: ReminderFrequency
+    /// 隐藏 / 显示全部桌宠的全局快捷键
+    package var hideHotKey: HotKeySpec
+    /// 快捷键开着（关掉就不注册，不占用这个组合键）
+    package var hideHotKeyOn: Bool
 
     package init(autoHide: Bool = true, activePetIDs: [UUID] = [], disabledSensors: [String] = [], petsHidden: Bool = false,
-                 themeID: String = "clay") {
+                 themeID: String = "clay", petScale: Double = PetSize.standard, reminders: ReminderFrequency = .normal,
+                 hideHotKey: HotKeySpec = .hidePetsDefault, hideHotKeyOn: Bool = true) {
         self.autoHide = autoHide; self.activePetIDs = activePetIDs; self.disabledSensors = disabledSensors
         self.petsHidden = petsHidden; self.themeID = themeID
+        self.petScale = PetSize.clamp(petScale); self.reminders = reminders
+        self.hideHotKey = hideHotKey; self.hideHotKeyOn = hideHotKeyOn
     }
 
     private enum CodingKeys: String, CodingKey {
         case autoHide, activePetIDs, disabledSensors, petsHidden, themeID
+        case petScale, reminders, hideHotKey, hideHotKeyOn
         case activePetID    // 旧版（只能放一只）的字段，只读不写
     }
 
@@ -61,6 +73,12 @@ package struct AppSettings: Codable, Equatable {
         disabledSensors = try c.decodeIfPresent([String].self, forKey: .disabledSensors) ?? []
         petsHidden = try c.decodeIfPresent(Bool.self, forKey: .petsHidden) ?? false
         themeID = try c.decodeIfPresent(String.self, forKey: .themeID) ?? "clay"
+        petScale = PetSize.clamp((try? c.decodeIfPresent(Double.self, forKey: .petScale)) ?? PetSize.standard)
+        reminders = (try? c.decodeIfPresent(ReminderFrequency.self, forKey: .reminders)) ?? .normal
+        // 存坏了的快捷键（缺字段、改了以后不合规）就用默认的，不让整个设置读不出来
+        let hk = (try? c.decodeIfPresent(HotKeySpec.self, forKey: .hideHotKey)) ?? nil
+        hideHotKey = hk.flatMap { $0.problem == nil ? $0 : nil } ?? .hidePetsDefault
+        hideHotKeyOn = (try? c.decodeIfPresent(Bool.self, forKey: .hideHotKeyOn)) ?? true
     }
 
     package func encode(to encoder: Encoder) throws {
@@ -70,5 +88,9 @@ package struct AppSettings: Codable, Equatable {
         try c.encode(disabledSensors, forKey: .disabledSensors)
         try c.encode(petsHidden, forKey: .petsHidden)
         try c.encode(themeID, forKey: .themeID)
+        try c.encode(petScale, forKey: .petScale)
+        try c.encode(reminders, forKey: .reminders)
+        try c.encode(hideHotKey, forKey: .hideHotKey)
+        try c.encode(hideHotKeyOn, forKey: .hideHotKeyOn)
     }
 }

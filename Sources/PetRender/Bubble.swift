@@ -49,7 +49,7 @@ package struct BubbleStyle: Sendable, Equatable {
     }
 
     package func show(_ s: String, anchorX: CGFloat, bottomY: CGFloat, until: Double,
-              visMin: CGFloat = 0, visMax: CGFloat = K.winW) {
+              visMin: CGFloat = 0, visMax: CGFloat = K.winW, maxY: CGFloat = K.winH) {
         let st = Bubble.style
         var font = NSFont.systemFont(ofSize: 13, weight: .medium)
         var desc = font.fontDescriptor
@@ -65,7 +65,7 @@ package struct BubbleStyle: Sendable, Equatable {
         let tw = ceil(br.width) + 4, th = ceil(br.height) + 2
         let w = tw + 22, h = th + 14, tail: CGFloat = 7
         let x = max(visMin + 2, min(visMax - w - 2, anchorX - w / 2))
-        let y = min(bottomY + 4, K.winH - h - tail - 2)
+        let y = min(bottomY + 4, maxY - h - tail - 2)
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)

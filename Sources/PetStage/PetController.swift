@@ -39,6 +39,14 @@ import PetRender
         get { brain.autoHide }
         set { brain.autoHide = newValue }
     }
+    /// 提醒频率：饿了多久念叨一次
+    package var reminders = ReminderFrequency.normal {
+        didSet { brain.hungerNagInterval = reminders.hungerInterval }
+    }
+    /// 桌宠大小（1 = 标准）。窗口只放大不缩小：小一点时气泡照样有地方放
+    package private(set) var scale: CGFloat = 1
+    private var winSize: CGSize { CGSize(width: K.winW * max(1, scale), height: K.winH * max(1, scale)) }
+
     package var personality: PetPersonality {
         get { brain.personality }
         set { brain.personality = newValue }
@@ -94,7 +102,7 @@ import PetRender
     }
 
     /// 窗口现在在哪（屏幕坐标）
-    var windowFrame: CGRect { panel.frame }
+    package var windowFrame: CGRect { panel.frame }
     /// 大脑以为你离开了电脑
     var userAway: Bool { brain.userAway }
 
@@ -138,6 +146,20 @@ import PetRender
         body.impulse(-3)
     }
 
+    /// 设置页拖「桌宠大小」：马上变，脚底位置不动
+    package func setScale(_ s: Double) {
+        let v = CGFloat(PetSize.clamp(s))
+        guard v != scale else { return }
+        scale = v
+        body.scale = v
+        let sz = winSize
+        panel.setContentSize(sz)
+        view.frame = CGRect(origin: .zero, size: sz)
+        view.layoutPet(scale: v)
+        view.bubble.hide()
+        applyWindowPosition()
+    }
+
     package func celebrate() { brain.celebrate(); flush() }
     package func toggleSleep() { brain.toggleSleep(); flush() }
     package func toggleHide() { brain.toggleHide(); flush() }
@@ -155,11 +177,12 @@ import PetRender
     package func say(_ s: String, duration: Double = 2.8) {
         // 气泡只放在屏幕内可见的那部分窗口里（躲边时窗口有一半在屏幕外）
         let vf = currentScreen().visibleFrame
-        let ox = body.feet.x - K.winW / 2
-        let visMin = max(0, vf.minX - ox), visMax = min(K.winW, vf.maxX - ox)
-        let anchor = min(max(K.winW / 2, visMin + 45), visMax - 45)
-        view.bubble.show(s, anchorX: anchor, bottomY: K.feetY + rig.headRect.maxY, until: brain.t + duration,
-                         visMin: visMin, visMax: visMax)
+        let w = winSize.width
+        let ox = body.feet.x - w / 2
+        let visMin = max(0, vf.minX - ox), visMax = min(w, vf.maxX - ox)
+        let anchor = min(max(w / 2, visMin + 45), visMax - 45)
+        view.bubble.show(s, anchorX: anchor, bottomY: K.feetY + headRect.maxY, until: brain.t + duration,
+                         visMin: visMin, visMax: visMax, maxY: winSize.height)
     }
 
     /// 在它旁边找个地方掉食物（先让它从躲着的地方出来）
@@ -227,8 +250,8 @@ import PetRender
 
     /// 返回鼠标是否停在桌宠身上
     private func updateMouse(_ m: CGPoint, dt: Double) -> Bool {
-        let head = rig.headRect.offsetBy(dx: body.feet.x, dy: body.feet.y)
-        let bodyRect = rig.hitRect.offsetBy(dx: body.feet.x, dy: body.feet.y)
+        let head = headRect.offsetBy(dx: body.feet.x, dy: body.feet.y)
+        let bodyRect = hitRect.offsetBy(dx: body.feet.x, dy: body.feet.y)
         // 鼠标不在桌宠身上时让点击穿透到下面的窗口
         let over = head.contains(m) || bodyRect.contains(m)
         let ignore = !(over || brain.mode == .dragging)
@@ -340,20 +363,31 @@ import PetRender
     // MARK: - 工具
 
     /// 身体外形（相对脚底）
-    private var shape: CGRect { rig.hitRect.union(rig.headRect) }
+    private var shape: CGRect { hitRect.union(headRect) }
+    /// 头 / 身体（相对脚底），已经按大小缩放
+    private var headRect: CGRect { rig.headRect.scaled(scale) }
+    private var hitRect: CGRect { rig.hitRect.scaled(scale) }
 
     private func burst(_ s: String, count: Int, size: Double, rise: Double) {
-        let base = CGPoint(x: K.winW / 2, y: K.feetY + rig.headRect.maxY - 10)
+        let k = scale
+        let base = CGPoint(x: winSize.width / 2, y: K.feetY + headRect.maxY - 10 * k)
         for i in 0..<count {
-            let p = CGPoint(x: base.x + .random(in: -30...30), y: base.y + .random(in: -10...10))
-            view.spawnParticle(emoji(s), at: p, size: size, rise: rise + .random(in: 0...30),
-                               dx: .random(in: -25...25), duration: 1.1, delay: Double(i) * 0.15)
+            let p = CGPoint(x: base.x + .random(in: -30...30) * k, y: base.y + .random(in: -10...10) * k)
+            view.spawnParticle(emoji(s), at: p, size: size * k, rise: (rise + .random(in: 0...30)) * k,
+                               dx: .random(in: -25...25) * k, duration: 1.1, delay: Double(i) * 0.15)
         }
     }
 
     private func emoji(_ s: String) -> CGImage { stage?.emoji(s) ?? Emoji.image(s, px: 96) }
 
     private func applyWindowPosition() {
-        panel.setFrameOrigin(NSPoint(x: body.feet.x - K.winW / 2, y: body.feet.y - K.feetY))
+        panel.setFrameOrigin(NSPoint(x: body.feet.x - winSize.width / 2, y: body.feet.y - K.feetY))
+    }
+}
+
+extension CGRect {
+    /// 以原点（脚底中心）为中心缩放
+    func scaled(_ s: CGFloat) -> CGRect {
+        s == 1 ? self : CGRect(x: minX * s, y: minY * s, width: width * s, height: height * s)
     }
 }

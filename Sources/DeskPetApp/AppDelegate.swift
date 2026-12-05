@@ -27,10 +27,20 @@ import PetRender
     let store = PetStore(root: PetStore.defaultRoot())
     var settings = AppSettings()
     private let bus = EventBus()
-    private var sensors: SensorHub!
+    var sensors: SensorHub!
     var stage: Stage!
     private var autosave: Timer?
-    private var hideKey: GlobalHotKey?
+    /// 隐藏 / 显示全部桌宠的全局快捷键（没开、注册失败、测试副本时是 nil）
+    var hideKey: GlobalHotKey?
+    /// 设置页
+    var settingsModel: DPSettingsModel!
+    var settingsWindow: DPSettingsWindow!
+    /// 快捷键想开但注册不上（被别的 App 占用了）
+    var hotKeyTaken = false
+    /// 正在设置页里录新快捷键：旧的先放开
+    var hotKeyPaused = false
+    /// 刚才换快捷键的结果（设置页里显示）
+    var hotKeyNote: String?
     /// 用数据副本跑（DESKPET_DATA_DIR）：开窗口不抢焦点、不注册全局快捷键，删除不进废纸篓
     let isTestCopy = ProcessInfo.processInfo.environment["DESKPET_DATA_DIR"] != nil
 
@@ -43,6 +53,8 @@ import PetRender
 
         stage = Stage(bus: bus)
         stage.autoHide = settings.autoHide
+        stage.petScale = settings.petScale
+        stage.reminders = settings.reminders
         stage.menuProvider = { [weak self] a in self?.petMenu(for: a) ?? NSMenu() }
         if settings.petsHidden { stage.setConcealed(true) }   // 上次是隐藏着退出的：继续藏着
 
@@ -60,18 +72,17 @@ import PetRender
         statusItem.button?.target = self
         statusItem.button?.action = #selector(statusClicked)
         statusItem.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
-        // 用数据副本调试时（DESKPET_DATA_DIR）不注册全局快捷键，免得抢走正在用的那个 DeskPet 的 ⌃⌥P
-        if !isTestCopy {
-            hideKey = GlobalHotKey.hidePets { [weak self] in self?.togglePetsHidden() }
-        }
-        updateStatusIcon()
-        panelModel = DPMenuModel(hideKeys: hideKey == nil ? nil : ["⌃", "⌥", "P"]) { [weak self] in self?.perform($0) }
+        panelModel = DPMenuModel(hideKeys: nil) { [weak self] in self?.perform($0) }
         panelWindow = DPMenuPanelWindow(model: panelModel)
         panelWindow.onClose = { [weak self] in self?.panelRefresh?.invalidate(); self?.panelRefresh = nil }
         petsModel = DPPetsModel(hideKeys: panelModel.hideKeys, perform: { [weak self] in self?.perform($0) },
                                 portrait: { [weak self] id, chibi in self?.portrait(id, chibi: chibi) })
         petsWindow = DPPetsWindow(model: petsModel)
         petsWindow.onClose = { [weak self] in self?.petsRefresh?.invalidate(); self?.petsRefresh = nil }
+        settingsModel = DPSettingsModel { [weak self] in self?.performSetting($0) }
+        settingsWindow = DPSettingsWindow(model: settingsModel)
+        // 用数据副本调试时（DESKPET_DATA_DIR）不注册全局快捷键，免得抢走正在用的那个 DeskPet 的快捷键
+        applyHotKey()
         NSApp.mainMenu = MainMenu.make()
 
         stage.start()
@@ -85,6 +96,7 @@ import PetRender
         RunLoop.main.add(t, forMode: .common)
         autosave = t
         sensors = SensorHub.standard(bus: bus)
+        sensors.setReminders(settings.reminders)
         sensors.start(disabled: settings.disabledSensors)
 
         for a in stage.actors {
@@ -152,6 +164,29 @@ import PetRender
                     fflush(stdout)
                 }
             }
+        }
+        // 开发用：DeskPet --open-settings [light|dark] [主题] [appearance|behavior|links|hotKey|general] [record] [scale=1.3]：
+        // 打开设置页滚到某一块（截图检查用，不保存）。record = 停在「录新快捷键」的状态
+        if args.contains("--open-settings") {
+            if args.contains("light") { NSApp.appearance = NSAppearance(named: .aqua) }
+            if args.contains("dark") { NSApp.appearance = NSAppearance(named: .darkAqua) }
+            if let t = args.first(where: { DPTheme.named($0) != nil }) { DPThemeStore.shared.load(t) }
+            let section = DPSettingsSection.allCases.first { args.contains($0.rawValue) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                self.showSettings(section)
+                if let sc = args.first(where: { $0.hasPrefix("scale=") }).flatMap({ Double($0.dropFirst(6)) }) {
+                    self.settingsModel.state.petScale = PetSize.clamp(sc)
+                }
+                if args.contains("record") { self.settingsModel.startRecording() }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                    print("READY \(self.settingsWindow.nsWindow.windowNumber)")
+                    fflush(stdout)
+                }
+            }
+        }
+        // 开发用：DeskPet --self-test-settings [--shots <目录>]：在数据副本上把设置页的每一项都改一遍，逐项检查
+        if args.contains("--self-test-settings") {
+            SettingsSelfTest(app: self, shotsDir: value("--shots")).start()
         }
         if args.contains("--open-ui-sample") {
             DesignSampleWindow.show(pets: petInfos(),
@@ -254,6 +289,9 @@ import PetRender
         menu.addItem(DPThemeStore.shared.menuItem(target: self, action: #selector(pickTheme(_:))))
         menu.addItem(item("界面样板…（新界面预览）", #selector(showDesignSample)))
         menu.addItem(.separator())
+        let prefs = item("设置…", #selector(showSettingsItem))
+        prefs.keyEquivalent = ","
+        menu.addItem(prefs)
         menu.addItem(item("退出", #selector(quit)))
     }
 
@@ -572,7 +610,7 @@ import PetRender
         return i
     }
 
-    @objc private func togglePetsHidden() { setPetsHidden(!stage.isConcealed) }
+    @objc func togglePetsHidden() { setPetsHidden(!stage.isConcealed) }
 
     private func setPetsHidden(_ on: Bool) {
         guard on != stage.isConcealed else { return }
@@ -586,36 +624,43 @@ import PetRender
     }
 
     /// 隐藏时菜单栏图标变淡，提示「桌宠在这里，点开能叫出来」
-    private func updateStatusIcon() {
+    func updateStatusIcon() {
         guard let b = statusItem?.button else { return }
         b.appearsDisabled = stage.isConcealed
-        let key = hideKey == nil ? "" : "（⌃⌥P）"
-        b.toolTip = stage.isConcealed ? "桌宠藏起来了，点这里可以叫出来\(key)" : "DeskPet\(key.isEmpty ? "" : " · ⌃⌥P 隐藏桌宠")"
+        let k = hideKey?.spec.display
+        b.toolTip = stage.isConcealed ? "桌宠藏起来了，点这里可以叫出来\(k.map { "（\($0)）" } ?? "")"
+                                      : "DeskPet\(k.map { " · \($0) 隐藏桌宠" } ?? "")"
     }
 
-    @objc private func toggleAutoHide() {
-        stage.autoHide.toggle()
-        settings.autoHide = stage.autoHide
+    @objc private func toggleAutoHide() { setAutoHide(!stage.autoHide) }
+
+    func setAutoHide(_ on: Bool) {
+        guard on != stage.autoHide else { return }
+        stage.autoHide = on
+        settings.autoHide = on
         saveSettings()
         for a in stage.actors { a.noteInteraction() }
         stage.actors.first?.say(stage.autoHide ? "好~ 不理我我就去边上待着" : "那我就一直陪着你")
     }
 
-    @objc private func toggleLoginItem() {
+    @objc private func toggleLoginItem() { setLoginItem(!(LoginItem.isOn || LoginItem.needsApproval)) }
+
+    func setLoginItem(_ on: Bool) {
+        defer { refreshSettings() }
         guard LoginItem.available else {
             alert("现在不是从 DeskPet.app 启动的", "请先运行 ./build_app.sh，再打开 build/DeskPet.app，然后再开这个选项。")
             return
         }
-        if LoginItem.needsApproval { LoginItem.openSystemSettings(); return }
+        if on && LoginItem.needsApproval { LoginItem.openSystemSettings(); return }
         do {
-            try LoginItem.set(!LoginItem.isOn)
+            try LoginItem.set(on)
             if LoginItem.needsApproval { LoginItem.openSystemSettings() }
         } catch {
             alert("没能修改开机启动", error.localizedDescription)
         }
     }
 
-    private func alert(_ title: String, _ text: String) {
+    func alert(_ title: String, _ text: String) {
         NSApp.activate()
         let a = NSAlert()
         a.messageText = title
@@ -625,15 +670,20 @@ import PetRender
 
     @objc private func toggleSensor(_ sender: NSMenuItem) {
         guard let id = sender.representedObject as? String else { return }
-        let on = !sensors.isEnabled(id)
+        setSensor(id, !sensors.isEnabled(id))
+    }
+
+    func setSensor(_ id: String, _ on: Bool) {
+        guard sensors.sensors.contains(where: { $0.id == id }) else { return }
         sensors.setEnabled(id, on)
         settings.disabledSensors.removeAll { $0 == id }
         if !on { settings.disabledSensors.append(id) }
         saveSettings()
     }
 
-    private func saveSettings() {
+    func saveSettings() {
         do { try store.saveSettings(settings) } catch { NSLog("DeskPet 保存设置失败: \(error)") }
+        refreshSettings()
     }
 
     @objc private func quit() { NSApp.terminate(nil) }
@@ -785,7 +835,8 @@ import PetRender
             panelWindow.close()
             showEditCutout(id)
         case .settings:
-            settingsMenu().popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+            panelWindow.close()
+            showSettings()
         }
         refreshUI()
     }
@@ -813,7 +864,7 @@ import PetRender
     }
 
     /// 桌宠有变化：开着的面板、我的桌宠窗口都刷新
-    private func refreshUI() {
+    func refreshUI() {
         if panelWindow?.isShown == true { refreshPanel() }
         if petsWindow?.isShown == true { refreshPets() }
     }
@@ -830,22 +881,6 @@ import PetRender
             a.name = name
             if !stage.isConcealed { a.say("以后叫我「\(name)」啦~") }
         }
-    }
-
-    /// 齿轮弹出的菜单：不常用的设置（1.4 做设置页后挪过去）
-    private func settingsMenu() -> NSMenu {
-        let m = NSMenu()
-        m.addItem(DPThemeStore.shared.menuItem(target: self, action: #selector(pickTheme(_:))))
-        m.addItem(linksItem())
-        m.addItem(.separator())
-        m.addItem(item("不用时自动躲到侧边", #selector(toggleAutoHide), on: stage.autoHide))
-        m.addItem(item(LoginItem.needsApproval ? "开机自动启动（需要在系统设置里允许）" : "开机自动启动",
-                       #selector(toggleLoginItem), on: LoginItem.isOn))
-        m.addItem(.separator())
-        m.addItem(item("界面样板…", #selector(showDesignSample)))
-        m.addItem(.separator())
-        m.addItem(item("退出 DeskPet", #selector(quit)))
-        return m
     }
 
     private func linksItem() -> NSMenuItem {
