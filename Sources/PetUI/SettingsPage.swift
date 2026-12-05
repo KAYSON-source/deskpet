@@ -405,7 +405,7 @@ private struct GeneralSection: View {
             }
             DPDivider()
             DPSettingRow("DeskPet", detail: st.version.isEmpty ? "朋友照片做成的桌宠" : "版本 \(st.version) · 朋友照片做成的桌宠",
-                         symbol: "pawprint.fill") {
+                         image: st.version.isEmpty ? nil : NSApplication.shared.applicationIconImage, fallbackSymbol: "pawprint.fill") {
                 Button("退出 DeskPet") { model.send(.quit) }.dpButton(.ghost, size: .small)
             }
         }

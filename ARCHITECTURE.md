@@ -105,6 +105,7 @@ MVP 的代码能跑，但有三个问题，会让后面越写越难：
 ### DeskPetApp（组装）
 - `main`、`AppDelegate`、菜单栏、全局快捷键（`GlobalHotKey`，⌃⌥P 隐藏 / 显示）
 - 菜单栏图标：系统爪印符号 `pawprint.fill` 做成模板图（深色 / 浅色菜单栏由系统上色，桌宠藏起来时变淡）；左键开关面板；右键 / ⌃ 单击临时挂上老菜单再 `performClick`，菜单关了再摘掉（挂着的话左键也会弹菜单）
+- App 图标（`AppIconArt`）：Core Graphics 画在 1024 画布上（824 连续圆角方块 + 投影），团子的头用 `DefaultPet.drawHead`（和桌面上的默认团子同一份矢量）；投影按输出像素换算，小尺寸按像素数重画而不是缩小。`--render-iconset` 出 iconset，`make_icon.sh` 用 iconutil 打成 `Resources/AppIcon.icns`，`build_app.sh` 拷进包里并写 `CFBundleIconFile`
 - `MainMenu`：屏幕顶上不显示的主菜单（菜单栏小工具没有自己的菜单栏），但窗口里的 ⌘C / ⌘V / ⌘A / ⌘Z / ⌘W / ⌘Q 要靠它
 - 改名：存档案，桌面上的那只同时改名并说一句；换造型：桌面上的马上换，收起来的只改档案
 - `SelfTest`（`--self-test-pets`）：直接给 `perform` 发和按钮一样的动作，再查存档、桌面、界面状态，逐项打印。不模拟鼠标键盘（用户可能正在用电脑，模拟的按键会打到别的 App 里），只能在数据副本上跑

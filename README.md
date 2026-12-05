@@ -9,7 +9,9 @@
 open build/DeskPet.app
 ```
 
-需要 macOS 14+。菜单栏出现 🐾 即运行成功。
+需要 macOS 14+。菜单栏出现爪印图标即运行成功。
+
+App 图标是 `Sources/DeskPetApp/AppIconArt.swift` 里用代码画的，改了画法后运行 `./make_icon.sh` 重新生成 `Resources/AppIcon.icns`（打包时会带上）。
 
 ## 玩法
 
@@ -58,6 +60,7 @@ open build/DeskPet.app
 ```bash
 ./test.sh                                              # 单元测试（存储、大脑、身体物理、舞台、联动、Q版身体、气泡、抠图、界面风格和对比度）
 .build/debug/DeskPet --snapshot <目录> [--photo <照片>]   # 不开窗口，把各个动作渲染成 sheet.png
+.build/debug/DeskPet --render-icon <目录> [head|headCream|photo|paw|peek]   # 画 App 图标的几种方案（1024 + 各尺寸），用来比较
 DESKPET_DATA_DIR=<目录> .build/debug/DeskPet --list-pets  # 在指定数据目录上迁移并列出所有桌宠
 .build/debug/DeskPet --ui-sample <目录>                 # 不开窗口，把界面样板页渲染成 ui-light.png / ui-dark.png（玻璃换成纸面）
 .build/debug/DeskPet --open-ui-sample [light|dark] [frosted]   # 启动并直接打开界面样板窗口（真玻璃效果）

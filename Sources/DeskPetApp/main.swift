@@ -20,6 +20,20 @@ if let i = args.firstIndex(of: "--ui-sample") {
     exit(0)
 }
 
+// 调试模式：画 App 图标（DeskPet --render-icon <输出目录> [head|headCream|photo|paw|peek]）
+if let i = args.firstIndex(of: "--render-icon") {
+    let out = i + 1 < args.count ? args[i + 1] : "."
+    let only = i + 2 < args.count && !args[i + 2].hasPrefix("--") ? args[i + 2] : nil
+    MainActor.assumeIsolated { AppIconArt.renderCommand(outDir: out, only: only) }
+    exit(0)
+}
+
+// 打包用：DeskPet --render-iconset <AppIcon.iconset>（make_icon.sh 调用）
+if let i = args.firstIndex(of: "--render-iconset"), i + 1 < args.count {
+    MainActor.assumeIsolated { AppIconArt.iconsetCommand(outDir: args[i + 1]) }
+    exit(0)
+}
+
 // 调试模式：执行旧数据迁移并列出所有桌宠（配合 DESKPET_DATA_DIR 可以在副本上试）
 //   DeskPet --list-pets
 if args.contains("--list-pets") {
