@@ -25,7 +25,7 @@ App 图标是 `Sources/DeskPetApp/AppIconArt.swift` 里用代码画的，改了�
 | **⌃⌥P**（任何时候）/ 面板 → 全部隐藏 | 全部桌宠和食物一下子消失，只剩菜单栏的爪印（变淡）；再按一次就回来。藏着时不动、不说话、不占 CPU，饿得和关掉 App 时一样慢；重启后依然藏着 |
 | 面板头像 → 放到桌面上 / 右键菜单栏爪印 → 桌面上的桌宠 | 好几只同时在桌面上玩（它们会抢食物） |
 | 右键某一只 | 单独给它换造型（卫衣 / 西装 / 校服 / 猫猫 / 团子 / 纸片人）、投喂、哄睡、收起、删除（移到废纸篓） |
-| 面板右上角 ⚙ / ⌘, → 设置 | 风格（陶土 / 奶糖 / 抹茶 / 雾蓝 / 樱花）、桌宠大小、自动躲边、提醒频率、每项电脑联动、隐藏快捷键、开机自启，改了马上生效 |
+| 面板右上角 ⚙ / ⌘, → 设置 | 风格（陶土 / 奶糖 / 抹茶 / 雾蓝 / 樱花）、桌宠大小、自动躲边、在窗口上玩、提醒频率、每项电脑联动、隐藏快捷键、开机自启，改了马上生效 |
 | 第一次打开 | 团子打招呼，弹出 3 页新手介绍，最后一页直接选照片做第一只；想再看：右键菜单栏爪印 → 新手介绍… |
 | 鼠标在它头上来回滑 | 摸头，冒爱心 |
 | 拖起来 / 甩出去 | 有重力、会弹、落地会被压扁 |
@@ -36,6 +36,8 @@ App 图标是 `Sources/DeskPetApp/AppIconArt.swift` 里用代码画的，改了�
 | 3 分钟不碰电脑 | 自动睡觉，你一动就醒 |
 | 凌晨 0–5 点 | 催你睡觉 |
 | 25 秒不理它 | 躲到屏幕侧边只露半个头，鼠标靠近会探头 |
+| 闲着的时候 | 自己坐下、趴着、打滚、伸懒腰（看性格：慵懒的爱趴，活泼的爱滚）；睡醒先伸个懒腰 |
+| 别的窗口顶上 | 会跳上去走走、坐在边上晃腿，走过头就掉下来；拖着它放到窗口顶上也行；窗口挪了它跟着走。设置 → 桌宠行为「在窗口上玩」可以关（只读窗口位置，不需要权限） |
 
 ## 造型
 
@@ -73,8 +75,9 @@ App 图标是 `Sources/DeskPetApp/AppIconArt.swift` 里用代码画的，改了�
 ## 开发
 
 ```bash
-./test.sh                                              # 单元测试（存储、大脑、身体物理、舞台、联动、Q版身体、气泡、抠图、界面风格和对比度）
-.build/debug/DeskPet --snapshot <目录> [--photo <照片>]   # 不开窗口，把每种造型的各个动作渲染成 sheet.png（一行一种），palettes.png 是颜色取自照片的造型在 8 种衣服颜色下的样子
+./test.sh                                              # 单元测试（存储、大脑、身体物理、窗口顶边、舞台、联动、各造型的动作、气泡、抠图、界面风格和对比度）
+.build/debug/DeskPet --snapshot <目录> [--photo <照片>]   # 不开窗口，把每种造型的各个动作渲染成 sheet.png（一行一种），actions.png 是坐 / 坐在窗口边上 / 两种趴 / 打滚 / 伸懒腰，palettes.png 是颜色取自照片的造型在 8 种衣服颜色下的样子
+.build/debug/DeskPet --list-platforms                   # 列出现在屏幕上的普通窗口和能站的顶边
 .build/debug/DeskPet --render-icon <目录> [head|headCream|photo|paw|peek]   # 画 App 图标的几种方案（1024 + 各尺寸），用来比较
 DESKPET_DATA_DIR=<目录> .build/debug/DeskPet --list-pets  # 在指定数据目录上迁移并列出所有桌宠
 .build/debug/DeskPet --ui-sample <目录>                 # 不开窗口，把界面样板页渲染成 ui-light.png / ui-dark.png（玻璃换成纸面）
@@ -86,6 +89,7 @@ DESKPET_DATA_DIR=<目录> .build/debug/DeskPet --list-pets  # 在指定数据目
 DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --self-test-pets [--shots <目录>]   # 自测：自动走一遍「我的桌宠」的操作，逐项打印 ✅ / ❌（会改数据，只能用副本）
 DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --self-test-create --photo <照片> [--shots <目录>]   # 自测：新建向导、重新修图、取消、换性格
 DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --self-test-settings [--shots <目录>]   # 自测：设置页每一项都改一遍
+DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --self-test-actions [--shots <目录>]   # 自测：开一个不抢焦点的假窗口，掉上去、坐着晃腿、跟着窗口挪、走下去、跳回去、窗口关掉、设置关掉
 DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --open-settings [light|dark] [主题] [appearance|behavior|links|hotKey|general] [record]   # 打开设置页滚到某一块，准备好后打印 READY <窗口号>
 DESKPET_DATA_DIR=<空目录> .build/debug/DeskPet --self-test-onboarding --photo <照片> [--shots <目录>]   # 自测：第一次打开的介绍、跳过、再打开、选照片做出第一只
 DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --open-onboarding [light|dark] [主题] [page=1|2|3]   # 打开新手介绍某一页，准备好后打印 READY <窗口号>

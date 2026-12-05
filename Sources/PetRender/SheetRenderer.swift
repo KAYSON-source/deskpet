@@ -29,6 +29,41 @@ import PetCore
         return sheet.makeImage()!
     }
 
+    /// 新动作一览：站着（对照）、坐在地上、坐在窗口顶边上（画了一截窗口）、趴着（两种样子）、打滚（两个角度）、伸懒腰。一行一种造型
+    package static func actionSheet(_ assets: PetAssets, styles: [PetStyle] = BodyCatalog.all.map(\.id)) -> CGImage {
+        typealias Cell = (mode: PetMode, modeTime: Double, phase: Double, perched: Bool, variant: Int)
+        let cells: [Cell] = [(.idle, 0.1, 0, false, 0), (.sitting, 1, 0, false, 0), (.sitting, 1, 0, true, 0),
+                             (.lying, 1.5, 0, false, 0), (.lying, 1.5, 0, false, 1),
+                             (.rolling, 0.2, 5, false, 0), (.rolling, 0.2, 14, false, 0), (.stretching, 0.95, 0, false, 0)]
+        let cw = Int(K.winW), ch = Int(K.winH), sc = 2
+        let W = cw * sc * cells.count, H = ch * sc * styles.count
+        let sheet = Bitmap.context(W, H)
+        sheet.setFillColor(CGColor(srgbRed: 0.86, green: 0.89, blue: 0.93, alpha: 1))
+        sheet.fill(CGRect(x: 0, y: 0, width: W, height: H))
+        for (row, style) in styles.enumerated() {
+            for (col, c) in cells.enumerated() {
+                let rig = RigFactory.make(style, assets)
+                let host = CALayer()
+                host.bounds = CGRect(x: 0, y: 0, width: cw, height: ch)
+                rig.root.position = CGPoint(x: K.winW / 2, y: K.feetY)
+                host.addSublayer(rig.root)
+                rig.update(RigState(mode: c.mode, t: 0.45, modeTime: c.modeTime, facing: 1, walkPhase: c.phase,
+                                    squash: 1, swing: 0, perched: c.perched, variant: c.variant))
+                sheet.saveGState()
+                sheet.translateBy(x: CGFloat(col * cw * sc), y: CGFloat((styles.count - 1 - row) * ch * sc))
+                sheet.scaleBy(x: CGFloat(sc), y: CGFloat(sc))
+                if c.perched {   // 一截别的 App 的窗口：顶边在脚底那条线
+                    let win = CGRect(x: 20, y: -10, width: K.winW - 40, height: K.feetY + 10)
+                    sheet.setFillColor(CGColor(gray: 0.98, alpha: 1)); sheet.fill(win)
+                    sheet.setFillColor(CGColor(gray: 0.9, alpha: 1)); sheet.fill(CGRect(x: win.minX, y: win.maxY - 12, width: win.width, height: 12))
+                }
+                host.render(in: sheet)
+                sheet.restoreGState()
+            }
+        }
+        return sheet.makeImage()!
+    }
+
     /// 颜色取自照片的造型（卫衣、西装的领带、团子）在各种衣服颜色下的样子（照片里取的颜色可能是黑、白、红、蓝……），
     /// 检查配色是否都好看。第一行是卫衣（和以前的 palettes.png 一样）
     package static func paletteSheet(_ assets: PetAssets, styles: [PetStyle] = [.hoodie, .suit, .mochi]) -> CGImage {

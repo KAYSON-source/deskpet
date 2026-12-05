@@ -47,6 +47,7 @@ package struct DPSettingsState: Equatable, Sendable {
     package var themeID: String
     package var petScale: Double
     package var autoHide: Bool
+    package var windowPlay: Bool
     package var reminders: ReminderFrequency
     package var sensors: [DPSensorInfo]
     package var hotKey: HotKeySpec
@@ -60,11 +61,11 @@ package struct DPSettingsState: Equatable, Sendable {
     package var version: String
 
     package init(themeID: String = DPTheme.default.id, petScale: Double = PetSize.standard, autoHide: Bool = true,
-                 reminders: ReminderFrequency = .normal, sensors: [DPSensorInfo] = [],
+                 windowPlay: Bool = true, reminders: ReminderFrequency = .normal, sensors: [DPSensorInfo] = [],
                  hotKey: HotKeySpec = .hidePetsDefault, hotKeyOn: Bool = true, hotKeyState: DPHotKeyState = .active,
                  hotKeyNote: String? = nil, loginItem: DPLoginItemState = .off,
                  dataPath: String = "~/Library/Application Support/DeskPet", version: String = "") {
-        self.themeID = themeID; self.petScale = petScale; self.autoHide = autoHide; self.reminders = reminders
+        self.themeID = themeID; self.petScale = petScale; self.autoHide = autoHide; self.windowPlay = windowPlay; self.reminders = reminders
         self.sensors = sensors; self.hotKey = hotKey; self.hotKeyOn = hotKeyOn; self.hotKeyState = hotKeyState
         self.hotKeyNote = hotKeyNote; self.loginItem = loginItem; self.dataPath = dataPath; self.version = version
     }
@@ -90,6 +91,7 @@ package enum DPSettingsAction: Equatable, Sendable {
     /// 拖滑块时一直发（done = false，只改桌面上的桌宠），松手时再发一次 done = true（存盘）
     case setPetScale(Double, done: Bool)
     case setAutoHide(Bool)
+    case setWindowPlay(Bool)
     case setReminders(ReminderFrequency)
     case setSensor(String, Bool)
     case setLoginItem(Bool)
@@ -131,6 +133,7 @@ package enum DPSettingsAction: Equatable, Sendable {
         case .setTheme(let id): state.themeID = id
         case .setPetScale(let v, _): state.petScale = PetSize.clamp(v)
         case .setAutoHide(let on): state.autoHide = on
+        case .setWindowPlay(let on): state.windowPlay = on
         case .setReminders(let f): state.reminders = f
         case .setSensor(let id, let on):
             if let i = state.sensors.firstIndex(where: { $0.id == id }) { state.sensors[i].isOn = on }

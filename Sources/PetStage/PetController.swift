@@ -106,6 +106,23 @@ import PetRender
 
     /// 窗口现在在哪（屏幕坐标）
     package var windowFrame: CGRect { panel.frame }
+    package var windowNumber: Int { panel.windowNumber }
+
+    // MARK: 自测用（DeskPetApp 的 --self-test-actions）
+    package var feet: CGPoint { body.feet }
+    /// 站在哪个窗口上（nil = 地上或空中）
+    package var perchWindow: Int? { body.standingOn }
+    package func force(_ m: PetMode, duration: Double = 30, walkTo x: CGFloat? = nil) {
+        brain.force(m, duration: duration, goal: x.map { .wander($0) })
+        flush()
+    }
+    /// 往附近的窗口顶上跳；附近没有跳得上去的就返回 false
+    package func jumpUp(_ platforms: [Platform]) -> Bool {
+        guard let t = body.jumpTarget(platforms, area: currentScreen().visibleFrame) else { return false }
+        brain.force(.falling)
+        body.jump(to: t)
+        return true
+    }
     /// 大脑以为你离开了电脑
     var userAway: Bool { brain.userAway }
 
@@ -206,27 +223,32 @@ import PetRender
 
     // MARK: - 每帧更新
 
-    func update(_ dt: Double, now: Double) {
+    /// - platforms: 能站的窗口顶边（「在窗口上玩」关掉时为空）
+    func update(_ dt: Double, now: Double, platforms: [Platform] = []) {
         let mouse = NSEvent.mouseLocation
         let over = updateMouse(mouse, dt: dt)
 
+        let vf = currentScreen().visibleFrame
         brain.tick(BrainInput(dt: dt, feetX: body.feet.x,
-                              area: currentScreen().visibleFrame, foodAvailable: nearestFood() != nil,
-                              mouseOverPet: over, mouseNearPet: brain.mode == .docked && mouseNearDocked(mouse)))
+                              area: vf, foodAvailable: nearestFood() != nil,
+                              mouseOverPet: over, mouseNearPet: brain.mode == .docked && mouseNearDocked(mouse),
+                              span: body.perch.map { $0.minX...$0.maxX },
+                              jumpTarget: brain.mode == .idle ? body.jumpTarget(platforms, area: vf) : nil))
         flush()
 
         let area = currentScreen().visibleFrame
         let events = body.step(dt: dt, now: now, mode: brain.mode, goal: brain.goal, walkSpeed: brain.walkSpeed,
                                foodX: nearestFood()?.pos.x, wantsReveal: brain.wantsReveal,
-                               area: area, shape: shape)
+                               area: area, shape: shape, platforms: platforms)
         for e in events {
             if e == .reachedFood, let f = nearestFood() { eat(f) } else { brain.handle(e) }
         }
         flush()
 
         rig.update(RigState(mode: brain.mode, t: brain.t, modeTime: brain.modeTime, facing: body.facing,
-                            walkPhase: body.walkPhase, squash: body.squash, swing: body.swing, reveal: body.reveal))
-        view.updateShadow(visible: body.feet.y - area.minY < 3, scale: 2 - body.squash)
+                            walkPhase: body.walkPhase, squash: body.squash, swing: body.swing, reveal: body.reveal,
+                            perched: body.perch != nil, variant: brain.variant))
+        view.updateShadow(visible: body.onSurface(area: area), scale: 2 - body.squash)
         view.bubble.tick(brain.t)
         applyWindowPosition()
     }
@@ -239,6 +261,7 @@ import PetRender
             case .burst(let s, let n, let size, let rise): burst(s, count: n, size: size, rise: rise)
             case .squash(let v): body.impulse(v)
             case .hop(let vy): body.hop(vy)
+            case .jump(let target): body.jump(to: target)
             case .undock: body.undock()
             case .hideBubble: view.bubble.hide()
             case .chooseDockSide:
@@ -393,13 +416,19 @@ import PetRender
 
     /// 开发用：安静判断的各项（帧率日志里看）
     var calmDebug: String {
-        String(format: "%@ near=%d sq=%.4f v=(%.2f,%.2f)", "\(brain.mode)", mouseNear ? 1 : 0, body.squash, body.vel.dx, body.vel.dy)
+        String(format: "%@ near=%d sq=%.4f v=(%.2f,%.2f) feet=(%.0f,%.0f) 窗口=%@", "\(brain.mode)", mouseNear ? 1 : 0, body.squash,
+               body.vel.dx, body.vel.dy, body.feet.x, body.feet.y, body.standingOn.map(String.init) ?? "-")
     }
 
+    /// 站在别的窗口顶上
+    package var isPerched: Bool { body.perch != nil }
+
     /// 安静：站着 / 睡着 / 躲在边上，身子不在动，鼠标也不在旁边。全部安静时舞台降到 30 帧，省电
+
     var isCalm: Bool {
         switch brain.mode {
-        case .idle, .sleeping, .docked: break
+        case .idle, .sleeping, .docked, .lying: break
+        case .sitting where body.perch == nil: break     // 坐在窗口边上腿在晃，不算安静
         default: return false
         }
         return !mouseNear && abs(body.squash - 1) < 0.003 && abs(body.vel.dx) < 0.5 && abs(body.vel.dy) < 0.5

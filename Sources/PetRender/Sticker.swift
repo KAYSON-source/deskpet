@@ -142,6 +142,11 @@ enum Tone {
         l.anchorPoint = CGPoint(x: -s.rect.minX / s.rect.width, y: -s.rect.minY / s.rect.height)
     }
 
+    var isHidden: Bool {
+        get { color.isHidden }
+        set { white.isHidden = newValue; color.isHidden = newValue }
+    }
+
     func place(_ pivot: CGPoint, _ t: CGAffineTransform) {
         for l in [white, color] {
             l.position = pivot

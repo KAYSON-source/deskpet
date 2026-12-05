@@ -39,7 +39,8 @@ extension AppDelegate {
         var path = store.root.path
         if path.hasPrefix(home) { path = "~" + path.dropFirst(home.count) }
         return DPSettingsState(
-            themeID: DP.theme.id, petScale: settings.petScale, autoHide: settings.autoHide, reminders: settings.reminders,
+            themeID: DP.theme.id, petScale: settings.petScale, autoHide: settings.autoHide, windowPlay: settings.windowPlay,
+            reminders: settings.reminders,
             sensors: sensors.sensors.map {
                 DPSensorInfo(id: $0.id, name: $0.name, detail: $0.title, symbol: $0.symbol, permission: $0.permission,
                              isOn: sensors.isEnabled($0.id))
@@ -65,6 +66,8 @@ extension AppDelegate {
             }
         case .setAutoHide(let on):
             setAutoHide(on)
+        case .setWindowPlay(let on):
+            setWindowPlay(on)
         case .setReminders(let f):
             guard f != settings.reminders else { break }
             settings.reminders = f

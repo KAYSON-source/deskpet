@@ -115,6 +115,47 @@ package enum PetPersonality: String, Codable, CaseIterable, Sendable {
     /// 发呆时自己打个盹的概率（只有慵懒的会）
     package var napChance: Double { self == .lazy ? 0.15 : 0 }
 
+    /// 不走动时：坐下 / 趴着 / 伸懒腰的概率（其余是站着发呆）
+    package var sitChance: Double {
+        switch self {
+        case .lazy: return 0.25
+        case .lively: return 0.1
+        default: return 0.2
+        }
+    }
+    package var lieChance: Double {
+        switch self {
+        case .lazy: return 0.35
+        case .lively: return 0.05
+        default: return 0.12
+        }
+    }
+    package var stretchChance: Double { self == .lazy ? 0.12 : 0.08 }
+    /// 坐着 / 趴着多久（秒）
+    package var restRange: ClosedRange<Double> {
+        switch self {
+        case .lazy: return 8...18
+        case .lively: return 3...6
+        default: return 5...11
+        }
+    }
+    /// 走动时改成打滚的概率
+    package var rollChance: Double {
+        switch self {
+        case .lively: return 0.18
+        case .lazy: return 0.03
+        default: return 0.07
+        }
+    }
+    /// 走动时旁边有窗口，跳上去的概率
+    package var climbChance: Double {
+        switch self {
+        case .lively: return 0.35
+        case .lazy: return 0.05
+        default: return 0.18
+        }
+    }
+
     // MARK: 台词
 
     package var idleLines: [String] {

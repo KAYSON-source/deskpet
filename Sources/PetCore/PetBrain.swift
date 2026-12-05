@@ -15,6 +15,7 @@ package enum PetEffect: Equatable {
     case burst(String, count: Int, size: Double, rise: Double)   // 冒出一串 emoji 粒子
     case squash(Double)          // 给挤压弹簧一个冲量（负数 = 压扁）
     case hop(Double)             // 原地往上蹦，参数是竖直初速度
+    case jump(to: CGPoint)       // 跳到某个地方（窗口顶上），身体自己算抛物线
     case undock                  // 从边上滑出来
     case chooseDockSide          // 选躲哪一边（要看有几块屏幕，交给外面决定）
     case hideBubble
@@ -46,12 +47,16 @@ package struct BrainInput {
     package var foodAvailable: Bool       // 地上有没有能吃的
     package var mouseOverPet: Bool        // 鼠标停在它身上
     package var mouseNearPet: Bool        // 躲边时鼠标靠近露出来的那部分
+    package var span: ClosedRange<CGFloat>?   // 站在窗口顶上时，这条顶边能走的范围（站在地上是 nil）
+    package var jumpTarget: CGPoint?      // 附近有个跳得上去的窗口顶边：落脚点
 
     package init(dt: Double, feetX: CGFloat = 700,
                  area: CGRect = CGRect(x: 0, y: 0, width: 1440, height: 875),
-                 foodAvailable: Bool = false, mouseOverPet: Bool = false, mouseNearPet: Bool = false) {
+                 foodAvailable: Bool = false, mouseOverPet: Bool = false, mouseNearPet: Bool = false,
+                 span: ClosedRange<CGFloat>? = nil, jumpTarget: CGPoint? = nil) {
         self.dt = dt; self.feetX = feetX; self.area = area
         self.foodAvailable = foodAvailable; self.mouseOverPet = mouseOverPet; self.mouseNearPet = mouseNearPet
+        self.span = span; self.jumpTarget = jumpTarget
     }
 }
 
@@ -77,6 +82,8 @@ package struct PetRandom: RandomNumberGenerator {
 /// 用法：每帧 `tick(input)`；有事发生就调对应的方法；然后 `drain()` 取出要执行的效果。
 package final class PetBrain {
     package static let autoHideDelay = 25.0      // 多久不理它就去躲起来（秒）
+    package static let stretchLength = 1.9       // 伸一次懒腰多久（秒）
+    package static let rollSpeed: CGFloat = 140  // 打滚往前滚的速度
 
     package static let idleLines = ["今天也要加油鸭", "你在干嘛呀", "陪我玩~", "(发呆)", "好无聊…", "摸摸我的头嘛"]
     package static let petLines = ["嘿嘿~", "好舒服", "再摸摸!", "(蹭蹭)", "喜欢你~"]
@@ -90,6 +97,8 @@ package final class PetBrain {
     package private(set) var modeTime = 0.0
     package private(set) var modeDuration = 2.0
     package private(set) var goal: WalkGoal = .wander(0)
+    /// 同一个动作的第几种样子（比如趴着：侧躺 / 下巴搁手上），每次换动作时随机挑
+    package private(set) var variant = 0
     package private(set) var t = 0.0
     package var stats = PetStats()               // 饱食度、亲密度、计数（存盘由外面负责）
     package var hunger: Double {                 // 饱食度 0...100，大约一小时饿完
@@ -116,13 +125,15 @@ package final class PetBrain {
     private var nextZ = 0.0, nextHungry = 60.0
     private var pendingNag = false               // 有一句"快去睡觉"等着说（等它闲下来）
     private var rng: PetRandom
+    private var variantRng = PetRandom()   // 只影响长什么样，不影响行为
     private var outbox: [PetEffect] = []
 
     package init(rng: PetRandom = PetRandom()) { self.rng = rng }
 
     package var isHidden: Bool { mode == .docked || (mode == .walking && goal == .dock) }
     package var walkSpeed: CGFloat {
-        (mode == .walking && goal == .food ? 95 : (hunger < 20 ? 35 : 58)) * CGFloat(personality.walkScale)
+        if mode == .rolling { return Self.rollSpeed }
+        return (mode == .walking && goal == .food ? 95 : (hunger < 20 ? 35 : 58)) * CGFloat(personality.walkScale)
     }
     /// 多久不理它就去躲边（按性格）
     package var autoHideAfter: Double { Self.autoHideDelay * personality.autoHideScale }
@@ -150,11 +161,18 @@ package final class PetBrain {
                 goToFood()
             }
 
-        case .idle:
+        case .idle, .sitting, .lying:
             if i.foodAvailable { goToFood() }
             else if autoHide && t - lastInteract > autoHideAfter { goDock() }
             else if userAway { sleep(manual: false) }
-            else if modeTime > modeDuration { decideNext(i) }
+            else if modeTime > modeDuration { mode == .idle ? decideNext(i) : getUp() }
+
+        case .stretching:
+            if i.foodAvailable { goToFood() }
+            else if modeTime > modeDuration { setMode(.idle, duration: rand(1...2.5)) }
+
+        case .rolling:
+            if i.foodAvailable { goToFood() }
 
         case .docked:
             if i.mouseNearPet && !mouseWasNear && rand() < 0.35 {
@@ -177,7 +195,7 @@ package final class PetBrain {
         }
 
         // 深夜催睡觉 / 饿了要吃的
-        if mode == .idle {
+        if mode == .idle || mode == .sitting || mode == .lying {
             if pendingNag {
                 pendingNag = false
                 say(pick(Self.nagLines))
@@ -362,9 +380,19 @@ package final class PetBrain {
         }
     }
 
+    // MARK: 自测用
+
+    /// 直接切到某个动作（自测里摆姿势、让它走到某处用）
+    package func force(_ m: PetMode, duration: Double = 5, goal: WalkGoal? = nil) {
+        if let goal { self.goal = goal }
+        lastInteract = t
+        setMode(m, duration: duration)
+    }
+
     // MARK: 内部
 
     private func setMode(_ m: PetMode, duration: Double = 0) {
+        if m != mode { variant = Int(variantRng.next() % 2) }   // 单独的随机数，不打乱主随机序列（测试结果不变）
         mode = m; modeTime = 0; modeDuration = duration
     }
 
@@ -372,17 +400,56 @@ package final class PetBrain {
         let p = personality
         let r = rand()
         if r < p.wanderChance {
-            let x = min(max(i.feetX + CGFloat(rand(-380...380)), i.area.minX + 60), i.area.maxX - 60)
-            goal = .wander(x)
-            setMode(.walking)
+            if i.span == nil, let target = i.jumpTarget, rand() < p.climbChance {
+                // 旁边有个窗口，跳上去玩
+                emit(.jump(to: target))
+                setMode(.falling)
+                if rand() < 0.4 { say(pick(["嘿咻!", "上去看看~", "跳!"]), 1.4) }
+                return
+            }
+            let rolling = rand() < p.rollChance
+            goal = .wander(wanderTarget(i, distance: rolling ? 140...300 : 60...380, stayOnSpan: rolling))
+            setMode(rolling ? .rolling : .walking)
         } else if r < p.wanderChance + p.napChance {
             // 慵懒的：发着呆就睡着了，过一会儿自己醒
             sleep(manual: false, line: "打个盹…")
             napUntil = t + rand(15...30)
         } else {
-            setMode(.idle, duration: rand(p.idleRange))
+            let q = rand()
+            if q < p.sitChance {
+                setMode(.sitting, duration: rand(p.restRange))
+            } else if q < p.sitChance + p.lieChance {
+                setMode(.lying, duration: rand(p.restRange) * 1.3)
+            } else if q < p.sitChance + p.lieChance + p.stretchChance {
+                stretch()
+            } else {
+                setMode(.idle, duration: rand(p.idleRange))
+            }
             if r > 1 - p.chatChance { say(pick(p.idleLines)) }
         }
+    }
+
+    /// 随便走走 / 滚一滚的目的地。站在窗口顶上时一般只在这条边上走，偶尔走过头掉下去
+    private func wanderTarget(_ i: BrainInput, distance: ClosedRange<Double>, stayOnSpan: Bool) -> CGFloat {
+        let d = CGFloat(rand(distance)) * (rand() < 0.5 ? -1 : 1)
+        var lo = i.area.minX + 60, hi = i.area.maxX - 60
+        if let s = i.span, stayOnSpan || rand() > 0.15 {
+            lo = max(lo, s.lowerBound + 24); hi = min(hi, s.upperBound - 24)
+            if lo > hi { return i.feetX }
+        }
+        var x = i.feetX + d
+        if x < lo || x > hi { x = i.feetX - d }      // 往这边走不了就往另一边
+        return min(max(x, lo), hi)
+    }
+
+    /// 坐够了 / 躺够了：起来，躺久了伸个懒腰
+    private func getUp() {
+        if mode == .lying && rand() < 0.6 { stretch() } else { setMode(.idle, duration: rand(1...2.5)) }
+    }
+
+    private func stretch() {
+        setMode(.stretching, duration: Self.stretchLength)
+        if rand() < 0.3 { say(pick(["哈~欠", "伸个懒腰~", "嗯——"]), 1.6) }
     }
 
     private func goToFood() {
@@ -414,7 +481,7 @@ package final class PetBrain {
     private func wake(_ line: String) {
         manualSleep = false
         napUntil = nil
-        setMode(.idle, duration: 2)
+        setMode(.stretching, duration: Self.stretchLength)   // 睡醒先伸个懒腰
         emit(.squash(-1.5))
         say(line)
     }

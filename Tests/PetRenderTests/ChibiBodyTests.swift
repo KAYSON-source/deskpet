@@ -46,9 +46,11 @@ func animatingDoesNotRedraw(_ style: PetStyle) {
     }
     let before = images()
     #expect(before.count >= 1)
-    let modes: [PetMode] = [.idle, .walking, .happy, .sleeping, .dragging, .falling, .eating, .excited, .docked]
+    let modes: [PetMode] = [.idle, .walking, .happy, .sleeping, .dragging, .falling, .eating, .excited, .docked,
+                            .sitting, .lying, .rolling, .stretching]
     for (i, m) in modes.enumerated() {
-        rig.update(RigState(mode: m, t: Double(i) * 0.37, modeTime: 0.2, facing: 1, walkPhase: Double(i), squash: 1, swing: 0.2, reveal: 1))
+        rig.update(RigState(mode: m, t: Double(i) * 0.37, modeTime: 0.2, facing: 1, walkPhase: Double(i), squash: 1, swing: 0.2,
+                            reveal: 1, perched: i % 2 == 0, variant: i))
     }
     let after = images()
     #expect(after.count == before.count && zip(before, after).allSatisfy { $0 === $1 })

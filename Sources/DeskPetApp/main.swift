@@ -1,5 +1,6 @@
 import AppKit
 import PetCore
+import PetStage
 
 let args = CommandLine.arguments
 
@@ -51,6 +52,21 @@ if args.contains("--list-pets") {
         if let st = store.loadStats(p.id) {
             let now = st.caughtUp(to: Date())
             print("    饱食度 \(Int(st.hunger)) → 补算到现在 \(Int(now.hunger))  亲密度 \(Int(st.affection))  摸头 \(st.timesPetted) 次  吃了 \(st.foodsEaten) 份食物 / \(st.filesEaten) 个文件  上次保存 \(st.updatedAt)")
+        }
+    }
+    exit(0)
+}
+
+// 调试：列出现在能站的窗口顶边（只读窗口位置和大小，不需要任何权限）
+//   DeskPet --list-platforms
+if args.contains("--list-platforms") {
+    MainActor.assumeIsolated {
+        _ = NSApplication.shared
+        let wins = PlatformFinder.onScreenWindows()
+        print("普通窗口 \(wins.count) 个：\(wins.map { "\($0.id) \(Int($0.frame.minX)),\(Int($0.frame.minY)) \(Int($0.frame.width))×\(Int($0.frame.height))" })")
+        print("屏幕可用区域：\(NSScreen.screens.map { $0.visibleFrame })")
+        for p in PlatformFinder.platforms(from: wins, areas: NSScreen.screens.map(\.visibleFrame), headroom: 200) {
+            print("  窗口 \(p.window)  顶边 y=\(Int(p.y))  x=\(Int(p.minX))…\(Int(p.maxX))")
         }
     }
     exit(0)

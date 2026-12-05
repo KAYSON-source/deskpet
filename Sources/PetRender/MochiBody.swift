@@ -128,8 +128,10 @@ final class MochiBodyPainter {
     private let template: BodyTemplate
     private var neckY: CGFloat { MochiBodyPainter.neckY }
 
-    var headRect: CGRect { head.rect(neckY: neckY) }
-    var hitRect: CGRect { CGRect(x: -34, y: 0, width: 68, height: neckY + 8) }
+    private var tilted = CGAffineTransform.identity
+    var headRect: CGRect { head.rect(neckY: neckY).applying(tilted) }
+    var hitRect: CGRect { CGRect(x: -34, y: 0, width: 68, height: neckY + 8).applying(tilted) }
+    private var figure = Figure(head: nil, body: .zero)
 
     init(assets: PetAssets, template: BodyTemplate) {
         self.template = template
@@ -142,6 +144,7 @@ final class MochiBodyPainter {
 
     func setAssets(_ a: PetAssets) {
         head.set(a.head)
+        figure = Figure(head: (a.head, head.rect(neckY: neckY)), body: MochiBodyPainter.inkBounds(MochiPose()).insetBy(dx: 5, dy: 5))
         let sp = MochiBodyPainter(main: template.main.resolve(shirt: a.shirt)).sprites()
         body.set(sp.body)
         handL.set(sp.handL); handR.set(sp.handR)
@@ -167,6 +170,7 @@ final class MochiBodyPainter {
         let br = CGFloat(sin(t * 2.4))
         var p = MochiPose()
         var tilt: CGFloat = 0, hop: CGFloat = 0, headDY: CGFloat = 0, lean: CGFloat = 0
+        var turn = CGAffineTransform.identity
 
         switch s.mode {
         case .idle:
@@ -225,11 +229,41 @@ final class MochiBodyPainter {
                 let wave = 1.9 + CGFloat(sin(t * 12)) * 0.4
                 if s.facing < 0 { p.handL = wave } else { p.handR = wave }
             }
+        case .sitting:
+            let e = s.ease(0.3)
+            p.sy = 1 - 0.07 * e + br * 0.03; p.sx = 1 + 0.05 * e - br * 0.02
+            p.handL = -0.2 + br * 0.08; p.handR = -0.2 + br * 0.08
+            tilt = CGFloat(sin(t * 0.8)) * 0.06
+            if s.perched {
+                // 坐在窗口顶边上：身子往下沉一点，两只小脚垂下来轮流晃
+                hop = -9 * e
+                let k = CGFloat(sin(t * 3.2))
+                p.footL = (-7 + k * 3) * e; p.footR = (-7 - k * 3) * e
+            }
+        case .lying:
+            // 摊成一滩
+            let e = s.ease(0.45)
+            let b2 = CGFloat(sin(t * 1.6))
+            p.sy = 1 - 0.28 * e + b2 * 0.02; p.sx = 1 + 0.22 * e - b2 * 0.015
+            p.handL = -0.55 * e; p.handR = -0.55 * e
+            tilt = 0.12 * e * -s.facing + CGFloat(sin(t * 0.7)) * 0.04
+        case .rolling:
+            turn = figure.grounded(s.rollAngle(radius: figure.center))
+            p.handL = 0.6; p.handR = 0.6
+            p.sy = 0.96; p.sx = 1.03
+        case .stretching:
+            let k = s.stretchAmount
+            p.sy = 1 + 0.16 * k; p.sx = 1 - 0.08 * k
+            p.handL = 0.2 + 1.9 * k; p.handR = 0.2 + 1.9 * k
+            hop = 2 * k
+            tilt = CGFloat(sin(s.modeTime * 3)) * 0.06 * k
         }
 
         pose(p)
         head.layer.position = CGPoint(x: 0, y: neck(p) + headDY)
         head.layer.setAffineTransform(CGAffineTransform(rotationAngle: tilt))
-        root.setAffineTransform(CGAffineTransform(translationX: 0, y: hop).rotated(by: lean).scaledBy(x: 2 - s.squash, y: s.squash))
+        root.setAffineTransform(turn.concatenating(CGAffineTransform(translationX: 0, y: hop)).rotated(by: lean)
+            .scaledBy(x: 2 - s.squash, y: s.squash))
+        tilted = s.mode == .rolling ? turn : .identity
     }
 }

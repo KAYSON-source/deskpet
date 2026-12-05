@@ -60,6 +60,7 @@ MVP 的代码能跑，但有三个问题，会让后面越写越难：
 
 ### PetRender（外表）
 - **身体模板库**（数据在 PetCore 的 `Bodies.swift`）：`PetStyle` 是造型 id（存档里的字符串，旧版的 `chibi` / `paper` 原样沿用，认不出的按卫衣显示、不改存档）；`BodyTemplate` = 名字 + 介绍 + 骨架 `BodySkeleton`（biped / cat / blob / paper）+ 衣服画法 `BodyOutfit` + 主色 / 点缀色从哪来 `BodyColor`（照片衣服色 / 照片色但黑白灰时用备用色 / 固定色）。界面、右键菜单、新建向导都遍历 `BodyCatalog.all`
+- 每帧的 `RigState` 里有 `perched`（站在窗口顶上：坐下时腿垂下来）和 `variant`（同一个动作的第几种样子，大脑每次换动作时随机挑，用单独的随机数，不影响行为的可重复性）。打滚、侧躺用 `Figure`：头的轮廓（抠图里不透明的部分）+ 身子方块，转任何角度都把最低点放回地面；这时点击和摸头的范围也跟着转
 - `PetRig` 协议，一副骨架一个实现：`ChibiRig`（Q版小人，卫衣 / 西装 / 校服共用一套动作，只是 `ChibiBodyPainter` 按衣服画法画得不一样）、`CatRig`（前爪、坐着的后腿、尾巴）、`MochiRig`（团子身 + 小圆手小圆脚，走路靠蹦）、`PaperRig`。`RigFactory` 按模板的骨架挑。以后的表情、装扮也加在这里
 - 贴纸风部件（`Sticker.swift`）：所有带身体的造型共用——`StickerArt` 画「彩色本体 + 往外加粗一圈的白色底」，`StickerPart` 是一个部件的两张图层，`StickerBody` 把所有白色底放一组（带投影）垫在所有彩色部件下面，`HeadLayer` 是照片头。描边粗细、投影处处一致
 - Q版小人的身体由 `ChibiBodyPainter` 画：每个部件（身体、两条腿、手臂）只在换颜色时画一次，画成「白色贴纸底 + 彩色本体」两张图；之后每帧只由 Core Animation 转动、移动图层，不重画。所有白色底叠在彩色部件下面并带投影，所以描边是连成一整圈的
@@ -67,7 +68,8 @@ MVP 的代码能跑，但有三个问题，会让后面越写越难：
 - `Snapshot`：离屏渲染，用来做外观回归检查
 
 ### PetStage（身体 + 舞台）
-- `PetBody`：位置、速度、重力、走路、躲边定位、拖拽和甩出去
+- `PetBody`：位置、速度、重力、走路（打滚也按走路移动）、躲边定位、拖拽和甩出去、站在别的窗口顶上（`standingOn` 记窗口号：窗口挪了跟着挪，走出顶边 / 窗口没了就 `lostGround`）、跳到某个落脚点（`jump(to:)` 算抛物线）
+- `Platforms.swift`：`PlatformFinder` 从 `CGWindowList` 读普通窗口的位置（不需要权限），纯函数 `platforms(from:areas:headroom:)` 算出能站的顶边（减去被前面窗口挡住的部分、太窄的、离菜单栏太近放不下桌宠的），可以单元测试。`Stage` 按「在窗口上玩」开关定时读，传给每只桌宠
 - `PetWindow`：透明窗口、点击穿透、文件拖放
 - `PetController` = 一只桌宠在桌面上的组装件 = Brain + Body + Rig + Window（原计划叫 PetActor）
 - `Stage`：管理屏幕上的**所有**桌宠和食物（多只同时在桌面上）

@@ -159,12 +159,12 @@ import PetCore
     let a = stage.add(id: nil, name: "一号", assets: tinyAssets(), style: .hoodie)
     defer { for x in stage.actors { stage.remove(x) } }
     let f0 = a.windowFrame
-    #expect(a.scale == 1 && f0.width == 320 && f0.height == 300)
+    #expect(a.scale == 1 && f0.width == 320 && f0.height == 330)
 
     stage.petScale = 1.5
     let f1 = a.windowFrame
     #expect(a.scale == 1.5)
-    #expect(f1.width == 480 && f1.height == 450)
+    #expect(f1.width == 480 && f1.height == 495)
     #expect(abs(f1.midX - f0.midX) < 0.5 && f1.minY == f0.minY)   // 脚底中心没动
 
     stage.petScale = 0.7

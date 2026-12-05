@@ -8,6 +8,7 @@ struct CatPose {
     var hindL: CGFloat = 0, hindR: CGFloat = 0      // 后脚抬起
     var tail: CGFloat = 0                           // 尾巴绕根部转
     var bodySY: CGFloat = 1
+    var pawSY: CGFloat = 1                          // 前爪缩进去（揣手趴着）
 }
 
 /// 猫猫身体：正面坐着的小猫——梨形的身子、奶白肚皮、两侧的虎斑纹、两只前爪、坐着鼓起来的后腿、一条会摇的尾巴。
@@ -215,8 +216,10 @@ final class CatBodyPainter {
     private let template: BodyTemplate
     private var neckY: CGFloat { CatBodyPainter.neckY }
 
-    var headRect: CGRect { head.rect(neckY: neckY) }
-    var hitRect: CGRect { CGRect(x: -36, y: 0, width: 72, height: neckY + 8) }
+    private var tilted = CGAffineTransform.identity
+    var headRect: CGRect { head.rect(neckY: neckY).applying(tilted) }
+    var hitRect: CGRect { CGRect(x: -36, y: 0, width: 72, height: neckY + 8).applying(tilted) }
+    private var figure = Figure(head: nil, body: .zero)
 
     init(assets: PetAssets, template: BodyTemplate) {
         self.template = template
@@ -231,6 +234,7 @@ final class CatBodyPainter {
 
     func setAssets(_ a: PetAssets) {
         head.set(a.head)
+        figure = Figure(head: (a.head, head.rect(neckY: neckY)), body: CatBodyPainter.bodyPath().boundingBox)   // 不算尾巴
         let sp = CatBodyPainter(main: template.main.resolve(shirt: a.shirt), accent: template.accent.resolve(shirt: a.shirt)).sprites()
         body.set(sp.body); tail.set(sp.tail)
         pawL.set(sp.pawL); pawR.set(sp.pawR)
@@ -240,8 +244,8 @@ final class CatBodyPainter {
     private func pose(_ p: CatPose) {
         typealias P = CatBodyPainter
         body.place(P.bodyPivot, CGAffineTransform(scaleX: 1, y: p.bodySY))
-        pawL.place(P.pawPivot(side: -1, lift: p.liftL, bodySY: p.bodySY), CGAffineTransform(rotationAngle: p.pawL))
-        pawR.place(P.pawPivot(side: 1, lift: p.liftR, bodySY: p.bodySY), CGAffineTransform(rotationAngle: p.pawR))
+        pawL.place(P.pawPivot(side: -1, lift: p.liftL, bodySY: p.bodySY), CGAffineTransform(rotationAngle: p.pawL).scaledBy(x: 1, y: p.pawSY))
+        pawR.place(P.pawPivot(side: 1, lift: p.liftR, bodySY: p.bodySY), CGAffineTransform(rotationAngle: p.pawR).scaledBy(x: 1, y: p.pawSY))
         hindL.place(P.hindPivot(side: -1, lift: p.hindL), .identity)
         hindR.place(P.hindPivot(side: 1, lift: p.hindR), .identity)
         tail.place(P.tailPivot, CGAffineTransform(rotationAngle: p.tail))
@@ -254,6 +258,7 @@ final class CatBodyPainter {
         let br = CGFloat(sin(t * 2.4))
         var p = CatPose()
         var tilt: CGFloat = 0, bob: CGFloat = 0, headDY: CGFloat = 0, lean: CGFloat = 0
+        var turn = CGAffineTransform.identity
         p.tail = CGFloat(sin(t * 1.7)) * 0.22
 
         switch s.mode {
@@ -308,11 +313,49 @@ final class CatBodyPainter {
                 let wave = -1.9 + CGFloat(sin(t * 12)) * 0.35
                 if s.facing < 0 { p.pawL = wave } else { p.pawR = -wave }
             }
+        case .sitting:
+            let e = s.ease(0.3)
+            p.bodySY = 1 + br * 0.02; headDY = br * 0.8
+            tilt = CGFloat(sin(t * 0.7)) * 0.07
+            if s.perched {
+                // 坐在窗口顶边上：两只前爪垂下来轮流晃，尾巴也垂下去慢慢摆
+                let k = CGFloat(sin(t * 3))
+                p.liftL = (-15 + k * 3) * e; p.liftR = (-15 - k * 3) * e
+                p.tail = -2.3 * e + CGFloat(sin(t * 1.4)) * 0.15
+            } else {
+                // 坐得端端正正，尾巴放低慢慢摆
+                p.pawL = 0.08 * e; p.pawR = -0.08 * e
+                p.tail = -0.3 * e + CGFloat(sin(t * 1.2)) * 0.08
+            }
+        case .lying:
+            // 揣手趴着（母鸡蹲）：身子变矮，前爪缩进去，头低下来
+            let e = s.ease(0.45)
+            let b2 = CGFloat(sin(t * 1.5))
+            p.bodySY = 1 - 0.16 * e + b2 * 0.02
+            p.pawSY = 1 - 0.5 * e; p.liftL = -2 * e; p.liftR = -2 * e
+            p.hindL = -2 * e; p.hindR = -2 * e
+            headDY = -8 * e + b2 * 0.8
+            tilt = CGFloat(sin(t * 0.6)) * 0.05
+            p.tail = -0.45 * e + CGFloat(sin(t * 1.1)) * 0.1
+        case .rolling:
+            turn = figure.grounded(s.rollAngle(radius: figure.center))
+            p.pawL = 0.5; p.pawR = -0.5; p.liftL = 4; p.liftR = 4
+            p.tail = 0.3
+        case .stretching:
+            // 伸懒腰：两只前爪往上举，身子拉长，尾巴竖起来
+            let k = s.stretchAmount
+            p.pawL = -2.5 * k; p.pawR = 2.5 * k
+            p.bodySY = 1 + 0.08 * k
+            headDY = 3 * k
+            p.tail = 0.55 * k + CGFloat(sin(s.modeTime * 5)) * 0.1 * k
+            tilt = CGFloat(sin(s.modeTime * 3)) * 0.06 * k
         }
 
         pose(p)
         head.layer.position = CGPoint(x: 0, y: neckY + headDY)
         head.layer.setAffineTransform(CGAffineTransform(rotationAngle: tilt))
-        root.setAffineTransform(CGAffineTransform(translationX: 0, y: bob).rotated(by: lean).scaledBy(x: 2 - s.squash, y: s.squash))
+        root.setAffineTransform(turn.concatenating(CGAffineTransform(translationX: 0, y: bob)).rotated(by: lean)
+            .scaledBy(x: 2 - s.squash, y: s.squash))
+        tilted = s.mode == .rolling ? turn : .identity
     }
 }

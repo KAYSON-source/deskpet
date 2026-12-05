@@ -16,7 +16,7 @@ private func run(_ b: PetBrain, seconds: Double, _ input: BrainInput = BrainInpu
     while b.t < end {
         b.tick(input)
         if b.mode == .falling { b.handle(.landed(impact: 0, settled: true)) }
-        if b.mode == .walking, case .wander = b.goal { b.handle(.arrived) }
+        if b.mode == .walking || b.mode == .rolling, case .wander = b.goal { b.handle(.arrived) }
         out += b.drain()
         if let stop, stop(b) { break }
     }
@@ -206,7 +206,7 @@ private func dockedBrain() -> PetBrain {
     #expect(b.mode == .sleeping)
     _ = b.drain()
     b.react(to: .userBack)
-    #expect(b.mode == .idle)
+    #expect(b.mode == .stretching)      // 睡醒先伸个懒腰
     #expect(lines(b.drain()) == ["你回来啦!"])
 }
 
@@ -223,7 +223,7 @@ private func dockedBrain() -> PetBrain {
     #expect(lines(b.drain()) == ["唔…再睡五分钟"])
     #expect(b.mode == .sleeping)
     b.toggleSleep()
-    #expect(b.mode == .idle)
+    #expect(b.mode == .stretching)
 }
 
 @Test func foodWakesItUp() {
@@ -231,7 +231,9 @@ private func dockedBrain() -> PetBrain {
     b.start(); run(b, seconds: 1)
     b.toggleSleep()
     b.foodSpawned()
-    #expect(b.mode == .idle)
+    #expect(b.mode == .stretching)
+    b.tick(BrainInput(dt: frame, foodAvailable: true))
+    #expect(b.mode == .walking && b.goal == .food)    // 伸懒腰也挡不住吃的
     #expect(lines(b.drain()).last == "闻到香味了!")
 }
 
@@ -408,7 +410,7 @@ private func dockedBrain() -> PetBrain {
         while b.t < end {
             b.tick(BrainInput(dt: frame))
             if b.mode == .falling { b.handle(.landed(impact: 0, settled: true)) }
-            if b.mode == .walking, case .wander = b.goal { n += 1; b.handle(.arrived) }
+            if b.mode == .walking || b.mode == .rolling, case .wander = b.goal { n += 1; b.handle(.arrived) }
             if b.mode == .sleeping, b.napUntil == nil { b.toggleSleep() }
             _ = b.drain()
         }
@@ -462,4 +464,102 @@ private func dockedBrain() -> PetBrain {
         #expect(!p.idleLines.isEmpty && !p.petLines.isEmpty && !p.pokeLines.isEmpty && !p.eatLines.isEmpty)
         #expect(!p.title.isEmpty && !p.blurb.isEmpty && !p.sample.isEmpty)
     }
+}
+
+// MARK: - 新动作（2.2）
+
+/// 闲着的时候会坐下、趴着、打滚、伸懒腰；慵懒的趴得多，活泼的滚得多
+@Test func idlePetDoesTheNewActions() {
+    func count(_ p: PetPersonality) -> [PetMode: Int] {
+        let b = makeBrain(seed: 3)
+        b.personality = p
+        b.autoHide = false
+        b.start()
+        var n: [PetMode: Int] = [:]
+        var last = b.mode
+        let end = b.t + 1800
+        while b.t < end {
+            b.tick(BrainInput(dt: frame))
+            if b.mode != last { n[b.mode, default: 0] += 1; last = b.mode }
+            if b.mode == .falling { b.handle(.landed(impact: 0, settled: true)) }
+            if b.mode == .walking || b.mode == .rolling, case .wander = b.goal { b.handle(.arrived) }
+            if b.mode == .sleeping, b.napUntil == nil { b.toggleSleep() }
+            _ = b.drain()
+        }
+        return n
+    }
+    let easy = count(.easygoing), lazy = count(.lazy), lively = count(.lively)
+    for m in [PetMode.sitting, .lying, .rolling, .stretching] { #expect(easy[m, default: 0] > 0, "\(m)") }
+    #expect(lazy[.lying, default: 0] > lively[.lying, default: 0])
+    #expect(lively[.rolling, default: 0] > lazy[.rolling, default: 0])
+}
+
+/// 坐着、趴着时有吃的照样去吃；时间到了自己起来
+@Test func restingPetGetsUpForFoodAndByItself() {
+    let b = makeBrain(seed: 3)
+    b.autoHide = false
+    b.start()
+    run(b, seconds: 600, until: { $0.mode == .lying })
+    #expect(b.mode == .lying)
+    b.tick(BrainInput(dt: frame, foodAvailable: true))
+    #expect(b.mode == .walking && b.goal == .food)
+    run(b, seconds: 600, until: { $0.mode == .sitting })
+    #expect(b.mode == .sitting)
+    let d = b.modeDuration
+    run(b, seconds: d + 1, until: { $0.mode != .sitting })
+    #expect(b.mode == .idle || b.mode == .stretching)
+}
+
+/// 你离开电脑时它坐着也会去睡；睡醒先伸懒腰，伸完回到发呆
+@Test func stretchesAfterWaking() {
+    let b = makeBrain()
+    b.autoHide = false
+    b.start(); run(b, seconds: 1)
+    b.toggleSleep(); b.toggleSleep()
+    #expect(b.mode == .stretching)
+    run(b, seconds: PetBrain.stretchLength + 0.05)
+    #expect(b.mode != .stretching || b.modeTime < 0.1)
+}
+
+/// 站在窗口顶上时，大多数时候只在这条边上走；打滚一定不滚下去
+@Test func wandersWithinTheWindowTopItStandsOn() {
+    let b = makeBrain(seed: 5)
+    b.personality = .lively
+    b.autoHide = false
+    b.start()
+    var inside = 0, outside = 0
+    let span: ClosedRange<CGFloat> = 400...700
+    let end = b.t + 1200
+    while b.t < end {
+        b.tick(BrainInput(dt: frame, feetX: 550, span: span))
+        if b.mode == .falling { b.handle(.landed(impact: 0, settled: true)) }
+        if case .wander(let x) = b.goal, b.mode == .walking || b.mode == .rolling {
+            if span.contains(x) { inside += 1 } else { outside += 1; #expect(b.mode == .walking) }
+            b.handle(.arrived)
+        }
+        _ = b.drain()
+    }
+    #expect(inside > outside * 3 && outside > 0, "\(inside) \(outside)")
+}
+
+/// 旁边有跳得上去的窗口：有时会跳上去（发出 jump），站在窗口上时不再往别的窗口跳
+@Test func jumpsOntoNearbyWindow() {
+    func jumps(span: ClosedRange<CGFloat>?) -> Int {
+        let b = makeBrain(seed: 9)
+        b.personality = .lively
+        b.autoHide = false
+        b.start()
+        var n = 0
+        let end = b.t + 600
+        while b.t < end {
+            b.tick(BrainInput(dt: frame, span: span, jumpTarget: CGPoint(x: 800, y: 300)))
+            let e = b.drain()
+            if e.contains(.jump(to: CGPoint(x: 800, y: 300))) { n += 1; #expect(b.mode == .falling) }
+            if b.mode == .falling { b.handle(.landed(impact: 0, settled: true)) }
+            if b.mode == .walking || b.mode == .rolling, case .wander = b.goal { b.handle(.arrived) }
+        }
+        return n
+    }
+    #expect(jumps(span: nil) > 0)
+    #expect(jumps(span: 400...900) == 0)
 }

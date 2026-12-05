@@ -53,4 +53,8 @@ package struct PetAssets: @unchecked Sendable {   // CGImage 不可变
 package enum PetMode {
     case idle, walking, sleeping, dragging, falling, eating, happy, excited
     case docked     // 躲在屏幕侧边，只露出一点
+    case sitting    // 坐下（站在窗口顶上时腿垂下来晃）
+    case lying      // 趴着
+    case rolling    // 打滚（边滚边往前走）
+    case stretching // 伸懒腰（睡醒、发呆久了）
 }

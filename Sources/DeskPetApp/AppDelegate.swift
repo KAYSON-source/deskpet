@@ -55,6 +55,7 @@ import PetRender
 
         stage = Stage(bus: bus)
         stage.autoHide = settings.autoHide
+        stage.windowPlay = settings.windowPlay
         stage.petScale = settings.petScale
         stage.reminders = settings.reminders
         stage.menuProvider = { [weak self] a in self?.petMenu(for: a) ?? NSMenu() }
@@ -228,6 +229,10 @@ import PetRender
         if args.contains("--self-test-settings") {
             SettingsSelfTest(app: self, shotsDir: value("--shots")).start()
         }
+        // 开发用：DeskPet --self-test-actions [--shots <目录>]：开一个假窗口，检查站上去、跟着走、走下去、跳上去、窗口关掉
+        if args.contains("--self-test-actions") {
+            ActionsSelfTest(app: self, shotsDir: value("--shots")).start()
+        }
         if args.contains("--open-ui-sample") {
             DesignSampleWindow.show(pets: petInfos(),
                                     appearance: args.contains("light") ? .light : args.contains("dark") ? .dark : .system,
@@ -319,6 +324,7 @@ import PetRender
                               #selector(toggleHideAll)))
         }
         menu.addItem(item("不用时自动躲到侧边", #selector(toggleAutoHide), on: stage.autoHide))
+        menu.addItem(item("在窗口上玩", #selector(toggleWindowPlay), on: stage.windowPlay))
         let login = item(LoginItem.needsApproval ? "开机自动启动（需要在系统设置里允许）" : "开机自动启动",
                          #selector(toggleLoginItem), on: LoginItem.isOn)
         menu.addItem(login)
@@ -699,6 +705,18 @@ import PetRender
         saveSettings()
         for a in stage.actors { a.noteInteraction() }
         stage.actors.first?.say(stage.autoHide ? "好~ 不理我我就去边上待着" : "那我就一直陪着你")
+    }
+
+    @objc private func toggleWindowPlay() { setWindowPlay(!stage.windowPlay) }
+
+    func setWindowPlay(_ on: Bool) {
+        guard on != stage.windowPlay else { return }
+        stage.windowPlay = on
+        settings.windowPlay = on
+        saveSettings()
+        if !stage.isConcealed, let p = stage.actors.first(where: { !$0.isHidden }) {
+            p.say(on ? "我要爬到窗口上去玩!" : "好吧，那我就在下面待着")
+        }
     }
 
     @objc private func toggleLoginItem() { setLoginItem(!(LoginItem.isOn || LoginItem.needsApproval)) }

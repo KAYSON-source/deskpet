@@ -30,6 +30,7 @@ import PetUI
         let out = dir.appendingPathComponent("sheet.png")
         Bitmap.writePNG(SheetRenderer.render(assets), to: out)
         Bitmap.writePNG(SheetRenderer.paletteSheet(assets), to: dir.appendingPathComponent("palettes.png"))
+        Bitmap.writePNG(SheetRenderer.actionSheet(assets), to: dir.appendingPathComponent("actions.png"))
         print("已写入 \(out.path)")
     }
 
