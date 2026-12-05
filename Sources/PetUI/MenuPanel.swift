@@ -137,6 +137,11 @@ package struct DPMenuPanel: View {
             .contentShape(Rectangle())
             .onTapGesture { if let pet { model.perform(.showPets(pet.id)) } }
             .help(pet.map { "查看「\($0.name)」的详情" } ?? "")
+            // 读屏：头像 + 名字 + 心情读成一句，能当按钮按
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(pet == nil ? [] : .isButton)
+            .accessibilityHint(pet == nil ? "" : "打开详情")
+            .accessibilityAction { if let pet { model.perform(.showPets(pet.id)) } }
             Spacer(minLength: 4)
             DPIconButton("square.grid.2x2", help: "我的桌宠", size: 28) { model.perform(.showPets(nil)) }
             DPIconButton("gearshape", help: "设置（⌘,）：风格、大小、提醒、快捷键…", size: 28) { model.perform(.settings) }
@@ -210,6 +215,8 @@ package struct DPMenuPanel: View {
         }
         .buttonStyle(DPPressStyle())
         .help(p.status == .stored ? "\(p.name)（收起来了）" : p.name)
+        .accessibilityLabel(p.status == .stored ? "\(p.name)，收起来了" : p.name)
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .contextMenu { avatarMenu(p) }
     }
 

@@ -69,6 +69,7 @@ MVP 的代码能跑，但有三个问题，会让后面越写越难：
 - `PetWindow`：透明窗口、点击穿透、文件拖放
 - `PetController` = 一只桌宠在桌面上的组装件 = Brain + Body + Rig + Window（原计划叫 PetActor）
 - `Stage`：管理屏幕上的**所有**桌宠和食物（多只同时在桌面上）
+  - 帧率：每帧回调最多 60 帧（120Hz 屏上也不跑满）；每帧结束看一眼是不是全部「安静」（`PetController.isCalm`：站着 / 睡着 / 躲边、身子不在动、鼠标不在 120pt 以内；且地上没有食物），安静就降到 30 帧，否则回到 60。窗口位置没变就不 `setFrameOrigin`
   - 每帧回调挂在一块屏幕上：接 / 拔显示器、改分辨率时重新挂，跑到已经不存在的屏幕上的桌宠叫回主屏幕
   - Mac 睡眠：停每帧回调，属性冻住；醒来按离线补算（和 App 关着时一样）
   - 隐藏期间不把事件交给桌宠，但记住「你离开 / 回来了」，显示时补上
@@ -86,13 +87,13 @@ MVP 的代码能跑，但有三个问题，会让后面越写越难：
 - **风格** `DPTheme`：一套风格 = 颜色 + 标题 / 正文字体风格 + 圆角倍数，共 5 套。`DPThemeStore.shared` 是唯一的切换入口：改 `DP.theme`，通知 App 保存（`AppSettings.themeID`）；窗口根视图加 `.dpThemedRoot()`，换风格时整页重建
 - **玻璃** `dpGlass`：macOS 26 以上用液态玻璃（玻璃本身不染色，上面铺一层半透明纸面色，任何壁纸上字都清楚；纸面色不能当 tint，液态玻璃会把 tint 的色相放大）；macOS 14–15 自动换成磨砂玻璃 + 高光描边；离屏截图时换成不透明纸面
 - **组件**：按钮（主要 / 次要 / 文字 / 危险）、圆形图标按钮、卡片、玻璃面板、属性条、状态标签、头像、设置行、开关、键帽、快捷操作方块
-- **页面**：「界面样板」（`DesignSamplePage`）、**菜单栏面板**（`MenuPanel.swift`）、**我的桌宠**（`PetsPage.swift`）、**创建向导**（`CreatePage.swift`）、**设置**（`SettingsPage.swift`）、**新手介绍**（`OnboardingPage.swift`）
+- **页面**：「界面样板」（`DesignSamplePage`，开发用，`--open-ui-sample` 打开）、**菜单栏面板**（`MenuPanel.swift`）、**我的桌宠**（`PetsPage.swift`）、**创建向导**（`CreatePage.swift`）、**设置**（`SettingsPage.swift`）、**新手介绍**（`OnboardingPage.swift`）
 - **设置**：`DPSettingsModel` 持有一份 `DPSettingsState`（App 每次改完重新拼一份填回来，以真实结果为准，比如快捷键注册失败），界面只发 `DPSettingsAction`，由 App 的 `performSetting`（`SettingsBridge.swift`）执行。录快捷键用只看本 App 窗口的本地按键监听（`DPHotKeyRecorder` 把按键翻译成 `HotKeySpec`），录的时候 App 先放开旧的全局快捷键
 - **桌宠信息** `DPPetInfo`（`PetInfo.swift`）：界面需要的一只桌宠的全部信息（名字、头像、属性、状态、造型、小档案、来的那天），由 App 填好传进来。亲密等级 `DPBond` 只是把亲密度换个说法（每 20 点一级），不另外存
 - **菜单栏面板**：`DPMenuModel`（桌宠列表、选中哪只、是否全部隐藏）+ `DPMenuPanel`（SwiftUI 界面）+ `DPMenuPanelWindow`（无边框、不抢焦点的 `NSPanel`）
   - 界面不直接做事：每个按钮发一个 `DPPetAction`（投喂、哄睡、放到桌面上、改名、删除……，面板和我的桌宠共用），由 App 的 `perform` 执行，执行完把新的 `DPPetInfo` 列表 `update` 回来
   - 选中的那只跨刷新保持（按 id 找）；它被删了就退回第一只在桌面上的。面板该显示什么（全部隐藏 / 收起来的 / 正常按钮）是纯函数 `DPMenuModel.body(for:concealed:)`，有单元测试
-  - 窗口：系统窗口阴影是直角的，所以关掉、改由 SwiftUI 画阴影（四周留 22pt 透明边）；内容变了高度跟着变，顶边不动；点外面（全局 + 本地鼠标监听）或 Esc 关闭。点 🐾 关面板时全局监听会先触发，用 `justAutoClosed` 防止马上又打开
+  - 窗口：系统窗口阴影是直角的，所以关掉、改由 SwiftUI 画阴影（四周留 22pt 透明边）；内容变了高度跟着变，顶边不动；点外面（全局 + 本地鼠标监听）或 Esc 关闭。点菜单栏图标关面板时全局监听会先触发，用 `justAutoClosed` 防止马上又打开
 - **我的桌宠**：`DPPetsModel`（桌宠列表、正在看哪只的详情）+ `DPPetsPage`（卡片墙 / 详情两页，切换带滑动）+ `DPPetsWindow`（普通窗口，关掉不销毁，位置自动记住）
   - 和面板同一套：按钮发 `DPPetAction`，App 做完 `update`。正在看的那只被删了自动回卡片墙
   - 全身照由 App 传一个函数进来（`portrait(id, 是不是A)`），App 用 `PetRender.Portrait` 渲染一帧站着的样子，按「id + 造型」缓存；换了素材、删除时清掉

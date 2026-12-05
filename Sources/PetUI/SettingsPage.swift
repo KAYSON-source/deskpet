@@ -188,7 +188,7 @@ private struct SizeRow: View {
                 }
             }
             HStack(spacing: DP.Space.m) {
-                Image(systemName: "figure.stand").font(.system(size: 11)).foregroundStyle(DP.ink3)
+                Image(systemName: "figure.stand").font(.system(size: 11)).foregroundStyle(DP.ink3).accessibilityHidden(true)
                     .frame(width: 18)
                 Slider(value: Binding(get: { model.state.petScale },
                                       set: { model.send(.setPetScale($0, done: false)) }),
@@ -200,7 +200,7 @@ private struct SizeRow: View {
                     .controlSize(.small)
                     .accessibilityLabel("桌宠大小")
                     .accessibilityValue(PetSize.label(v))
-                Image(systemName: "figure.stand").font(.system(size: 19)).foregroundStyle(DP.ink3)
+                Image(systemName: "figure.stand").font(.system(size: 19)).foregroundStyle(DP.ink3).accessibilityHidden(true)
                     .frame(width: 18)
             }
             .padding(.leading, 40)

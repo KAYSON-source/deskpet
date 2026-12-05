@@ -138,7 +138,7 @@ private struct DPPetsGrid: View {
 
     private var concealedBanner: some View {
         HStack(spacing: 10) {
-            Image(systemName: "eye.slash.fill").foregroundStyle(DP.ink2)
+            Image(systemName: "eye.slash.fill").foregroundStyle(DP.ink2).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text("桌宠都藏起来了").font(DP.headline).foregroundStyle(DP.ink)
                 Text("藏着的时候它们不动、不说话，也饿得很慢").font(DP.caption).foregroundStyle(DP.ink3)
@@ -175,6 +175,7 @@ private struct DPPetCard: View {
                 Spacer()
                 DPChip("Lv \(pet.level)", symbol: "star.fill", tone: .accent)
                     .help("亲密等级：\(pet.bondTitle)")
+                    .accessibilityRepresentation { Text("亲密等级 \(pet.level) 级，\(pet.bondTitle)") }
             }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
@@ -189,7 +190,7 @@ private struct DPPetCard: View {
                 primaryButton
                 Spacer(minLength: 0)
                 Button { model.open(pet.id) } label: {
-                    HStack(spacing: 2) { Text("详情"); Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)) }
+                    HStack(spacing: 2) { Text("详情"); Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).accessibilityHidden(true) }
                 }
                 .dpButton(.ghost, size: .small)
             }
@@ -202,7 +203,7 @@ private struct DPPetCard: View {
         .dpShadow(hover ? 2 : 1)
         .offset(y: hover ? -1 : 0)
         .contentShape(shape)
-        .onTapGesture { model.open(pet.id) }
+        .onTapGesture { model.open(pet.id) }   // 读屏 / 键盘用卡片里的「详情」按钮
         .onHover { hover = $0 }
         .animation(.easeOut(duration: 0.15), value: hover)
         .contextMenu { DPPetMenuItems(model: model, pet: pet, showDetail: true) }
@@ -237,7 +238,7 @@ private struct NewPetCard: View {
         let shape = RoundedRectangle(cornerRadius: DP.Radius.l, style: .continuous)
         Button(action: action) {
             VStack(spacing: 10) {
-                Image(systemName: "plus")
+                Image(systemName: "plus").accessibilityHidden(true)
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(DP.accentText)
                     .frame(width: 44, height: 44)
@@ -467,7 +468,7 @@ private struct DPPetDetail: View {
             HStack(spacing: 10) {
                 Button { model.perform(.toggleConcealed) } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: "eye")
+                        Image(systemName: "eye").accessibilityHidden(true)
                         Text("显示桌宠")
                         if let k = model.hideKeys { Text(k.joined()).opacity(0.7) }
                     }
@@ -557,9 +558,9 @@ private struct PersonalityMenu: View {
             }
         } label: {
             HStack(spacing: 4) {
-                Image(systemName: pet.personality.symbol).font(.system(size: 9, weight: .bold))
+                Image(systemName: pet.personality.symbol).font(.system(size: 9, weight: .bold)).accessibilityHidden(true)
                 Text(pet.personality.title).font(DP.text(11, .medium))
-                Image(systemName: "chevron.down").font(.system(size: 7, weight: .bold)).opacity(0.7)
+                Image(systemName: "chevron.down").font(.system(size: 7, weight: .bold)).opacity(0.7).accessibilityHidden(true)
             }
             .foregroundStyle(tint)
             .padding(.horizontal, 8)
@@ -614,7 +615,7 @@ private struct OutfitTile: View {
                     if let image {
                         Image(decorative: image, scale: 3).resizable().interpolation(.high).scaledToFit()
                     } else {
-                        Image(systemName: "person.fill").font(.system(size: 28)).foregroundStyle(DP.ink3)
+                        Image(systemName: "person.fill").font(.system(size: 28)).foregroundStyle(DP.ink3).accessibilityHidden(true)
                     }
                 }
                 .frame(height: 78)
@@ -631,7 +632,7 @@ private struct OutfitTile: View {
             }
             .overlay(alignment: .topTrailing) {
                 if selected {
-                    Image(systemName: "checkmark.circle.fill")
+                    Image(systemName: "checkmark.circle.fill").accessibilityHidden(true)
                         .font(.system(size: 15))
                         .foregroundStyle(DP.onAccent.color(scheme), DP.accent.color(scheme))
                         .padding(6)

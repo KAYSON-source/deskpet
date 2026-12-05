@@ -321,7 +321,6 @@ import PetRender
         menu.addItem(linksItem())
         menu.addItem(DPThemeStore.shared.menuItem(target: self, action: #selector(pickTheme(_:))))
         menu.addItem(item("新手介绍…", #selector(showOnboardingItem)))
-        menu.addItem(item("界面样板…（新界面预览）", #selector(showDesignSample)))
         menu.addItem(.separator())
         let prefs = item("设置…", #selector(showSettingsItem))
         prefs.keyEquivalent = ","
@@ -746,7 +745,6 @@ import PetRender
         }
     }
 
-    @objc private func showDesignSample() { DesignSampleWindow.show(pets: petInfos()) }
 
     /// 默认团子（没上传照片时那只）在界面里的 id：固定的，面板刷新时选中状态不会丢
     static let defaultPetID = UUID(uuidString: "00000000-0000-0000-0000-00000000D0D0")!

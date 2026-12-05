@@ -95,6 +95,7 @@ import PetRender
         link = nil
         guard let scr = NSScreen.main ?? NSScreen.screens.first else { return }
         let l = scr.displayLink(target: self, selector: #selector(step(_:)))
+        l.preferredFrameRateRange = Self.frameRange(calm: calm)
         l.add(to: .main, forMode: .common)
         l.isPaused = isConcealed || systemAsleep
         link = l
@@ -202,6 +203,41 @@ import PetRender
         lastTS = now
         updateFoods(dt)
         for a in actors { a.update(dt, now: now) }
+        setCalm(foods.isEmpty && actors.allSatisfy(\.isCalm))
+        if Self.logFPS { logFrame(now) }
+    }
+
+    // 开发用：DESKPET_LOG_FPS=1 时每 5 秒打印一次实际帧率、安静帧的比例和各只的状态。
+    // 用独立的计时器打印，每帧回调停了也看得出来
+    private static let logFPS = ProcessInfo.processInfo.environment["DESKPET_LOG_FPS"] != nil
+    private var fpsFrames = 0, fpsCalm = 0
+    private var fpsTimer: Timer?
+    private func logFrame(_ now: Double) {
+        fpsFrames += 1
+        if calm { fpsCalm += 1 }
+        guard fpsTimer == nil else { return }
+        fpsTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                print("[fps] \(self.fpsFrames / 5)/s  安静 \(self.fpsCalm * 100 / max(1, self.fpsFrames))%  \(self.actors.map(\.calmDebug))")
+                fflush(stdout)
+                self.fpsFrames = 0; self.fpsCalm = 0
+            }
+        }
+    }
+
+    /// 帧率：平时最多 60（120Hz 屏上也不跑 120，桌宠看不出区别、耗电翻倍）；
+    /// 全部安静时降到 30。鼠标一靠近、有东西动起来，下一帧就回到 60
+    private(set) var calm = false
+    private func setCalm(_ on: Bool) {
+        guard on != calm else { return }
+        calm = on
+        link?.preferredFrameRateRange = Self.frameRange(calm: on)
+    }
+
+    private static func frameRange(calm: Bool) -> CAFrameRateRange {
+        calm ? CAFrameRateRange(minimum: 20, maximum: 30, preferred: 30)
+             : CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
     }
 
     private func updateFoods(_ dt: Double) {
