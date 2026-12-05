@@ -12,7 +12,7 @@ import PetCore
 @MainActor @Test func concealHidesAllPetsAndRevealBringsThemBack() {
     _ = NSApplication.shared
     let stage = Stage(bus: EventBus())
-    let a = stage.add(id: nil, name: "一号", assets: tinyAssets(), style: .chibi)
+    let a = stage.add(id: nil, name: "一号", assets: tinyAssets(), style: .hoodie)
     defer { for x in stage.actors { stage.remove(x) } }
     #expect(a.panel.isVisible)
 
@@ -30,7 +30,7 @@ import PetCore
 @MainActor @Test func concealedTimeCountsAsOffline() {
     _ = NSApplication.shared
     let stage = Stage(bus: EventBus())
-    let a = stage.add(id: nil, name: "一号", assets: tinyAssets(), style: .chibi)
+    let a = stage.add(id: nil, name: "一号", assets: tinyAssets(), style: .hoodie)
     defer { stage.remove(a) }
     a.stats = PetStats(hunger: 80)
     stage.setConcealed(true)
@@ -45,7 +45,7 @@ import PetCore
 @MainActor @Test func noFoodWhileConcealed() {
     _ = NSApplication.shared
     let stage = Stage(bus: EventBus())
-    let a = stage.add(id: nil, name: "一号", assets: tinyAssets(), style: .chibi)
+    let a = stage.add(id: nil, name: "一号", assets: tinyAssets(), style: .hoodie)
     defer { stage.remove(a) }
     stage.setConcealed(true)
     stage.spawnFood()
@@ -56,7 +56,7 @@ import PetCore
 @MainActor @Test func systemSleepCountsAsOffline() {
     _ = NSApplication.shared
     let stage = Stage(bus: EventBus())
-    let a = stage.add(id: nil, name: "一号", assets: tinyAssets(), style: .chibi)
+    let a = stage.add(id: nil, name: "一号", assets: tinyAssets(), style: .hoodie)
     defer { stage.remove(a) }
     a.stats = PetStats(hunger: 80)
     stage.willSleep()
@@ -73,7 +73,7 @@ import PetCore
 @MainActor @Test func sleepWhileConcealedDoesNotDoubleCount() {
     _ = NSApplication.shared
     let stage = Stage(bus: EventBus())
-    let a = stage.add(id: nil, name: "一号", assets: tinyAssets(), style: .chibi)
+    let a = stage.add(id: nil, name: "一号", assets: tinyAssets(), style: .hoodie)
     defer { stage.remove(a) }
     a.stats = PetStats(hunger: 80)
     stage.setConcealed(true)
@@ -91,7 +91,7 @@ import PetCore
     _ = NSApplication.shared
     let bus = EventBus()
     let stage = Stage(bus: bus)
-    let a = stage.add(id: nil, name: "一号", assets: tinyAssets(), style: .chibi)
+    let a = stage.add(id: nil, name: "一号", assets: tinyAssets(), style: .hoodie)
     defer { stage.remove(a) }
     bus.publish(.userAway)
     #expect(a.userAway)
@@ -125,7 +125,7 @@ import PetCore
 @MainActor @Test func lostPetIsRecalledWhenScreensChange() {
     _ = NSApplication.shared
     let stage = Stage(bus: EventBus())
-    let a = stage.add(id: nil, name: "一号", assets: tinyAssets(), style: .chibi)
+    let a = stage.add(id: nil, name: "一号", assets: tinyAssets(), style: .hoodie)
     defer { stage.remove(a) }
     a.recall(to: CGPoint(x: -50_000, y: -50_000))           // 假装它在一块已经拔掉的屏幕上
     a.screensChanged(stillVisible: false, home: CGPoint(x: 700, y: 600))
@@ -137,7 +137,7 @@ import PetCore
 @MainActor @Test func stageListensToSystemNotifications() {
     _ = NSApplication.shared
     let stage = Stage(bus: EventBus())
-    let a = stage.add(id: nil, name: "一号", assets: tinyAssets(), style: .chibi)
+    let a = stage.add(id: nil, name: "一号", assets: tinyAssets(), style: .hoodie)
     defer { stage.remove(a) }
     let ws = NSWorkspace.shared.notificationCenter
     ws.post(name: NSWorkspace.willSleepNotification, object: NSWorkspace.shared)
@@ -156,7 +156,7 @@ import PetCore
 @MainActor @Test func petScaleAppliesToEveryPetAndKeepsFeetInPlace() {
     _ = NSApplication.shared
     let stage = Stage(bus: EventBus())
-    let a = stage.add(id: nil, name: "一号", assets: tinyAssets(), style: .chibi)
+    let a = stage.add(id: nil, name: "一号", assets: tinyAssets(), style: .hoodie)
     defer { for x in stage.actors { stage.remove(x) } }
     let f0 = a.windowFrame
     #expect(a.scale == 1 && f0.width == 320 && f0.height == 300)
@@ -179,11 +179,11 @@ import PetCore
 @MainActor @Test func reminderFrequencyReachesEveryPet() {
     _ = NSApplication.shared
     let stage = Stage(bus: EventBus())
-    let a = stage.add(id: nil, name: "一号", assets: tinyAssets(), style: .chibi)
+    let a = stage.add(id: nil, name: "一号", assets: tinyAssets(), style: .hoodie)
     defer { for x in stage.actors { stage.remove(x) } }
     #expect(a.reminders == .normal)
     stage.reminders = .more
     #expect(a.reminders == .more)
-    let b = stage.add(id: nil, name: "二号", assets: tinyAssets(), style: .chibi)
+    let b = stage.add(id: nil, name: "二号", assets: tinyAssets(), style: .hoodie)
     #expect(b.reminders == .more)
 }

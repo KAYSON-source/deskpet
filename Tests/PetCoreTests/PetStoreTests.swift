@@ -67,9 +67,9 @@ private func exists(_ u: URL) -> Bool { FileManager.default.fileExists(atPath: u
 
 @Test func listPetsIsSortedAndSkipsCorruptProfiles() throws {
     let store = makeStore()
-    let later = try store.createPet(name: "B", style: .chibi, assets: assets(), algo: 2, sourcePhoto: nil,
+    let later = try store.createPet(name: "B", style: .hoodie, assets: assets(), algo: 2, sourcePhoto: nil,
                                     createdAt: Date(timeIntervalSince1970: 2_000))
-    let earlier = try store.createPet(name: "A", style: .chibi, assets: assets(), algo: 2, sourcePhoto: nil,
+    let earlier = try store.createPet(name: "A", style: .hoodie, assets: assets(), algo: 2, sourcePhoto: nil,
                                       createdAt: Date(timeIntervalSince1970: 1_000))
     let broken = store.root.appendingPathComponent("pets/not-a-pet")
     try FileManager.default.createDirectory(at: broken, withIntermediateDirectories: true)
@@ -81,7 +81,7 @@ private func exists(_ u: URL) -> Bool { FileManager.default.fileExists(atPath: u
 
 @Test func updateAssetsReplacesImagesAndColors() throws {
     let store = makeStore()
-    let p = try store.createPet(name: "A", style: .chibi, assets: assets(), algo: 1, sourcePhoto: nil)
+    let p = try store.createPet(name: "A", style: .hoodie, assets: assets(), algo: 1, sourcePhoto: nil)
     let newShirt = RGB(r: 0.5, g: 0.5, b: 0.5)
     var updated = assets(shirt: newShirt)
     updated.head = image(20, 30)
@@ -95,8 +95,8 @@ private func exists(_ u: URL) -> Bool { FileManager.default.fileExists(atPath: u
 
 @Test func deletePetTakesItOffTheDesk() throws {
     let store = makeStore()
-    let p = try store.createPet(name: "A", style: .chibi, assets: assets(), algo: 2, sourcePhoto: nil)
-    let q = try store.createPet(name: "B", style: .chibi, assets: assets(), algo: 2, sourcePhoto: nil)
+    let p = try store.createPet(name: "A", style: .hoodie, assets: assets(), algo: 2, sourcePhoto: nil)
+    let q = try store.createPet(name: "B", style: .hoodie, assets: assets(), algo: 2, sourcePhoto: nil)
     try store.saveSettings(AppSettings(autoHide: true, activePetIDs: [p.id, q.id]))
 
     try store.deletePet(p.id, toTrash: false)
@@ -171,7 +171,7 @@ private func writeLegacy(in root: URL, config: String?, images: Bool, source: Bo
     let p = try #require(try store.migrateLegacyIfNeeded())
 
     #expect(store.loadSettings() == AppSettings(autoHide: true, activePetIDs: [p.id]))
-    #expect(p.style == .chibi)   // 旧 config 没写风格就用默认
+    #expect(p.style == .hoodie)   // 旧 config 没写风格就用默认
 }
 
 @Test func migrationWithoutLegacyFilesIsNoop() throws {
@@ -201,7 +201,7 @@ private func writeLegacy(in root: URL, config: String?, images: Bool, source: Bo
     let store = makeStore()
     let edits = CutoutEdits(strokes: [CutoutStroke(erase: true, radius: 0.03, points: [CGPoint(x: 0.2, y: 0.3)])],
                             headBox: CGRect(x: 0.1, y: 0.1, width: 0.4, height: 0.3))
-    let p = try store.createPet(name: "小美", style: .chibi, assets: assets(), algo: 2, sourcePhoto: nil,
+    let p = try store.createPet(name: "小美", style: .hoodie, assets: assets(), algo: 2, sourcePhoto: nil,
                                 personality: .tsundere, edits: edits)
     #expect(store.profile(p.id)?.personality == .tsundere)
     #expect(store.loadEdits(p.id) == edits)
@@ -210,7 +210,7 @@ private func writeLegacy(in root: URL, config: String?, images: Bool, source: Bo
     #expect(store.loadEdits(p.id).isEmpty)
     #expect(!exists(store.root.appendingPathComponent("pets/\(p.id.uuidString)/edits.json")))
     // 没修过的桌宠也能读（空）
-    let q = try store.createPet(name: "小王", style: .chibi, assets: assets(), algo: 2, sourcePhoto: nil)
+    let q = try store.createPet(name: "小王", style: .hoodie, assets: assets(), algo: 2, sourcePhoto: nil)
     #expect(store.loadEdits(q.id).isEmpty)
     #expect(store.profile(q.id)?.personality == nil && store.profile(q.id)?.temper == .easygoing)
 }
@@ -218,7 +218,7 @@ private func writeLegacy(in root: URL, config: String?, images: Bool, source: Bo
 /// 旧档案没有性格；以后的新性格旧版本认不出来：都按随和，整只桌宠照样读得出来
 @Test func unknownPersonalityFallsBackToEasygoing() throws {
     let store = makeStore()
-    let p = try store.createPet(name: "小李", style: .chibi, assets: assets(), algo: 2, sourcePhoto: nil, personality: .lively)
+    let p = try store.createPet(name: "小李", style: .hoodie, assets: assets(), algo: 2, sourcePhoto: nil, personality: .lively)
     let u = store.root.appendingPathComponent("pets/\(p.id.uuidString)/profile.json")
     let text = try String(contentsOf: u, encoding: .utf8).replacingOccurrences(of: "\"lively\"", with: "\"grumpy\"")
     try text.write(to: u, atomically: true, encoding: .utf8)

@@ -14,7 +14,7 @@ package struct PetProfile: Codable, Identifiable, Equatable {
     /// 性格；旧档案没有这一项 = 随和
     package var personality: PetPersonality?
 
-    package init(id: UUID = UUID(), name: String, style: PetStyle = .chibi, shirt: RGB = PetDefaults.shirt,
+    package init(id: UUID = UUID(), name: String, style: PetStyle = .hoodie, shirt: RGB = PetDefaults.shirt,
                  skin: RGB = PetDefaults.skin, hasFace: Bool = false, algo: Int? = nil, createdAt: Date = Date(),
                  personality: PetPersonality? = nil) {
         self.id = id; self.name = name; self.style = style; self.shirt = shirt; self.skin = skin

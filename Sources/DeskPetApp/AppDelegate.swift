@@ -78,7 +78,7 @@ import PetRender
         panelWindow = DPMenuPanelWindow(model: panelModel)
         panelWindow.onClose = { [weak self] in self?.panelRefresh?.invalidate(); self?.panelRefresh = nil }
         petsModel = DPPetsModel(hideKeys: panelModel.hideKeys, perform: { [weak self] in self?.perform($0) },
-                                portrait: { [weak self] id, chibi in self?.portrait(id, chibi: chibi) })
+                                portrait: { [weak self] id, style in self?.portrait(id, style: style) })
         petsWindow = DPPetsWindow(model: petsModel)
         petsWindow.onClose = { [weak self] in self?.petsRefresh?.invalidate(); self?.petsRefresh = nil }
         settingsModel = DPSettingsModel { [weak self] in self?.performSetting($0) }
@@ -137,7 +137,8 @@ import PetRender
             if let t = args[(i + 1)...].first(where: { DPTheme.named($0) != nil }) { DPThemeStore.shared.load(t) }
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.showPanel() }
         }
-        // 开发用：DeskPet --open-pets [light|dark] [主题] [detail|stored]：1 秒后打开「我的桌宠」（detail = 第一只的详情，stored = 第一只收起来的）
+        // 开发用：DeskPet --open-pets [light|dark] [主题] [detail|stored]：1 秒后打开「我的桌宠」（detail = 第一只的详情，stored = 第一只收起来的），
+        // 准备好后打印 READY <窗口号>
         if let i = args.firstIndex(of: "--open-pets") {
             if args.contains("light") { NSApp.appearance = NSAppearance(named: .aqua) }
             if args.contains("dark") { NSApp.appearance = NSAppearance(named: .darkAqua) }
@@ -146,6 +147,10 @@ import PetRender
                 let pets = self.petInfos()
                 self.showPets(open: args.contains("stored") ? pets.first { $0.status == .stored }?.id
                                   : args.contains("detail") ? pets.first?.id : nil)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                    print("READY \(self.petsWindow.nsWindow.windowNumber)")
+                    fflush(stdout)
+                }
             }
         }
         // 开发用：DeskPet --self-test-pets：在数据副本上自动走一遍「我的桌宠」的各种操作，打印结果后退出
@@ -160,7 +165,8 @@ import PetRender
             }
             CreateSelfTest(app: self, photo: URL(fileURLWithPath: photo), shotsDir: value("--shots")).start()
         }
-        // 开发用：DeskPet --open-create <照片> [light|dark] [主题] [photo|touchUp|head|outfit|identity]：打开向导走到某一步（截图检查用）
+        // 开发用：DeskPet --open-create <照片> [light|dark] [主题] [photo|touchUp|head|outfit|identity] [min]：打开向导走到某一步（截图检查用）。
+        // min = 窗口缩到最小尺寸（不记住）
         if let photo = value("--open-create") {
             if args.contains("light") { NSApp.appearance = NSAppearance(named: .aqua) }
             if args.contains("dark") { NSApp.appearance = NSAppearance(named: .darkAqua) }
@@ -173,6 +179,7 @@ import PetRender
                     while m.editor == nil { try? await Task.sleep(for: .milliseconds(100)) }
                     while m.step != target && m.canAdvance { m.next(); try? await Task.sleep(for: .milliseconds(100)) }
                     if target == .identity { m.personality = .lively }
+                    if args.contains("min"), let w = self.createWindow?.nsWindow { w.setFrame(NSRect(origin: w.frame.origin, size: NSSize(width: 800, height: 600)), display: true) }
                     try? await Task.sleep(for: .milliseconds(1500))
                     print("READY \(self.createWindow?.nsWindow.windowNumber ?? 0)")
                     fflush(stdout)
@@ -263,7 +270,7 @@ import PetRender
     }
 
     private func putDefault() {
-        stage.add(id: nil, name: "团子", assets: DefaultPet.make(), style: .chibi)
+        stage.add(id: nil, name: "团子", assets: DefaultPet.make(), style: .hoodie)
     }
 
     private func saveDesk() {
@@ -343,8 +350,15 @@ import PetRender
         m.addItem(infoItem(a))
         mine("详情…", #selector(showPetDetail(_:)))
         m.addItem(.separator())
-        mine("A · 大头Q版", #selector(styleChibi(_:)), on: a.style == .chibi)
-        mine("B · 纸片人", #selector(stylePaper(_:)), on: a.style == .paper)
+        let styles = NSMenu()
+        for t in BodyCatalog.all {
+            let i = item(t.name, #selector(pickStyle(_:)), on: a.style == t.id)
+            i.representedObject = (a, t.id)
+            styles.addItem(i)
+        }
+        let si = NSMenuItem(title: "造型：\(a.style.template.name)", action: nil, keyEquivalent: "")
+        si.submenu = styles
+        m.addItem(si)
         if let id = a.petID {
             let sub = NSMenu()
             for t in PetPersonality.allCases {
@@ -613,8 +627,11 @@ import PetRender
         if let id = actor(sender)?.petID { showEditCutout(id) }
     }
 
-    @objc private func styleChibi(_ sender: NSMenuItem) { if let a = actor(sender) { setStyle(a, .chibi) } }
-    @objc private func stylePaper(_ sender: NSMenuItem) { if let a = actor(sender) { setStyle(a, .paper) } }
+    @objc private func pickStyle(_ sender: NSMenuItem) {
+        guard let (a, s) = sender.representedObject as? (PetController, PetStyle) else { return }
+        setStyle(a, s)
+        refreshUI()
+    }
     @objc private func feedOne(_ sender: NSMenuItem) { stage.spawnFood(near: actor(sender)) }
     @objc private func toggleSleep(_ sender: NSMenuItem) { actor(sender)?.toggleSleep() }
     @objc private func toggleHide(_ sender: NSMenuItem) { actor(sender)?.toggleHide() }
@@ -761,7 +778,7 @@ import PetRender
             return DPPetInfo(id: a.petID ?? Self.defaultPetID, name: a.name, head: a.headImage, hunger: a.hunger,
                              affection: s.affection,
                              status: stage.isConcealed ? .hidden : a.mode == .sleeping ? .sleeping : a.isHidden ? .docked : .onDesk,
-                             isDefault: a.petID == nil, isChibi: a.style == .chibi,
+                             isDefault: a.petID == nil, style: a.style,
                              timesPetted: s.timesPetted, foodsEaten: s.foodsEaten, filesEaten: s.filesEaten,
                              createdAt: profiles.first { $0.id == a.petID }?.createdAt,
                              personality: a.personality,
@@ -770,7 +787,7 @@ import PetRender
         for p in profiles where stage.actor(id: p.id) == nil {
             let s = (store.loadStats(p.id) ?? PetStats()).caughtUp(to: Date())
             out.append(DPPetInfo(id: p.id, name: p.name, head: head(p), hunger: s.hunger,
-                                 affection: s.affection, status: .stored, isChibi: p.style == .chibi,
+                                 affection: s.affection, status: .stored, style: p.style,
                                  timesPetted: s.timesPetted, foodsEaten: s.foodsEaten, filesEaten: s.filesEaten,
                                  createdAt: p.createdAt, personality: p.temper,
                                  canEditCutout: store.sourcePhotoURL(p.id) != nil))
@@ -787,12 +804,12 @@ import PetRender
     }
 
     /// 详情页的全身照（某种造型站着的样子）。渲染一次就记住
-    func portrait(_ id: UUID, chibi: Bool) -> CGImage? {
-        let key = "\(id.uuidString)-\(chibi ? "A" : "B")"
+    func portrait(_ id: UUID, style: PetStyle) -> CGImage? {
+        let key = "\(id.uuidString)-\(style.rawValue)"
         if let img = portraitCache[key] { return img }
         let assets: PetAssets?
         if id == Self.defaultPetID { assets = DefaultPet.make() } else { assets = store.profile(id).flatMap { store.loadAssets($0) } }
-        guard let assets, let img = Portrait.render(assets, style: chibi ? .chibi : .paper) else { return nil }
+        guard let assets, let img = Portrait.render(assets, style: style) else { return nil }
         portraitCache[key] = img
         return img
     }
@@ -853,8 +870,8 @@ import PetRender
             if let p = store.profile(id) { putOnDesk(p) }
         case .putAway(let id):
             if let a = actor(for: id), stage.actors.count > 1 { takeOff(a); saveDesk() }
-        case .setChibi(let id, let chibi):
-            setStyle(id, chibi ? .chibi : .paper)
+        case .setStyle(let id, let s):
+            setStyle(id, s)
         case .rename(let id, let name):
             rename(id, to: name)
         case .showPets(let id):

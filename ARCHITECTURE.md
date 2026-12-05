@@ -41,7 +41,7 @@ MVP 的代码能跑，但有三个问题，会让后面越写越难：
 ```
 
 ### PetCore（最底层，纯逻辑，可单元测试）
-- **数据模型**：`PetProfile`（id、名字、造型 A/B、性格、衣服和肤色、算法版本）、`CutoutEdits`（手动修图：每一笔 + 头部框，坐标都是相对照片的 0…1）、`PetStats`（饱食、亲密度、摸头 / 吃东西 / 吃文件次数）、`AppSettings`（自动躲边、桌面上有哪几只、关掉了哪些联动、是否隐藏、界面风格、桌宠大小 `PetSize`、提醒频率 `ReminderFrequency`、隐藏快捷键 `HotKeySpec` 和开关、是否看过新手介绍 `onboarded`；每一项读坏了只影响它自己）。开机自启由系统（`SMAppService`）记，不在设置文件里
+- **数据模型**：`PetProfile`（id、名字、造型（身体模板 id）、性格、衣服和肤色、算法版本）、`CutoutEdits`（手动修图：每一笔 + 头部框，坐标都是相对照片的 0…1）、`PetStats`（饱食、亲密度、摸头 / 吃东西 / 吃文件次数）、`AppSettings`（自动躲边、桌面上有哪几只、关掉了哪些联动、是否隐藏、界面风格、桌宠大小 `PetSize`、提醒频率 `ReminderFrequency`、隐藏快捷键 `HotKeySpec` 和开关、是否看过新手介绍 `onboarded`；每一项读坏了只影响它自己）。开机自启由系统（`SMAppService`）记，不在设置文件里
   - 性格 `PetPersonality`：一组行为参数（溜达概率、发呆时长、说话概率、走路速度、躲边等待、亲密度倍数、打盹）+ 各自的台词。存档里认不出的性格按「随和」读
   - 心情、等级、经验在第 3 阶段养成系统时加
 - **大脑** `PetBrain`：状态机。输入"现在几点、鼠标在哪、发生了什么事件"，输出"意图"（走到哪、去躲边、说一句话、做个表情）。**不碰窗口**，所以可以用假时钟写测试
@@ -59,8 +59,10 @@ MVP 的代码能跑，但有三个问题，会让后面越写越难：
 - 只依赖 PetCore 的类型；输入一张照片，输出 `PetAssets`
 
 ### PetRender（外表）
-- `PetRig` 协议、`ChibiRig`（A）、`PaperRig`（B），以后的身体模板、表情、装扮都加在这里
-- 大头Q版的身体由 `ChibiBodyPainter` 画：每个部件（身体、两条腿、手臂）只在换颜色时画一次，画成「白色贴纸底 + 彩色本体」两张图；之后每帧只由 Core Animation 转动、移动图层，不重画。所有白色底叠在彩色部件下面并带投影，所以描边是连成一整圈的
+- **身体模板库**（数据在 PetCore 的 `Bodies.swift`）：`PetStyle` 是造型 id（存档里的字符串，旧版的 `chibi` / `paper` 原样沿用，认不出的按卫衣显示、不改存档）；`BodyTemplate` = 名字 + 介绍 + 骨架 `BodySkeleton`（biped / cat / blob / paper）+ 衣服画法 `BodyOutfit` + 主色 / 点缀色从哪来 `BodyColor`（照片衣服色 / 照片色但黑白灰时用备用色 / 固定色）。界面、右键菜单、新建向导都遍历 `BodyCatalog.all`
+- `PetRig` 协议，一副骨架一个实现：`ChibiRig`（Q版小人，卫衣 / 西装 / 校服共用一套动作，只是 `ChibiBodyPainter` 按衣服画法画得不一样）、`CatRig`（前爪、坐着的后腿、尾巴）、`MochiRig`（团子身 + 小圆手小圆脚，走路靠蹦）、`PaperRig`。`RigFactory` 按模板的骨架挑。以后的表情、装扮也加在这里
+- 贴纸风部件（`Sticker.swift`）：所有带身体的造型共用——`StickerArt` 画「彩色本体 + 往外加粗一圈的白色底」，`StickerPart` 是一个部件的两张图层，`StickerBody` 把所有白色底放一组（带投影）垫在所有彩色部件下面，`HeadLayer` 是照片头。描边粗细、投影处处一致
+- Q版小人的身体由 `ChibiBodyPainter` 画：每个部件（身体、两条腿、手臂）只在换颜色时画一次，画成「白色贴纸底 + 彩色本体」两张图；之后每帧只由 Core Animation 转动、移动图层，不重画。所有白色底叠在彩色部件下面并带投影，所以描边是连成一整圈的
 - 气泡（`Bubble`，样子由 `Bubble.style` 决定，App 按界面风格设置；外框是一笔画出来的圆角矩形 + 尖角）、粒子特效
 - `Snapshot`：离屏渲染，用来做外观回归检查
 
@@ -96,7 +98,7 @@ MVP 的代码能跑，但有三个问题，会让后面越写越难：
   - 窗口：系统窗口阴影是直角的，所以关掉、改由 SwiftUI 画阴影（四周留 22pt 透明边）；内容变了高度跟着变，顶边不动；点外面（全局 + 本地鼠标监听）或 Esc 关闭。点菜单栏图标关面板时全局监听会先触发，用 `justAutoClosed` 防止马上又打开
 - **我的桌宠**：`DPPetsModel`（桌宠列表、正在看哪只的详情）+ `DPPetsPage`（卡片墙 / 详情两页，切换带滑动）+ `DPPetsWindow`（普通窗口，关掉不销毁，位置自动记住）
   - 和面板同一套：按钮发 `DPPetAction`，App 做完 `update`。正在看的那只被删了自动回卡片墙
-  - 全身照由 App 传一个函数进来（`portrait(id, 是不是A)`），App 用 `PetRender.Portrait` 渲染一帧站着的样子，按「id + 造型」缓存；换了素材、删除时清掉
+  - 全身照由 App 传一个函数进来（`portrait(id, 造型)`），App 用 `PetRender.Portrait` 渲染一帧站着的样子，按「id + 造型」缓存；换了素材、删除时清掉
   - 规则都是纯函数，有单元测试：名字整理 `cleanName`、能不能收起 `canPutAway`、标题下那行 `summary`、亲密等级、认识第几天（按日历日算）
   - Esc 返回用的是一个看不见的 `.cancelAction` 快捷键按钮，只在不改名时挂上（改名时 Esc 只取消改名）
 - 只依赖 PetCore；桌宠信息通过 `DPPetInfo` 传进来，界面层不直接读写存储

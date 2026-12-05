@@ -113,7 +113,7 @@ import PetUI
         check("错误提示清掉了", m.error == nil)
         guard let e = m.editor else { check("拿到编辑器", false); return }
         check("找到了脸", m.hasFace)
-        check("有脸默认选大头Q版", m.style == .chibi)
+        check("有脸默认选大头Q版卫衣", m.style == .hoodie)
         check("修图预览出来了", m.preview != nil)
         await shot("修图")
 
@@ -158,7 +158,7 @@ import PetUI
         check("进入「头部」", m.step == .head)
         check("有脸：自动框好了", m.headBox != nil && !m.headBoxIsCustom)
         await until { !m.rendering }
-        check("大头Q版预览出来了", m.portraits[.chibi] != nil)
+        check("大头Q版预览出来了", m.portraits[.hoodie] != nil)
         await shot("头部-自动框")
         guard let auto = m.headBox else { return }
         let moved = auto.offsetBy(dx: 0.03, dy: -0.02).insetBy(dx: -0.02, dy: -0.02)
@@ -181,9 +181,10 @@ import PetUI
         m.next()
         check("进入「造型」", m.step == .outfit)
         await until { !m.rendering }
-        check("A、B 两种全身照都有", m.portraits[.chibi] != nil && m.portraits[.paper] != nil)
+        check("每种造型都有全身照（\(BodyCatalog.all.count) 种）", BodyCatalog.all.allSatisfy { m.portraits[$0.id] != nil },
+              BodyCatalog.all.filter { m.portraits[$0.id] == nil }.map(\.name).joined(separator: "、"))
         await shot("造型")
-        m.style = .paper
+        m.style = .cat
 
         section("名字和性格")
         m.next()
@@ -195,7 +196,7 @@ import PetUI
         check("名字填好能完成", m.canAdvance)
         await shot("名字和性格")
         m.back()
-        check("上一步回到「造型」，选的还在", m.step == .outfit && m.style == .paper)
+        check("上一步回到「造型」，选的还在", m.step == .outfit && m.style == .cat)
         m.jump(to: .touchUp)
         check("点步骤条跳回「修图」，笔画还在", m.step == .touchUp && e.edits.strokes.count == strokesKept)
         m.jump(to: .identity)
@@ -216,7 +217,7 @@ import PetUI
         check("多了一只新桌宠", after.count == before.count + 1)
         check("名字整理过：「测试新宠」", new.name == "测试新宠", new.name)
         check("性格存了：傲娇", new.personality == .tsundere)
-        check("造型存了：纸片人", new.style == .paper)
+        check("造型存了：猫猫", new.style == .cat)
         check("用的是现在的抠图算法", new.algo == Matting.version)
         let saved = app.store.loadEdits(new.id)
         check("修图记录存了（2 笔 + 手动头部框）", saved.strokes.count == strokesKept && saved.headBox != nil,
@@ -237,7 +238,7 @@ import PetUI
         }
 
         section("重新修图")
-        let headBefore = app.portrait(new.id, chibi: true)
+        let headBefore = app.portrait(new.id, style: .hoodie)
         app.perform(.showPets(new.id))
         await wait(400)
         app.perform(.editCutout(new.id))
@@ -261,7 +262,7 @@ import PetUI
         let savedClosed = await until(15) { !ew.isShown }
         check("保存后窗口关掉了", savedClosed)
         check("修改多了一笔", app.store.loadEdits(new.id).strokes.count == strokesKept + 1)
-        let headAfter = app.portrait(new.id, chibi: true)
+        let headAfter = app.portrait(new.id, style: .hoodie)
         check("全身照重新生成了（缓存清掉了）", headAfter != nil && headAfter !== headBefore)
         check("还在桌面上", app.stage.actor(id: new.id) != nil)
 

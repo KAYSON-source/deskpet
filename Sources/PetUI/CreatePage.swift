@@ -534,7 +534,7 @@ private struct HeadStep: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Label("照片里没找到脸", systemImage: "face.dashed").font(DP.headline).foregroundStyle(DP.ink)
                     ToggleRow(title: "单独框出头部", isOn: Binding(get: { model.headBoxIsCustom }, set: { model.useHeadBox($0) }))
-                    Text(model.headBoxIsCustom ? "大头Q版只用框里的部分当头" : "不框的话，大头Q版会把整个人当成头")
+                    Text(model.headBoxIsCustom ? "只用框里的部分当头" : "不框的话，会把整个人当成头")
                         .font(DP.callout).foregroundStyle(DP.ink2).fixedSize(horizontal: false, vertical: true)
                 }
             } else {
@@ -542,8 +542,8 @@ private struct HeadStep: View {
                     .font(DP.callout).foregroundStyle(DP.ink2).fixedSize(horizontal: false, vertical: true)
             }
             VStack(alignment: .leading, spacing: 8) {
-                Text("大头Q版预览").font(DP.caption).foregroundStyle(DP.ink3)
-                PortraitStage(image: model.portraits[.chibi], busy: model.rendering, height: 250)
+                Text("预览（卫衣）").font(DP.caption).foregroundStyle(DP.ink3)
+                PortraitStage(image: model.portraits[.hoodie], busy: model.rendering, height: 250)
             }
             if model.hasFace && model.headBoxIsCustom {
                 Button { model.resetHeadBox() } label: { Label("恢复自动框", systemImage: "arrow.counterclockwise") }
@@ -691,19 +691,23 @@ private struct OutfitStep: View {
 
     var body: some View {
         VStack(spacing: DP.Space.l) {
-            HStack(spacing: DP.Space.xl) {
-                StyleCard(title: "A · 大头Q版", detail: "照片里的头 + 卡通小身体\n会走、会跳、会挥手",
-                          image: model.portraits[.chibi], busy: model.rendering, selected: model.style == .chibi) {
-                    model.style = .chibi
+            GeometryReader { geo in
+                // 两行卡片要放得下：窗口矮的时候全身照跟着变矮（文字那一截大约 84pt）
+                let rows = CGFloat((BodyCatalog.all.count + 2) / 3)
+                let stage = min(168, max(96, (geo.size.height - DP.Space.m * (rows - 1)) / rows - 84))
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: DP.Space.m), count: 3), spacing: DP.Space.m) {
+                    ForEach(BodyCatalog.all) { t in
+                        StyleCard(title: t.name, detail: t.blurb, stageHeight: stage,
+                                  image: model.portraits[t.id], busy: model.rendering, selected: model.style == t.id) {
+                            model.style = t.id
+                        }
+                    }
                 }
-                StyleCard(title: "B · 纸片人", detail: "整个人做成一张纸片\n走起路来一弹一弹",
-                          image: model.portraits[.paper], busy: model.rendering, selected: model.style == .paper) {
-                    model.style = .paper
-                }
+                .frame(maxWidth: 680)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .frame(maxWidth: 620)
-            if !model.hasFace && !model.headBoxIsCustom && model.style == .chibi {
-                Label("没找到脸：大头Q版会把整个人当成头。可以回到「头部」框出头", systemImage: "info.circle")
+            if !model.hasFace && !model.headBoxIsCustom && model.style.template.usesHead {
+                Label("没找到脸：这个造型会把整个人当成头。可以回到「头部」框出头，或者选纸片人", systemImage: "info.circle")
                     .font(DP.callout).foregroundStyle(DP.ink3)
             }
         }
@@ -714,6 +718,7 @@ private struct OutfitStep: View {
 private struct StyleCard: View {
     let title: String
     let detail: String
+    var stageHeight: CGFloat = 168
     let image: CGImage?
     let busy: Bool
     let selected: Bool
@@ -725,14 +730,15 @@ private struct StyleCard: View {
         let shape = RoundedRectangle(cornerRadius: DP.Radius.l, style: .continuous)
         Button(action: action) {
             VStack(spacing: DP.Space.m) {
-                PortraitStage(image: image, busy: busy, height: 250)
-                VStack(spacing: 4) {
+                PortraitStage(image: image, busy: busy, height: stageHeight)
+                VStack(spacing: 3) {
                     Text(title).font(DP.name).foregroundStyle(selected ? DP.accentText : DP.ink)
-                    Text(detail).font(DP.callout).foregroundStyle(DP.ink2).multilineTextAlignment(.center)
+                    Text(detail).font(DP.caption).foregroundStyle(DP.ink2).multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(.bottom, 4)
+                .padding(.bottom, 2)
             }
-            .padding(DP.Space.m)
+            .padding(DP.Space.s)
             .background(DP.surface, in: shape)
             .overlay {
                 shape.strokeBorder(selected ? DP.accent.color(scheme) : hover ? DP.ink3.color(scheme).opacity(0.6) : DP.hairline.color(scheme),

@@ -181,7 +181,7 @@ package final class PetStore {
             let assets = PetAssets(head: head, body: body, shirt: cfg?.shirt ?? PetDefaults.shirt,
                                    skin: cfg?.skin ?? PetDefaults.skin, hasFace: cfg?.hasFace ?? false)
             let src = root.appendingPathComponent("source.img")
-            let p = try createPet(name: "我的桌宠", style: cfg?.style ?? .chibi, assets: assets, algo: cfg?.algo,
+            let p = try createPet(name: "我的桌宠", style: cfg?.style ?? .hoodie, assets: assets, algo: cfg?.algo,
                                   sourcePhoto: fm.fileExists(atPath: src.path) ? src : nil, createdAt: now)
             if !settings.activePetIDs.contains(p.id) { settings.activePetIDs.append(p.id) }
             migrated = p

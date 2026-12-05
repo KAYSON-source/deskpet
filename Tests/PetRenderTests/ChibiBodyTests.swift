@@ -1,4 +1,5 @@
 import CoreGraphics
+import QuartzCore
 import Foundation
 import Testing
 import PetCore
@@ -34,21 +35,82 @@ import PetCore
     }
 }
 
-/// 动起来的时候只是转动、移动图层，不重画任何部件图（每帧画图会让 CPU 占用翻几倍）
-@MainActor @Test func animatingDoesNotRedraw() {
+/// 每种造型动起来的时候都只是转动、移动图层，不重画任何部件图（每帧画图会让 CPU 占用翻几倍）
+@MainActor @Test(arguments: BodyCatalog.all.map(\.id))
+func animatingDoesNotRedraw(_ style: PetStyle) {
     let px = Bitmap.render(8, 8) { $0.setFillColor(.white); $0.fill(CGRect(x: 0, y: 0, width: 8, height: 8)) }
-    let rig = ChibiRig(assets: PetAssets(head: px, body: px, shirt: PetDefaults.shirt, skin: PetDefaults.skin, hasFace: true))
+    let rig = RigFactory.make(style, PetAssets(head: px, body: px, shirt: PetDefaults.shirt, skin: PetDefaults.skin, hasFace: true))
     func images() -> [CGImage] {
-        rig.root.sublayers!.flatMap { $0.sublayers ?? [] }.compactMap { $0.contents }.map { $0 as! CGImage }
+        func all(_ l: CALayer) -> [CALayer] { [l] + (l.sublayers ?? []).flatMap(all) }
+        return all(rig.root).compactMap { $0.contents }.map { $0 as! CGImage }
     }
     let before = images()
-    #expect(before.count == 10)
+    #expect(before.count >= 1)
     let modes: [PetMode] = [.idle, .walking, .happy, .sleeping, .dragging, .falling, .eating, .excited, .docked]
     for (i, m) in modes.enumerated() {
         rig.update(RigState(mode: m, t: Double(i) * 0.37, modeTime: 0.2, facing: 1, walkPhase: Double(i), squash: 1, swing: 0.2, reveal: 1))
     }
     let after = images()
     #expect(after.count == before.count && zip(before, after).allSatisfy { $0 === $1 })
+}
+
+/// 大头Q版的部件数没变：5 个部件 × 白底 / 彩色 + 头
+@MainActor @Test func chibiRigHasTenBodyLayers() {
+    let px = Bitmap.render(8, 8) { $0.setFillColor(.white); $0.fill(CGRect(x: 0, y: 0, width: 8, height: 8)) }
+    let rig = ChibiRig(assets: PetAssets(head: px, body: px, shirt: PetDefaults.shirt, skin: PetDefaults.skin, hasFace: true))
+    #expect(rig.root.sublayers!.flatMap { $0.sublayers ?? [] }.compactMap { $0.contents }.count == 10)
+}
+
+/// 猫猫：动作里用到的角度范围都扫一遍，爪子、尾巴、描边、投影都要在窗口里
+@Test func everyCatPoseFitsInsideWindow() {
+    let window = CGRect(x: 0, y: 0, width: K.winW, height: K.winH)
+    var worst = CGRect.null
+    for paw in stride(from: -2.8, through: 2.8, by: 0.2) {
+        for tail in stride(from: -0.9, through: 0.8, by: 0.1) {   // 拖着甩的时候最低 -0.9
+            for lift in [-3.0, 0.0, 7.0] {
+                for sy in [0.9, 1.0, 1.03] {
+                    let p = CatPose(pawL: paw, pawR: -paw, liftL: lift, liftR: 0, hindL: lift, hindR: 0, tail: tail, bodySY: sy)
+                    worst = worst.union(CatBodyPainter.inkBounds(p).offsetBy(dx: K.winW / 2, dy: K.feetY))
+                }
+            }
+        }
+    }
+    #expect(window.contains(worst), "窗口 \(window) 装不下 \(worst)")
+}
+
+/// 团子：拉长、压扁、小手抬到最高都在窗口里
+@Test func everyMochiPoseFitsInsideWindow() {
+    let window = CGRect(x: 0, y: 0, width: K.winW, height: K.winH)
+    var worst = CGRect.null
+    for hand in stride(from: -0.6, through: 2.4, by: 0.2) {
+        for (sx, sy) in [(0.9, 1.12), (1.0, 1.0), (1.12, 0.86)] {
+            for foot in [-3.0, 0.0, 2.0] {
+                let p = MochiPose(sx: sx, sy: sy, handL: hand, handR: hand, footL: foot, footR: foot)
+                worst = worst.union(MochiBodyPainter.inkBounds(p).offsetBy(dx: K.winW / 2, dy: K.feetY))
+            }
+        }
+    }
+    #expect(window.contains(worst), "窗口 \(window) 装不下 \(worst)")
+}
+
+/// 团子的颜色：黑白灰 → 樱花粉；肤色、棕色 → 糯米白（不会像光着身子）；其它按色相挑最接近的粉彩色
+@Test func mochiColorsArePastel() {
+    typealias M = MochiBodyPainter
+    #expect(M.pastel(RGB(r: 0.12, g: 0.12, b: 0.14)) == M.sakura)
+    #expect(M.pastel(RGB(r: 0.95, g: 0.95, b: 0.94)) == M.sakura)
+    #expect(M.pastel(RGB(r: 0.62, g: 0.5, b: 0.44)) == M.rice)
+    #expect(M.pastel(RGB(r: 0.86, g: 0.22, b: 0.24)) == M.sakura)
+    #expect(M.pastel(RGB(r: 0.25, g: 0.33, b: 0.55)) == M.sky)
+    #expect(M.pastel(RGB(r: 0.45, g: 0.7, b: 0.45)) == M.matcha)
+    #expect(M.pastel(RGB(r: 0.96, g: 0.78, b: 0.3)) == M.lemon)
+}
+
+/// 西装：领带和外套颜色太近时调亮（藏青衬衫配藏青西装也看得见领带）
+@Test func suitTieStandsOutFromJacket() {
+    let jacket = RGB(r: 0.20, g: 0.23, b: 0.31)
+    let pal = ChibiPalette(outfit: .suit, main: jacket, accent: RGB(r: 0.22, g: 0.26, b: 0.36), skin: PetDefaults.skin)
+    let tieLum = pal.accent.components!.prefix(3).reduce(0, +) / 3
+    #expect(tieLum > 0.45)
 }
 
 /// 颜色规则：蓝色系衣服换卡其裤；深色衣服用浅色线稿

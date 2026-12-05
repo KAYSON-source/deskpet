@@ -22,7 +22,7 @@ package enum DPCreateStep: Int, CaseIterable, Sendable {
         switch self {
         case .photo: return "照片只在这台电脑上处理，不会上传到任何地方"
         case .touchUp: return "擦掉抠多的背景，补回抠少的头发和手"
-        case .head: return "框住头和头发，大头Q版就用框里的这一块"
+        case .head: return "框住头和头发，除了纸片人，造型都用框里的这一块当头"
         case .outfit: return "以后在「我的桌宠」里随时可以换"
         case .identity: return "名字和性格以后都能改"
         }
@@ -85,7 +85,7 @@ package struct DPNewPet: @unchecked Sendable {
     private var renderGeneration = 0
 
     // 造型、名字、性格
-    @Published package var style: PetStyle = .chibi
+    @Published package var style: PetStyle = .hoodie
     @Published package var name: String
     @Published package var personality: PetPersonality = .easygoing
     @Published package private(set) var finishing = false
@@ -204,7 +204,7 @@ package struct DPNewPet: @unchecked Sendable {
     private func adopt(_ e: any CutoutEditing) {
         editor = e
         initialEdits = e.edits
-        if !isEditing { style = e.hasFace ? .chibi : .paper }   // 没找到脸的，大头Q版会把整个人当头，纸片人更合适
+        if !isEditing { style = e.hasFace ? .hoodie : .paper }   // 没找到脸的，大头Q版会把整个人当头，纸片人更合适
         assetsStale = true
         syncEditor()
         refreshPreview()
@@ -330,7 +330,7 @@ package struct DPNewPet: @unchecked Sendable {
             assets = a
             var ps: [PetStyle: CGImage] = [:]
             if let a {
-                for s in [PetStyle.chibi, .paper] { ps[s] = portrait(a, s) }
+                for t in BodyCatalog.all { ps[t.id] = portrait(a, t.id) }
             }
             portraits = ps
         }

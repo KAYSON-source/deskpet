@@ -19,12 +19,12 @@ App 图标是 `Sources/DeskPetApp/AppIconArt.swift` 里用代码画的，改了�
 |---|---|
 | 单击菜单栏的爪印图标 | 弹出玻璃面板：当前这只的饱食 / 亲密、投喂 / 哄睡 / 隐藏 / 叫回来，底部一排头像切换哪一只（灰的是收起来的，点它再点「放到桌面上」）。点外面或按 Esc 关掉 |
 | 面板右上角网格 / 点面板里的头像和名字 | 打开「我的桌宠」：所有桌宠的卡片墙，点一张看详情——改名、换造型、亲密等级、认识第几天、小档案、放上桌面 / 收起、删除。Esc 返回，⌘W 关窗口 |
-| 面板里右键某个头像 | 放到桌面上 / 收起、换造型（A 大头Q版 / B 纸片人）、删除（收起来的也能删） |
+| 面板里右键某个头像 | 放到桌面上 / 收起、换造型（卫衣 / 西装 / 校服 / 猫猫 / 团子 / 纸片人）、删除（收起来的也能删） |
 | 右键（或 ⌃ 单击）菜单栏的爪印 | 老的完整菜单，所有功能都在里面 |
 | 面板「新建一只」/ 右键桌宠 → 上传朋友照片 | 自动抠图，新建一只桌宠 |
 | **⌃⌥P**（任何时候）/ 面板 → 全部隐藏 | 全部桌宠和食物一下子消失，只剩菜单栏的爪印（变淡）；再按一次就回来。藏着时不动、不说话、不占 CPU，饿得和关掉 App 时一样慢；重启后依然藏着 |
 | 面板头像 → 放到桌面上 / 右键菜单栏爪印 → 桌面上的桌宠 | 好几只同时在桌面上玩（它们会抢食物） |
-| 右键某一只 | 单独给它换造型（A 大头Q版 / B 纸片人）、投喂、哄睡、收起、删除（移到废纸篓） |
+| 右键某一只 | 单独给它换造型（卫衣 / 西装 / 校服 / 猫猫 / 团子 / 纸片人）、投喂、哄睡、收起、删除（移到废纸篓） |
 | 面板右上角 ⚙ / ⌘, → 设置 | 风格（陶土 / 奶糖 / 抹茶 / 雾蓝 / 樱花）、桌宠大小、自动躲边、提醒频率、每项电脑联动、隐藏快捷键、开机自启，改了马上生效 |
 | 第一次打开 | 团子打招呼，弹出 3 页新手介绍，最后一页直接选照片做第一只；想再看：右键菜单栏爪印 → 新手介绍… |
 | 鼠标在它头上来回滑 | 摸头，冒爱心 |
@@ -37,6 +37,21 @@ App 图标是 `Sources/DeskPetApp/AppIconArt.swift` 里用代码画的，改了�
 | 凌晨 0–5 点 | 催你睡觉 |
 | 25 秒不理它 | 躲到屏幕侧边只露半个头，鼠标靠近会探头 |
 
+## 造型
+
+新建的时候选，以后在「我的桌宠」详情里、右键菜单「造型」里随时换：
+
+| 造型 | 样子 | 颜色 |
+|---|---|---|
+| 卫衣 | 大头 + 圆滚滚的小卫衣（口袋、帽绳） | 取自照片里的衣服 |
+| 西装 | 小西装、白衬衫、领带、皮鞋 | 外套藏青；领带取自照片（照片衣服是黑白灰时用红色） |
+| 校服 | 蓝白运动校服（肩膀色块、拉链、裤子侧边白条、小白鞋） | 固定蓝白 |
+| 猫猫 | 正面坐着的橘猫身子、白爪子、会摇的尾巴 | 固定橘猫 |
+| 团子 | 没有手脚的软团子，一蹦一蹦地走 | 按照片衣服的色相挑一种粉彩色（樱花粉、柠檬、抹茶、天蓝、薰衣草、糯米白） |
+| 纸片人 | 整个人一张纸片，一弹一弹 | 照片原样 |
+
+造型是一张表（`PetCore/Bodies.swift` 的 `BodyCatalog`）：每一种 = 用哪副骨架 + 穿哪套衣服 + 颜色从哪来。加一种只用现成骨架和衣服的新造型，只要在表里加一行。
+
 ## 代码结构
 
 按模块拆分，设计思路见 [ARCHITECTURE.md](ARCHITECTURE.md)。依赖只能从上往下：
@@ -45,7 +60,7 @@ App 图标是 `Sources/DeskPetApp/AppIconArt.swift` 里用代码画的，改了�
 |---|---|
 | `PetCore` | 数据模型、存储、位图读写、**大脑** `PetBrain`（状态机、饱食度、台词）（最底层，不依赖界面框架） |
 | `PetStudio` | 抠图：`Matting`（Vision 抠图 + 沿下巴裁头，分成「分析」和「按手动修改出图」两步）、`CutoutEditor` / `MaskPainter`（修图笔刷、撤销、头部框）、`ImageKit`（贴纸描边、取色）、`DefaultPet` |
-| `PetRender` | 外表：`ChibiRig`（A）、`PaperRig`（B）、气泡、emoji、`SheetRenderer`、`Portrait`（界面里的全身照） |
+| `PetRender` | 外表：每副骨架一个 rig——`ChibiRig`（Q版小人：卫衣 / 西装 / 校服）、`CatRig`（猫猫）、`MochiRig`（团子）、`PaperRig`（纸片人），共用的贴纸风部件 `Sticker`、气泡、emoji、`SheetRenderer`、`Portrait`（界面里的全身照） |
 | `PetStage` | **舞台** `Stage`（桌面上所有桌宠和食物）、**身体** `PetBody`（重力、走路、躲边定位、拖拽和甩）、`PetController`（把大脑、身体、外表、窗口连起来）、透明窗口、食物 |
 | `PetSensors` | 感官：`IdleSensor`（你离开 / 回来）、`LateNightSensor`（深夜），通过 `EventBus` 把事件发给桌宠 |
 | `PetUI` | 界面（SwiftUI）：设计基础（颜色、字体、间距）、5 套界面风格、液态玻璃 / 磨砂玻璃、组件库、菜单栏面板、「我的桌宠」、新建向导、设置、新手介绍、界面样板页（开发用） |
@@ -59,7 +74,7 @@ App 图标是 `Sources/DeskPetApp/AppIconArt.swift` 里用代码画的，改了�
 
 ```bash
 ./test.sh                                              # 单元测试（存储、大脑、身体物理、舞台、联动、Q版身体、气泡、抠图、界面风格和对比度）
-.build/debug/DeskPet --snapshot <目录> [--photo <照片>]   # 不开窗口，把各个动作渲染成 sheet.png
+.build/debug/DeskPet --snapshot <目录> [--photo <照片>]   # 不开窗口，把每种造型的各个动作渲染成 sheet.png（一行一种），palettes.png 是颜色取自照片的造型在 8 种衣服颜色下的样子
 .build/debug/DeskPet --render-icon <目录> [head|headCream|photo|paw|peek]   # 画 App 图标的几种方案（1024 + 各尺寸），用来比较
 DESKPET_DATA_DIR=<目录> .build/debug/DeskPet --list-pets  # 在指定数据目录上迁移并列出所有桌宠
 .build/debug/DeskPet --ui-sample <目录>                 # 不开窗口，把界面样板页渲染成 ui-light.png / ui-dark.png（玻璃换成纸面）
@@ -67,7 +82,7 @@ DESKPET_DATA_DIR=<目录> .build/debug/DeskPet --list-pets  # 在指定数据目
 .build/debug/DeskPet --style-preview <主题> [light|dark]        # 只开一张某个风格的预览卡片（不保存）
 .build/debug/DeskPet --switch-theme <主题>                       # 3 秒后换风格（和菜单里选一样，会保存）
 .build/debug/DeskPet --open-menu-panel [light|dark] [主题]      # 1 秒后弹出菜单栏面板（截图检查用，风格不保存）
-.build/debug/DeskPet --open-pets [light|dark] [主题] [detail|stored]   # 1 秒后打开「我的桌宠」（detail / stored：直接进第一只 / 第一只收起来的详情）
+.build/debug/DeskPet --open-pets [light|dark] [主题] [detail|stored]   # 1 秒后打开「我的桌宠」（detail / stored：直接进第一只 / 第一只收起来的详情），准备好后打印 READY <窗口号>
 DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --self-test-pets [--shots <目录>]   # 自测：自动走一遍「我的桌宠」的操作，逐项打印 ✅ / ❌（会改数据，只能用副本）
 DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --self-test-create --photo <照片> [--shots <目录>]   # 自测：新建向导、重新修图、取消、换性格
 DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --self-test-settings [--shots <目录>]   # 自测：设置页每一项都改一遍
@@ -76,7 +91,7 @@ DESKPET_DATA_DIR=<空目录> .build/debug/DeskPet --self-test-onboarding --photo
 DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --open-onboarding [light|dark] [主题] [page=1|2|3]   # 打开新手介绍某一页，准备好后打印 READY <窗口号>
 # 自测超过 120 秒没结束会存下调用栈并以退出码 3 退出；DESKPET_SELFTEST_TIMEOUT=<秒> 可改。参数要分开传（zsh 里别用没加引号的 $变量 拼参数）
 # DESKPET_LOG_FPS=1：每 5 秒打印实际帧率、安静帧比例和各只的状态（查耗电用）
-DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --open-create <照片> [light|dark] [主题] [photo|touchUp|head|outfit|identity]   # 打开向导走到某一步（截图检查用），准备好后打印 READY <窗口号>
+DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --open-create <照片> [light|dark] [主题] [photo|touchUp|head|outfit|identity] [min]   # 打开向导走到某一步（截图检查用；min = 最小窗口），准备好后打印 READY <窗口号>
 ```
 
 用 `DESKPET_DATA_DIR` 调试时不会注册全局快捷键 ⌃⌥P，免得和正在用的 DeskPet 抢；打开的窗口和面板也不抢焦点（只放到最前面，键盘还在你正在用的 App 里），删除的桌宠直接删、不进废纸篓。

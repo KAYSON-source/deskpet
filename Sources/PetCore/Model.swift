@@ -1,9 +1,27 @@
 import CoreGraphics
 
-/// 桌宠的造型：A = 大头Q版（照片头 + 卡通身体），B = 纸片人（整张抠图做弹性形变）。
-/// 和界面风格（PetUI 的 DPTheme：陶土、奶糖……）不是一回事
-package enum PetStyle: String, Codable, Sendable {
-    case chibi, paper
+/// 桌宠的造型（身体模板）。存档里存的是 rawValue；有哪些造型、长什么样由 `BodyCatalog` 决定。
+/// 认不出的值（比如新版本存的、旧版本读）按大头Q版卫衣处理。和界面风格（PetUI 的 DPTheme：陶土、奶糖……）不是一回事
+package struct PetStyle: RawRepresentable, Hashable, Codable, Sendable {
+    package let rawValue: String
+    package init(rawValue: String) { self.rawValue = rawValue }
+    package init(from decoder: Decoder) throws { rawValue = try decoder.singleValueContainer().decode(String.self) }
+    package func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        try c.encode(rawValue)
+    }
+
+    /// 大头Q版 · 卫衣（第一版就有的 A，存档里叫 chibi）
+    package static let hoodie = PetStyle(rawValue: "chibi")
+    /// 纸片人（第一版就有的 B）
+    package static let paper = PetStyle(rawValue: "paper")
+    package static let suit = PetStyle(rawValue: "suit")
+    package static let uniform = PetStyle(rawValue: "uniform")
+    package static let cat = PetStyle(rawValue: "cat")
+    package static let mochi = PetStyle(rawValue: "mochi")
+
+    /// 对应的身体模板（认不出的按卫衣）
+    package var template: BodyTemplate { BodyCatalog.template(self) }
 }
 
 package struct RGB: Codable, Equatable, Sendable {

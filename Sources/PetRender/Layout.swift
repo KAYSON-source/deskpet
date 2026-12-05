@@ -28,7 +28,7 @@ package struct RigState {
     }
 }
 
-/// 桌宠的"骨骼"：A、B 两种造型各一个实现。坐标原点 = 脚底中心，y 向上
+/// 桌宠的"骨骼"：每副骨架（`BodySkeleton`）一个实现。坐标原点 = 脚底中心，y 向上
 @MainActor package protocol PetRig: AnyObject {
     var root: CALayer { get }
     /// 身体可点击区域（相对脚底）
@@ -41,6 +41,12 @@ package struct RigState {
 
 @MainActor package enum RigFactory {
     package static func make(_ style: PetStyle, _ assets: PetAssets) -> PetRig {
-        style == .chibi ? ChibiRig(assets: assets) : PaperRig(assets: assets)
+        let t = style.template
+        switch t.skeleton {
+        case .biped: return ChibiRig(assets: assets, template: t)
+        case .cat: return CatRig(assets: assets, template: t)
+        case .blob: return MochiRig(assets: assets, template: t)
+        case .paper: return PaperRig(assets: assets)
+        }
     }
 }

@@ -51,7 +51,7 @@ import PetCore
     #expect(m.step == .photo && !m.canAdvance && m.name == "桌宠 3")
     m.load(URL(fileURLWithPath: "/tmp/x.jpg"))
     await waitFor { !m.analyzing }
-    #expect(m.step == .touchUp && m.style == .chibi)
+    #expect(m.step == .touchUp && m.style == .hoodie)
     m.strokeBegan(at: CGPoint(x: 0.5, y: 0.5)); m.strokeMoved(to: CGPoint(x: 0.6, y: 0.5))
     #expect(!m.canAdvance)                           // 正在画的时候不能翻页
     m.strokeEnded()
