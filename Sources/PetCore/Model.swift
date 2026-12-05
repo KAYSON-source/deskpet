@@ -44,10 +44,31 @@ package struct PetAssets: @unchecked Sendable {   // CGImage 不可变
     package var shirt: RGB      // 从照片里取的衣服颜色 → Q版身体颜色
     package var skin: RGB       // 从照片里取的肤色 → Q版手的颜色
     package var hasFace: Bool
+    /// 照片头的表情（眨眼、张嘴），在头图上找到眼睛和嘴才有；没有就一直用 head
+    package var face: FaceFrames?
+    /// 全身照的表情（纸片人用整张照片，脸也要会眨眼）
+    package var bodyFace: FaceFrames?
 
-    package init(head: CGImage, body: CGImage, shirt: RGB, skin: RGB, hasFace: Bool) {
+    package init(head: CGImage, body: CGImage, shirt: RGB, skin: RGB, hasFace: Bool, face: FaceFrames? = nil, bodyFace: FaceFrames? = nil) {
         self.head = head; self.body = body; self.shirt = shirt; self.skin = skin; self.hasFace = hasFace
+        self.face = face; self.bodyFace = bodyFace
     }
+}
+
+/// 照片头的几种表情：同一张头图把眼睛（睁 / 半闭 / 闭）和嘴（闭 / 微张 / 张大）变形后的 9 张图，和 head 一样大
+package struct FaceFrames: @unchecked Sendable {   // CGImage 不可变
+    package enum Eyes: Int, CaseIterable, Sendable { case open, half, closed }
+    package enum Mouth: Int, CaseIterable, Sendable { case closed, small, big }
+
+    /// 下标 = eyes × 3 + mouth；第 0 张（睁眼闭嘴）就是原来的头图
+    package let images: [CGImage]
+
+    package init(images: [CGImage]) {
+        precondition(images.count == 9)
+        self.images = images
+    }
+
+    package func image(_ e: Eyes, _ m: Mouth) -> CGImage { images[e.rawValue * 3 + m.rawValue] }
 }
 
 package enum PetMode {

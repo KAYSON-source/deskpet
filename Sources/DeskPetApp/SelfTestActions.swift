@@ -208,5 +208,52 @@ import PetStage
         check("设置改回原样", app.store.loadSettings().windowPlay == originalPlay)
         fake.orderOut(nil)
         stage.testPlatformWindows = []
+
+        await faces()
+    }
+
+    /// 照片的表情：眨眼、睡觉闭眼、说话嘴动、吃东西嚼、开心张大嘴。
+    /// 用数据副本里第一只有人脸的桌宠（不在桌面上就放上来），纸片人（整张照片）和卫衣（照片头）各看一遍
+    private func faces() async {
+        section("表情")
+        guard let p = app.store.listPets().first(where: { $0.hasFace }) else {
+            check("数据副本里有带人脸的桌宠", false); return
+        }
+        app.putOnDesk(p)
+        guard let a = stage.actor(id: p.id) else { check("放到桌面上", false); return }
+        let originalStyle = a.style
+        defer { a.setStyle(originalStyle) }
+        _ = await waitUntil(4) { a.mode != .falling }
+        func watch(_ seconds: Double) async -> Set<Int> {
+            var seen = Set<Int>()
+            _ = await waitUntil(seconds) { seen.insert(a.faceShown ?? -1); return false }
+            return seen
+        }
+        for (i, st) in [PetStyle.paper, .hoodie].enumerated() {
+            a.setStyle(st)
+            let name = st.template.name
+            let made = await waitUntil(10) { a.faceShown != nil }
+            check("\(name)：照片做出了表情图（后台，几秒内）", made, "照片上没找到眼睛和嘴")
+            guard made else { continue }
+            here(a); a.force(.sleeping, duration: 60)
+            await wait(400)
+            check("\(name)：睡觉闭着眼", a.faceShown == 6, "\(String(describing: a.faceShown))")
+            await shot("表情-\(name)-睡觉闭眼", a)
+            here(a); a.force(.happy, duration: 60)
+            await wait(300)
+            check("\(name)：开心时张大嘴笑", (a.faceShown ?? 0) % 3 == 2, "\(String(describing: a.faceShown))")
+            await shot("表情-\(name)-开心", a)
+            guard i == 0 else { continue }       // 眨眼、说话、嚼和造型无关，看一遍就够
+            here(a); a.force(.idle, duration: 60)
+            let idle = await watch(8)
+            check("发呆时会眨眼", idle.contains { $0 / 3 > 0 } && idle.contains(0), "\(idle.sorted())")
+            a.say("你好呀，我会说话啦")
+            let talk = await watch(1.2)
+            check("说话时嘴一张一合", talk.contains { $0 % 3 == 1 } && talk.contains { $0 % 3 == 0 }, "\(talk.sorted())")
+            here(a); a.force(.eating, duration: 60)
+            let chew = await watch(1.2)
+            check("吃东西时在嚼", chew.contains { $0 % 3 == 1 } && chew.contains { $0 % 3 == 0 }, "\(chew.sorted())")
+        }
+        here(a); a.force(.idle, duration: 60)
     }
 }

@@ -12,6 +12,8 @@ import PetRender
     private(set) var foods: [FoodItem] = []
     /// 右键某只桌宠时弹出的菜单
     package var menuProvider: (@MainActor (PetController) -> NSMenu)?
+    /// 从照片头做表情图（眨眼、张嘴）。App 装上（PetStudio 里的 FaceRig）；在后台线程调用
+    package var faceMaker: (@Sendable (CGImage) -> FaceFrames?)?
     package var autoHide = true {
         didSet { for a in actors { a.autoHide = autoHide } }
     }

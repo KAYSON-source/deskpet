@@ -181,6 +181,10 @@ enum Tone {
 @MainActor final class HeadLayer {
     let layer = CALayer()
     private(set) var size = CGSize(width: 110, height: 110)
+    private var face: FaceFrames?
+    private var shown = 0                 // 现在显示的是第几张表情（0 = 原图）
+    /// 有表情图时，现在显示的是第几张
+    var faceShown: Int? { face == nil ? nil : shown }
 
     init() {
         layer.anchorPoint = CGPoint(x: 0.5, y: 0)
@@ -188,12 +192,24 @@ enum Tone {
         layer.minificationFilter = .trilinear
     }
 
-    func set(_ img: CGImage, maxW: CGFloat = 128, maxH: CGFloat = 124) {
+    func set(_ img: CGImage, face: FaceFrames? = nil, maxW: CGFloat = 128, maxH: CGFloat = 124) {
         let iw = CGFloat(img.width), ih = CGFloat(img.height)
         let s = min(maxW / iw, maxH / ih)
         size = CGSize(width: iw * s, height: ih * s)
         layer.bounds = CGRect(origin: .zero, size: size)
         layer.contents = img
+        self.face = face
+        shown = 0
+    }
+
+    /// 按现在的状态换表情（眨眼、闭眼睡觉、嚼、说话……）。没有表情图就一直是原图；只在换了的时候才换图层内容
+    func express(_ s: RigState) {
+        guard let face else { return }
+        let (e, m) = Expression.pick(s)
+        let k = e.rawValue * 3 + m.rawValue
+        guard k != shown else { return }
+        shown = k
+        layer.contents = face.images[k]
     }
 
     /// 头部区域（脖子在 neckY）

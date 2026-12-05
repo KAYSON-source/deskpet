@@ -15,6 +15,7 @@ import PetCore
     /// 整个身体现在的变换（躺下、打滚时转过去了，点击和摸头的范围跟着转）
     private var tilted = CGAffineTransform.identity
     var headRect: CGRect { headL.rect(neckY: neckY).applying(tilted) }
+    var faceShown: Int? { headL.faceShown }
     var hitRect: CGRect { CGRect(x: -38, y: 0, width: 76, height: neckY + 8).applying(tilted) }
 
 
@@ -29,7 +30,7 @@ import PetCore
     }
 
     func setAssets(_ a: PetAssets) {
-        headL.set(a.head)
+        headL.set(a.head, face: a.face)
         figure = Figure(head: (a.head, headL.rect(neckY: neckY)), body: ChibiBodyPainter.inkBounds(ChibiPose()).insetBy(dx: 5, dy: 5))
         let pal = ChibiPalette(outfit: template.outfit, main: template.main.resolve(shirt: a.shirt),
                                accent: template.accent.resolve(shirt: a.shirt), skin: a.skin)
@@ -179,6 +180,7 @@ import PetCore
         if legsShown { legL.isHidden = false; legR.isHidden = false }
         head.position = CGPoint(x: 0, y: neckY + headDY)
         head.setAffineTransform(CGAffineTransform(rotationAngle: tilt))
+        headL.express(s)
         // 落地挤压：变矮的同时变宽，以脚底为支点
         root.setAffineTransform(turn.concatenating(CGAffineTransform(translationX: 0, y: bob)).rotated(by: lean)
             .scaledBy(x: 2 - s.squash, y: s.squash))
@@ -208,8 +210,13 @@ import PetCore
     }
 
     private var figure = Figure(head: nil, body: .zero)
+    private var face: FaceFrames?
+    private var shown = 0
+    var faceShown: Int? { face == nil ? nil : shown }
 
     func setAssets(_ a: PetAssets) {
+        face = a.bodyFace
+        shown = 0
         let iw = CGFloat(a.body.width), ih = CGFloat(a.body.height)
         let s = min(150 / iw, 190 / ih)
         size = CGSize(width: iw * s, height: ih * s)
@@ -279,5 +286,11 @@ import PetCore
         sx *= 2 - s.squash
         root.setAffineTransform(turn.concatenating(CGAffineTransform(translationX: 0, y: hop)).rotated(by: rot).scaledBy(x: sx, y: sy))
         tilted = s.mode == .lying || s.mode == .rolling ? turn : .identity
+        // 整张照片换表情
+        if let face {
+            let (e, m) = Expression.pick(s)
+            let k = e.rawValue * 3 + m.rawValue
+            if k != shown { shown = k; img.contents = face.images[k] }
+        }
     }
 }

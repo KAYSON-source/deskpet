@@ -15,6 +15,8 @@ import PetRender
     private(set) var assets: PetAssets
     /// 抠好的头（界面里当头像用）
     package var headImage: CGImage { assets.head }
+    /// 照片头现在是第几张表情（眼睛 × 3 + 嘴）；还没有表情图时 nil（自测用）
+    package var faceShown: Int? { rig.faceShown }
     /// 对应的桌宠档案；nil = 没上传照片时的默认团子
     package let petID: UUID?
     package var name: String
@@ -27,6 +29,12 @@ import PetRender
     private var mouseNear = false
     private var lastOrigin: NSPoint?
     private weak var dockScreen: NSScreen?
+    /// 说话时嘴动到什么时候（气泡刚冒出来那一会儿）
+    private var talkUntil: Double = -1
+    /// 眨眼节奏错开量：几只不会同时眨眼
+    private let blinkSeed = Double.random(in: 0..<100)
+    /// 后台正在从头图生成表情
+    private var faceTask: Task<Void, Never>?
 
     package var mode: PetMode { brain.mode }
     package var hunger: Double { brain.hunger }
@@ -68,6 +76,23 @@ import PetRender
         panel.contentView = view
         view.controller = self
         view.rigHost.addSublayer(rig.root)
+        makeFace()
+    }
+
+    /// 照片还没有表情图：后台在头图和全身照上找眼睛和嘴、做出眨眼 / 张嘴的几张图，做好了换上
+    /// （这期间照片被换掉了就作废）。全身照的给纸片人用
+    private func makeFace() {
+        faceTask?.cancel()
+        guard assets.hasFace, assets.face == nil, assets.bodyFace == nil, let make = stage?.faceMaker else { return }
+        let head = assets.head, body = assets.body
+        faceTask = Task { [weak self] in
+            let (face, bodyFace) = await Task.detached(priority: .utility) { (make(head), make(body)) }.value
+            guard let self, !Task.isCancelled, face != nil || bodyFace != nil,
+                  self.assets.head === head, self.assets.body === body else { return }
+            self.assets.face = face
+            self.assets.bodyFace = bodyFace
+            self.rig.setAssets(self.assets)
+        }
     }
 
     func start(at p: CGPoint) {
@@ -155,6 +180,7 @@ import PetRender
     package func setAssets(_ a: PetAssets) {
         assets = a
         rig.setAssets(a)
+        makeFace()
     }
 
     package func setStyle(_ s: PetStyle) {
@@ -201,6 +227,7 @@ import PetRender
         let ox = body.feet.x - w / 2
         let visMin = max(0, vf.minX - ox), visMax = min(w, vf.maxX - ox)
         let anchor = min(max(w / 2, visMin + 45), visMax - 45)
+        talkUntil = brain.t + min(duration * 0.6, 0.4 + 0.11 * Double(s.count))
         view.bubble.show(s, anchorX: anchor, bottomY: K.feetY + headRect.maxY, until: brain.t + duration,
                          visMin: visMin, visMax: visMax, maxY: winSize.height)
     }
@@ -247,7 +274,8 @@ import PetRender
 
         rig.update(RigState(mode: brain.mode, t: brain.t, modeTime: brain.modeTime, facing: body.facing,
                             walkPhase: body.walkPhase, squash: body.squash, swing: body.swing, reveal: body.reveal,
-                            perched: body.perch != nil, variant: brain.variant))
+                            perched: body.perch != nil, variant: brain.variant,
+                            talking: brain.t < talkUntil, blinkSeed: blinkSeed))
         view.updateShadow(visible: body.onSurface(area: area), scale: 2 - body.squash)
         view.bubble.tick(brain.t)
         applyWindowPosition()
