@@ -1,6 +1,7 @@
 import AppKit
 import PetCore
 import PetStage
+import PetStudio
 
 let args = CommandLine.arguments
 
@@ -54,6 +55,13 @@ if args.contains("--list-pets") {
             print("    饱食度 \(Int(st.hunger)) → 补算到现在 \(Int(now.hunger))  亲密度 \(Int(st.affection))  摸头 \(st.timesPetted) 次  吃了 \(st.foodsEaten) 份食物 / \(st.filesEaten) 个文件  上次保存 \(st.updatedAt)")
         }
     }
+    exit(0)
+}
+
+// 开发用：几种抠图办法并排比较（头部放大贴在几种底色上）
+//   DeskPet --matting-lab <照片> <输出目录>
+if let i = args.firstIndex(of: "--matting-lab"), i + 2 < args.count {
+    do { try MattingLab.compare(url: URL(fileURLWithPath: args[i + 1]), outDir: args[i + 2]) } catch { print("失败: \(error)") }
     exit(0)
 }
 

@@ -51,7 +51,8 @@ MVP 的代码能跑，但有三个问题，会让后面越写越难：
 - **存储** `PetStore`：多桌宠目录结构 + 旧数据迁移
 
 ### PetStudio（造型师）
-- `Matting`：两步。`analyze` 读图、跑 Vision，得到 `CutoutDraft`（原图、自动蒙版、人脸框和下巴轮廓）；`render(draft, edits)` 按手动修改出素材。`process` = 两步连起来、不修改，结果和拆分前逐像素一样
+- `Matting`：两步。`analyze` 读图、跑 Vision（前景实例挑人、人像分割精细档当粗蒙版、人脸关键点），再用 `MatteRefine` 精修，得到 `CutoutDraft`（原图、自动蒙版、人脸框和下巴轮廓）；`render(draft, edits)` 按手动修改出素材。`process` = 两步连起来、不修改
+- `MatteRefine`：纯数值计算的蒙版精修。`colorMatte`：粗蒙版二值化后边界两侧一条带是不确定区，每个像素按附近确定的人 / 背景的平均色算 α =（I−B）·（F−B）/|F−B|²，颜色分不清的地方退回轻模糊的硬蒙版，再去淡影、只留和人连着的部分；`estimateForeground`：模糊融合法估计前景色，去掉发丝缝里透出的背景色；还有 `guidedFilter`、O(N) 的 `boxMean`。`MattingLab`（`--matting-lab`）并排比较各种做法
 - `MaskPainter`：软边圆笔刷。一笔里取所有章的最大覆盖度、最后才作用一次，所以来回涂不会越涂越硬，拖着画和存档重放结果完全一样
 - `CutoutEditor`：修图界面背后的编辑器（实现 PetCore 的 `CutoutEditing` 协议，界面层只认协议）：笔画、撤销 / 重做（「全部还原」也算一步）、头部框、预览、后台出图
 - `ImageKit`（贴纸描边、取色）、`DefaultPet`
