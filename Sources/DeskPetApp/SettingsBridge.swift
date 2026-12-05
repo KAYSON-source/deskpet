@@ -29,7 +29,7 @@ extension AppDelegate {
         } else if isTestCopy {
             hotKeyState = .unavailable("这是测试用的数据副本，不注册全局快捷键（免得和正在用的 DeskPet 抢）")
         } else if hideKey == nil && !hotKeyPaused {
-            hotKeyState = .unavailable("\(settings.hideHotKey.display) 被别的 App 占用了，换一个吧。菜单栏 🐾 里依然可以隐藏桌宠")
+            hotKeyState = .unavailable("\(settings.hideHotKey.display) 被别的 App 占用了，换一个吧。菜单栏的爪印里依然可以隐藏桌宠")
         } else {
             hotKeyState = .active
         }

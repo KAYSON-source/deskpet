@@ -23,6 +23,7 @@ import PetUI
             print("自测会修改数据，只能在数据副本上跑：DESKPET_DATA_DIR=<副本目录> DeskPet --self-test-settings")
             exit(2)
         }
+        SelfTestWatchdog.arm("settings")
         Task { @MainActor in
             await run()
             print("\n自测结束：\(passed) 项通过，\(failed) 项失败")

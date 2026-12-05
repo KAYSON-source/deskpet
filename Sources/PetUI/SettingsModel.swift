@@ -73,7 +73,7 @@ package struct DPSettingsState: Equatable, Sendable {
     package var hotKeyDetail: String {
         switch hotKeyState {
         case .active: return "在任何 App 里按 \(hotKey.display) 都能把桌宠藏起来 / 叫出来"
-        case .off: return "关掉了。想藏起来时用菜单栏 🐾 里的「隐藏桌宠」"
+        case .off: return "关掉了。想藏起来时用菜单栏的爪印里的「隐藏桌宠」"
         case .unavailable(let why): return why
         }
     }

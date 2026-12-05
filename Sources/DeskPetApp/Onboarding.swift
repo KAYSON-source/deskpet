@@ -21,7 +21,7 @@ extension AppDelegate {
             self.finishOnboarding()
             // 还是团子陪着：告诉一声以后去哪换
             if self.store.listPets().isEmpty, !self.stage.isConcealed, let t = self.stage.actor(id: nil) {
-                t.say("想换成朋友的话\n点菜单栏的 🐾 → 新建", duration: 6)
+                t.say("想换成朋友的话\n点菜单栏的小爪印 → 新建", duration: 6)
             }
         }
         let w = DPOnboardingWindow(model: m)
