@@ -18,6 +18,8 @@ import PetRender
     var petsModel: DPPetsModel!
     var petsWindow: DPPetsWindow!
     var petsRefresh: Timer?
+    /// 新手介绍（首次启动时打开；看完、跳过就关掉）
+    var onboardingWindow: DPOnboardingWindow?
     /// 新建向导 / 修图窗口（同时只开一个）
     var createWindow: DPCreateWindow?
     /// 收起来的桌宠的头像（面板开着时每半秒要一次，不能每次都从硬盘读 PNG）。换了素材、删除时清掉
@@ -99,13 +101,22 @@ import PetRender
         sensors.setReminders(settings.reminders)
         sensors.start(disabled: settings.disabledSensors)
 
+        // 第一次用：打开新手介绍。老用户升级上来（已经有桌宠）就直接记成看过了
+        let firstRun = AppSettings.needsOnboarding(settings, petCount: store.listPets().count)
+        if !firstRun && !settings.onboarded {
+            settings.onboarded = true
+            saveSettings()
+        }
         for a in stage.actors {
             if let id = a.petID, let p = store.profile(id) {
                 if !rematchIfOutdated(p) && !stage.isConcealed { a.say("我回来啦~") }
+            } else if firstRun {
+                a.say("嗨! 我是团子~", duration: 4)
             } else {
                 a.say("嗨! 点菜单栏的 🐾\n上传朋友的照片吧", duration: 7)
             }
         }
+        if firstRun { showOnboarding() }
         // 开发用：启动时直接打开界面样板（DeskPet --open-ui-sample [light|dark] [frosted]）
         let args = CommandLine.arguments
         // 开发用：DeskPet --style-preview <主题> [light|dark]：只开一张风格卡片
@@ -183,6 +194,25 @@ import PetRender
                     fflush(stdout)
                 }
             }
+        }
+        // 开发用：DeskPet --open-onboarding [light|dark] [主题] [page=1|2|3]：打开新手介绍翻到某一页（截图检查用，不保存）
+        if args.contains("--open-onboarding") {
+            if args.contains("light") { NSApp.appearance = NSAppearance(named: .aqua) }
+            if args.contains("dark") { NSApp.appearance = NSAppearance(named: .darkAqua) }
+            if let t = args.first(where: { DPTheme.named($0) != nil }) { DPThemeStore.shared.load(t) }
+            let page = args.first { $0.hasPrefix("page=") }.flatMap { Int($0.dropFirst(5)) } ?? 1
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                self.showOnboarding()
+                self.onboardingWindow?.model.go(page - 1)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
+                    print("READY \(self.onboardingWindow?.nsWindow.windowNumber ?? 0)")
+                    fflush(stdout)
+                }
+            }
+        }
+        // 开发用：DeskPet --self-test-onboarding [--shots <目录>]：在空的数据副本上走一遍新手介绍
+        if args.contains("--self-test-onboarding") {
+            OnboardingSelfTest(app: self, shotsDir: value("--shots")).start()
         }
         // 开发用：DeskPet --self-test-settings [--shots <目录>]：在数据副本上把设置页的每一项都改一遍，逐项检查
         if args.contains("--self-test-settings") {
@@ -287,6 +317,7 @@ import PetRender
 
         menu.addItem(linksItem())
         menu.addItem(DPThemeStore.shared.menuItem(target: self, action: #selector(pickTheme(_:))))
+        menu.addItem(item("新手介绍…", #selector(showOnboardingItem)))
         menu.addItem(item("界面样板…（新界面预览）", #selector(showDesignSample)))
         menu.addItem(.separator())
         let prefs = item("设置…", #selector(showSettingsItem))

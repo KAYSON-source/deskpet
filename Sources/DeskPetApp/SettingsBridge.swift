@@ -89,6 +89,8 @@ extension AppDelegate {
         case .recordingHotKey(let on):
             hotKeyPaused = on
             applyHotKey()
+        case .showOnboarding:
+            showOnboarding()
         case .revealData:
             NSWorkspace.shared.activateFileViewerSelecting([store.root])
         case .quit:

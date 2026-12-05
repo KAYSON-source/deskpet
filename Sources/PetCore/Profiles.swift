@@ -45,19 +45,25 @@ package struct AppSettings: Codable, Equatable {
     package var hideHotKey: HotKeySpec
     /// 快捷键开着（关掉就不注册，不占用这个组合键）
     package var hideHotKeyOn: Bool
+    /// 看过（或者跳过了）首次启动的介绍
+    package var onboarded: Bool
 
     package init(autoHide: Bool = true, activePetIDs: [UUID] = [], disabledSensors: [String] = [], petsHidden: Bool = false,
                  themeID: String = "clay", petScale: Double = PetSize.standard, reminders: ReminderFrequency = .normal,
-                 hideHotKey: HotKeySpec = .hidePetsDefault, hideHotKeyOn: Bool = true) {
+                 hideHotKey: HotKeySpec = .hidePetsDefault, hideHotKeyOn: Bool = true, onboarded: Bool = false) {
         self.autoHide = autoHide; self.activePetIDs = activePetIDs; self.disabledSensors = disabledSensors
         self.petsHidden = petsHidden; self.themeID = themeID
         self.petScale = PetSize.clamp(petScale); self.reminders = reminders
         self.hideHotKey = hideHotKey; self.hideHotKeyOn = hideHotKeyOn
+        self.onboarded = onboarded
     }
+
+    /// 启动时要不要打开新手介绍：没看过，而且一只桌宠都还没做（老用户升级上来不打扰）
+    package static func needsOnboarding(_ s: AppSettings, petCount: Int) -> Bool { !s.onboarded && petCount == 0 }
 
     private enum CodingKeys: String, CodingKey {
         case autoHide, activePetIDs, disabledSensors, petsHidden, themeID
-        case petScale, reminders, hideHotKey, hideHotKeyOn
+        case petScale, reminders, hideHotKey, hideHotKeyOn, onboarded
         case activePetID    // 旧版（只能放一只）的字段，只读不写
     }
 
@@ -79,6 +85,7 @@ package struct AppSettings: Codable, Equatable {
         let hk = (try? c.decodeIfPresent(HotKeySpec.self, forKey: .hideHotKey)) ?? nil
         hideHotKey = hk.flatMap { $0.problem == nil ? $0 : nil } ?? .hidePetsDefault
         hideHotKeyOn = (try? c.decodeIfPresent(Bool.self, forKey: .hideHotKeyOn)) ?? true
+        onboarded = (try? c.decodeIfPresent(Bool.self, forKey: .onboarded)) ?? false
     }
 
     package func encode(to encoder: Encoder) throws {
@@ -92,5 +99,6 @@ package struct AppSettings: Codable, Equatable {
         try c.encode(reminders, forKey: .reminders)
         try c.encode(hideHotKey, forKey: .hideHotKey)
         try c.encode(hideHotKeyOn, forKey: .hideHotKeyOn)
+        try c.encode(onboarded, forKey: .onboarded)
     }
 }

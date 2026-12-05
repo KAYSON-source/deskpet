@@ -1,0 +1,451 @@
+import AppKit
+import SwiftUI
+
+// MARK: - 数据
+
+/// 首次启动的介绍：3 页，最后一页直接选第一张照片。
+/// 界面只管翻页；选好照片、跳过都交给 App（`onPhoto` / `onSkip`），由 App 关窗口、打开新建向导
+@MainActor package final class DPOnboardingModel: ObservableObject {
+    package static let pageCount = 3
+
+    @Published package private(set) var page = 0
+    /// 默认团子的全身照（第一页的插图）
+    package let mascot: CGImage?
+    /// 隐藏全部桌宠的快捷键（没注册就是 nil，不提）
+    package let hideKeys: [String]?
+    /// 选好了照片
+    package var onPhoto: (URL) -> Void
+    /// 跳过 / 先用团子玩玩 / 关窗口
+    package var onSkip: () -> Void
+    /// 打开选照片的面板（窗口来设）
+    package var pickPhoto: () -> Void = {}
+
+    package init(mascot: CGImage? = nil, hideKeys: [String]? = ["⌃", "⌥", "P"],
+                 onPhoto: @escaping (URL) -> Void = { _ in }, onSkip: @escaping () -> Void = {}) {
+        self.mascot = mascot
+        self.hideKeys = hideKeys
+        self.onPhoto = onPhoto
+        self.onSkip = onSkip
+    }
+
+    package var isFirst: Bool { page == 0 }
+    package var isLast: Bool { page == Self.pageCount - 1 }
+
+    package func next() { go(page + 1) }
+    package func back() { go(page - 1) }
+    package func go(_ p: Int) { page = min(max(p, 0), Self.pageCount - 1) }
+
+    /// 选好了一张照片（选的、拖进来的都走这里）
+    package func choose(_ url: URL) { onPhoto(url) }
+    package func skip() { onSkip() }
+}
+
+// MARK: - 页面
+
+package struct DPOnboardingPage: View {
+    @ObservedObject var model: DPOnboardingModel
+
+    package init(model: DPOnboardingModel) { self.model = model }
+
+    package var body: some View {
+        VStack(spacing: 0) {
+            ZStack {
+                switch model.page {
+                case 0: WelcomePage(model: model).transition(slide)
+                case 1: PlayPage(model: model).transition(slide)
+                default: PhotoPage(model: model).transition(slide)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .clipped()
+            footer
+        }
+        .animation(.spring(response: 0.42, dampingFraction: 0.88), value: model.page)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(DP.canvas)
+    }
+
+    /// 窗口大小（固定；内容不会把窗口撑大，见 DPOnboardingWindow）
+    package static let size = CGSize(width: 760, height: 560)
+
+    private var slide: AnyTransition {
+        .asymmetric(insertion: .opacity.combined(with: .offset(x: 24)), removal: .opacity.combined(with: .offset(x: -24)))
+    }
+
+    private var footer: some View {
+        HStack(spacing: DP.Space.s) {
+            if model.isLast {
+                Button("先用团子玩玩") { model.skip() }.dpButton(.ghost)
+                    .help("以后随时可以从菜单栏的小脚印新建")
+            } else {
+                Button("跳过介绍") { model.skip() }.dpButton(.ghost)
+            }
+            Spacer()
+            HStack(spacing: 7) {
+                ForEach(0..<DPOnboardingModel.pageCount, id: \.self) { i in
+                    Capsule()
+                        .fill(i == model.page ? DP.accent : DP.ink3.opacity(0.35))
+                        .frame(width: i == model.page ? 18 : 7, height: 7)
+                        .onTapGesture { model.go(i) }
+                        .accessibilityLabel("第 \(i + 1) 页")
+                }
+            }
+            Spacer()
+            if !model.isFirst {
+                Button("上一步") { model.back() }.dpButton(.secondary)
+                    .keyboardShortcut(.leftArrow, modifiers: [])
+            }
+            if model.isLast {
+                Button("选择照片…") { model.pickPhoto() }.dpButton(.primary)
+                    .keyboardShortcut(.defaultAction)
+            } else {
+                Button("下一步") { model.next() }.dpButton(.primary)
+                    .keyboardShortcut(.defaultAction)
+                Button("") { model.next() }.keyboardShortcut(.rightArrow, modifiers: []).hidden().frame(width: 0)
+            }
+        }
+        .padding(.horizontal, 28)
+        .padding(.vertical, DP.Space.m + 2)
+        .background(DP.surface)
+        .overlay(alignment: .top) { DPDivider() }
+    }
+}
+
+/// 每页的标题 + 一段话
+private struct Heading: View {
+    let title: String
+    let text: String
+    var body: some View {
+        VStack(spacing: DP.Space.s) {
+            Text(title).font(DP.display).foregroundStyle(DP.ink)
+            Text(text).font(DP.text(14)).foregroundStyle(DP.ink2)
+                .multilineTextAlignment(.center)
+                .lineSpacing(3)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: 520)
+        }
+    }
+}
+
+// MARK: 1 欢迎
+
+private struct WelcomePage: View {
+    @ObservedObject var model: DPOnboardingModel
+    @ViewState private var appeared = false
+
+    var body: some View {
+        VStack(spacing: DP.Space.xl) {
+            Spacer(minLength: 0)
+            HStack(alignment: .center, spacing: DP.Space.xl) {
+                PhotoCard()
+                    .rotationEffect(.degrees(-6))
+                    .offset(y: appeared ? 0 : 8)
+                VStack(spacing: 4) {
+                    Image(systemName: "sparkles").font(.system(size: 18, weight: .semibold)).foregroundStyle(DP.amber)
+                    Image(systemName: "arrow.right").font(.system(size: 22, weight: .semibold)).foregroundStyle(DP.accentText)
+                }
+                .opacity(appeared ? 1 : 0)
+                Mascot(image: model.mascot)
+                    .scaleEffect(appeared ? 1 : 0.85, anchor: .bottom)
+                    .opacity(appeared ? 1 : 0)
+            }
+            .frame(height: 230)
+            Heading(title: "把朋友变成桌宠",
+                    text: "选一张朋友的照片，DeskPet 会自动把人抠出来，\n做成一个在你桌面上走来走去、会说话、会撒娇的小家伙。")
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 40)
+        .padding(.top, 28)
+        .padding(.bottom, DP.Space.l)
+        .onAppear { withAnimation(.spring(response: 0.6, dampingFraction: 0.7).delay(0.15)) { appeared = true } }
+    }
+}
+
+/// 一张「照片」：拍立得白边 + 天空色 + 人的剪影
+private struct PhotoCard: View {
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        VStack(spacing: 0) {
+            ZStack(alignment: .bottom) {
+                LinearGradient(colors: [Color(red: 0.62, green: 0.78, blue: 0.93), Color(red: 0.93, green: 0.86, blue: 0.74)],
+                               startPoint: .top, endPoint: .bottom)
+                Image(systemName: "person.fill")
+                    .font(.system(size: 92, weight: .regular))
+                    .foregroundStyle(Color(red: 0.36, green: 0.31, blue: 0.29).opacity(0.85))
+                    .offset(y: 14)
+            }
+            .frame(width: 124, height: 132)
+            .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
+            Text("朋友的照片").font(DP.text(11, .medium)).foregroundStyle(Color(white: 0.35))
+                .frame(height: 30)
+        }
+        .padding([.top, .horizontal], 9)
+        .background(Color(white: scheme == .dark ? 0.94 : 1), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .shadow(color: .black.opacity(0.16), radius: 10, y: 5)
+    }
+}
+
+/// 团子站在地上，头上一个气泡
+private struct Mascot: View {
+    let image: CGImage?
+    var body: some View {
+        VStack(spacing: 2) {
+            Text("嗨~").font(DP.text(13, .medium)).foregroundStyle(Color(white: 0.15))
+                .padding(.horizontal, 12).padding(.vertical, 6)
+                .background(.white, in: Capsule())
+                .shadow(color: .black.opacity(0.12), radius: 3, y: 1)
+            ZStack(alignment: .bottom) {
+                Ellipse().fill(.black.opacity(0.14)).frame(width: 90, height: 14).blur(radius: 3).offset(y: 4)
+                if let image {
+                    Image(decorative: image, scale: 2)
+                        .resizable().interpolation(.high).scaledToFit()
+                        .frame(height: 170)
+                } else {
+                    Image(systemName: "pawprint.fill").font(.system(size: 80)).foregroundStyle(DP.accentText)
+                        .frame(height: 170)
+                }
+            }
+        }
+    }
+}
+
+// MARK: 2 和它玩
+
+private struct PlayPage: View {
+    @ObservedObject var model: DPOnboardingModel
+
+    private let items: [(String, String, String, DPColor)] = [
+        ("hand.point.up.left.fill", "摸摸头", "鼠标在它头上来回滑", DP.rose),
+        ("fork.knife", "喂它吃饭", "面板里点「投喂」", DP.amber),
+        ("hand.draw.fill", "拖起来甩", "甩到屏幕边会贴住", DP.accentText),
+        ("moon.zzz.fill", "陪你作息", "走开就睡，回来就醒", DP.sage),
+        ("doc.fill", "吃掉文件", "拖给它，扔进废纸篓", DP.ink2),
+        ("arrow.right.to.line", "不打扰你", "不理它就躲到屏幕边", DP.accentText),
+    ]
+
+    var body: some View {
+        VStack(spacing: DP.Space.l + 2) {
+            Heading(title: "它会陪你玩", text: "不用学，鼠标碰碰它就知道了")
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: DP.Space.m), count: 3), spacing: DP.Space.m) {
+                ForEach(items, id: \.1) { i in Feature(symbol: i.0, title: i.1, detail: i.2, tint: i.3) }
+            }
+            .frame(maxWidth: 620)
+            MenuBarHint(keys: model.hideKeys)
+        }
+        .padding(.horizontal, 40)
+        .padding(.top, 30)
+        .padding(.bottom, DP.Space.m)
+        .frame(maxHeight: .infinity)
+    }
+}
+
+private struct Feature: View {
+    let symbol: String
+    let title: String
+    let detail: String
+    let tint: DPColor
+    var body: some View {
+        HStack(spacing: DP.Space.s + 2) {
+            Image(systemName: symbol)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(tint)
+                .frame(width: 34, height: 34)
+                .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: DP.Radius.s + 1, style: .continuous))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(DP.headline).foregroundStyle(DP.ink)
+                Text(detail).font(DP.caption).foregroundStyle(DP.ink3).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(DP.Space.m)
+        .frame(maxWidth: .infinity, minHeight: 70, alignment: .leading)
+        .background(DP.surface, in: RoundedRectangle(cornerRadius: DP.Radius.m, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: DP.Radius.m, style: .continuous).strokeBorder(DP.hairline, lineWidth: 0.5) }
+    }
+}
+
+/// 一小段「菜单栏」：告诉你它住在哪
+private struct MenuBarHint: View {
+    let keys: [String]?
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        HStack(spacing: DP.Space.m) {
+            // 迷你菜单栏：右上角那排图标，🐾 亮着。总是画成浅色菜单栏（🐾 本身是深色的，深色底上看不清）
+            HStack(spacing: 10) {
+                Image(systemName: "wifi").font(.system(size: 11, weight: .semibold))
+                Image(systemName: "battery.75percent").font(.system(size: 12))
+                Text("🐾").font(.system(size: 13))
+                    .padding(.horizontal, 5).padding(.vertical, 1)
+                    .background(DP.accent.color(.light).opacity(0.16), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                    .overlay { RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(DP.accent.color(.light), lineWidth: 1.2) }
+                Text("12:30").font(DP.text(11, .medium)).monospacedDigit()
+            }
+            .foregroundStyle(Color(white: 0.25))
+            .padding(.horizontal, 10)
+            .frame(height: 26)
+            .background(Color(white: scheme == .dark ? 0.9 : 0.97), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(.black.opacity(0.08), lineWidth: 0.5) }
+            VStack(alignment: .leading, spacing: 2) {
+                Text("它住在右上角的菜单栏里").font(DP.text(13, .semibold)).foregroundStyle(DP.ink)
+                HStack(spacing: 4) {
+                    Text("点一下打开面板").font(DP.callout).foregroundStyle(DP.ink3)
+                    if let keys {
+                        Text("·").foregroundStyle(DP.ink3)
+                        DPKeyCaps(keys)
+                        Text("一下全藏起来").font(DP.callout).foregroundStyle(DP.ink3)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, DP.Space.l)
+        .padding(.vertical, DP.Space.s + 2)
+        .background(DP.surface.opacity(0.6), in: Capsule())
+    }
+}
+
+// MARK: 3 做第一只
+
+private struct PhotoPage: View {
+    @ObservedObject var model: DPOnboardingModel
+    @ViewState private var targeted = false
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        VStack(spacing: DP.Space.l + 2) {
+            Heading(title: "做你的第一只", text: "选一张朋友的照片，接下来一步步带你修图、起名字")
+            HStack(alignment: .top, spacing: DP.Space.l) {
+                dropZone
+                tips.frame(width: 220)
+            }
+            .frame(maxWidth: 640)
+        }
+        .padding(.horizontal, 40)
+        .padding(.top, 30)
+        .padding(.bottom, DP.Space.l)
+    }
+
+    private var dropZone: some View {
+        let shape = RoundedRectangle(cornerRadius: DP.Radius.l, style: .continuous)
+        return ZStack {
+            shape.fill(targeted ? DP.accentSoft.color(scheme) : DP.surface.color(scheme))
+            shape.strokeBorder(targeted ? DP.accent.color(scheme) : DP.ink3.color(scheme).opacity(0.5),
+                               style: StrokeStyle(lineWidth: targeted ? 2 : 1.2, dash: [7, 5]))
+            VStack(spacing: DP.Space.s + 2) {
+                Image(systemName: "photo.on.rectangle.angled")
+                    .font(.system(size: 40, weight: .light))
+                    .foregroundStyle(DP.accentText)
+                Text("把朋友的照片拖到这里").font(DP.headline).foregroundStyle(DP.ink)
+                Text("或者点右下角「选择照片…」").font(DP.callout).foregroundStyle(DP.ink3)
+            }
+            .padding(DP.Space.l)
+        }
+        .frame(height: 210)
+        .contentShape(shape)
+        .onTapGesture { model.pickPhoto() }
+        .onDrop(of: [.fileURL, .image], isTargeted: $targeted) { providers in
+            DPPhotoDrop.receive(providers) { url in model.choose(url) }
+        }
+        .animation(.easeOut(duration: 0.15), value: targeted)
+        .accessibilityLabel("把朋友的照片拖到这里，或者点一下选择照片")
+    }
+
+    private var tips: some View {
+        VStack(alignment: .leading, spacing: DP.Space.m) {
+            Text("什么样的照片效果好").font(DP.headline).foregroundStyle(DP.ink)
+            TipRow(symbol: "face.smiling", text: "人物清楚，脸朝前")
+            TipRow(symbol: "figure.stand", text: "能看到上半身或全身")
+            TipRow(symbol: "person.2", text: "合照也行，会挑脸最大的那位")
+            DPDivider()
+            TipRow(symbol: "lock.fill", text: "照片只在这台 Mac 上处理，不会上传到任何地方")
+        }
+        .padding(DP.Space.l)
+        .frame(height: 210, alignment: .top)
+        .background(DP.surface, in: RoundedRectangle(cornerRadius: DP.Radius.l, style: .continuous))
+    }
+}
+
+private struct TipRow: View {
+    let symbol: String
+    let text: String
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: symbol).font(.system(size: 12, weight: .semibold)).foregroundStyle(DP.accentText).frame(width: 18)
+            Text(text).font(DP.callout).foregroundStyle(DP.ink2).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+// MARK: - 窗口
+
+/// 新手介绍的窗口。关掉（红色按钮、⌘W、Esc）= 跳过
+@MainActor package final class DPOnboardingWindow: NSObject, NSWindowDelegate {
+    package let model: DPOnboardingModel
+    private let window: Window
+    package var isShown: Bool { window.isVisible }
+    /// 窗口关了（不管是选好照片、跳过还是关窗口）
+    package var onClosed: (() -> Void)?
+
+    private final class Window: NSWindow {
+        var onEscape: (() -> Void)?
+        override func cancelOperation(_ sender: Any?) { onEscape?() }
+    }
+
+    package init(model: DPOnboardingModel) {
+        self.model = model
+        window = Window(contentRect: NSRect(origin: .zero, size: DPOnboardingPage.size),
+                        styleMask: [.titled, .closable, .fullSizeContentView],
+                        backing: .buffered, defer: true)
+        super.init()
+        window.title = "欢迎来到 DeskPet"
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.isReleasedWhenClosed = false
+        window.isMovableByWindowBackground = true
+        window.collectionBehavior = [.fullScreenNone]
+        window.delegate = self
+        let host = NSHostingView(rootView: DPOnboardingPage(model: model).ignoresSafeArea().dpThemedRoot())
+        host.sizingOptions = []   // 窗口大小由我们定，不跟着内容变
+        window.contentView = host
+        window.setContentSize(DPOnboardingPage.size)
+        window.onEscape = { [weak model] in model?.skip() }
+        model.pickPhoto = { [weak self] in self?.pickPhoto() }
+    }
+
+    package func show(focus: Bool = true) {
+        if !window.isVisible { window.center() }
+        if focus {
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate()
+        } else {
+            window.orderFrontRegardless()
+        }
+    }
+
+    /// App 处理完（选好照片 / 跳过）后关掉
+    package func close() {
+        window.delegate = nil
+        window.close()
+        onClosed?()
+    }
+
+    /// 点红色按钮 = 跳过（App 会调 close）
+    package func windowShouldClose(_ sender: NSWindow) -> Bool {
+        model.skip()
+        return false
+    }
+
+    package var nsWindow: NSWindow { window }
+
+    private func pickPhoto() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image]
+        panel.allowsMultipleSelection = false
+        panel.message = "选一张朋友的照片（人物清楚、脸朝前效果最好）"
+        panel.prompt = "用这张"
+        panel.beginSheetModal(for: window) { [weak self] r in
+            guard r == .OK, let url = panel.url else { return }
+            MainActor.assumeIsolated { self?.model.choose(url) }
+        }
+    }
+}

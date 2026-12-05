@@ -400,6 +400,10 @@ private struct GeneralSection: View {
                 Button("在访达中显示") { model.send(.revealData) }.dpButton(.secondary, size: .small)
             }
             DPDivider()
+            DPSettingRow("新手介绍", detail: "第一次打开时的那几页：能做什么、去哪找它", symbol: "sparkles", tint: DP.amber) {
+                Button("再看一遍") { model.send(.showOnboarding) }.dpButton(.secondary, size: .small)
+            }
+            DPDivider()
             DPSettingRow("DeskPet", detail: st.version.isEmpty ? "朋友照片做成的桌宠" : "版本 \(st.version) · 朋友照片做成的桌宠",
                          symbol: "pawprint.fill") {
                 Button("退出 DeskPet") { model.send(.quit) }.dpButton(.ghost, size: .small)

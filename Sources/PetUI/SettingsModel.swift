@@ -100,6 +100,8 @@ package enum DPSettingsAction: Equatable, Sendable {
     /// 开始 / 结束录新快捷键：录的时候 App 要先放开旧的（不然按到旧组合键会直接把桌宠藏起来）
     case recordingHotKey(Bool)
     case revealData
+    /// 再看一遍新手介绍
+    case showOnboarding
     case quit
 }
 
@@ -142,7 +144,7 @@ package enum DPSettingsAction: Equatable, Sendable {
         case .resetHotKey:
             state.hotKey = .hidePetsDefault
             state.hotKeyNote = nil
-        case .setLoginItem, .openLoginItemSettings, .recordingHotKey, .revealData, .quit:
+        case .setLoginItem, .openLoginItemSettings, .recordingHotKey, .revealData, .showOnboarding, .quit:
             break
         }
         perform(a)
