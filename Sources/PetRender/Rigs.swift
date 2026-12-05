@@ -16,6 +16,8 @@ import PetCore
     private var tilted = CGAffineTransform.identity
     var headRect: CGRect { headL.rect(neckY: neckY).applying(tilted) }
     var faceShown: Int? { headL.faceShown }
+    func setOutfit(_ o: Outfit) { headL.outfit = o }
+    var outfitShown: Outfit { headL.outfitShown }
     var hitRect: CGRect { CGRect(x: -38, y: 0, width: 76, height: neckY + 8).applying(tilted) }
 
 
@@ -213,15 +215,26 @@ import PetCore
     private var face: FaceFrames?
     private var shown = 0
     var faceShown: Int? { face == nil ? nil : shown }
+    private lazy var dressing = AccessoryLayers(host: img, neckScale: 0.95)
+    private var outfit = Outfit()
+    private var photo: CGImage?
+    func setOutfit(_ o: Outfit) { outfit = o; redress() }
+    var outfitShown: Outfit { dressing.shown }
+    private func redress() {
+        guard let photo else { return }
+        dressing.update(outfit: outfit, image: photo, anchors: face?.anchors, size: size)
+    }
 
     func setAssets(_ a: PetAssets) {
         face = a.bodyFace
         shown = 0
+        photo = a.body
         let iw = CGFloat(a.body.width), ih = CGFloat(a.body.height)
         let s = min(150 / iw, 190 / ih)
         size = CGSize(width: iw * s, height: ih * s)
         img.bounds = CGRect(origin: .zero, size: size)
         img.contents = a.body
+        redress()
         // 整张纸的轮廓就是照片里不透明的部分（身子当成很窄的一条，只为了让脚底在 y = 0）
         figure = Figure(head: (a.body, CGRect(origin: CGPoint(x: -size.width / 2, y: 0), size: size)), body: CGRect(x: -1, y: 0, width: 2, height: 1))
     }

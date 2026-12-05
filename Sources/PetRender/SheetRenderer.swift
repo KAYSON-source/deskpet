@@ -96,4 +96,39 @@ import PetCore
         }
         return sheet.makeImage()!
     }
+
+    /// 装扮一览：一行一种造型，一列一套装扮（第一列什么都不戴）
+    package nonisolated static let sampleOutfits: [Outfit] = [
+        Outfit(),
+        Outfit(hat: .beanie, glasses: .round),
+        Outfit(hat: .cap, glasses: .shades, neck: .bowtie),
+        Outfit(hat: .party, glasses: .heart, neck: .scarf),
+        Outfit(hat: .crown, neck: .bell),
+    ]
+
+    package static func outfitSheet(_ assets: PetAssets, outfits: [Outfit] = sampleOutfits,
+                                    styles: [PetStyle] = [.hoodie, .suit, .cat, .mochi, .paper]) -> CGImage {
+        let cw = Int(K.winW), ch = Int(K.winH), sc = 2
+        let W = cw * sc * outfits.count, H = ch * sc * styles.count
+        let sheet = Bitmap.context(W, H)
+        sheet.setFillColor(CGColor(srgbRed: 0.86, green: 0.89, blue: 0.93, alpha: 1))
+        sheet.fill(CGRect(x: 0, y: 0, width: W, height: H))
+        for (row, style) in styles.enumerated() {
+            for (col, o) in outfits.enumerated() {
+                let rig = RigFactory.make(style, assets)
+                rig.setOutfit(o)
+                let host = CALayer()
+                host.bounds = CGRect(x: 0, y: 0, width: cw, height: ch)
+                rig.root.position = CGPoint(x: K.winW / 2, y: K.feetY)
+                host.addSublayer(rig.root)
+                rig.update(RigState(mode: .idle, t: 0.45, modeTime: 0.1, facing: 1, walkPhase: 0, squash: 1, swing: 0))
+                sheet.saveGState()
+                sheet.translateBy(x: CGFloat(col * cw * sc), y: CGFloat((styles.count - 1 - row) * ch * sc))
+                sheet.scaleBy(x: CGFloat(sc), y: CGFloat(sc))
+                host.render(in: sheet)
+                sheet.restoreGState()
+            }
+        }
+        return sheet.makeImage()!
+    }
 }

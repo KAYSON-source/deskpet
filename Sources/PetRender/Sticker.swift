@@ -183,6 +183,11 @@ enum Tone {
     private(set) var size = CGSize(width: 110, height: 110)
     private var face: FaceFrames?
     private var shown = 0                 // 现在显示的是第几张表情（0 = 原图）
+    private var image: CGImage?
+    private var dressing: AccessoryLayers!
+    /// 戴着的帽子、眼镜、脖子上的（挂在头的图层上，跟着头转）
+    var outfit = Outfit() { didSet { if outfit != oldValue { redress() } } }
+    var outfitShown: Outfit { dressing.shown }
     /// 有表情图时，现在显示的是第几张
     var faceShown: Int? { face == nil ? nil : shown }
 
@@ -190,6 +195,12 @@ enum Tone {
         layer.anchorPoint = CGPoint(x: 0.5, y: 0)
         layer.contentsGravity = .resizeAspect
         layer.minificationFilter = .trilinear
+        dressing = AccessoryLayers(host: layer, neckScale: 0.72)
+    }
+
+    private func redress() {
+        guard let image else { return }
+        dressing.update(outfit: outfit, image: image, anchors: face?.anchors, size: size)
     }
 
     func set(_ img: CGImage, face: FaceFrames? = nil, maxW: CGFloat = 128, maxH: CGFloat = 124) {
@@ -200,6 +211,8 @@ enum Tone {
         layer.contents = img
         self.face = face
         shown = 0
+        image = img
+        redress()
     }
 
     /// 按现在的状态换表情（眨眼、闭眼睡觉、嚼、说话……）。没有表情图就一直是原图；只在换了的时候才换图层内容

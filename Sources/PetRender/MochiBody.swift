@@ -131,6 +131,8 @@ final class MochiBodyPainter {
     private var tilted = CGAffineTransform.identity
     var headRect: CGRect { head.rect(neckY: neckY).applying(tilted) }
     var faceShown: Int? { head.faceShown }
+    func setOutfit(_ o: Outfit) { head.outfit = o }
+    var outfitShown: Outfit { head.outfitShown }
     var hitRect: CGRect { CGRect(x: -34, y: 0, width: 68, height: neckY + 8).applying(tilted) }
     private var figure = Figure(head: nil, body: .zero)
 

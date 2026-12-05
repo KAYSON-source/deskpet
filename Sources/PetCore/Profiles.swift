@@ -13,13 +13,19 @@ package struct PetProfile: Codable, Identifiable, Equatable {
     package var createdAt: Date
     /// 性格；旧档案没有这一项 = 随和
     package var personality: PetPersonality?
+    /// 装扮；旧档案没有这一项 = 什么都没戴
+    package var outfit: Outfit?
 
     package init(id: UUID = UUID(), name: String, style: PetStyle = .hoodie, shirt: RGB = PetDefaults.shirt,
                  skin: RGB = PetDefaults.skin, hasFace: Bool = false, algo: Int? = nil, createdAt: Date = Date(),
-                 personality: PetPersonality? = nil) {
+                 personality: PetPersonality? = nil, outfit: Outfit? = nil) {
         self.id = id; self.name = name; self.style = style; self.shirt = shirt; self.skin = skin
         self.hasFace = hasFace; self.algo = algo; self.createdAt = createdAt; self.personality = personality
+        self.outfit = outfit
     }
+
+    /// 实际戴着的（没设过 = 什么都没戴）
+    package var wearing: Outfit { outfit ?? Outfit() }
 
     /// 实际用的性格（没设过 = 随和）
     package var temper: PetPersonality { personality ?? .easygoing }

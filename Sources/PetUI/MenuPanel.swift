@@ -26,6 +26,8 @@ package enum DPPetAction: Equatable {
     case setPersonality(UUID, PetPersonality)
     /// 重新修图（打开修图向导）
     case editCutout(UUID)
+    /// 换装扮（帽子、眼镜、脖子上的）
+    case setOutfit(UUID, Outfit)
     /// 齿轮：打开设置页
     case settings
 }
@@ -362,6 +364,35 @@ package struct DPMenuPanel: View {
 }
 
 /// 右键菜单里的「造型」子菜单：每种身体模板一项，现在用的打勾
+/// 右键菜单里的「装扮」：帽子 / 眼镜 / 脖子上的，各一个子菜单
+struct DPOutfitMenu: View {
+    let pet: DPPetInfo
+    let pick: (Outfit) -> Void
+
+    var body: some View {
+        Menu("装扮：\(pet.outfit.summary)") {
+            slot("帽子", HatKind.allCases, pet.outfit.hat, \.name) { var o = pet.outfit; o.hat = $0; pick(o) }
+            slot("眼镜", GlassesKind.allCases, pet.outfit.glasses, \.name) { var o = pet.outfit; o.glasses = $0; pick(o) }
+                .disabled(!pet.canWearGlasses)
+            slot("脖子", NeckKind.allCases, pet.outfit.neck, \.name) { var o = pet.outfit; o.neck = $0; pick(o) }
+            if !pet.outfit.isEmpty {
+                Divider()
+                Button("全部摘掉") { pick(Outfit()) }
+            }
+        }
+    }
+
+    private func slot<T: Hashable>(_ title: String, _ all: [T], _ current: T?, _ name: KeyPath<T, String>,
+                                   _ set: @escaping (T?) -> Void) -> some View {
+        Menu("\(title)：\(current.map { $0[keyPath: name] } ?? "不戴")") {
+            Button { set(nil) } label: { Text("不戴" + (current == nil ? "  ✓" : "")) }
+            ForEach(all, id: \.self) { k in
+                Button { set(k) } label: { Text(k[keyPath: name] + (k == current ? "  ✓" : "")) }
+            }
+        }
+    }
+}
+
 struct DPStyleMenu: View {
     let current: PetStyle
     let pick: (PetStyle) -> Void

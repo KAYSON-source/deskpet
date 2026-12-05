@@ -121,6 +121,10 @@ package struct Figure {
     func update(_ s: RigState)
     /// 照片头现在显示的是第几张表情（眼睛 × 3 + 嘴）；没有表情图时 nil
     var faceShown: Int? { get }
+    /// 戴上帽子、眼镜、脖子上的
+    func setOutfit(_ o: Outfit)
+    /// 现在真的戴在身上的（眼镜要找到眼睛才戴得上）
+    var outfitShown: Outfit { get }
 }
 
 extension PetRig {

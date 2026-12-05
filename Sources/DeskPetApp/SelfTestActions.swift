@@ -210,6 +210,7 @@ import PetStage
         stage.testPlatformWindows = []
 
         await faces()
+        await outfits()
     }
 
     /// 照片的表情：眨眼、睡觉闭眼、说话嘴动、吃东西嚼、开心张大嘴。
@@ -255,5 +256,67 @@ import PetStage
             check("吃东西时在嚼", chew.contains { $0 % 3 == 1 } && chew.contains { $0 % 3 == 0 }, "\(chew.sorted())")
         }
         here(a); a.force(.idle, duration: 60)
+    }
+
+    /// 装扮：换上帽子 + 眼镜 + 围巾，各造型都戴得上、存进档案、详情页的全身照也戴着；最后摘掉还原
+    private func outfits() async {
+        section("装扮")
+        guard let p = app.store.listPets().first(where: { $0.hasFace }), let a = stage.actor(id: p.id) else {
+            check("有带人脸的桌宠在桌面上", false); return
+        }
+        let original = p.wearing, originalStyle = a.style
+        defer { app.setOutfit(p.id, original); a.setStyle(originalStyle) }
+        let o = Outfit(hat: .beanie, glasses: .round, neck: .scarf)
+        app.perform(.setOutfit(p.id, o))
+        check("存进档案", app.store.profile(p.id)?.wearing == o, "\(String(describing: app.store.profile(p.id)?.outfit))")
+        check("界面列表里显示戴着的", app.petInfos().first { $0.id == p.id }?.outfit == o)
+        for st in [PetStyle.paper, .hoodie, .cat, .mochi, .suit] {
+            a.setStyle(st)
+            here(a); a.force(.idle, duration: 60)
+            _ = await waitUntil(6) { a.faceShown != nil }
+            await wait(300)
+            let shown = a.outfitShown
+            check("\(st.template.name)：戴上了帽子、眼镜、围巾", shown == o, "实际：\(shown.summary)")
+            await shot("装扮-\(st.template.name)", a)
+        }
+        // 换一套：派对帽 + 墨镜 + 领结，换造型后还戴着
+        let o2 = Outfit(hat: .party, glasses: .shades, neck: .bowtie)
+        app.perform(.setOutfit(p.id, o2))
+        a.setStyle(.hoodie)
+        await wait(300)
+        check("换造型后装扮还在", a.outfitShown == o2, a.outfitShown.summary)
+        await shot("装扮-派对", a)
+        // 详情页全身照：戴着装扮的和不戴的不一样
+        let dressed = app.portrait(p.id, style: .paper)
+        app.setOutfit(p.id, Outfit())
+        check("摘掉后什么都不画", a.outfitShown.isEmpty)
+        let bare = app.portrait(p.id, style: .paper)
+        check("详情页全身照会戴上装扮", dressed != nil && bare != nil && (dressed!.width != bare!.width || dressed!.height != bare!.height),
+              "\(dressed.map { "\($0.width)×\($0.height)" } ?? "nil") vs \(bare.map { "\($0.width)×\($0.height)" } ?? "nil")")
+        if let dir = shotsDir, let dressed {
+            Bitmap.writePNG(dressed, to: URL(fileURLWithPath: "\(dir)/portrait-装扮.png"))
+        }
+        // 详情页本身（只截那个窗口，不抢焦点）
+        app.setOutfit(p.id, o)
+        app.perform(.showPets(p.id))
+        await wait(1200)
+        if let dir = shotsDir, app.petsWindow.isShown {
+            let proc = Process()
+            proc.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+            proc.arguments = ["-x", "-o", "-l", "\(app.petsWindow.nsWindow.windowNumber)", "\(dir)/detail-装扮.png"]
+            try? proc.run(); proc.waitUntilExit()
+            // 锁屏 / 显示器睡着时截不到窗口：让窗口自己画一张（不碰屏幕）
+            // 窗口临时拉高，整页（含下面的「装扮」一栏）画一张
+            let w = app.petsWindow.nsWindow, old = w.frame
+            w.setContentSize(NSSize(width: w.contentLayoutRect.width, height: 1500))
+            await wait(800)
+            if let v = w.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
+                v.cacheDisplay(in: v.bounds, to: rep)
+                try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(dir)/detail-装扮-整页.png"))
+            }
+            w.setFrame(old, display: false)
+        }
+        check("详情页开着没抢焦点", app.petsWindow.isShown && !app.petsWindow.nsWindow.isKeyWindow)
+        app.petsWindow.close()
     }
 }
