@@ -46,6 +46,7 @@ import PetUI
         } else {
             print("表情：头图上没找到眼睛和嘴")
         }
+        Bitmap.writePNG(SheetRenderer.outfitSheet(assets), to: dir.appendingPathComponent("outfits.png"))
         let out = dir.appendingPathComponent("sheet.png")
         Bitmap.writePNG(SheetRenderer.render(assets), to: out)
         Bitmap.writePNG(SheetRenderer.paletteSheet(assets), to: dir.appendingPathComponent("palettes.png"))

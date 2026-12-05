@@ -65,6 +65,7 @@ MVP 的代码能跑，但有三个问题，会让后面越写越难：
 - `PetRig` 协议，一副骨架一个实现：`ChibiRig`（Q版小人，卫衣 / 西装 / 校服共用一套动作，只是 `ChibiBodyPainter` 按衣服画法画得不一样）、`CatRig`（前爪、坐着的后腿、尾巴）、`MochiRig`（团子身 + 小圆手小圆脚，走路靠蹦）、`PaperRig`。`RigFactory` 按模板的骨架挑。以后的表情、装扮也加在这里
 - 贴纸风部件（`Sticker.swift`）：所有带身体的造型共用——`StickerArt` 画「彩色本体 + 往外加粗一圈的白色底」，`StickerPart` 是一个部件的两张图层，`StickerBody` 把所有白色底放一组（带投影）垫在所有彩色部件下面，`HeadLayer` 是照片头。描边粗细、投影处处一致
 - 表情：`PetAssets.face` / `bodyFace`（PetCore 的 `FaceFrames`，9 张和头图 / 全身照一样大的图；全身照的给纸片人）由 PetStudio 的 `FaceRig` 从头图做出来；PetStage 不认识 PetStudio，App 把它装进 `Stage.faceMaker`，`PetController` 拿到照片头后在后台调用、做好再 `setAssets`。每帧 `HeadLayer.express` 用 `Expression.pick(RigState)` 挑一张，只在换了的时候换图层内容。`RigState.talking`（说话时）、`blinkSeed`（几只错开眨眼）由 `PetController` 填
+- 装扮：`PetProfile.outfit`（PetCore 的 `Outfit`：帽子 / 眼镜 / 脖子上的，各可空）→ `PetController.setOutfit` → `PetRig.setOutfit`。`FaceRig` 做表情图时顺便记下 `FaceAnchors`（两眼、下巴、脸宽），放在 `FaceFrames.anchors`；`AccessoryLayers` 挂在头图层（纸片人是照片图层）下面，`AccessoryFit` 用照片的透明度 + 定位点算位置，照片、表情图、装扮任何一样变了就重摆。界面里 `DPPetAction.setOutfit` 由 App 存档并应用
 - Q版小人的身体由 `ChibiBodyPainter` 画：每个部件（身体、两条腿、手臂）只在换颜色时画一次，画成「白色贴纸底 + 彩色本体」两张图；之后每帧只由 Core Animation 转动、移动图层，不重画。所有白色底叠在彩色部件下面并带投影，所以描边是连成一整圈的
 - 气泡（`Bubble`，样子由 `Bubble.style` 决定，App 按界面风格设置；外框是一笔画出来的圆角矩形 + 尖角）、粒子特效
 - `Snapshot`：离屏渲染，用来做外观回归检查

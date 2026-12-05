@@ -26,6 +26,8 @@ import PetRender
     private var headCache: [UUID: CGImage] = [:]
     /// 详情页的全身照，按「id + 造型」缓存
     private var portraitCache: [String: CGImage] = [:]
+    /// 收起来的桌宠现算的表情图（全身照戴眼镜要用眼睛位置）
+    private var faceCache: [UUID: (FaceFrames?, FaceFrames?)] = [:]
     let store = PetStore(root: PetStore.defaultRoot())
     var settings = AppSettings()
     private let bus = EventBus()
@@ -252,6 +254,7 @@ import PetRender
         let assets = store.loadAssets(p) ?? DefaultPet.make()
         let a = stage.add(id: p.id, name: p.name, assets: assets, style: p.style, dropIn: dropIn)
         a.personality = p.temper
+        a.setOutfit(p.wearing)
         // 读回属性，补算不在桌面上的这段时间
         a.stats = (store.loadStats(p.id) ?? PetStats()).caughtUp(to: Date())
         return a
@@ -376,6 +379,7 @@ import PetRender
             let ti = NSMenuItem(title: "性格：\(a.personality.title)", action: nil, keyEquivalent: "")
             ti.submenu = sub
             m.addItem(ti)
+            m.addItem(outfitMenu(id, a.outfit, glasses: canWearGlasses(id)))
             if store.sourcePhotoURL(id) != nil { mine("调整抠图…", #selector(editCutoutItem(_:))) }
         }
         m.addItem(.separator())
@@ -392,6 +396,40 @@ import PetRender
         m.addItem(.separator())
         m.addItem(item("新建桌宠…（用朋友的照片）", #selector(uploadPhoto)))
         return m
+    }
+
+    /// 「装扮」子菜单：帽子 / 眼镜 / 脖子上的各一层，第一项是「不戴」
+    private func outfitMenu(_ id: UUID, _ o: Outfit, glasses: Bool) -> NSMenuItem {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        func slot<T: Equatable>(_ title: String, _ all: [T], _ cur: T?, _ name: (T) -> String,
+                                enabled: Bool = true, _ set: (inout Outfit, T?) -> Void) {
+            let sub = NSMenu()
+            for k in [nil] + all.map(Optional.some) {
+                let i = item(k.map(name) ?? "不戴", #selector(pickOutfit(_:)), on: k == cur)
+                var n = o
+                set(&n, k)
+                i.representedObject = (id, n)
+                sub.addItem(i)
+            }
+            let si = NSMenuItem(title: "\(title)：\(cur.map(name) ?? "不戴")", action: nil, keyEquivalent: "")
+            si.submenu = sub
+            si.isEnabled = enabled
+            if !enabled { si.toolTip = "照片上没找到眼睛，戴不上眼镜" }
+            menu.addItem(si)
+        }
+        slot("帽子", HatKind.allCases, o.hat, \.name) { $0.hat = $1 }
+        slot("眼镜", GlassesKind.allCases, o.glasses, \.name, enabled: glasses) { $0.glasses = $1 }
+        slot("脖子", NeckKind.allCases, o.neck, \.name) { $0.neck = $1 }
+        if !o.isEmpty {
+            menu.addItem(.separator())
+            let i = item("全部摘掉", #selector(pickOutfit(_:)))
+            i.representedObject = (id, Outfit())
+            menu.addItem(i)
+        }
+        let top = NSMenuItem(title: "装扮：\(o.summary)", action: nil, keyEquivalent: "")
+        top.submenu = menu
+        return top
     }
 
     private func item(_ title: String, _ sel: Selector, on: Bool = false) -> NSMenuItem {
@@ -630,6 +668,33 @@ import PetRender
         refreshUI()
     }
 
+    @objc private func pickOutfit(_ sender: NSMenuItem) {
+        guard let (id, o) = sender.representedObject as? (UUID, Outfit) else { return }
+        setOutfit(id, o)
+        refreshUI()
+    }
+
+    /// 换装扮：存档，桌面上的马上戴上；第一次戴还会说句话
+    func setOutfit(_ id: UUID, _ o: Outfit) {
+        guard var p = store.profile(id), p.wearing != o else { return }
+        let old = p.wearing
+        p.outfit = o
+        do { try store.saveProfile(p) } catch { alert("没能换装扮", error.localizedDescription); return }
+        portraitCache = portraitCache.filter { !$0.key.hasPrefix(id.uuidString) }
+        if let a = stage.actor(id: id) {
+            a.setOutfit(o)
+            if !stage.isConcealed, !o.isEmpty, o != old { a.say(["好看吗?", "新造型~", "嘿嘿，帅不帅"].randomElement()!) }
+        }
+    }
+
+    /// 戴不戴得上眼镜：在桌面上的看算没算出眼睛位置；收起来的看照片上有没有找到脸
+    private func canWearGlasses(_ id: UUID) -> Bool {
+        if let a = stage.actor(id: id), a.currentAssets.face != nil || a.currentAssets.bodyFace != nil {
+            return a.currentAssets.face?.anchors != nil || a.currentAssets.bodyFace?.anchors != nil
+        }
+        return store.profile(id)?.hasFace ?? false
+    }
+
     @objc private func editCutoutItem(_ sender: NSMenuItem) {
         if let id = actor(sender)?.petID { showEditCutout(id) }
     }
@@ -801,7 +866,8 @@ import PetRender
                              timesPetted: s.timesPetted, foodsEaten: s.foodsEaten, filesEaten: s.filesEaten,
                              createdAt: profiles.first { $0.id == a.petID }?.createdAt,
                              personality: a.personality,
-                             canEditCutout: a.petID.map { store.sourcePhotoURL($0) != nil } ?? false)
+                             canEditCutout: a.petID.map { store.sourcePhotoURL($0) != nil } ?? false,
+                             outfit: a.outfit, canWearGlasses: a.petID.map(canWearGlasses) ?? false)
         }
         for p in profiles where stage.actor(id: p.id) == nil {
             let s = (store.loadStats(p.id) ?? PetStats()).caughtUp(to: Date())
@@ -809,7 +875,8 @@ import PetRender
                                  affection: s.affection, status: .stored, style: p.style,
                                  timesPetted: s.timesPetted, foodsEaten: s.foodsEaten, filesEaten: s.filesEaten,
                                  createdAt: p.createdAt, personality: p.temper,
-                                 canEditCutout: store.sourcePhotoURL(p.id) != nil))
+                                 canEditCutout: store.sourcePhotoURL(p.id) != nil,
+                                 outfit: p.wearing, canWearGlasses: p.hasFace))
         }
         return out
     }
@@ -824,11 +891,28 @@ import PetRender
 
     /// 详情页的全身照（某种造型站着的样子）。渲染一次就记住
     func portrait(_ id: UUID, style: PetStyle) -> CGImage? {
-        let key = "\(id.uuidString)-\(style.rawValue)"
+        let profile = id == Self.defaultPetID ? nil : store.profile(id)
+        let outfit = profile?.wearing ?? Outfit()
+        let key = "\(id.uuidString)-\(style.rawValue)-\(outfit.hat?.rawValue ?? "")-\(outfit.glasses?.rawValue ?? "")-\(outfit.neck?.rawValue ?? "")"
         if let img = portraitCache[key] { return img }
-        let assets: PetAssets?
-        if id == Self.defaultPetID { assets = DefaultPet.make() } else { assets = store.profile(id).flatMap { store.loadAssets($0) } }
-        guard let assets, let img = Portrait.render(assets, style: style) else { return nil }
+        var assets: PetAssets?
+        if id == Self.defaultPetID {
+            assets = DefaultPet.make()
+        } else if let a = stage.actor(id: id), a.currentAssets.face != nil || a.currentAssets.bodyFace != nil || !a.currentAssets.hasFace {
+            assets = a.currentAssets          // 桌面上那只已经算好了脸部定位点
+        } else {
+            assets = profile.flatMap { store.loadAssets($0) }
+            // 戴眼镜要知道眼睛在哪：收起来的那只现算一次（只在戴了东西时）
+            if var a = assets, a.hasFace, !outfit.isEmpty {
+                if let f = faceCache[id] { (a.face, a.bodyFace) = f } else {
+                    a.face = FaceRig.frames(for: a.head)
+                    a.bodyFace = FaceRig.frames(for: a.body)
+                    faceCache[id] = (a.face, a.bodyFace)
+                }
+                assets = a
+            }
+        }
+        guard let assets, let img = Portrait.render(assets, style: style, outfit: outfit) else { return nil }
         portraitCache[key] = img
         return img
     }
@@ -836,6 +920,7 @@ import PetRender
     /// 素材换了 / 删掉了：缓存的头像和全身照作废
     private func forgetImages(_ id: UUID) {
         headCache[id] = nil
+        faceCache[id] = nil
         portraitCache = portraitCache.filter { !$0.key.hasPrefix(id.uuidString) }
     }
 
@@ -907,6 +992,8 @@ import PetRender
             showCreate()
         case .setPersonality(let id, let t):
             setPersonality(id, t)
+        case .setOutfit(let id, let o):
+            setOutfit(id, o)
         case .editCutout(let id):
             panelWindow.close()
             showEditCutout(id)

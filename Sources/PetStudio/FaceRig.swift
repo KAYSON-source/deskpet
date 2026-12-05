@@ -181,12 +181,31 @@ package enum FaceRig {
                 images.append(ImageKit.image(out))
             }
         }
-        return FaceFrames(images: images)
+        return FaceFrames(images: images, anchors: anchors(lm, mouth: mouth))
     }
 
     @inline(__always) static func smooth(_ x: Float) -> Float { let k = min(1, max(0, x)); return k * k * (3 - 2 * k) }
     @inline(__always) static func mix(_ a: (Float, Float, Float), _ b: (Float, Float, Float), _ k: Float) -> (Float, Float, Float) {
         (a.0 + (b.0 - a.0) * k, a.1 + (b.1 - a.1) * k, a.2 + (b.2 - a.2) * k)
+    }
+
+    /// 五官位置：两眼中心、下巴尖、脸宽（给眼镜、帽子、围巾定位）
+    static func anchors(_ lm: Landmarks, mouth: Mouth) -> FaceAnchors? {
+        let centers = lm.eyes.filter { !$0.isEmpty }.map { e in
+            CGPoint(x: e.map(\.x).reduce(0, +) / CGFloat(e.count), y: e.map(\.y).reduce(0, +) / CGFloat(e.count))
+        }.sorted { $0.x < $1.x }
+        guard centers.count == 2 else { return nil }
+        let d = hypot(centers[1].x - centers[0].x, centers[1].y - centers[0].y)
+        var chin: CGPoint
+        if let low = lm.contour.max(by: { $0.y < $1.y }), !lm.contour.isEmpty {
+            chin = low
+        } else {
+            let p = mouth.f.world(0, mouth.chin)
+            chin = CGPoint(x: CGFloat(p.x), y: CGFloat(p.y))
+        }
+        let xs = lm.contour.map(\.x)
+        let width = xs.count >= 2 ? max(xs.max()! - xs.min()!, d * 1.6) : d * 2.3
+        return FaceAnchors(leftEye: centers[0], rightEye: centers[1], chin: chin, faceWidth: width)
     }
 
     /// 双线性取样（预乘 RGBA），出界取边上的

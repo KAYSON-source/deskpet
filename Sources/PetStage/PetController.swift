@@ -17,6 +17,12 @@ import PetRender
     package var headImage: CGImage { assets.head }
     /// 照片头现在是第几张表情（眼睛 × 3 + 嘴）；还没有表情图时 nil（自测用）
     package var faceShown: Int? { rig.faceShown }
+    /// 戴着的装扮（档案里的）；换造型时跟着换过去
+    package private(set) var outfit = Outfit()
+    /// 实际画出来的装扮（找不到眼睛时眼镜不画；自测用）
+    package var outfitShown: Outfit { rig.outfitShown }
+    /// 现在用的素材（带算好的表情图和脸部定位点；详情页画全身照用）
+    package var currentAssets: PetAssets { assets }
     /// 对应的桌宠档案；nil = 没上传照片时的默认团子
     package let petID: UUID?
     package var name: String
@@ -183,10 +189,16 @@ import PetRender
         makeFace()
     }
 
+    package func setOutfit(_ o: Outfit) {
+        outfit = o
+        rig.setOutfit(o)
+    }
+
     package func setStyle(_ s: PetStyle) {
         guard s != style else { return }
         rig.root.removeFromSuperlayer()
         rig = RigFactory.make(s, assets)
+        rig.setOutfit(outfit)
         view.rigHost.addSublayer(rig.root)
         style = s
         body.impulse(-3)

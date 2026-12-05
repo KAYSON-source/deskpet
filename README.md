@@ -62,7 +62,7 @@ App 图标是 `Sources/DeskPetApp/AppIconArt.swift` 里用代码画的，改了�
 |---|---|
 | `PetCore` | 数据模型、存储、位图读写、**大脑** `PetBrain`（状态机、饱食度、台词）（最底层，不依赖界面框架） |
 | `PetStudio` | 抠图：`Matting`（Vision 找人 + `MatteRefine` 按颜色精修头发边缘、去背景色 + 沿下巴裁头，分成「分析」和「按手动修改出图」两步）、`CutoutEditor` / `MaskPainter`（修图笔刷、撤销、头部框）、`FaceRig`（在头图上找眼睛和嘴，变形出眨眼、张嘴的表情图）、`ImageKit`（贴纸描边、取色）、`DefaultPet` |
-| `PetRender` | 外表：每副骨架一个 rig——`ChibiRig`（Q版小人：卫衣 / 西装 / 校服）、`CatRig`（猫猫）、`MochiRig`（团子）、`PaperRig`（纸片人），共用的贴纸风部件 `Sticker`、`Expression`（什么状态什么表情、眨眼节奏）、气泡、emoji、`SheetRenderer`、`Portrait`（界面里的全身照） |
+| `PetRender` | 外表：每副骨架一个 rig——`ChibiRig`（Q版小人：卫衣 / 西装 / 校服）、`CatRig`（猫猫）、`MochiRig`（团子）、`PaperRig`（纸片人），共用的贴纸风部件 `Sticker`、`Expression`（什么状态什么表情、眨眼节奏）、气泡、emoji、`SheetRenderer`、`Portrait`（界面里的全身照）、`Accessories`（装扮：贴纸风的帽子 / 眼镜 / 脖子上的，`AccessoryFit` 按照片上的眼睛、下巴和头的轮廓算戴在哪） |
 | `PetStage` | **舞台** `Stage`（桌面上所有桌宠和食物）、**身体** `PetBody`（重力、走路、躲边定位、拖拽和甩）、`PetController`（把大脑、身体、外表、窗口连起来）、透明窗口、食物 |
 | `PetSensors` | 感官：`IdleSensor`（你离开 / 回来）、`LateNightSensor`（深夜），通过 `EventBus` 把事件发给桌宠 |
 | `PetUI` | 界面（SwiftUI）：设计基础（颜色、字体、间距）、5 套界面风格、液态玻璃 / 磨砂玻璃、组件库、菜单栏面板、「我的桌宠」、新建向导、设置、新手介绍、界面样板页（开发用） |

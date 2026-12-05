@@ -62,10 +62,13 @@ package struct FaceFrames: @unchecked Sendable {   // CGImage 不可变
 
     /// 下标 = eyes × 3 + mouth；第 0 张（睁眼闭嘴）就是原来的头图
     package let images: [CGImage]
+    /// 五官在图上的位置（戴眼镜、帽子用）
+    package let anchors: FaceAnchors?
 
-    package init(images: [CGImage]) {
+    package init(images: [CGImage], anchors: FaceAnchors? = nil) {
         precondition(images.count == 9)
         self.images = images
+        self.anchors = anchors
     }
 
     package func image(_ e: Eyes, _ m: Mouth) -> CGImage { images[e.rawValue * 3 + m.rawValue] }

@@ -24,17 +24,22 @@ package struct DPPetInfo: Identifiable, Sendable {
     package var personality: PetPersonality
     /// 本机还留着原图，可以重新修图
     package var canEditCutout: Bool
+    /// 戴着的帽子、眼镜、脖子上的
+    package var outfit: Outfit
+    /// 照片上找得到眼睛（才戴得上眼镜）
+    package var canWearGlasses: Bool
 
     package init(id: UUID = UUID(), name: String, head: CGImage?, hunger: Double, affection: Double, status: DPPetStatus,
                  isDefault: Bool = false, style: PetStyle = .hoodie, timesPetted: Int = 0, foodsEaten: Int = 0,
                  filesEaten: Int = 0, createdAt: Date? = nil, personality: PetPersonality = .easygoing,
-                 canEditCutout: Bool = false) {
+                 canEditCutout: Bool = false, outfit: Outfit = Outfit(), canWearGlasses: Bool = true) {
         self.id = id; self.name = name; self.head = head
         self.hunger = hunger; self.affection = affection; self.status = status
         self.isDefault = isDefault; self.style = BodyCatalog.known(style)
         self.timesPetted = timesPetted; self.foodsEaten = foodsEaten; self.filesEaten = filesEaten
         self.createdAt = createdAt
         self.personality = personality; self.canEditCutout = canEditCutout
+        self.outfit = outfit; self.canWearGlasses = canWearGlasses
     }
 
     /// 一句话心情（和桌面上桌宠说话的口吻一致）

@@ -278,6 +278,7 @@ private struct DPPetMenuItems: View {
         Divider()
         DPStyleMenu(current: pet.style) { model.perform(.setStyle(pet.id, $0)) }
         if !pet.isDefault {
+            DPOutfitMenu(pet: pet) { model.perform(.setOutfit(pet.id, $0)) }
             Divider()
             Button("删除「\(pet.name)」…", role: .destructive) { model.perform(.delete(pet.id)) }
         }
@@ -318,6 +319,7 @@ private struct DPPetDetail: View {
                     VStack(alignment: .leading, spacing: DP.Space.l) {
                         stage
                         outfits
+                        if !pet.isDefault { dressUp }
                     }
                     .frame(width: 236)
 
@@ -384,6 +386,23 @@ private struct DPPetDetail: View {
                     .dpButton(.ghost, size: .small)
                     .padding(.leading, -8)
                     .help("擦掉抠多的背景、补回抠少的头发，重新框头")
+            }
+        }
+    }
+
+    /// 装扮：帽子 / 眼镜 / 脖子上的，每样一排小按钮，第一个是「不戴」
+    private var dressUp: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("装扮").font(DP.caption).foregroundStyle(DP.ink3)
+            DressRow(title: "帽子", all: HatKind.allCases, current: pet.outfit.hat, name: \.name) {
+                var o = pet.outfit; o.hat = $0; model.perform(.setOutfit(pet.id, o))
+            }
+            DressRow(title: "眼镜", all: GlassesKind.allCases, current: pet.outfit.glasses, name: \.name,
+                     disabledHint: pet.canWearGlasses ? nil : "照片上没找到眼睛，戴不上眼镜") {
+                var o = pet.outfit; o.glasses = $0; model.perform(.setOutfit(pet.id, o))
+            }
+            DressRow(title: "脖子", all: NeckKind.allCases, current: pet.outfit.neck, name: \.name) {
+                var o = pet.outfit; o.neck = $0; model.perform(.setOutfit(pet.id, o))
             }
         }
     }
@@ -593,6 +612,67 @@ private struct RecordItem: View {
             Text(label).font(DP.caption).foregroundStyle(DP.ink3)
         }
         .frame(maxWidth: .infinity)
+    }
+}
+
+/// 装扮的一排：「帽子」+ 不戴 / 各个款式的小按钮，选中的是强调色
+private struct DressRow<T: Hashable>: View {
+    let title: String
+    let all: [T]
+    let current: T?
+    let name: KeyPath<T, String>
+    var disabledHint: String? = nil
+    let pick: (T?) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title).font(DP.text(11, .medium)).foregroundStyle(DP.ink2)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), alignment: .leading, spacing: 6) {
+                DressChip(title: "不戴", selected: current == nil) { pick(nil) }
+                ForEach(all, id: \.self) { k in
+                    DressChip(title: k[keyPath: name], selected: k == current) { pick(k) }
+                }
+            }
+            .disabled(disabledHint != nil)
+            .opacity(disabledHint != nil ? 0.45 : 1)
+            if let disabledHint {
+                Text(disabledHint).font(DP.caption).foregroundStyle(DP.ink3)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(title)
+    }
+}
+
+private struct DressChip: View {
+    let title: String
+    let selected: Bool
+    let action: () -> Void
+    @ViewState private var hover = false
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: DP.Radius.s, style: .continuous)
+        Button(action: action) {
+            Text(title)
+                .font(DP.text(11, selected ? .semibold : .medium))
+                .foregroundStyle(selected ? DP.accentText : DP.ink2)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 6)
+                .background(selected ? DP.accent.color(scheme).opacity(0.14) : DP.surface.color(scheme), in: shape)
+                .overlay {
+                    shape.strokeBorder(selected ? DP.accent.color(scheme) : hover ? DP.ink3.color(scheme).opacity(0.6) : DP.hairline.color(scheme),
+                                       lineWidth: selected ? 1.5 : hover ? 1 : 0.5)
+                }
+                .contentShape(shape)
+        }
+        .buttonStyle(DPPressStyle())
+        .onHover { hover = $0 }
+        .animation(.easeOut(duration: 0.15), value: hover)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

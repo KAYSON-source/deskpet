@@ -4,9 +4,10 @@ import PetCore
 /// 界面里用的「全身照」：某种造型站着不动的一帧，透明底，裁到刚好包住桌宠
 @MainActor package enum Portrait {
     /// scale = 像素倍数（界面上按 1/scale 显示就是桌面上的实际大小）
-    package static func render(_ assets: PetAssets, style: PetStyle, scale: Int = 3) -> CGImage? {
+    package static func render(_ assets: PetAssets, style: PetStyle, outfit: Outfit = Outfit(), scale: Int = 3) -> CGImage? {
         let cw = Int(K.winW), ch = Int(K.winH)
         let rig = RigFactory.make(style, assets)
+        rig.setOutfit(outfit)
         let host = CALayer()
         host.bounds = CGRect(x: 0, y: 0, width: cw, height: ch)
         rig.root.position = CGPoint(x: K.winW / 2, y: K.feetY)
