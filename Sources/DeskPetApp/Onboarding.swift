@@ -11,7 +11,7 @@ extension AppDelegate {
             w.show(focus: !isTestCopy)
             return
         }
-        let m = DPOnboardingModel(mascot: portrait(Self.defaultPetID, chibi: true), hideKeys: hideKey?.spec.caps)
+        let m = DPOnboardingModel(mascot: portrait(Self.defaultPetID, style: .hoodie), hideKeys: hideKey?.spec.caps)
         m.onPhoto = { [weak self] url in
             self?.finishOnboarding()
             self?.showCreate(photo: url)

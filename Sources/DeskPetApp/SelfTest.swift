@@ -96,7 +96,7 @@ import PetUI
         await wait(600)
         check("进入「\(stored.name)」的详情", model.openID == stored.id)
         check("详情里显示「收起来了」", model.opened?.status == .stored)
-        check("A、B 两种造型都有全身照", app.portrait(stored.id, chibi: true) != nil && app.portrait(stored.id, chibi: false) != nil)
+        check("每种造型都有全身照", BodyCatalog.all.allSatisfy { app.portrait(stored.id, style: $0.id) != nil })
         shot("详情-收起来的")
 
         section("改名")
@@ -115,12 +115,24 @@ import PetUI
         check("桌面上的改名：桌面上那只也改了", app.stage.actor(id: deskPet.id)?.name == "阿呆")
 
         section("换造型")
-        let wasChibi = info(stored.id)?.isChibi ?? true
-        app.perform(.setChibi(stored.id, !wasChibi))
+        let newStyle: PetStyle = info(stored.id)?.style == .mochi ? .suit : .mochi
+        app.perform(.setStyle(stored.id, newStyle))
         await wait()
-        check("收起来的也能换造型（存档）", app.store.profile(stored.id)?.style == (wasChibi ? .paper : .chibi))
-        check("界面上选中的造型跟着变", info(stored.id)?.isChibi == !wasChibi)
+        check("收起来的也能换造型（存档）", app.store.profile(stored.id)?.style == newStyle)
+        check("界面上选中的造型跟着变", info(stored.id)?.style == newStyle)
         shot("换造型后")
+        // 桌面上那只把每种造型都换一遍：马上换、存档、界面都跟着变
+        var allOK = true, bad: [String] = []
+        for t in BodyCatalog.all {
+            app.perform(.setStyle(deskPet.id, t.id))
+            await wait(120)
+            let ok = app.stage.actor(id: deskPet.id)?.style == t.id && app.store.profile(deskPet.id)?.style == t.id
+                && info(deskPet.id)?.style == t.id
+            if !ok { allOK = false; bad.append(t.name) }
+        }
+        check("桌面上的把 \(BodyCatalog.all.count) 种造型挨个换一遍：桌面、存档、界面都跟着变", allOK, bad.joined(separator: "、"))
+        app.perform(.setStyle(deskPet.id, .hoodie))
+        await wait()
 
         section("放到桌面上 / 收起")
         app.perform(.putOnDesk(stored.id))
@@ -132,7 +144,7 @@ import PetUI
         app.perform(.toggleSleep(stored.id))
         await wait()
         check("放上桌面了", actor != nil)
-        check("用的是刚换的造型", actor?.style == (wasChibi ? .paper : .chibi))
+        check("用的是刚换的造型", actor?.style == newStyle)
         check("记住了（重启后还在桌面上）", savedDesk().contains(stored.id))
         check("详情页变成「在桌面上」的按钮", DPMenuModel.body(for: model.opened, concealed: false) != .stored)
         check("放上桌面后窗口还开着、还在这只的详情", app.petsWindow.isShown && model.openID == stored.id)

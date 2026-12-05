@@ -39,7 +39,7 @@ private func hours(_ h: Double) -> Date { t0.addingTimeInterval(h * 3600) }
 @Test func statsRoundTripThroughStore() throws {
     let store = PetStore(root: FileManager.default.temporaryDirectory.appendingPathComponent("DeskPetTests-\(UUID().uuidString)"))
     let img = Bitmap.render(2, 2) { _ in }
-    let p = try store.createPet(name: "A", style: .chibi,
+    let p = try store.createPet(name: "A", style: .hoodie,
                                 assets: PetAssets(head: img, body: img, shirt: PetDefaults.shirt, skin: PetDefaults.skin, hasFace: false),
                                 algo: 2, sourcePhoto: nil)
     #expect(store.loadStats(p.id) == nil)                  // 新建的还没存过

@@ -12,7 +12,8 @@ package enum DPPetAction: Equatable {
     case recall(UUID)
     case putOnDesk(UUID)
     case putAway(UUID)
-    case setChibi(UUID, Bool)
+    /// 换造型（身体模板）
+    case setStyle(UUID, PetStyle)
     case delete(UUID)
     /// 改名（已经去掉首尾空格、检查过长度，见 `DPPetsModel.cleanName`）
     case rename(UUID, String)
@@ -231,8 +232,7 @@ package struct DPMenuPanel: View {
         }
         if p.status != .stored {
             Divider()
-            Button { model.perform(.setChibi(p.id, true)) } label: { Text("A · 大头Q版\(p.isChibi ? "  ✓" : "")") }
-            Button { model.perform(.setChibi(p.id, false)) } label: { Text("B · 纸片人\(p.isChibi ? "" : "  ✓")") }
+            DPStyleMenu(current: p.style) { model.perform(.setStyle(p.id, $0)) }
         }
         if !p.isDefault {
             Divider()
@@ -358,5 +358,19 @@ package struct DPMenuPanel: View {
     private func stopMonitors() {
         for m in monitors { NSEvent.removeMonitor(m) }
         monitors.removeAll()
+    }
+}
+
+/// 右键菜单里的「造型」子菜单：每种身体模板一项，现在用的打勾
+struct DPStyleMenu: View {
+    let current: PetStyle
+    let pick: (PetStyle) -> Void
+
+    var body: some View {
+        Menu("造型：\(current.template.name)") {
+            ForEach(BodyCatalog.all) { t in
+                Button { pick(t.id) } label: { Text(t.name + (t.id == current ? "  ✓" : "")) }
+            }
+        }
     }
 }

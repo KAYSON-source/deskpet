@@ -13,11 +13,11 @@ import PetCore
     @Published package private(set) var openID: UUID?
     package var hideKeys: [String]?
     package var perform: (DPPetAction) -> Void
-    /// 全身照（id, 是不是 A 大头Q版）。App 负责缓存，这里每次重建都会问
-    package var portrait: (UUID, Bool) -> CGImage?
+    /// 全身照（id, 造型）。App 负责缓存，这里每次重建都会问
+    package var portrait: (UUID, PetStyle) -> CGImage?
 
     package init(hideKeys: [String]? = ["⌃", "⌥", "P"], perform: @escaping (DPPetAction) -> Void = { _ in },
-                 portrait: @escaping (UUID, Bool) -> CGImage? = { _, _ in nil }) {
+                 portrait: @escaping (UUID, PetStyle) -> CGImage? = { _, _ in nil }) {
         self.hideKeys = hideKeys
         self.perform = perform
         self.portrait = portrait
@@ -276,8 +276,7 @@ private struct DPPetMenuItems: View {
                 .disabled(!DPPetsModel.canPutAway(pet, in: model.pets))
         }
         Divider()
-        Button { model.perform(.setChibi(pet.id, true)) } label: { Text("A · 大头Q版\(pet.isChibi ? "  ✓" : "")") }
-        Button { model.perform(.setChibi(pet.id, false)) } label: { Text("B · 纸片人\(pet.isChibi ? "" : "  ✓")") }
+        DPStyleMenu(current: pet.style) { model.perform(.setStyle(pet.id, $0)) }
         if !pet.isDefault {
             Divider()
             Button("删除「\(pet.name)」…", role: .destructive) { model.perform(.delete(pet.id)) }
@@ -348,7 +347,7 @@ private struct DPPetDetail: View {
                                       startPoint: .top, endPoint: .bottom))
             // 地上的影子
             Ellipse().fill(DP.ink.opacity(0.10)).frame(width: 120, height: 14).blur(radius: 4).padding(.bottom, 22)
-            if let img = model.portrait(pet.id, pet.isChibi) {
+            if let img = model.portrait(pet.id, pet.style) {
                 Image(decorative: img, scale: 3)
                     .resizable()
                     .interpolation(.high)
@@ -373,12 +372,11 @@ private struct DPPetDetail: View {
     private var outfits: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("造型").font(DP.caption).foregroundStyle(DP.ink3)
-            HStack(spacing: 10) {
-                OutfitTile(title: "A · 大头Q版", image: model.portrait(pet.id, true), selected: pet.isChibi) {
-                    model.perform(.setChibi(pet.id, true))
-                }
-                OutfitTile(title: "B · 纸片人", image: model.portrait(pet.id, false), selected: !pet.isChibi) {
-                    model.perform(.setChibi(pet.id, false))
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                ForEach(BodyCatalog.all) { t in
+                    OutfitTile(title: t.name, image: model.portrait(pet.id, t.id), selected: pet.style == t.id) {
+                        model.perform(.setStyle(pet.id, t.id))
+                    }
                 }
             }
             if pet.canEditCutout {
@@ -618,12 +616,13 @@ private struct OutfitTile: View {
                         Image(systemName: "person.fill").font(.system(size: 28)).foregroundStyle(DP.ink3).accessibilityHidden(true)
                     }
                 }
-                .frame(height: 78)
+                .frame(height: 62)
                 Text(title).font(DP.text(11, selected ? .semibold : .medium))
                     .foregroundStyle(selected ? DP.accentText : DP.ink2)
                     .lineLimit(1)
             }
-            .padding(.vertical, 10)
+            .padding(.vertical, 8)
+            .padding(.horizontal, 4)
             .frame(maxWidth: .infinity)
             .background(DP.surface, in: shape)
             .overlay {

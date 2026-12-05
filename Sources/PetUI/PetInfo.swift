@@ -12,8 +12,8 @@ package struct DPPetInfo: Identifiable, Sendable {
     package var status: DPPetStatus
     /// 没上传照片时的默认团子（不能收起、删除、改名）
     package var isDefault: Bool
-    /// 现在是哪种造型（A 大头Q版 = true）
-    package var isChibi: Bool
+    /// 现在是哪种造型（身体模板）
+    package var style: PetStyle
     /// 小档案：摸头次数、吃了几份零食、吃掉几个文件
     package var timesPetted: Int
     package var foodsEaten: Int
@@ -26,12 +26,12 @@ package struct DPPetInfo: Identifiable, Sendable {
     package var canEditCutout: Bool
 
     package init(id: UUID = UUID(), name: String, head: CGImage?, hunger: Double, affection: Double, status: DPPetStatus,
-                 isDefault: Bool = false, isChibi: Bool = true, timesPetted: Int = 0, foodsEaten: Int = 0,
+                 isDefault: Bool = false, style: PetStyle = .hoodie, timesPetted: Int = 0, foodsEaten: Int = 0,
                  filesEaten: Int = 0, createdAt: Date? = nil, personality: PetPersonality = .easygoing,
                  canEditCutout: Bool = false) {
         self.id = id; self.name = name; self.head = head
         self.hunger = hunger; self.affection = affection; self.status = status
-        self.isDefault = isDefault; self.isChibi = isChibi
+        self.isDefault = isDefault; self.style = BodyCatalog.known(style)
         self.timesPetted = timesPetted; self.foodsEaten = foodsEaten; self.filesEaten = filesEaten
         self.createdAt = createdAt
         self.personality = personality; self.canEditCutout = canEditCutout
