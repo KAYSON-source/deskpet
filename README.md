@@ -24,7 +24,7 @@ open build/DeskPet.app
 | **⌃⌥P**（任何时候）/ 面板 → 全部隐藏 | 全部桌宠和食物一下子消失，只剩菜单栏的 🐾（变淡）；再按一次就回来。藏着时不动、不说话、不占 CPU，饿得和关掉 App 时一样慢；重启后依然藏着 |
 | 面板头像 → 放到桌面上 / 右键 🐾 → 桌面上的桌宠 | 好几只同时在桌面上玩（它们会抢食物） |
 | 右键某一只 | 单独给它换造型（A 大头Q版 / B 纸片人）、投喂、哄睡、收起、删除（移到废纸篓） |
-| 面板 ⚙ → 风格 | 换界面风格：陶土（默认）/ 奶糖 / 抹茶 / 雾蓝 / 樱花。界面和对话气泡一起变，重启后记住 |
+| 面板 ⚙ / ⌘, → 设置 | 风格（陶土 / 奶糖 / 抹茶 / 雾蓝 / 樱花）、桌宠大小、自动躲边、提醒频率、每项电脑联动、隐藏快捷键、开机自启，改了马上生效 |
 | 鼠标在它头上来回滑 | 摸头，冒爱心 |
 | 拖起来 / 甩出去 | 有重力、会弹、落地会被压扁 |
 | 拖着往屏幕边上一甩 / 在边上松手 | 飞过去吸附在边上（甩到多高就贴在多高），缩进去只露半个头 |
@@ -33,8 +33,6 @@ open build/DeskPet.app
 | 把 Finder 里的文件拖到它身上 | 吃掉文件（移到废纸篓，可以找回） |
 | 3 分钟不碰电脑 | 自动睡觉，你一动就醒 |
 | 凌晨 0–5 点 | 催你睡觉 |
-| 面板 ⚙ → 开机自动启动 | 登录 Mac 后自动出现（第一次可能要在系统设置 → 登录项里允许） |
-| 面板 ⚙ → 电脑联动 | 单独开关每一项联动（离开时睡觉、深夜催睡） |
 | 25 秒不理它 | 躲到屏幕侧边只露半个头，鼠标靠近会探头 |
 
 ## 代码结构
@@ -69,6 +67,8 @@ DESKPET_DATA_DIR=<目录> .build/debug/DeskPet --list-pets  # 在指定数据目
 .build/debug/DeskPet --open-pets [light|dark] [主题] [detail|stored]   # 1 秒后打开「我的桌宠」（detail / stored：直接进第一只 / 第一只收起来的详情）
 DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --self-test-pets [--shots <目录>]   # 自测：自动走一遍「我的桌宠」的操作，逐项打印 ✅ / ❌（会改数据，只能用副本）
 DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --self-test-create --photo <照片> [--shots <目录>]   # 自测：新建向导、重新修图、取消、换性格
+DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --self-test-settings [--shots <目录>]   # 自测：设置页每一项都改一遍
+DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --open-settings [light|dark] [主题] [appearance|behavior|links|hotKey|general] [record]   # 打开设置页滚到某一块，准备好后打印 READY <窗口号>
 DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --open-create <照片> [light|dark] [主题] [photo|touchUp|head|outfit|identity]   # 打开向导走到某一步（截图检查用），准备好后打印 READY <窗口号>
 ```
 

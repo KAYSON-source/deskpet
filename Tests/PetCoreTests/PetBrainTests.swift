@@ -266,6 +266,21 @@ private func dockedBrain() -> PetBrain {
     #expect(lines(b.drain()) == ["终于有饭吃了 T_T"])
 }
 
+@Test func hungerNagFollowsReminderFrequency() {
+    func nags(_ f: ReminderFrequency) -> Int {
+        let b = makeBrain()
+        b.autoHide = false
+        b.hunger = 15
+        b.hungerNagInterval = f.hungerInterval
+        b.start()
+        return lines(run(b, seconds: 900)).filter { PetBrain.hungryLines.contains($0) }.count
+    }
+    let fewer = nags(.fewer), normal = nags(.normal), more = nags(.more)
+    #expect(fewer < normal && normal < more)
+    #expect(fewer <= 900 / 240 + 1)
+    #expect(more >= 900 / 45 / 2)
+}
+
 @Test func foodTakenAwayStopsChase() {
     let b = makeBrain()
     b.start(); run(b, seconds: 1)

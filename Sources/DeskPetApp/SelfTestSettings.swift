@@ -1,0 +1,225 @@
+import AppKit
+import PetCore
+import PetRender
+import PetUI
+
+/// `DeskPet --self-test-settings [--shots <目录>]`：把设置页的每一项都改一遍，检查桌宠、存档、菜单是不是都跟着变了。
+///
+/// 和别的自测一样：设置页上的开关、滑块、按键录制最后都是调 `DPSettingsModel` 的方法，这里直接调，
+/// 不模拟鼠标键盘、不抢焦点。只能在数据副本上跑（不会注册真正的 ⌃⌥P，也不会碰开机启动）
+@MainActor final class SettingsSelfTest {
+    private let app: AppDelegate
+    private let shotsDir: String?
+    private var passed = 0, failed = 0
+    private var shotIndex = 0
+
+    init(app: AppDelegate, shotsDir: String?) {
+        self.app = app
+        self.shotsDir = shotsDir
+    }
+
+    func start() {
+        guard app.isTestCopy else {
+            print("自测会修改数据，只能在数据副本上跑：DESKPET_DATA_DIR=<副本目录> DeskPet --self-test-settings")
+            exit(2)
+        }
+        Task { @MainActor in
+            await run()
+            print("\n自测结束：\(passed) 项通过，\(failed) 项失败")
+            exit(failed == 0 ? 0 : 1)
+        }
+    }
+
+    // MARK: 工具
+
+    private func check(_ name: String, _ ok: Bool, _ detail: @autoclosure () -> String = "") {
+        if ok { passed += 1 } else { failed += 1 }
+        let d = detail()
+        print("\(ok ? "✅" : "❌") \(name)\(ok || d.isEmpty ? "" : "  —  \(d)")")
+    }
+
+    private func section(_ s: String) { print("\n【\(s)】") }
+    private func wait(_ ms: Int = 300) async { try? await Task.sleep(for: .milliseconds(ms)) }
+
+    private var model: DPSettingsModel { app.settingsModel }
+    private var saved: AppSettings { app.store.loadSettings() }
+
+    private func shot(_ name: String, at section: DPSettingsSection? = nil) async {
+        guard let dir = shotsDir, app.settingsWindow.isShown else { return }
+        if let section { model.scrollTarget = section }
+        await wait(600)
+        shotIndex += 1
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        p.arguments = ["-x", "-o", "-l", "\(app.settingsWindow.nsWindow.windowNumber)",
+                       "\(dir)/s\(String(format: "%02d", shotIndex))-\(name).png"]
+        try? p.run()
+        p.waitUntilExit()
+    }
+
+    private func spec(_ key: String, _ code: Int, ctrl: Bool = false, opt: Bool = false, shift: Bool = false, cmd: Bool = false) -> HotKeySpec {
+        HotKeySpec(keyCode: code, key: key, control: ctrl, option: opt, shift: shift, command: cmd)
+    }
+
+    // MARK: 步骤
+
+    private func run() async {
+        await wait(800)
+        let original = app.settings
+        let actors = app.stage.actors
+
+        section("打开设置页")
+        app.perform(.settings)
+        await wait(400)
+        let w = app.settingsWindow!
+        check("设置窗口打开了", w.isShown)
+        check("没有抢焦点", !w.nsWindow.isKeyWindow)
+        check("菜单栏面板收起来了", !app.panelWindow.isShown)
+        let st = model.state
+        check("显示的是现在的设置", st.themeID == DP.theme.id && st.petScale == original.petScale
+              && st.autoHide == original.autoHide && st.reminders == original.reminders && st.hotKey == original.hideHotKey)
+        check("每种电脑联动一行，名字、说明、图标都有",
+              st.sensors.map(\.id) == ["idle", "lateNight"] && st.sensors.allSatisfy { !$0.name.isEmpty && !$0.detail.isEmpty && !$0.symbol.isEmpty },
+              "\(st.sensors.map(\.name))")
+        check("数据文件夹是这份副本", app.store.root.path.hasSuffix(st.dataPath.replacingOccurrences(of: "~", with: "")), st.dataPath)
+        if case .unavailable(let why) = st.hotKeyState {
+            check("测试副本：说明不注册全局快捷键", why.contains("测试"), why)
+        } else {
+            check("测试副本：说明不注册全局快捷键", false, "\(st.hotKeyState)")
+        }
+        let loginNow: DPLoginItemState = !LoginItem.available ? .unavailable : LoginItem.needsApproval ? .needsApproval : LoginItem.isOn ? .on : .off
+        check("开机启动的状态和系统一致", st.loginItem == loginNow, "\(st.loginItem)")
+        app.perform(.settings)
+        await wait(200)
+        check("再点齿轮还是同一个窗口", app.settingsWindow === w && w.isShown)
+        await shot("外观", at: .appearance)
+
+        section("外观：风格")
+        let other = DPTheme.all.first { $0.id != DP.theme.id }!
+        model.send(.setTheme(other.id))
+        await wait(300)
+        check("换了风格", DP.theme.id == other.id && model.state.themeID == other.id)
+        check("存下来了", saved.themeID == other.id)
+        check("桌宠的气泡也换了", Bubble.style == ThemeBubble.style(other))
+        await shot("换风格-\(other.id)", at: .appearance)
+        model.send(.setTheme(original.themeID))
+        await wait(200)
+        check("换回来", DP.theme.id == (DPTheme.named(original.themeID) ?? .clay).id && saved.themeID == original.themeID)
+
+        section("外观：桌宠大小")
+        let frames = actors.map(\.windowFrame)
+        model.send(.setPetScale(1.3, done: false))
+        check("拖滑块：桌面上的桌宠马上变大", actors.allSatisfy { abs($0.scale - 1.3) < 1e-6 }, "\(actors.map(\.scale))")
+        check("窗口跟着变大", actors.allSatisfy { abs($0.windowFrame.width - 416) < 0.5 }, "\(actors.map(\.windowFrame.width))")
+        check("脚底的位置没动", zip(actors, frames).allSatisfy { abs($0.windowFrame.midX - $1.midX) < 0.5 && abs($0.windowFrame.minY - $1.minY) < 0.5 })
+        check("还没松手：先不存", saved.petScale == original.petScale)
+        model.send(.setPetScale(1.3, done: true))
+        check("松手：存下来了", saved.petScale == 1.3)
+        await shot("大小-130", at: .appearance)
+        model.send(.setPetScale(7, done: true))
+        check("超出范围：夹到最大", model.state.petScale == PetSize.range.upperBound && saved.petScale == PetSize.range.upperBound
+              && actors.allSatisfy { $0.scale == 1.5 })
+        model.send(.setPetScale(0.72, done: true))
+        check("对齐到 5%：0.72 → 0.7", saved.petScale == 0.7 && actors.allSatisfy { abs($0.scale - 0.7) < 1e-6 })
+        check("小一点时窗口不缩（气泡要地方放）", actors.allSatisfy { $0.windowFrame.width == 320 })
+        check("标签：小一点 · 70%", PetSize.label(model.state.petScale) == "小一点 · 70%")
+        await shot("大小-70", at: .appearance)
+        model.send(.setPetScale(PetSize.standard, done: true))
+        check("恢复标准", saved.petScale == 1 && actors.allSatisfy { $0.scale == 1 && $0.windowFrame.width == 320 })
+
+        section("桌宠行为")
+        model.send(.setAutoHide(!original.autoHide))
+        check("自动躲边：改了", app.stage.autoHide == !original.autoHide && saved.autoHide == !original.autoHide)
+        model.send(.setAutoHide(original.autoHide))
+        check("自动躲边：改回来", app.stage.autoHide == original.autoHide && saved.autoHide == original.autoHide)
+        model.send(.setReminders(.more))
+        check("提醒多一点：每只桌宠都知道", actors.allSatisfy { $0.reminders == .more })
+        check("提醒多一点：深夜提醒也知道", app.sensors.reminders == .more)
+        check("提醒多一点：存下来了", saved.reminders == .more)
+        check("说明跟着变", model.state.reminders.detail.contains("8 分钟"), model.state.reminders.detail)
+        await shot("提醒-多一点", at: .behavior)
+        model.send(.setReminders(.fewer))
+        check("提醒少一点", saved.reminders == .fewer && app.sensors.reminders == .fewer && actors.allSatisfy { $0.reminders == .fewer })
+        model.send(.setReminders(original.reminders))
+        check("提醒改回来", saved.reminders == original.reminders)
+
+        section("电脑联动")
+        let wasIdle = app.sensors.isEnabled("idle")
+        model.send(.setSensor("idle", false))
+        check("关掉「离开时睡觉」", !app.sensors.isEnabled("idle") && saved.disabledSensors.contains("idle"))
+        check("设置页里那一行也关了", model.state.sensors.first { $0.id == "idle" }?.isOn == false)
+        await shot("联动-关一个", at: .links)
+        model.send(.setSensor("idle", true))
+        check("再打开", app.sensors.isEnabled("idle") && !saved.disabledSensors.contains("idle"))
+        model.send(.setSensor("nope", false))
+        check("不认识的联动：不理它", !saved.disabledSensors.contains("nope"))
+        if !wasIdle { model.send(.setSensor("idle", false)) }
+
+        section("快捷键：录新的")
+        model.startRecording()
+        check("开始录：先放开旧的", model.recording && app.hotKeyPaused)
+        await shot("录快捷键", at: .hotKey)
+        check("⌘C 不行，说明原因", !model.record(spec("C", 8, cmd: true)) && model.recording
+              && model.recordProblem?.contains("⌘C") == true, model.recordProblem ?? "nil")
+        check("不带修饰键不行", !model.record(spec("P", 35)) && model.recording && model.recordProblem != nil)
+        await shot("录快捷键-不行", at: .hotKey)
+        model.cancelRecording()
+        check("取消：什么都没改", !model.recording && !app.hotKeyPaused && saved.hideHotKey == original.hideHotKey)
+
+        model.startRecording()
+        let newKey = spec("D", 2, ctrl: true, shift: true)
+        check("⌃⇧D 可以", model.record(newKey) && !model.recording && !app.hotKeyPaused)
+        check("存下来了", saved.hideHotKey == newKey && saved.hideHotKeyOn)
+        check("设置页显示新的键帽", model.state.hotKey.caps == ["⌃", "⇧", "D"])
+        await shot("新快捷键", at: .hotKey)
+        model.send(.resetHotKey)
+        check("恢复默认 ⌃⌥P", saved.hideHotKey == .hidePetsDefault && model.state.hotKey == .hidePetsDefault)
+        model.send(.setHotKeyOn(false))
+        check("关掉快捷键", !saved.hideHotKeyOn && model.state.hotKeyState == .off && app.hideKey == nil)
+        check("关掉时说明怎么藏", model.state.hotKeyDetail.contains("菜单栏"))
+        await shot("快捷键-关", at: .hotKey)
+        model.startRecording()
+        model.send(.setHotKeyOn(true))
+        check("录到一半关掉再打开：不会卡在录制里", !model.recording && !app.hotKeyPaused && saved.hideHotKeyOn)
+        model.startRecording()
+        w.close()
+        await wait(200)
+        check("录到一半关窗口：放回原来的", !model.recording && !app.hotKeyPaused)
+        app.showSettings()
+        await wait(300)
+
+        section("快捷键：注册 / 被占用 / 放开")
+        // 用一个没人会用的组合试真正的注册（不是 ⌃⌥P，不和正在用的 DeskPet 抢）
+        let odd = spec("F19", 80, ctrl: true, opt: true, shift: true, cmd: true)
+        let a = GlobalHotKey(odd) {}
+        check("能注册", a != nil)
+        let b = GlobalHotKey(odd) {}
+        check("同一个组合再注册：认出被占用了", b == nil)
+        a?.unregister()
+        let c = GlobalHotKey(odd) {}
+        check("放开以后又能注册", c != nil)
+        c?.unregister()
+        check("菜单里的键：⌃⌥P → p", HotKeySpec.hidePetsDefault.menuKeyEquivalent == "p")
+        check("菜单里的键：F5", spec("F5", 96, ctrl: true).menuKeyEquivalent == String(UnicodeScalar(UInt32(NSF5FunctionKey))!))
+        check("菜单里的键：空格", spec("空格", 49, opt: true).menuKeyEquivalent == " ")
+
+        section("和菜单同步")
+        app.setAutoHide(!app.stage.autoHide)
+        check("菜单里改了自动躲边：设置页跟着变", model.state.autoHide == app.stage.autoHide)
+        app.setAutoHide(original.autoHide)
+        DPThemeStore.shared.select(other.id)
+        check("菜单里换了风格：设置页跟着变", model.state.themeID == other.id)
+        DPThemeStore.shared.select(original.themeID)
+        await shot("通用", at: .general)
+
+        section("收尾")
+        let end = saved
+        check("设置都回到原样", end.themeID == original.themeID && end.petScale == original.petScale
+              && end.autoHide == original.autoHide && end.reminders == original.reminders
+              && end.hideHotKey == original.hideHotKey && end.hideHotKeyOn == original.hideHotKeyOn
+              && Set(end.disabledSensors) == Set(original.disabledSensors))
+        w.close()
+        await wait(200)
+        check("窗口关了", !w.isShown)
+    }
+}

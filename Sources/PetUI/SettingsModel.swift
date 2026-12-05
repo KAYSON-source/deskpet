@@ -1,0 +1,288 @@
+import AppKit
+import SwiftUI
+import PetCore
+
+// MARK: - 数据
+
+/// 一种电脑联动在设置页里的样子
+package struct DPSensorInfo: Identifiable, Equatable, Sendable {
+    package let id: String
+    /// 短名字（「离开时睡觉」）
+    package let name: String
+    /// 一句话说明
+    package let detail: String
+    package let symbol: String
+    /// 需要什么系统权限；nil = 不需要
+    package let permission: String?
+    package var isOn: Bool
+
+    package init(id: String, name: String, detail: String, symbol: String, permission: String? = nil, isOn: Bool) {
+        self.id = id; self.name = name; self.detail = detail; self.symbol = symbol
+        self.permission = permission; self.isOn = isOn
+    }
+}
+
+/// 开机自动启动现在是什么情况（以系统为准）
+package enum DPLoginItemState: Equatable, Sendable {
+    /// 不是从 DeskPet.app 打开的（直接跑的可执行文件），设不了
+    case unavailable
+    case off
+    case on
+    /// 打开了，但还要用户在系统设置里点「允许」
+    case needsApproval
+}
+
+/// 快捷键现在能不能用
+package enum DPHotKeyState: Equatable, Sendable {
+    /// 注册好了，在任何 App 里按都有效
+    case active
+    /// 用户关掉了
+    case off
+    /// 想用但用不了（被别的 App 占用、测试副本……），附上原因
+    case unavailable(String)
+}
+
+/// 设置页显示的全部内容。App 每次改完设置都重新拼一份填回来（以真实结果为准，比如快捷键注册失败）
+package struct DPSettingsState: Equatable, Sendable {
+    package var themeID: String
+    package var petScale: Double
+    package var autoHide: Bool
+    package var reminders: ReminderFrequency
+    package var sensors: [DPSensorInfo]
+    package var hotKey: HotKeySpec
+    package var hotKeyOn: Bool
+    package var hotKeyState: DPHotKeyState
+    /// 刚才改快捷键的结果（「⌘K 被占用了，还在用 ⌃⌥P」）；nil = 没什么要说的
+    package var hotKeyNote: String?
+    package var loginItem: DPLoginItemState
+    /// 数据文件夹（显示用，家目录写成 ~）
+    package var dataPath: String
+    package var version: String
+
+    package init(themeID: String = DPTheme.default.id, petScale: Double = PetSize.standard, autoHide: Bool = true,
+                 reminders: ReminderFrequency = .normal, sensors: [DPSensorInfo] = [],
+                 hotKey: HotKeySpec = .hidePetsDefault, hotKeyOn: Bool = true, hotKeyState: DPHotKeyState = .active,
+                 hotKeyNote: String? = nil, loginItem: DPLoginItemState = .off,
+                 dataPath: String = "~/Library/Application Support/DeskPet", version: String = "") {
+        self.themeID = themeID; self.petScale = petScale; self.autoHide = autoHide; self.reminders = reminders
+        self.sensors = sensors; self.hotKey = hotKey; self.hotKeyOn = hotKeyOn; self.hotKeyState = hotKeyState
+        self.hotKeyNote = hotKeyNote; self.loginItem = loginItem; self.dataPath = dataPath; self.version = version
+    }
+
+    /// 快捷键那一行下面的说明
+    package var hotKeyDetail: String {
+        switch hotKeyState {
+        case .active: return "在任何 App 里按 \(hotKey.display) 都能把桌宠藏起来 / 叫出来"
+        case .off: return "关掉了。想藏起来时用菜单栏 🐾 里的「隐藏桌宠」"
+        case .unavailable(let why): return why
+        }
+    }
+}
+
+/// 设置页的几个区块（打开时可以直接滚到某一块）
+package enum DPSettingsSection: String, CaseIterable, Sendable {
+    case appearance, behavior, links, hotKey, general
+}
+
+/// 设置页上的操作。界面只发这些，App 去改真正的设置、存盘，再把新的 `DPSettingsState` 填回来
+package enum DPSettingsAction: Equatable, Sendable {
+    case setTheme(String)
+    /// 拖滑块时一直发（done = false，只改桌面上的桌宠），松手时再发一次 done = true（存盘）
+    case setPetScale(Double, done: Bool)
+    case setAutoHide(Bool)
+    case setReminders(ReminderFrequency)
+    case setSensor(String, Bool)
+    case setLoginItem(Bool)
+    case openLoginItemSettings
+    case setHotKey(HotKeySpec)
+    case setHotKeyOn(Bool)
+    case resetHotKey
+    /// 开始 / 结束录新快捷键：录的时候 App 要先放开旧的（不然按到旧组合键会直接把桌宠藏起来）
+    case recordingHotKey(Bool)
+    case revealData
+    case quit
+}
+
+/// 设置页的状态
+@MainActor package final class DPSettingsModel: ObservableObject {
+    @Published package var state: DPSettingsState
+    /// 正在录新的快捷键
+    @Published package private(set) var recording = false
+    /// 录到的组合键不能用：为什么
+    @Published package private(set) var recordProblem: String?
+    /// 录的时候已经按住的修饰键（显示「⌃⌥…」）
+    @Published package var heldModifiers: [String] = []
+    /// 要滚到哪一块（滚完清掉）
+    @Published package var scrollTarget: DPSettingsSection?
+    package var perform: (DPSettingsAction) -> Void
+    /// 录快捷键时监听本 App 的按键（只在我们自己的窗口里，不是全局监听，不需要权限）
+    private var monitor: Any?
+
+    package init(state: DPSettingsState = DPSettingsState(), perform: @escaping (DPSettingsAction) -> Void = { _ in }) {
+        self.state = state
+        self.perform = perform
+    }
+
+    /// 先在界面上改（不用等 App），再交给 App
+    package func send(_ a: DPSettingsAction) {
+        switch a {
+        case .setTheme(let id): state.themeID = id
+        case .setPetScale(let v, _): state.petScale = PetSize.clamp(v)
+        case .setAutoHide(let on): state.autoHide = on
+        case .setReminders(let f): state.reminders = f
+        case .setSensor(let id, let on):
+            if let i = state.sensors.firstIndex(where: { $0.id == id }) { state.sensors[i].isOn = on }
+        case .setHotKey(let k):
+            state.hotKey = k
+            state.hotKeyNote = nil
+        case .setHotKeyOn(let on):
+            state.hotKeyOn = on
+            state.hotKeyNote = nil
+            if recording { cancelRecording() }
+        case .resetHotKey:
+            state.hotKey = .hidePetsDefault
+            state.hotKeyNote = nil
+        case .setLoginItem, .openLoginItemSettings, .recordingHotKey, .revealData, .quit:
+            break
+        }
+        perform(a)
+    }
+
+    // MARK: 录快捷键
+
+    package func startRecording() {
+        guard !recording else { return }
+        recording = true
+        recordProblem = nil
+        heldModifiers = []
+        state.hotKeyNote = nil
+        perform(.recordingHotKey(true))
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [weak self] e in
+            let info = Key(e)
+            let swallow = MainActor.assumeIsolated { self?.handle(info) ?? false }
+            return swallow ? nil : e
+        }
+    }
+
+    /// 录的时候按下的键都归我们（⌘W、⌘Q 也不会关窗口 / 退出）；松开、按住修饰键只用来显示
+    /// 返回 true = 这个键吃掉了
+    private func handle(_ e: Key) -> Bool {
+        guard recording else { return false }
+        if !e.isKeyDown {
+            heldModifiers = DPHotKeyRecorder.held(e.flags)
+            return false
+        }
+        if e.keyCode == DPHotKeyRecorder.escapeKeyCode && e.flags.intersection([.control, .option, .shift, .command]).isEmpty {
+            cancelRecording()
+        } else if let k = e.spec {
+            record(k)
+        }
+        return true
+    }
+
+    /// 按键事件里用得到的部分（NSEvent 本身不能跨线程传）
+    private struct Key: Sendable {
+        let isKeyDown: Bool
+        let keyCode: Int
+        let flags: NSEvent.ModifierFlags
+        let spec: HotKeySpec?
+        init(_ e: NSEvent) {
+            isKeyDown = e.type == .keyDown
+            keyCode = Int(e.keyCode)
+            flags = e.modifierFlags
+            spec = isKeyDown ? DPHotKeyRecorder.spec(e) : nil
+        }
+    }
+
+    private func stopMonitor() {
+        if let m = monitor { NSEvent.removeMonitor(m) }
+        monitor = nil
+    }
+
+    package func cancelRecording() {
+        guard recording else { return }
+        stopMonitor()
+        recording = false
+        recordProblem = nil
+        heldModifiers = []
+        perform(.recordingHotKey(false))
+    }
+
+    /// 按下了一个组合键。能用就换上（返回 true）；不能用就说明原因、继续等下一个
+    @discardableResult
+    package func record(_ k: HotKeySpec) -> Bool {
+        guard recording else { return false }
+        if let p = k.problem {
+            recordProblem = p
+            return false
+        }
+        stopMonitor()
+        recording = false
+        recordProblem = nil
+        heldModifiers = []
+        perform(.recordingHotKey(false))
+        if k != state.hotKey || state.hotKeyState != .active { send(.setHotKey(k)) }
+        return true
+    }
+
+    /// 样板、截图检查用
+    package static func preview(_ s: DPSettingsState = .sample) -> DPSettingsModel { DPSettingsModel(state: s) }
+}
+
+extension DPSettingsState {
+    /// 预览用的一份
+    package static var sample: DPSettingsState {
+        DPSettingsState(themeID: DP.theme.id, sensors: [
+            DPSensorInfo(id: "idle", name: "离开时睡觉", detail: "你离开电脑一会儿它就睡着，回来时醒来打招呼", symbol: "zzz", isOn: true),
+            DPSensorInfo(id: "lateNight", name: "深夜催你睡觉", detail: "凌晨还在用电脑时，它会催你早点睡", symbol: "moon.stars.fill", isOn: true),
+        ], version: "0.1.0")
+    }
+}
+
+// MARK: - 按键 → 快捷键
+
+/// 把按下的键翻译成 `HotKeySpec`。键名用键盘上印的样子（P、F5、←、空格）
+package enum DPHotKeyRecorder {
+    /// Esc：录的时候按它是「算了」
+    package static let escapeKeyCode = 53
+
+    /// 只按了修饰键、或者是 Esc 时返回 nil
+    package static func spec(keyCode: Int, characters: String?, control: Bool, option: Bool, shift: Bool, command: Bool) -> HotKeySpec? {
+        guard keyCode != escapeKeyCode, !modifierKeyCodes.contains(keyCode) else { return nil }
+        let name: String
+        if let n = specialNames[keyCode] {
+            name = n
+        } else if let c = characters?.trimmingCharacters(in: .whitespacesAndNewlines), !c.isEmpty,
+                  c.unicodeScalars.allSatisfy({ $0.value >= 0x21 && $0.value < 0xF700 }) {
+            name = c.uppercased()
+        } else {
+            return nil
+        }
+        return HotKeySpec(keyCode: keyCode, key: name, control: control, option: option, shift: shift, command: command)
+    }
+
+    /// 从键盘事件翻译。键名用「不按任何修饰键时」打出来的字（⇧1 记成 1，⌥P 记成 P）
+    package static func spec(_ e: NSEvent) -> HotKeySpec? {
+        let f = e.modifierFlags
+        return spec(keyCode: Int(e.keyCode), characters: e.characters(byApplyingModifiers: []),
+                    control: f.contains(.control), option: f.contains(.option), shift: f.contains(.shift), command: f.contains(.command))
+    }
+
+    /// 按住的修饰键（录的时候实时显示）
+    package static func held(_ f: NSEvent.ModifierFlags) -> [String] {
+        (f.contains(.control) ? ["⌃"] : []) + (f.contains(.option) ? ["⌥"] : [])
+            + (f.contains(.shift) ? ["⇧"] : []) + (f.contains(.command) ? ["⌘"] : [])
+    }
+
+    /// ⌘ ⇧ ⌥ ⌃ Fn Caps 本身
+    private static let modifierKeyCodes: Set<Int> = [54, 55, 56, 57, 58, 59, 60, 61, 62, 63]
+
+    private static let specialNames: [Int: String] = [
+        49: "空格", 36: "↩", 76: "⌤", 48: "⇥", 51: "⌫", 117: "⌦",
+        123: "←", 124: "→", 125: "↓", 126: "↑",
+        115: "↖", 119: "↘", 116: "⇞", 121: "⇟",
+        122: "F1", 120: "F2", 99: "F3", 118: "F4", 96: "F5", 97: "F6", 98: "F7", 100: "F8",
+        101: "F9", 109: "F10", 103: "F11", 111: "F12", 105: "F13", 107: "F14", 113: "F15",
+        106: "F16", 64: "F17", 79: "F18", 80: "F19", 90: "F20",
+    ]
+}

@@ -15,6 +15,14 @@ import PetRender
     package var autoHide = true {
         didSet { for a in actors { a.autoHide = autoHide } }
     }
+    /// 桌宠大小（设置页），所有桌宠一起变
+    package var petScale = PetSize.standard {
+        didSet { for a in actors { a.setScale(petScale) } }
+    }
+    /// 提醒频率（设置页）：饿了多久念叨一次
+    package var reminders = ReminderFrequency.normal {
+        didSet { for a in actors { a.reminders = reminders } }
+    }
     /// 全部隐藏（只剩菜单栏图标）：窗口都拿走，每帧更新也停掉（不占 CPU），电脑上的事件也不理
     package private(set) var isConcealed = false
 
@@ -49,6 +57,8 @@ import PetRender
     package func add(id: UUID?, name: String, assets: PetAssets, style: PetStyle, dropIn: Bool = false) -> PetController {
         let a = PetController(id: id, name: name, assets: assets, style: style, stage: self)
         a.autoHide = autoHide
+        a.setScale(petScale)
+        a.reminders = reminders
         if isConcealed { a.conceal() }
         actors.append(a)
         let vf = mainArea()

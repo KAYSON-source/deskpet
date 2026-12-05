@@ -38,12 +38,8 @@ final class PetPanel: NSPanel {
         groundShadow.colors = [CGColor(gray: 0, alpha: 0.22), CGColor(gray: 0, alpha: 0)]
         groundShadow.startPoint = CGPoint(x: 0.5, y: 0.5)
         groundShadow.endPoint = CGPoint(x: 1, y: 1)
-        groundShadow.bounds = CGRect(x: 0, y: 0, width: 84, height: 16)
-        groundShadow.position = CGPoint(x: K.winW / 2, y: K.feetY)
-
         rigHost.bounds = .zero
-        rigHost.position = CGPoint(x: K.winW / 2, y: K.feetY)
-        fx.frame = bounds
+        layoutPet(scale: 1)
 
         L.addSublayer(groundShadow)
         L.addSublayer(rigHost)
@@ -53,6 +49,18 @@ final class PetPanel: NSPanel {
     }
 
     required init?(coder: NSCoder) { fatalError() }
+
+    /// 按桌宠大小摆好影子和骨骼（窗口大小由控制器先改好）。骨骼整体缩放，原点（脚底中心）不动
+    func layoutPet(scale s: CGFloat) {
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        let feet = CGPoint(x: bounds.width / 2, y: K.feetY)
+        groundShadow.bounds = CGRect(x: 0, y: 0, width: 84 * s, height: 16 * s)
+        groundShadow.position = feet
+        rigHost.position = feet
+        rigHost.setAffineTransform(CGAffineTransform(scaleX: s, y: s))
+        fx.frame = bounds
+        CATransaction.commit()
+    }
 
     override var isFlipped: Bool { false }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }

@@ -26,7 +26,9 @@ package struct IdleTracker {
 /// 你离开电脑时它去睡觉，你回来时它醒来打招呼
 @MainActor final class IdleSensor: Sensor {
     let id = "idle"
-    let title = "你离开时它会睡觉，回来时醒来"
+    let name = "离开时睡觉"
+    let title = "你离开电脑一会儿它就睡着，回来时醒来打招呼"
+    let symbol = "zzz"
     let permission: String? = nil
     private var tracker = IdleTracker()
     private let poller = Poller()
@@ -51,30 +53,44 @@ package struct IdleTracker {
 
 // MARK: - 深夜催睡觉
 
-/// 判断规则（纯逻辑，可测试）：凌晨 0–5 点、你正在用电脑（30 秒内有操作）→ 催一次；之后至少隔 15 分钟
+/// 判断规则（纯逻辑，可测试）：凌晨 0–5 点、你正在用电脑（30 秒内有操作）→ 催一次；之后至少隔 cooldown 秒
 package struct LateNightRule {
-    package static let cooldown = 900.0
-    private var nextAllowed: Double
+    /// 两次催之间至少隔多久（秒）。随时能改，改了马上按新的算
+    package var cooldown: Double
+    private let startedAt: Double
+    private var lastFired: Double?
 
     /// startedAt：启动时间，启动后先等 30 秒再说
-    package init(startedAt: Double) { nextAllowed = startedAt + 30 }
+    package init(startedAt: Double, cooldown: Double = ReminderFrequency.normal.lateNightCooldown) {
+        self.startedAt = startedAt
+        self.cooldown = cooldown
+    }
 
     package mutating func check(now: Double, hour: Int, userIdle: Double) -> Bool {
-        guard hour < 5, userIdle < 30, now >= nextAllowed else { return false }
-        nextAllowed = now + Self.cooldown
+        let allowed = lastFired.map { $0 + cooldown } ?? startedAt + 30
+        guard hour < 5, userIdle < 30, now >= allowed else { return false }
+        lastFired = now
         return true
     }
 }
 
 @MainActor final class LateNightSensor: Sensor {
     let id = "lateNight"
-    let title = "深夜还在用电脑时催你睡觉"
+    let name = "深夜催你睡觉"
+    let title = "凌晨还在用电脑时，它会催你早点睡"
+    let symbol = "moon.stars.fill"
     let permission: String? = nil
     private var rule = LateNightRule(startedAt: 0)
+    private var cooldown = ReminderFrequency.normal.lateNightCooldown
+
+    func apply(reminders: ReminderFrequency) {
+        cooldown = reminders.lateNightCooldown
+        rule.cooldown = cooldown
+    }
     private let poller = Poller()
 
     func start(publish: @escaping (PetEvent) -> Void) {
-        rule = LateNightRule(startedAt: ProcessInfo.processInfo.systemUptime)
+        rule = LateNightRule(startedAt: ProcessInfo.processInfo.systemUptime, cooldown: cooldown)
         poller.start(every: 10) { [weak self] in
             guard let self else { return }
             let hour = Calendar.current.component(.hour, from: Date())

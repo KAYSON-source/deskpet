@@ -26,6 +26,9 @@ package final class PetBody {
     private var dragOffset = CGVector.zero, dragStart = CGPoint.zero, dragStartTS = 0.0
     private var dragSamples: [(p: CGPoint, ts: Double)] = []
 
+    /// 桌宠大小（设置里的「桌宠大小」）。离屏幕边多远、躲边露多少都按它放大缩小；1 时和以前完全一样
+    package var scale: CGFloat = 1
+
     package init() {}
 
     // MARK: 每帧
@@ -54,9 +57,9 @@ package final class PetBody {
                 vel.dx = snapSide * max(abs(vel.dx), 1100)
                 feet.x += vel.dx * fdt
                 feet.y += vel.dy * fdt
-                if feet.y > vf.maxY - 200 { feet.y = vf.maxY - 200; vel.dy = min(vel.dy, 0) }
+                if feet.y > vf.maxY - 200 * scale { feet.y = vf.maxY - 200 * scale; vel.dy = min(vel.dy, 0) }
                 if feet.y <= ground { feet.y = ground; vel.dy = 0 }   // 先落地了就贴着地面滑过去
-                if (snapSide < 0 && feet.x <= vf.minX + 40) || (snapSide > 0 && feet.x >= vf.maxX - 40) {
+                if (snapSide < 0 && feet.x <= vf.minX + 40 * scale) || (snapSide > 0 && feet.x >= vf.maxX - 40 * scale) {
                     squashV -= 2.5
                     dock(side: snapSide, y: feet.y, area: vf)
                     events.append(.docked)
@@ -67,9 +70,9 @@ package final class PetBody {
             vel.dy -= 2400 * fdt
             feet.x += vel.dx * fdt
             feet.y += vel.dy * fdt
-            if feet.x < vf.minX + 40 { feet.x = vf.minX + 40; vel.dx = abs(vel.dx) * 0.5 }
-            if feet.x > vf.maxX - 40 { feet.x = vf.maxX - 40; vel.dx = -abs(vel.dx) * 0.5 }
-            if feet.y > vf.maxY - 200 { feet.y = vf.maxY - 200; vel.dy = min(vel.dy, 0) }
+            if feet.x < vf.minX + 40 * scale { feet.x = vf.minX + 40 * scale; vel.dx = abs(vel.dx) * 0.5 }
+            if feet.x > vf.maxX - 40 * scale { feet.x = vf.maxX - 40 * scale; vel.dx = -abs(vel.dx) * 0.5 }
+            if feet.y > vf.maxY - 200 * scale { feet.y = vf.maxY - 200 * scale; vel.dy = min(vel.dy, 0) }
             if feet.y <= ground {
                 feet.y = ground
                 let impact = -vel.dy
@@ -89,7 +92,7 @@ package final class PetBody {
             switch goal {
             case .wander(let x): target = x
             case .food: target = foodX
-            case .dock: target = dockSide > 0 ? vf.maxX - 50 : vf.minX + 50
+            case .dock: target = dockSide > 0 ? vf.maxX - 50 * scale : vf.minX + 50 * scale
             }
             guard let tx = target else { break }
             let dx = tx - feet.x
@@ -112,7 +115,7 @@ package final class PetBody {
         case .docked:
             // 缩进屏幕外，只露一点；鼠标靠近或偷看时多探出来
             reveal += ((wantsReveal ? 1 : 0) - reveal) * min(1, fdt * 8)
-            let visible = 30 + reveal * 60          // 露在屏幕里的宽度
+            let visible = (30 + reveal * 60) * scale   // 露在屏幕里的宽度
             let desired = dockSide > 0 ? vf.maxX - visible - shape.minX : vf.minX + visible - shape.maxX
             feet.x += (desired - feet.x) * min(1, fdt * 7)
             dockY = max(dockY, ground)
@@ -124,7 +127,7 @@ package final class PetBody {
 
         // 不在空中时始终贴地（Dock 栏变化、换屏幕等）
         if mode != .dragging && mode != .falling && mode != .docked {
-            let lo = vf.minX + 40, hi = vf.maxX - 40
+            let lo = vf.minX + 40 * scale, hi = vf.maxX - 40 * scale
             if exitingDock {
                 // 从屏幕外滑回来，而不是瞬移；挂在半空的要先滑回屏幕里再掉下去
                 if feet.x < lo { feet.x = min(lo, feet.x + 240 * fdt) }
@@ -167,7 +170,7 @@ package final class PetBody {
     /// 立刻吸附到某一侧（在 y 这个高度），之后 docked 状态会平滑地缩进屏幕外
     package func dock(side: CGFloat, y: CGFloat, area vf: CGRect) {
         dockSide = side
-        dockY = min(max(y, vf.minY), vf.maxY - 200)
+        dockY = min(max(y, vf.minY), vf.maxY - 200 * scale)
         facing = -side
         reveal = 0
         snapSide = 0

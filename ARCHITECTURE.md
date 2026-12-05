@@ -41,7 +41,7 @@ MVP 的代码能跑，但有三个问题，会让后面越写越难：
 ```
 
 ### PetCore（最底层，纯逻辑，可单元测试）
-- **数据模型**：`PetProfile`（id、名字、造型 A/B、性格、衣服和肤色、算法版本）、`CutoutEdits`（手动修图：每一笔 + 头部框，坐标都是相对照片的 0…1）、`PetStats`（饱食、亲密度、摸头 / 吃东西 / 吃文件次数）、`AppSettings`（自动躲边、桌面上有哪几只、关掉了哪些联动、是否隐藏、界面风格）。开机自启由系统（`SMAppService`）记，不在设置文件里
+- **数据模型**：`PetProfile`（id、名字、造型 A/B、性格、衣服和肤色、算法版本）、`CutoutEdits`（手动修图：每一笔 + 头部框，坐标都是相对照片的 0…1）、`PetStats`（饱食、亲密度、摸头 / 吃东西 / 吃文件次数）、`AppSettings`（自动躲边、桌面上有哪几只、关掉了哪些联动、是否隐藏、界面风格、桌宠大小 `PetSize`、提醒频率 `ReminderFrequency`、隐藏快捷键 `HotKeySpec` 和开关；每一项读坏了只影响它自己）。开机自启由系统（`SMAppService`）记，不在设置文件里
   - 性格 `PetPersonality`：一组行为参数（溜达概率、发呆时长、说话概率、走路速度、躲边等待、亲密度倍数、打盹）+ 各自的台词。存档里认不出的性格按「随和」读
   - 心情、等级、经验在第 3 阶段养成系统时加
 - **大脑** `PetBrain`：状态机。输入"现在几点、鼠标在哪、发生了什么事件"，输出"意图"（走到哪、去躲边、说一句话、做个表情）。**不碰窗口**，所以可以用假时钟写测试
@@ -86,7 +86,8 @@ MVP 的代码能跑，但有三个问题，会让后面越写越难：
 - **风格** `DPTheme`：一套风格 = 颜色 + 标题 / 正文字体风格 + 圆角倍数，共 5 套。`DPThemeStore.shared` 是唯一的切换入口：改 `DP.theme`，通知 App 保存（`AppSettings.themeID`）；窗口根视图加 `.dpThemedRoot()`，换风格时整页重建
 - **玻璃** `dpGlass`：macOS 26 以上用液态玻璃（玻璃本身不染色，上面铺一层半透明纸面色，任何壁纸上字都清楚；纸面色不能当 tint，液态玻璃会把 tint 的色相放大）；macOS 14–15 自动换成磨砂玻璃 + 高光描边；离屏截图时换成不透明纸面
 - **组件**：按钮（主要 / 次要 / 文字 / 危险）、圆形图标按钮、卡片、玻璃面板、属性条、状态标签、头像、设置行、开关、键帽、快捷操作方块
-- **页面**：「界面样板」（`DesignSamplePage`）、**菜单栏面板**（`MenuPanel.swift`）、**我的桌宠**（`PetsPage.swift`）；以后创建向导、设置也放在这里
+- **页面**：「界面样板」（`DesignSamplePage`）、**菜单栏面板**（`MenuPanel.swift`）、**我的桌宠**（`PetsPage.swift`）、**创建向导**（`CreatePage.swift`）、**设置**（`SettingsPage.swift`）
+- **设置**：`DPSettingsModel` 持有一份 `DPSettingsState`（App 每次改完重新拼一份填回来，以真实结果为准，比如快捷键注册失败），界面只发 `DPSettingsAction`，由 App 的 `performSetting`（`SettingsBridge.swift`）执行。录快捷键用只看本 App 窗口的本地按键监听（`DPHotKeyRecorder` 把按键翻译成 `HotKeySpec`），录的时候 App 先放开旧的全局快捷键
 - **桌宠信息** `DPPetInfo`（`PetInfo.swift`）：界面需要的一只桌宠的全部信息（名字、头像、属性、状态、造型、小档案、来的那天），由 App 填好传进来。亲密等级 `DPBond` 只是把亲密度换个说法（每 20 点一级），不另外存
 - **菜单栏面板**：`DPMenuModel`（桌宠列表、选中哪只、是否全部隐藏）+ `DPMenuPanel`（SwiftUI 界面）+ `DPMenuPanelWindow`（无边框、不抢焦点的 `NSPanel`）
   - 界面不直接做事：每个按钮发一个 `DPPetAction`（投喂、哄睡、放到桌面上、改名、删除……，面板和我的桌宠共用），由 App 的 `perform` 执行，执行完把新的 `DPPetInfo` 列表 `update` 回来
@@ -108,6 +109,7 @@ MVP 的代码能跑，但有三个问题，会让后面越写越难：
 - 改名：存档案，桌面上的那只同时改名并说一句；换造型：桌面上的马上换，收起来的只改档案
 - `SelfTest`（`--self-test-pets`）：直接给 `perform` 发和按钮一样的动作，再查存档、桌面、界面状态，逐项打印。不模拟鼠标键盘（用户可能正在用电脑，模拟的按键会打到别的 App 里），只能在数据副本上跑
 - `SelfTestCreate`（`--self-test-create --photo <照片>`）：同样的思路走新建向导：笔刷、拖框都直接调 `DPCreateModel` 的方法
+- `SelfTestSettings`（`--self-test-settings`）：设置页每一项直接调 `DPSettingsModel`；测试副本不注册 ⌃⌥P，只用一个没人用的组合（⌃⌥⇧⌘F19）试一下真正的注册和占用检测
 - 新建向导：`DPCreateModel`（PetUI）管步骤和界面状态，抠图通过 App 传进来的 `analyze` 闭包拿到 `CutoutEditing`，全身照通过 `portrait` 闭包；走完交回 `DPNewPet`，App 存档、放上桌面。重新修图是同一个向导的 `.edit` 模式
 
 ## 一帧里发生了什么

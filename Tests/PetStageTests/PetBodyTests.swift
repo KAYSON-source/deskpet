@@ -105,6 +105,23 @@ private func isSettled(_ e: BodyEvent) -> Bool { if case .landed(_, true) = e { 
     #expect(abs(screen.maxX - (b.feet.x + shape.minX) - 90) < 1)   // 探头：露出 90
 }
 
+@Test func biggerPetPeeksOutMoreAndKeepsFurtherFromEdges() {
+    let b = PetBody()
+    b.scale = 1.5
+    let big = CGRect(x: -75, y: 0, width: 150, height: 225)
+    b.place(at: CGPoint(x: 1300, y: 0))
+    b.dock(side: 1, y: 0, area: screen)
+    for _ in 0..<180 { b.step(dt: frame, now: 0, mode: .docked, area: screen, shape: big) }
+    #expect(abs(screen.maxX - (b.feet.x + big.minX) - 45) < 1)       // 30 × 1.5
+    // 甩到高处挂着：离屏幕顶留出 1.5 倍
+    b.dock(side: 1, y: 2000, area: screen)
+    #expect(b.dockY == screen.maxY - 300)
+    // 平时走路不会贴得太近屏幕边
+    b.place(at: CGPoint(x: 5, y: 0))
+    for _ in 0..<2 { b.step(dt: frame, now: 0, mode: .idle, area: screen, shape: big) }
+    #expect(b.feet.x == 60)
+}
+
 @Test func leavingDockSlidesInsteadOfTeleporting() {
     let b = PetBody()
     b.place(at: CGPoint(x: 1300, y: 400))
