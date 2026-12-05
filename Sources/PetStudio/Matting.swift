@@ -13,10 +13,10 @@ enum MattingError: LocalizedError {
     }
 }
 
-/// 本地抠图：全部用 macOS 自带的 Vision 框架，照片不会离开这台电脑
+/// 本地抠图：macOS 自带的 Vision 框架找人，再按照片颜色精修头发边缘（MatteRefine），照片不会离开这台电脑
 package enum Matting {
     /// 改了抠图算法就 +1，已上传的照片会在启动时自动重新抠
-    package static let version = 2
+    package static let version = 3
 
     /// 自动抠图，不做任何手动修改（= analyze + render）
     package static func process(url: URL) throws -> PetAssets {
@@ -37,11 +37,14 @@ package enum Matting {
             throw MattingError.cannotLoad
         }
 
-        // 2. 同时跑"前景实例分割"和"人脸检测"
+        // 2. 同时跑"前景实例分割"、"人像分割（精细档）"和"人脸检测"
         let handler = VNImageRequestHandler(cgImage: src, options: [:])
         let maskReq = VNGenerateForegroundInstanceMaskRequest()
+        let personReq = VNGeneratePersonSegmentationRequest()
+        personReq.qualityLevel = .accurate
+        personReq.outputPixelFormat = kCVPixelFormatType_OneComponent8
         let faceReq = VNDetectFaceLandmarksRequest()   // 人脸框 + 76 个关键点（含下巴轮廓）
-        try handler.perform([maskReq, faceReq])
+        try handler.perform([maskReq, personReq, faceReq])
         guard let obs = maskReq.results?.first, !obs.allInstances.isEmpty else { throw MattingError.noSubject }
 
         // 3. 合照里只保留"最大那张脸"所在的那个人
@@ -51,11 +54,16 @@ package enum Matting {
             let label = labelAt(obs.instanceMask, nx: f.boundingBox.midX, ny: f.boundingBox.midY)
             if label > 0, instances.contains(label) { instances = IndexSet(integer: label) }
         }
-        let buf = try obs.generateMaskedImage(ofInstances: instances, from: handler, croppedToInstancesExtent: false)
-        let mci = CIImage(cvPixelBuffer: buf)
-        guard let masked = ctx.createCGImage(mci, from: mci.extent, format: .RGBA8, colorSpace: Bitmap.sRGB) else {
-            throw MattingError.noSubject
+        let W = src.width, H = src.height
+        let instBuf = try obs.generateScaledMaskForImage(forInstances: instances, from: handler)
+        let inst = plane(CIImage(cvPixelBuffer: instBuf), W, H, ctx)
+        let person = personReq.results?.first.map { r -> MatteRefine.Plane in
+            let p = CIImage(cvPixelBuffer: r.pixelBuffer)
+            return plane(p.transformed(by: CGAffineTransform(scaleX: CGFloat(W) / p.extent.width, y: CGFloat(H) / p.extent.height)),
+                         W, H, ctx)
         }
+        // 4. 精修边缘（头发）、去掉发丝缝里的背景色
+        let masked = refine(src, coarse: coarseMask(instance: inst, person: person))
         let faceInfo = face.map { f -> CutoutDraft.Face in
             var contour: [CGPoint]?
             if let c = f.landmarks?.faceContour, c.pointCount >= 5 {
@@ -121,6 +129,50 @@ package enum Matting {
     }
 
     private static func area(_ r: CGRect) -> CGFloat { r.width * r.height }
+
+    // MARK: 边缘精修
+
+    /// 粗蒙版：人像分割的边缘比前景实例细得多（头发不是一坨），但它不分是谁、也不认动物和东西。
+    /// 所以只取选中那个实例（往外放宽一圈）范围里的人像分割；
+    /// 人像分割在这个实例里几乎没东西（拍的是猫、玩偶……）时，用前景实例
+    static func coarseMask(instance: MatteRefine.Plane, person: MatteRefine.Plane?) -> MatteRefine.Plane {
+        guard let person else { return instance }
+        let w = instance.w, h = instance.h
+        let grow = max(6, max(w, h) / 40)
+        let hard = MatteRefine.Plane(w: w, h: h, v: instance.v.map { $0 >= 0.5 ? 1 : 0 })
+        let near = MatteRefine.boxMean(hard, grow)
+        var out = MatteRefine.Plane(w: w, h: h)
+        var instArea: Float = 0, personArea: Float = 0
+        for i in 0..<out.v.count {
+            instArea += hard.v[i]
+            if near.v[i] > 0.001 { out.v[i] = person.v[i] }
+            personArea += out.v[i] >= 0.5 ? 1 : 0
+        }
+        return personArea >= instArea * 0.3 ? out : instance
+    }
+
+    /// 粗蒙版 → 抠好的图（RGBA 预乘）：边缘带里按颜色重算透明度，再估计发丝本来的颜色
+    package static func refine(_ src: CGImage, coarse: MatteRefine.Plane) -> CGImage {
+        let (R, G, B, _) = MatteRefine.planes(ImageKit.pixels(src))
+        let band = max(4, max(src.width, src.height) / 110)
+        let alpha = MatteRefine.colorMatte(r: R, g: G, b: B, coarse: coarse, band: band,
+                                           spread: 2, lo: 0.1, hi: 0.92, hardFallback: true, connected: true)
+        let (fr, fg, fb) = MatteRefine.estimateForeground(r: R, g: G, b: B, alpha: alpha)
+        return MatteRefine.compose(r: fr, g: fg, b: fb, alpha: alpha)
+    }
+
+    /// Vision 的灰度蒙版（CIImage）→ W×H 的 0…1 浮点图，第 0 行是顶部
+    static func plane(_ img: CIImage, _ W: Int, _ H: Int, _ ctx: CIContext) -> MatteRefine.Plane {
+        let c = Bitmap.context(W, H)
+        if let cg = ctx.createCGImage(img, from: CGRect(x: 0, y: 0, width: W, height: H)) {
+            c.interpolationQuality = .high
+            c.draw(cg, in: CGRect(x: 0, y: 0, width: W, height: H))
+        }
+        let px = ImageKit.pixels(c.makeImage()!)
+        var v = [Float](repeating: 0, count: W * H)
+        for i in 0..<v.count { v[i] = Float(px.data[i * 4]) / 255 }
+        return MatteRefine.Plane(w: W, h: H, v: v)
+    }
 
     /// 头部保留区域（裁剪框内的局部坐标，y 向上）：
     /// 下巴轮廓线以上全部保留（脸、耳朵、头发），轮廓线以下切掉。

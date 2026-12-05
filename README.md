@@ -61,7 +61,7 @@ App 图标是 `Sources/DeskPetApp/AppIconArt.swift` 里用代码画的，改了�
 | 模块 | 内容 |
 |---|---|
 | `PetCore` | 数据模型、存储、位图读写、**大脑** `PetBrain`（状态机、饱食度、台词）（最底层，不依赖界面框架） |
-| `PetStudio` | 抠图：`Matting`（Vision 抠图 + 沿下巴裁头，分成「分析」和「按手动修改出图」两步）、`CutoutEditor` / `MaskPainter`（修图笔刷、撤销、头部框）、`ImageKit`（贴纸描边、取色）、`DefaultPet` |
+| `PetStudio` | 抠图：`Matting`（Vision 找人 + `MatteRefine` 按颜色精修头发边缘、去背景色 + 沿下巴裁头，分成「分析」和「按手动修改出图」两步）、`CutoutEditor` / `MaskPainter`（修图笔刷、撤销、头部框）、`ImageKit`（贴纸描边、取色）、`DefaultPet` |
 | `PetRender` | 外表：每副骨架一个 rig——`ChibiRig`（Q版小人：卫衣 / 西装 / 校服）、`CatRig`（猫猫）、`MochiRig`（团子）、`PaperRig`（纸片人），共用的贴纸风部件 `Sticker`、气泡、emoji、`SheetRenderer`、`Portrait`（界面里的全身照） |
 | `PetStage` | **舞台** `Stage`（桌面上所有桌宠和食物）、**身体** `PetBody`（重力、走路、躲边定位、拖拽和甩）、`PetController`（把大脑、身体、外表、窗口连起来）、透明窗口、食物 |
 | `PetSensors` | 感官：`IdleSensor`（你离开 / 回来）、`LateNightSensor`（深夜），通过 `EventBus` 把事件发给桌宠 |
@@ -78,6 +78,7 @@ App 图标是 `Sources/DeskPetApp/AppIconArt.swift` 里用代码画的，改了�
 ./test.sh                                              # 单元测试（存储、大脑、身体物理、窗口顶边、舞台、联动、各造型的动作、气泡、抠图、界面风格和对比度）
 .build/debug/DeskPet --snapshot <目录> [--photo <照片>]   # 不开窗口，把每种造型的各个动作渲染成 sheet.png（一行一种），actions.png 是坐 / 坐在窗口边上 / 两种趴 / 打滚 / 伸懒腰，palettes.png 是颜色取自照片的造型在 8 种衣服颜色下的样子
 .build/debug/DeskPet --list-platforms                   # 列出现在屏幕上的普通窗口和能站的顶边
+.build/debug/DeskPet --matting-lab <照片> <目录>          # 同一张照片：旧抠图、几种候选和现在用的并排比较（头部放大贴在深色 / 洋红 / 青色底上），外加整张粗蒙版
 .build/debug/DeskPet --render-icon <目录> [head|headCream|photo|paw|peek]   # 画 App 图标的几种方案（1024 + 各尺寸），用来比较
 DESKPET_DATA_DIR=<目录> .build/debug/DeskPet --list-pets  # 在指定数据目录上迁移并列出所有桌宠
 .build/debug/DeskPet --ui-sample <目录>                 # 不开窗口，把界面样板页渲染成 ui-light.png / ui-dark.png（玻璃换成纸面）
