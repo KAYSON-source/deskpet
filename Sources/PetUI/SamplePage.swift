@@ -1,37 +1,5 @@
 import SwiftUI
 
-/// 样板页和以后的页面用到的一只桌宠的信息（界面层不直接碰存储）
-package struct DPPetInfo: Identifiable, Sendable {
-    package let id: UUID
-    package var name: String
-    package var head: CGImage?
-    package var hunger: Double
-    package var affection: Double
-    package var status: DPPetStatus
-    /// 没上传照片时的默认团子（不能收起、删除）
-    package var isDefault: Bool
-    /// 现在是哪种造型（A 大头Q版 = true）
-    package var isChibi: Bool
-
-    package init(id: UUID = UUID(), name: String, head: CGImage?, hunger: Double, affection: Double, status: DPPetStatus,
-                 isDefault: Bool = false, isChibi: Bool = true) {
-        self.id = id; self.name = name; self.head = head
-        self.hunger = hunger; self.affection = affection; self.status = status
-        self.isDefault = isDefault; self.isChibi = isChibi
-    }
-
-    /// 一句话心情（和桌面上桌宠说话的口吻一致）
-    package var moodLine: String {
-        switch status {
-        case .sleeping: return "呼呼大睡中"
-        case .docked: return "在屏幕边上偷看你"
-        case .hidden: return "躲在菜单栏里"
-        case .stored: return "在小窝里休息"
-        case .onDesk: return hunger < 25 ? "肚子咕咕叫" : affection > 60 ? "黏着你不放" : "心情不错"
-        }
-    }
-}
-
 /// 1.0 视觉风格样板页：颜色、字体、组件，以及用这些组件拼出来的「菜单栏面板」「桌宠卡片」预览
 package struct DesignSamplePage: View {
     package enum Appearance: Hashable { case system, light, dark }

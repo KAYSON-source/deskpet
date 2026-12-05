@@ -11,16 +11,26 @@ import PetRender
     /// 右键菜单栏图标弹出的完整菜单（老样子，什么都能找到）
     private let classicMenu = NSMenu()
     /// 左键弹出的玻璃面板
-    private var panelModel: DPMenuModel!
-    private var panelWindow: DPMenuPanelWindow!
+    var panelModel: DPMenuModel!
+    var panelWindow: DPMenuPanelWindow!
     private var panelRefresh: Timer?
-    private let store = PetStore(root: PetStore.defaultRoot())
-    private var settings = AppSettings()
+    /// 「我的桌宠」窗口
+    var petsModel: DPPetsModel!
+    var petsWindow: DPPetsWindow!
+    var petsRefresh: Timer?
+    /// 收起来的桌宠的头像（面板开着时每半秒要一次，不能每次都从硬盘读 PNG）。换了素材、删除时清掉
+    private var headCache: [UUID: CGImage] = [:]
+    /// 详情页的全身照，按「id + 造型」缓存
+    private var portraitCache: [String: CGImage] = [:]
+    let store = PetStore(root: PetStore.defaultRoot())
+    var settings = AppSettings()
     private let bus = EventBus()
     private var sensors: SensorHub!
-    private var stage: Stage!
+    var stage: Stage!
     private var autosave: Timer?
     private var hideKey: GlobalHotKey?
+    /// 用数据副本跑（DESKPET_DATA_DIR）：开窗口不抢焦点、不注册全局快捷键，删除不进废纸篓
+    let isTestCopy = ProcessInfo.processInfo.environment["DESKPET_DATA_DIR"] != nil
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         do { try store.migrateLegacyIfNeeded() } catch { NSLog("DeskPet 迁移旧数据失败: \(error)") }
@@ -49,13 +59,18 @@ import PetRender
         statusItem.button?.action = #selector(statusClicked)
         statusItem.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         // 用数据副本调试时（DESKPET_DATA_DIR）不注册全局快捷键，免得抢走正在用的那个 DeskPet 的 ⌃⌥P
-        if ProcessInfo.processInfo.environment["DESKPET_DATA_DIR"] == nil {
+        if !isTestCopy {
             hideKey = GlobalHotKey.hidePets { [weak self] in self?.togglePetsHidden() }
         }
         updateStatusIcon()
         panelModel = DPMenuModel(hideKeys: hideKey == nil ? nil : ["⌃", "⌥", "P"]) { [weak self] in self?.perform($0) }
         panelWindow = DPMenuPanelWindow(model: panelModel)
         panelWindow.onClose = { [weak self] in self?.panelRefresh?.invalidate(); self?.panelRefresh = nil }
+        petsModel = DPPetsModel(hideKeys: panelModel.hideKeys, perform: { [weak self] in self?.perform($0) },
+                                portrait: { [weak self] id, chibi in self?.portrait(id, chibi: chibi) })
+        petsWindow = DPPetsWindow(model: petsModel)
+        petsWindow.onClose = { [weak self] in self?.petsRefresh?.invalidate(); self?.petsRefresh = nil }
+        NSApp.mainMenu = MainMenu.make()
 
         stage.start()
         // Mac 要睡了：先存一次属性（睡着时可能没电关机）
@@ -96,6 +111,21 @@ import PetRender
             if args.contains("dark") { NSApp.appearance = NSAppearance(named: .darkAqua) }
             if let t = args[(i + 1)...].first(where: { DPTheme.named($0) != nil }) { DPThemeStore.shared.load(t) }
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.showPanel() }
+        }
+        // 开发用：DeskPet --open-pets [light|dark] [主题] [detail|stored]：1 秒后打开「我的桌宠」（detail = 第一只的详情，stored = 第一只收起来的）
+        if let i = args.firstIndex(of: "--open-pets") {
+            if args.contains("light") { NSApp.appearance = NSAppearance(named: .aqua) }
+            if args.contains("dark") { NSApp.appearance = NSAppearance(named: .darkAqua) }
+            if let t = args[(i + 1)...].first(where: { DPTheme.named($0) != nil }) { DPThemeStore.shared.load(t) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                let pets = self.petInfos()
+                self.showPets(open: args.contains("stored") ? pets.first { $0.status == .stored }?.id
+                                  : args.contains("detail") ? pets.first?.id : nil)
+            }
+        }
+        // 开发用：DeskPet --self-test-pets：在数据副本上自动走一遍「我的桌宠」的各种操作，打印结果后退出
+        if args.contains("--self-test-pets") {
+            PetsSelfTest(app: self, shotsDir: args.firstIndex(of: "--shots").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }).start()
         }
         if args.contains("--open-ui-sample") {
             DesignSampleWindow.show(pets: petInfos(),
@@ -161,6 +191,7 @@ import PetRender
         menu.addItem(hideItem())
         menu.addItem(.separator())
 
+        menu.addItem(item("我的桌宠…", #selector(showPetsItem)))
         menu.addItem(item("上传朋友照片…（新建一只）", #selector(uploadPhoto)))
         let pets = store.listPets()
         if !pets.isEmpty {
@@ -212,6 +243,7 @@ import PetRender
             return i
         }
         m.addItem(infoItem(a))
+        mine("详情…", #selector(showPetDetail(_:)))
         m.addItem(.separator())
         mine("A · 大头Q版", #selector(styleChibi(_:)), on: a.style == .chibi)
         mine("B · 纸片人", #selector(stylePaper(_:)), on: a.style == .paper)
@@ -269,6 +301,7 @@ import PetRender
             self.saveDesk()
             new.celebrate()
             new.say(a.hasFace ? "我来啦!" : "没找到脸，先用整个人啦", duration: 3.5)
+            self.refreshUI()
         }
     }
 
@@ -281,6 +314,7 @@ import PetRender
         runMatting(src, speaker: speaker) { [weak self] a in
             guard let self else { return }
             try self.store.updateAssets(p.id, assets: a, algo: Matting.version)
+            self.forgetImages(p.id)
             if let actor = self.stage.actor(id: p.id) {
                 actor.setAssets(a)
                 actor.say("换好新造型啦!")
@@ -339,25 +373,29 @@ import PetRender
     }
 
     /// 删除一只（桌面上的、收起来的都行）：先问一句，照片和素材移到废纸篓
-    private func deletePet(_ id: UUID) {
+    func deletePet(_ id: UUID, ask: Bool = true) {
         guard let p = store.profile(id) else { return }
         let a = stage.actor(id: id)
-        NSApp.activate()
-        let alert = NSAlert()
-        alert.messageText = "删除「\(p.name)」？"
-        alert.informativeText = "它的照片和素材会移到废纸篓，需要的话可以从废纸篓找回。"
-        alert.addButton(withTitle: "删除")
-        alert.addButton(withTitle: "取消")
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        if ask {
+            NSApp.activate()
+            let alert = NSAlert()
+            alert.messageText = "删除「\(p.name)」？"
+            alert.informativeText = "它的照片和素材会移到废纸篓，需要的话可以从废纸篓找回。"
+            alert.addButton(withTitle: "删除")
+            alert.addButton(withTitle: "取消")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
         do {
-            try store.deletePet(id)
+            try store.deletePet(id, toTrash: !isTestCopy)   // 测试副本的数据直接删，不往用户的废纸篓里塞
         } catch {
             (a ?? stage.actors.first)?.say("删除失败: \(error.localizedDescription)", duration: 4)
             return
         }
         if let a { stage.remove(a) }
+        forgetImages(id)
         refillIfEmpty()
         saveDesk()
+        refreshUI()
     }
 
     // MARK: 单只的操作
@@ -367,6 +405,14 @@ import PetRender
     private func setStyle(_ a: PetController, _ s: PetStyle) {
         a.setStyle(s)
         guard let id = a.petID, var p = store.profile(id) else { return }
+        p.style = s
+        try? store.saveProfile(p)
+    }
+
+    /// 换造型：桌面上的马上换；收起来的只改档案，下次放上桌面就是新造型
+    private func setStyle(_ id: UUID, _ s: PetStyle) {
+        if let a = actor(for: id) { setStyle(a, s); return }
+        guard var p = store.profile(id), p.style != s else { return }
         p.style = s
         try? store.saveProfile(p)
     }
@@ -410,9 +456,7 @@ import PetRender
         settings.petsHidden = on
         saveSettings()
         updateStatusIcon()
-        panelModel = DPMenuModel(hideKeys: hideKey == nil ? nil : ["⌃", "⌥", "P"]) { [weak self] in self?.perform($0) }
-        panelWindow = DPMenuPanelWindow(model: panelModel)
-        panelWindow.onClose = { [weak self] in self?.panelRefresh?.invalidate(); self?.panelRefresh = nil }
+        refreshUI()
         if !on { stage.actors.randomElement()?.say(["我在这儿~", "躲猫猫结束!", "想我了吗"].randomElement()!) }
     }
 
@@ -488,26 +532,57 @@ import PetRender
     @objc private func showDesignSample() { DesignSampleWindow.show(pets: petInfos()) }
 
     /// 默认团子（没上传照片时那只）在界面里的 id：固定的，面板刷新时选中状态不会丢
-    private static let defaultPetID = UUID(uuidString: "00000000-0000-0000-0000-00000000D0D0")!
+    static let defaultPetID = UUID(uuidString: "00000000-0000-0000-0000-00000000D0D0")!
 
     private func actor(for id: UUID) -> PetController? {
         stage.actor(id: id == Self.defaultPetID ? nil : id)
     }
 
     /// 给界面用的桌宠列表：桌面上的在前，收起来的在后
-    private func petInfos() -> [DPPetInfo] {
+    func petInfos() -> [DPPetInfo] {
+        let profiles = store.listPets()
         var out = stage.actors.map { a in
-            DPPetInfo(id: a.petID ?? Self.defaultPetID, name: a.name, head: a.headImage, hunger: a.hunger,
-                      affection: a.stats.affection,
-                      status: stage.isConcealed ? .hidden : a.mode == .sleeping ? .sleeping : a.isHidden ? .docked : .onDesk,
-                      isDefault: a.petID == nil, isChibi: a.style == .chibi)
+            let s = a.stats
+            return DPPetInfo(id: a.petID ?? Self.defaultPetID, name: a.name, head: a.headImage, hunger: a.hunger,
+                             affection: s.affection,
+                             status: stage.isConcealed ? .hidden : a.mode == .sleeping ? .sleeping : a.isHidden ? .docked : .onDesk,
+                             isDefault: a.petID == nil, isChibi: a.style == .chibi,
+                             timesPetted: s.timesPetted, foodsEaten: s.foodsEaten, filesEaten: s.filesEaten,
+                             createdAt: profiles.first { $0.id == a.petID }?.createdAt)
         }
-        for p in store.listPets() where stage.actor(id: p.id) == nil {
+        for p in profiles where stage.actor(id: p.id) == nil {
             let s = (store.loadStats(p.id) ?? PetStats()).caughtUp(to: Date())
-            out.append(DPPetInfo(id: p.id, name: p.name, head: store.loadAssets(p)?.head, hunger: s.hunger,
-                                 affection: s.affection, status: .stored, isChibi: p.style == .chibi))
+            out.append(DPPetInfo(id: p.id, name: p.name, head: head(p), hunger: s.hunger,
+                                 affection: s.affection, status: .stored, isChibi: p.style == .chibi,
+                                 timesPetted: s.timesPetted, foodsEaten: s.foodsEaten, filesEaten: s.filesEaten,
+                                 createdAt: p.createdAt))
         }
         return out
+    }
+
+    /// 收起来的那只的头像（读一次就记住）
+    private func head(_ p: PetProfile) -> CGImage? {
+        if let h = headCache[p.id] { return h }
+        let h = store.loadAssets(p)?.head
+        headCache[p.id] = h
+        return h
+    }
+
+    /// 详情页的全身照（某种造型站着的样子）。渲染一次就记住
+    func portrait(_ id: UUID, chibi: Bool) -> CGImage? {
+        let key = "\(id.uuidString)-\(chibi ? "A" : "B")"
+        if let img = portraitCache[key] { return img }
+        let assets: PetAssets?
+        if id == Self.defaultPetID { assets = DefaultPet.make() } else { assets = store.profile(id).flatMap { store.loadAssets($0) } }
+        guard let assets, let img = Portrait.render(assets, style: chibi ? .chibi : .paper) else { return nil }
+        portraitCache[key] = img
+        return img
+    }
+
+    /// 素材换了 / 删掉了：缓存的头像和全身照作废
+    private func forgetImages(_ id: UUID) {
+        headCache[id] = nil
+        portraitCache = portraitCache.filter { !$0.key.hasPrefix(id.uuidString) }
     }
 
     // MARK: 菜单栏面板
@@ -528,10 +603,10 @@ import PetRender
         if menu === classicMenu { statusItem.menu = nil }
     }
 
-    private func showPanel() {
+    func showPanel() {
         guard let b = statusItem.button else { return }
         refreshPanel()
-        panelWindow.show(below: b)
+        panelWindow.show(below: b, focus: !isTestCopy)
         // 开着的时候每半秒刷新一次（属性条、睡没睡、躲没躲）
         panelRefresh?.invalidate()
         let t = Timer(timeInterval: 0.5, repeats: true) { _ in MainActor.assumeIsolated { self.refreshPanel() } }
@@ -544,7 +619,7 @@ import PetRender
     }
 
     /// 面板上点了什么。会让人去看桌面的（投喂、叫回来、放上桌面……）做完就收起面板；哄睡、换造型这类留着看结果
-    private func perform(_ action: DPMenuAction) {
+    func perform(_ action: DPPetAction) {
         switch action {
         case .feed(let id):
             panelWindow.close()
@@ -561,7 +636,12 @@ import PetRender
         case .putAway(let id):
             if let a = actor(for: id), stage.actors.count > 1 { takeOff(a); saveDesk() }
         case .setChibi(let id, let chibi):
-            if let a = actor(for: id) { setStyle(a, chibi ? .chibi : .paper) }
+            setStyle(id, chibi ? .chibi : .paper)
+        case .rename(let id, let name):
+            rename(id, to: name)
+        case .showPets(let id):
+            panelWindow.close()
+            showPets(open: id)
         case .delete(let id):
             panelWindow.close()
             deletePet(id)
@@ -574,7 +654,49 @@ import PetRender
         case .settings:
             settingsMenu().popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
         }
-        if panelWindow.isShown { refreshPanel() }
+        refreshUI()
+    }
+
+    // MARK: 我的桌宠
+
+    @objc private func showPetsItem() { showPets(open: nil) }
+    @objc private func showPetDetail(_ sender: NSMenuItem) {
+        guard let a = actor(sender) else { return }
+        showPets(open: a.petID ?? Self.defaultPetID)
+    }
+
+    private func showPets(open id: UUID?) {
+        refreshPets()
+        petsWindow.show(open: id, focus: !isTestCopy)
+        // 开着的时候每秒刷新一次（属性条、睡没睡）
+        guard petsRefresh == nil else { return }
+        let t = Timer(timeInterval: 1, repeats: true) { _ in MainActor.assumeIsolated { self.refreshPets() } }
+        RunLoop.main.add(t, forMode: .common)
+        petsRefresh = t
+    }
+
+    private func refreshPets() {
+        petsModel.update(pets: petInfos(), concealed: stage.isConcealed)
+    }
+
+    /// 桌宠有变化：开着的面板、我的桌宠窗口都刷新
+    private func refreshUI() {
+        if panelWindow?.isShown == true { refreshPanel() }
+        if petsWindow?.isShown == true { refreshPets() }
+    }
+
+    /// 改名：存档案，桌面上的那只用新名字说一句
+    private func rename(_ id: UUID, to name: String) {
+        guard var p = store.profile(id), p.name != name else { return }
+        p.name = name
+        do { try store.saveProfile(p) } catch {
+            alert("没能改名", error.localizedDescription)
+            return
+        }
+        if let a = stage.actor(id: id) {
+            a.name = name
+            if !stage.isConcealed { a.say("以后叫我「\(name)」啦~") }
+        }
     }
 
     /// 齿轮弹出的菜单：不常用的设置（1.4 做设置页后挪过去）

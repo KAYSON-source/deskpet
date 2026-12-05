@@ -97,6 +97,8 @@ package final class PetBrain {
         set { stats.hunger = newValue }
     }
     package private(set) var manualSleep = false
+    /// 在空中时被哄睡了：落稳就睡
+    package private(set) var sleepAfterLanding = false
     package var autoHide = true
     package private(set) var wantsReveal = false // 躲边时要不要多探出来一点
     package private(set) var userAway = false    // 用户离开了电脑（由 .userAway / .userBack 事件更新）
@@ -206,6 +208,12 @@ package final class PetBrain {
 
     package func toggleSleep() {
         interacted()
+        // 还在空中（刚放上桌面、被甩出去）：不能在半空睡着，记下来，落稳了再睡；再按一次就算了
+        if mode == .falling || mode == .dragging {
+            sleepAfterLanding.toggle()
+            if sleepAfterLanding { say("等我落地就睡…", 1.6) }
+            return
+        }
         if mode == .sleeping { wake("醒啦!") } else { sleep(manual: true) }
     }
 
@@ -328,7 +336,10 @@ package final class PetBrain {
         switch e {
         case .landed(let impact, let settled):
             if impact > 1700 { say(pick(Self.ouchLines)) }
-            if settled { setMode(.idle, duration: rand(1...2.5)) }
+            if settled {
+                if sleepAfterLanding { sleepAfterLanding = false; sleep(manual: true) }
+                else { setMode(.idle, duration: rand(1...2.5)) }
+            }
         case .arrived:
             setMode(.idle, duration: rand(1.5...4))
         case .reachedFood:

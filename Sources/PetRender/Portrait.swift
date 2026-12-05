@@ -1,0 +1,46 @@
+import AppKit
+import PetCore
+
+/// 界面里用的「全身照」：某种造型站着不动的一帧，透明底，裁到刚好包住桌宠
+@MainActor package enum Portrait {
+    /// scale = 像素倍数（界面上按 1/scale 显示就是桌面上的实际大小）
+    package static func render(_ assets: PetAssets, style: PetStyle, scale: Int = 3) -> CGImage? {
+        let cw = Int(K.winW), ch = Int(K.winH)
+        let rig = RigFactory.make(style, assets)
+        let host = CALayer()
+        host.bounds = CGRect(x: 0, y: 0, width: cw, height: ch)
+        rig.root.position = CGPoint(x: K.winW / 2, y: K.feetY)
+        host.addSublayer(rig.root)
+        // 和样张一样的时刻：站着、朝右、轻轻呼吸
+        rig.update(RigState(mode: .idle, t: 0.45, modeTime: 0.1, facing: 1, walkPhase: 0, squash: 1, swing: 0, reveal: 1))
+        let c = Bitmap.context(cw * scale, ch * scale)
+        c.scaleBy(x: CGFloat(scale), y: CGFloat(scale))
+        host.render(in: c)
+        guard let img = c.makeImage() else { return nil }
+        return trimmed(img, margin: 2 * scale)
+    }
+
+    /// 裁掉四周全透明的部分（留一点边，阴影不会被切掉）
+    package static func trimmed(_ img: CGImage, margin: Int = 0) -> CGImage? {
+        let w = img.width, h = img.height
+        let c = Bitmap.context(w, h)
+        c.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))
+        guard let data = c.data else { return img }
+        let px = data.bindMemory(to: UInt8.self, capacity: c.bytesPerRow * h)
+        var minX = w, minY = h, maxX = -1, maxY = -1
+        for y in 0..<h {
+            let row = px + y * c.bytesPerRow
+            for x in 0..<w where row[x * 4 + 3] > 8 {
+                if x < minX { minX = x }
+                if x > maxX { maxX = x }
+                if y < minY { minY = y }
+                if y > maxY { maxY = y }
+            }
+        }
+        guard maxX >= minX, maxY >= minY else { return nil }   // 什么都没画出来
+        // 位图内存是从上往下的行，cropping 用的也是从上往下的坐标，两边一致
+        let r = CGRect(x: minX - margin, y: minY - margin, width: maxX - minX + 1 + 2 * margin,
+                       height: maxY - minY + 1 + 2 * margin).intersection(CGRect(x: 0, y: 0, width: w, height: h))
+        return c.makeImage()?.cropping(to: r)
+    }
+}
