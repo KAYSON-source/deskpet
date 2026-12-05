@@ -104,13 +104,14 @@ MVP 的代码能跑，但有三个问题，会让后面越写越难：
 
 ### DeskPetApp（组装）
 - `main`、`AppDelegate`、菜单栏、全局快捷键（`GlobalHotKey`，⌃⌥P 隐藏 / 显示）
-- 菜单栏 🐾：左键开关面板；右键 / ⌃ 单击临时挂上老菜单再 `performClick`，菜单关了再摘掉（挂着的话左键也会弹菜单）
+- 菜单栏图标：系统爪印符号 `pawprint.fill` 做成模板图（深色 / 浅色菜单栏由系统上色，桌宠藏起来时变淡）；左键开关面板；右键 / ⌃ 单击临时挂上老菜单再 `performClick`，菜单关了再摘掉（挂着的话左键也会弹菜单）
 - `MainMenu`：屏幕顶上不显示的主菜单（菜单栏小工具没有自己的菜单栏），但窗口里的 ⌘C / ⌘V / ⌘A / ⌘Z / ⌘W / ⌘Q 要靠它
 - 改名：存档案，桌面上的那只同时改名并说一句；换造型：桌面上的马上换，收起来的只改档案
 - `SelfTest`（`--self-test-pets`）：直接给 `perform` 发和按钮一样的动作，再查存档、桌面、界面状态，逐项打印。不模拟鼠标键盘（用户可能正在用电脑，模拟的按键会打到别的 App 里），只能在数据副本上跑
 - `SelfTestCreate`（`--self-test-create --photo <照片>`）：同样的思路走新建向导：笔刷、拖框都直接调 `DPCreateModel` 的方法
 - `SelfTestSettings`（`--self-test-settings`）：设置页每一项直接调 `DPSettingsModel`；测试副本不注册 ⌃⌥P，只用一个没人用的组合（⌃⌥⇧⌘F19）试一下真正的注册和占用检测
 - `SelfTestOnboarding`（`--self-test-onboarding --photo <照片>`，空数据目录）：模拟第一次打开，直接调 `DPOnboardingModel` 的翻页 / 跳过 / 选照片，接着走完新建向导
+- 自测都带看门狗（`SelfTestWatchdog`）：输出逐行刷新；120 秒（`DESKPET_SELFTEST_TIMEOUT` 可改）没结束就把调用栈存到临时目录再退出（退出码 3），不会一直挂着；数据副本上遇到 Objective-C 异常直接崩溃（`NSApplicationCrashOnExceptions`），不让 AppKit 吞掉后带着半截状态继续跑。`--self-test-create` 没有 `--photo` 时直接报错退出
 - 新手介绍（`Onboarding.swift`）：启动时 `AppSettings.needsOnboarding`（没看过 + 没有桌宠）才弹；`DPOnboardingModel` 只管翻页，选好照片 / 跳过交给 App 的闭包，App 记 `onboarded` 并打开新建向导；拖照片和新建向导共用 `DPPhotoDrop`
 - 新建向导：`DPCreateModel`（PetUI）管步骤和界面状态，抠图通过 App 传进来的 `analyze` 闭包拿到 `CutoutEditing`，全身照通过 `portrait` 闭包；走完交回 `DPNewPet`，App 存档、放上桌面。重新修图是同一个向导的 `.edit` 模式
 

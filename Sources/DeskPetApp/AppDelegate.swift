@@ -69,7 +69,7 @@ import PetRender
         saveDesk()
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        statusItem.button?.title = "🐾"
+        statusItem.button?.image = Self.statusImage()
         classicMenu.delegate = self
         statusItem.button?.target = self
         statusItem.button?.action = #selector(statusClicked)
@@ -113,7 +113,7 @@ import PetRender
             } else if firstRun {
                 a.say("嗨! 我是团子~", duration: 4)
             } else {
-                a.say("嗨! 点菜单栏的 🐾\n上传朋友的照片吧", duration: 7)
+                a.say("嗨! 点菜单栏的小爪印\n上传朋友的照片吧", duration: 7)
             }
         }
         if firstRun { showOnboarding() }
@@ -154,7 +154,10 @@ import PetRender
         }
         // 开发用：DeskPet --self-test-create --photo <照片> [--shots <目录>]：在数据副本上走一遍新建向导、修图、取消、换性格
         func value(_ flag: String) -> String? { args.firstIndex(of: flag).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } }
-        if args.contains("--self-test-create"), let photo = value("--photo") {
+        if args.contains("--self-test-create") {
+            guard let photo = value("--photo") else {
+                print("--self-test-create 要带 --photo <照片>（参数要分开传）"); exit(2)
+            }
             CreateSelfTest(app: self, photo: URL(fileURLWithPath: photo), shotsDir: value("--shots")).start()
         }
         // 开发用：DeskPet --open-create <照片> [light|dark] [主题] [photo|touchUp|head|outfit|identity]：打开向导走到某一步（截图检查用）
@@ -652,6 +655,14 @@ import PetRender
         updateStatusIcon()
         refreshUI()
         if !on { stage.actors.randomElement()?.say(["我在这儿~", "躲猫猫结束!", "想我了吗"].randomElement()!) }
+    }
+
+    /// 菜单栏图标：系统的爪印符号，做成模板图，深色 / 浅色菜单栏都由系统上色（🐾 表情是深色的，深色菜单栏上看不清）
+    static func statusImage() -> NSImage? {
+        let img = NSImage(systemSymbolName: "pawprint.fill", accessibilityDescription: "DeskPet")?
+            .withSymbolConfiguration(.init(pointSize: 14, weight: .semibold))
+        img?.isTemplate = true
+        return img
     }
 
     /// 隐藏时菜单栏图标变淡，提示「桌宠在这里，点开能叫出来」

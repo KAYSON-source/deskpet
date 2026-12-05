@@ -268,24 +268,25 @@ private struct Feature: View {
 private struct MenuBarHint: View {
     let keys: [String]?
     @Environment(\.colorScheme) private var scheme
+    private var dark: Bool { scheme == .dark }
 
     var body: some View {
         HStack(spacing: DP.Space.m) {
-            // 迷你菜单栏：右上角那排图标，🐾 亮着。总是画成浅色菜单栏（🐾 本身是深色的，深色底上看不清）
+            // 迷你菜单栏：右上角那排图标，爪印亮着。跟真的菜单栏一样分深浅色（爪印是模板图，系统按菜单栏上色）
             HStack(spacing: 10) {
                 Image(systemName: "wifi").font(.system(size: 11, weight: .semibold))
                 Image(systemName: "battery.75percent").font(.system(size: 12))
-                Text("🐾").font(.system(size: 13))
-                    .padding(.horizontal, 5).padding(.vertical, 1)
-                    .background(DP.accent.color(.light).opacity(0.16), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-                    .overlay { RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(DP.accent.color(.light), lineWidth: 1.2) }
+                Image(systemName: "pawprint.fill").font(.system(size: 12, weight: .semibold))
+                    .padding(.horizontal, 6).padding(.vertical, 3)
+                    .background(DP.accent.opacity(0.18), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                    .overlay { RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(DP.accent, lineWidth: 1.2) }
                 Text("12:30").font(DP.text(11, .medium)).monospacedDigit()
             }
-            .foregroundStyle(Color(white: 0.25))
+            .foregroundStyle(Color(white: dark ? 0.94 : 0.2))
             .padding(.horizontal, 10)
             .frame(height: 26)
-            .background(Color(white: scheme == .dark ? 0.9 : 0.97), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(.black.opacity(0.08), lineWidth: 0.5) }
+            .background(Color(white: dark ? 0.1 : 0.97), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(dark ? .white.opacity(0.12) : .black.opacity(0.08), lineWidth: 0.5) }
             VStack(alignment: .leading, spacing: 2) {
                 Text("它住在右上角的菜单栏里").font(DP.text(13, .semibold)).foregroundStyle(DP.ink)
                 HStack(spacing: 4) {

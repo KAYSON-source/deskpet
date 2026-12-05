@@ -42,6 +42,11 @@ if args.contains("--list-pets") {
     exit(0)
 }
 
+// 数据副本（自测、截图）上遇到 Objective-C 异常直接崩溃留下报告，不让 AppKit 吞掉后带着半截状态继续跑
+if ProcessInfo.processInfo.environment["DESKPET_DATA_DIR"] != nil {
+    UserDefaults.standard.register(defaults: ["NSApplicationCrashOnExceptions": true])
+}
+
 MainActor.assumeIsolated {
     let app = NSApplication.shared
     let delegate = AppDelegate()

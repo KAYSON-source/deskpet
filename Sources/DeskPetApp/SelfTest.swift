@@ -24,6 +24,7 @@ import PetUI
             print("自测会修改数据，只能在数据副本上跑：DESKPET_DATA_DIR=<副本目录> DeskPet --self-test-pets")
             exit(2)
         }
+        SelfTestWatchdog.arm("pets")
         Task { @MainActor in
             await run()
             print("\n自测结束：\(passed) 项通过，\(failed) 项失败")
@@ -224,5 +225,28 @@ import PetUI
             return nil
         }
         return find(NSApp.mainMenu)
+    }
+}
+
+/// 自测的看门狗：输出改成逐行（管道 / 文件里也能看到停在哪一步）；超时还没结束就把主线程调用栈存下来再退出，
+/// 不会一直挂着。在后台线程计时，主线程卡死也能触发
+enum SelfTestWatchdog {
+    static func arm(_ name: String, seconds: Double = 120) {
+        setvbuf(stdout, nil, _IOLBF, 0)
+        let seconds = ProcessInfo.processInfo.environment["DESKPET_SELFTEST_TIMEOUT"].flatMap(Double.init) ?? seconds
+        // 用独立线程睡觉计时，不靠 GCD / RunLoop 的定时器（那些被系统压住时它也得能触发）
+        Thread.detachNewThread {
+            Thread.sleep(forTimeInterval: seconds)
+            let path = NSTemporaryDirectory() + "deskpet-\(name)-hang-\(getpid()).txt"
+            print("\n⏱ 自测 \(Int(seconds)) 秒还没结束，可能卡住了；调用栈存到 \(path)")
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/usr/bin/sample")
+            p.arguments = ["\(getpid())", "2", "-file", path]
+            p.standardOutput = FileHandle.nullDevice
+            p.standardError = FileHandle.nullDevice
+            try? p.run()
+            p.waitUntilExit()
+            exit(3)
+        }
     }
 }

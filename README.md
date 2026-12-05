@@ -71,6 +71,7 @@ DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --self-test-settings [--shots <�
 DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --open-settings [light|dark] [主题] [appearance|behavior|links|hotKey|general] [record]   # 打开设置页滚到某一块，准备好后打印 READY <窗口号>
 DESKPET_DATA_DIR=<空目录> .build/debug/DeskPet --self-test-onboarding --photo <照片> [--shots <目录>]   # 自测：第一次打开的介绍、跳过、再打开、选照片做出第一只
 DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --open-onboarding [light|dark] [主题] [page=1|2|3]   # 打开新手介绍某一页，准备好后打印 READY <窗口号>
+# 自测超过 120 秒没结束会存下调用栈并以退出码 3 退出；DESKPET_SELFTEST_TIMEOUT=<秒> 可改。参数要分开传（zsh 里别用没加引号的 $变量 拼参数）
 DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --open-create <照片> [light|dark] [主题] [photo|touchUp|head|outfit|identity]   # 打开向导走到某一步（截图检查用），准备好后打印 READY <窗口号>
 ```
 
