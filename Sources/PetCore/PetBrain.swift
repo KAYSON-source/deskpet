@@ -100,6 +100,10 @@ package final class PetBrain {
     /// 在空中时被哄睡了：落稳就睡
     package private(set) var sleepAfterLanding = false
     package var autoHide = true
+    /// 性格（影响走动、发呆、话多不多、躲边、亲密度、台词）
+    package var personality: PetPersonality = .easygoing
+    /// 慵懒的自己打盹：到这个时间自己醒
+    package private(set) var napUntil: Double?
     package private(set) var wantsReveal = false // 躲边时要不要多探出来一点
     package private(set) var userAway = false    // 用户离开了电脑（由 .userAway / .userBack 事件更新）
 
@@ -115,7 +119,11 @@ package final class PetBrain {
     package init(rng: PetRandom = PetRandom()) { self.rng = rng }
 
     package var isHidden: Bool { mode == .docked || (mode == .walking && goal == .dock) }
-    package var walkSpeed: CGFloat { mode == .walking && goal == .food ? 95 : (hunger < 20 ? 35 : 58) }
+    package var walkSpeed: CGFloat {
+        (mode == .walking && goal == .food ? 95 : (hunger < 20 ? 35 : 58)) * CGFloat(personality.walkScale)
+    }
+    /// 多久不理它就去躲边（按性格）
+    package var autoHideAfter: Double { Self.autoHideDelay * personality.autoHideScale }
 
     /// 取出（并清空）累积的效果
     package func drain() -> [PetEffect] {
@@ -142,7 +150,7 @@ package final class PetBrain {
 
         case .idle:
             if i.foodAvailable { goToFood() }
-            else if autoHide && t - lastInteract > Self.autoHideDelay { goDock() }
+            else if autoHide && t - lastInteract > autoHideAfter { goDock() }
             else if userAway { sleep(manual: false) }
             else if modeTime > modeDuration { decideNext(i) }
 
@@ -157,6 +165,7 @@ package final class PetBrain {
 
         case .sleeping:
             if t > nextZ { nextZ = t + 1.4; emit(.burst("💤", count: 1, size: 18, rise: 50)) }
+            if let n = napUntil, t > n { napUntil = nil; wake("睡饱啦~") }
 
         case .eating, .happy:
             if modeTime > modeDuration { setMode(.idle, duration: rand(1...3)) }
@@ -232,14 +241,14 @@ package final class PetBrain {
     package func petted() {
         interacted()
         stats.timesPetted += 1
-        stats.affection = min(100, stats.affection + 2)
+        stats.affection = min(100, stats.affection + 2 * personality.affectionScale)
         if mode == .sleeping {
             if manualSleep { say("唔…再睡五分钟"); return }
             wake("嘿嘿 被摸醒了")
         }
         setMode(.happy, duration: 2.2)
         emit(.burst("💗", count: 3, size: 22, rise: 60))
-        say(pick(Self.petLines))
+        say(pick(personality.petLines))
     }
 
     package func foodSpawned() {
@@ -253,13 +262,13 @@ package final class PetBrain {
         let wasHungry = hunger < 25
         hunger = min(100, hunger + 35)
         stats.foodsEaten += 1
-        stats.affection = min(100, stats.affection + (handFed ? 3 : 1))
+        stats.affection = min(100, stats.affection + (handFed ? 3 : 1) * personality.affectionScale)
         setMode(.eating, duration: 1.8)
         emit(.squash(-1.5))
         emit(.burst("✨", count: 3, size: 16, rise: 40))
         if wasHungry { say("终于有饭吃了 T_T") }
         else if hunger >= 99 { say("撑…撑不下了") }
-        else { say(pick((handFed ? ["啊~ 张嘴", "你喂的最好吃!"] : []) + Self.eatLines)) }
+        else { say(pick((handFed ? ["啊~ 张嘴", "你喂的最好吃!"] : []) + personality.eatLines)) }
     }
 
     /// 有文件拖到它身上（on）/ 拖走了（off）
@@ -316,7 +325,7 @@ package final class PetBrain {
                 emit(.hop(420))
                 setMode(.falling)
                 emit(.squash(-2.5))
-                say(pick(Self.pokeLines))
+                say(pick(personality.pokeLines))
             }
         case .dockedAtEdge:
             setMode(.docked)
@@ -358,14 +367,19 @@ package final class PetBrain {
     }
 
     private func decideNext(_ i: BrainInput) {
+        let p = personality
         let r = rand()
-        if r < 0.55 {
+        if r < p.wanderChance {
             let x = min(max(i.feetX + CGFloat(rand(-380...380)), i.area.minX + 60), i.area.maxX - 60)
             goal = .wander(x)
             setMode(.walking)
+        } else if r < p.wanderChance + p.napChance {
+            // 慵懒的：发着呆就睡着了，过一会儿自己醒
+            sleep(manual: false, line: "打个盹…")
+            napUntil = t + rand(15...30)
         } else {
-            setMode(.idle, duration: rand(2...5))
-            if r > 0.9 { say(pick(Self.idleLines)) }
+            setMode(.idle, duration: rand(p.idleRange))
+            if r > 1 - p.chatChance { say(pick(p.idleLines)) }
         }
     }
 
@@ -387,15 +401,17 @@ package final class PetBrain {
         if mode == .docked { setMode(.idle, duration: 1.5) }
     }
 
-    private func sleep(manual: Bool) {
+    private func sleep(manual: Bool, line: String = "晚安… zzZ") {
         manualSleep = manual
+        napUntil = nil
         setMode(.sleeping)
         nextZ = t + 0.5
-        say("晚安… zzZ", 2)
+        say(line, 2)
     }
 
     private func wake(_ line: String) {
         manualSleep = false
+        napUntil = nil
         setMode(.idle, duration: 2)
         emit(.squash(-1.5))
         say(line)

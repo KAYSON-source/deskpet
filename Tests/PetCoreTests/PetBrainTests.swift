@@ -369,3 +369,82 @@ private func dockedBrain() -> PetBrain {
         #expect(!fired)
     }
 }
+
+// MARK: - 性格（1.3）
+
+/// 黏人的不舍得走：25 秒不理它也不躲，75 秒才躲
+@Test func clingyWaitsLongerBeforeHiding() {
+    let b = makeBrain()
+    b.personality = .clingy
+    b.start()
+    run(b, seconds: 200, until: { $0.isHidden })
+    #expect(b.t > PetBrain.autoHideDelay * 3 && b.t < PetBrain.autoHideDelay * 3 + 0.1)
+}
+
+/// 活泼的走得快、更爱溜达；慵懒的走得慢、更爱发呆
+@Test func personalityChangesHowMuchItWanders() {
+    func wanders(_ p: PetPersonality) -> Int {
+        let b = makeBrain(seed: 7)
+        b.personality = p
+        b.autoHide = false
+        b.start()
+        var n = 0
+        let end = b.t + 600
+        while b.t < end {
+            b.tick(BrainInput(dt: frame))
+            if b.mode == .falling { b.handle(.landed(impact: 0, settled: true)) }
+            if b.mode == .walking, case .wander = b.goal { n += 1; b.handle(.arrived) }
+            if b.mode == .sleeping, b.napUntil == nil { b.toggleSleep() }
+            _ = b.drain()
+        }
+        return n
+    }
+    let lively = wanders(.lively), easy = wanders(.easygoing), lazy = wanders(.lazy)
+    #expect(lively > easy && easy > lazy, "\(lively) \(easy) \(lazy)")
+    let b = makeBrain()
+    b.personality = .lively
+    #expect(b.walkSpeed > 58)
+    b.personality = .lazy
+    #expect(b.walkSpeed < 58)
+}
+
+/// 慵懒的会自己打盹，过一会儿自己醒；别的性格不会
+@Test func lazyNapsAndWakesUpByItself() {
+    let b = makeBrain(seed: 3)
+    b.personality = .lazy
+    b.autoHide = false
+    b.start()
+    let e = run(b, seconds: 300, until: { $0.mode == .sleeping })
+    #expect(b.mode == .sleeping && !b.manualSleep)
+    #expect(lines(e).contains("打个盹…"))
+    let e2 = run(b, seconds: 40, until: { $0.mode != .sleeping })
+    #expect(b.mode != .sleeping)
+    #expect(lines(e2).contains("睡饱啦~"))
+
+    let easy = makeBrain(seed: 3)
+    easy.autoHide = false
+    easy.start()
+    run(easy, seconds: 300)
+    #expect(easy.mode != .sleeping)
+}
+
+/// 黏人的亲密度涨得快、傲娇的慢；说的话也是自己的
+@Test func personalityChangesAffectionAndLines() {
+    func pet(_ p: PetPersonality) -> (Double, String?) {
+        let b = makeBrain()
+        b.personality = p
+        b.start()
+        run(b, seconds: 1)
+        b.petted()
+        return (b.stats.affection, lines(b.drain()).last)
+    }
+    let base = pet(.easygoing).0
+    #expect(pet(.clingy).0 > base)
+    #expect(pet(.tsundere).0 < base)
+    let (_, line) = pet(.tsundere)
+    #expect(line.map { PetPersonality.tsundere.petLines.contains($0) } == true)
+    for p in PetPersonality.allCases {
+        #expect(!p.idleLines.isEmpty && !p.petLines.isEmpty && !p.pokeLines.isEmpty && !p.eatLines.isEmpty)
+        #expect(!p.title.isEmpty && !p.blurb.isEmpty && !p.sample.isEmpty)
+    }
+}

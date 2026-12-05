@@ -44,11 +44,11 @@ open build/DeskPet.app
 | 模块 | 内容 |
 |---|---|
 | `PetCore` | 数据模型、存储、位图读写、**大脑** `PetBrain`（状态机、饱食度、台词）（最底层，不依赖界面框架） |
-| `PetStudio` | 抠图：`Matting`（Vision 抠图 + 沿下巴裁头）、`ImageKit`（贴纸描边、取色）、`DefaultPet` |
+| `PetStudio` | 抠图：`Matting`（Vision 抠图 + 沿下巴裁头，分成「分析」和「按手动修改出图」两步）、`CutoutEditor` / `MaskPainter`（修图笔刷、撤销、头部框）、`ImageKit`（贴纸描边、取色）、`DefaultPet` |
 | `PetRender` | 外表：`ChibiRig`（A）、`PaperRig`（B）、气泡、emoji、`SheetRenderer`、`Portrait`（界面里的全身照） |
 | `PetStage` | **舞台** `Stage`（桌面上所有桌宠和食物）、**身体** `PetBody`（重力、走路、躲边定位、拖拽和甩）、`PetController`（把大脑、身体、外表、窗口连起来）、透明窗口、食物 |
 | `PetSensors` | 感官：`IdleSensor`（你离开 / 回来）、`LateNightSensor`（深夜），通过 `EventBus` 把事件发给桌宠 |
-| `PetUI` | 界面（SwiftUI）：设计基础（颜色、字体、间距）、5 套界面风格、液态玻璃 / 磨砂玻璃、组件库、界面样板页 |
+| `PetUI` | 界面（SwiftUI）：设计基础（颜色、字体、间距）、5 套界面风格、液态玻璃 / 磨砂玻璃、组件库、菜单栏面板、「我的桌宠」、新建向导、界面样板页 |
 | `DeskPetApp` | 菜单栏、全局快捷键、组装、调试命令 |
 
 ## 数据
@@ -68,6 +68,8 @@ DESKPET_DATA_DIR=<目录> .build/debug/DeskPet --list-pets  # 在指定数据目
 .build/debug/DeskPet --open-menu-panel [light|dark] [主题]      # 1 秒后弹出菜单栏面板（截图检查用，风格不保存）
 .build/debug/DeskPet --open-pets [light|dark] [主题] [detail|stored]   # 1 秒后打开「我的桌宠」（detail / stored：直接进第一只 / 第一只收起来的详情）
 DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --self-test-pets [--shots <目录>]   # 自测：自动走一遍「我的桌宠」的操作，逐项打印 ✅ / ❌（会改数据，只能用副本）
+DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --self-test-create --photo <照片> [--shots <目录>]   # 自测：新建向导、重新修图、取消、换性格
+DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --open-create <照片> [light|dark] [主题] [photo|touchUp|head|outfit|identity]   # 打开向导走到某一步（截图检查用），准备好后打印 READY <窗口号>
 ```
 
 用 `DESKPET_DATA_DIR` 调试时不会注册全局快捷键 ⌃⌥P，免得和正在用的 DeskPet 抢；打开的窗口和面板也不抢焦点（只放到最前面，键盘还在你正在用的 App 里），删除的桌宠直接删、不进废纸篓。

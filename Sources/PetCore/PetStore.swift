@@ -86,14 +86,16 @@ package final class PetStore {
     /// 新建一只：写图片、复制原图、写档案
     @discardableResult
     package func createPet(name: String, style: PetStyle, assets: PetAssets, algo: Int?, sourcePhoto: URL?,
+                           personality: PetPersonality? = nil, edits: CutoutEdits? = nil,
                            createdAt: Date = Date()) throws -> PetProfile {
         // 取整到秒：JSON 里的 ISO8601 时间只精确到秒，这样存进去和读出来完全一致
         let created = Date(timeIntervalSince1970: createdAt.timeIntervalSince1970.rounded(.down))
         let p = PetProfile(name: name, style: style, shirt: assets.shirt, skin: assets.skin,
-                           hasFace: assets.hasFace, algo: algo, createdAt: created)
+                           hasFace: assets.hasFace, algo: algo, createdAt: created, personality: personality)
         try fm.createDirectory(at: dir(p.id), withIntermediateDirectories: true)
         writeImages(assets, for: p.id)
         if let src = sourcePhoto { try copyReplacing(src, to: file(p.id, "source.img")) }
+        if let edits { try saveEdits(p.id, edits) }
         try saveProfile(p)
         return p
     }
@@ -106,6 +108,24 @@ package final class PetStore {
         p.shirt = assets.shirt; p.skin = assets.skin; p.hasFace = assets.hasFace; p.algo = algo
         try saveProfile(p)
         return p
+    }
+
+    /// 手动修图记录（擦掉/补回的笔画、头部框）。没修过 = 空
+    package func loadEdits(_ id: UUID) -> CutoutEdits {
+        guard let d = try? Data(contentsOf: file(id, "edits.json")),
+              let e = try? Self.decoder.decode(CutoutEdits.self, from: d) else { return CutoutEdits() }
+        return e
+    }
+
+    /// 存修图记录；空的就删掉文件
+    package func saveEdits(_ id: UUID, _ e: CutoutEdits) throws {
+        guard fm.fileExists(atPath: dir(id).path) else { return }
+        let u = file(id, "edits.json")
+        if e.isEmpty {
+            if fm.fileExists(atPath: u.path) { try fm.removeItem(at: u) }
+        } else {
+            try Self.encoder.encode(e).write(to: u, options: .atomic)
+        }
     }
 
     /// 本机保存的原图（没有就返回 nil）

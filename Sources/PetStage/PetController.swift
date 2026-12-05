@@ -39,6 +39,10 @@ import PetRender
         get { brain.autoHide }
         set { brain.autoHide = newValue }
     }
+    package var personality: PetPersonality {
+        get { brain.personality }
+        set { brain.personality = newValue }
+    }
 
     init(id: UUID?, name: String, assets: PetAssets, style: PetStyle, stage: Stage) {
         self.petID = id

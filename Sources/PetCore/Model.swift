@@ -2,11 +2,11 @@ import CoreGraphics
 
 /// 桌宠的造型：A = 大头Q版（照片头 + 卡通身体），B = 纸片人（整张抠图做弹性形变）。
 /// 和界面风格（PetUI 的 DPTheme：陶土、奶糖……）不是一回事
-package enum PetStyle: String, Codable {
+package enum PetStyle: String, Codable, Sendable {
     case chibi, paper
 }
 
-package struct RGB: Codable, Equatable {
+package struct RGB: Codable, Equatable, Sendable {
     package var r: Double, g: Double, b: Double
     package init(r: Double, g: Double, b: Double) { self.r = r; self.g = g; self.b = b }
     package var cg: CGColor { CGColor(srgbRed: r, green: g, blue: b, alpha: 1) }
@@ -20,7 +20,7 @@ package enum PetDefaults {
 }
 
 /// 一只桌宠需要的全部素材
-package struct PetAssets {
+package struct PetAssets: @unchecked Sendable {   // CGImage 不可变
     package var head: CGImage   // 抠好的头（带白色贴纸描边）
     package var body: CGImage   // 抠好的全身（带白色贴纸描边）
     package var shirt: RGB      // 从照片里取的衣服颜色 → Q版身体颜色
