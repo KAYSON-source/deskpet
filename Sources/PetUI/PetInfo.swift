@@ -1,5 +1,6 @@
 import Foundation
 import CoreGraphics
+import PetCore
 
 /// 界面用到的一只桌宠的信息（界面层不直接碰存储，由 App 填好传进来）
 package struct DPPetInfo: Identifiable, Sendable {
@@ -19,15 +20,21 @@ package struct DPPetInfo: Identifiable, Sendable {
     package var filesEaten: Int
     /// 什么时候来的（默认团子没有）
     package var createdAt: Date?
+    /// 性格（默认团子是随和）
+    package var personality: PetPersonality
+    /// 本机还留着原图，可以重新修图
+    package var canEditCutout: Bool
 
     package init(id: UUID = UUID(), name: String, head: CGImage?, hunger: Double, affection: Double, status: DPPetStatus,
                  isDefault: Bool = false, isChibi: Bool = true, timesPetted: Int = 0, foodsEaten: Int = 0,
-                 filesEaten: Int = 0, createdAt: Date? = nil) {
+                 filesEaten: Int = 0, createdAt: Date? = nil, personality: PetPersonality = .easygoing,
+                 canEditCutout: Bool = false) {
         self.id = id; self.name = name; self.head = head
         self.hunger = hunger; self.affection = affection; self.status = status
         self.isDefault = isDefault; self.isChibi = isChibi
         self.timesPetted = timesPetted; self.foodsEaten = foodsEaten; self.filesEaten = filesEaten
         self.createdAt = createdAt
+        self.personality = personality; self.canEditCutout = canEditCutout
     }
 
     /// 一句话心情（和桌面上桌宠说话的口吻一致）

@@ -18,7 +18,13 @@ package enum Matting {
     /// 改了抠图算法就 +1，已上传的照片会在启动时自动重新抠
     package static let version = 2
 
+    /// 自动抠图，不做任何手动修改（= analyze + render）
     package static func process(url: URL) throws -> PetAssets {
+        try render(analyze(url: url), edits: CutoutEdits())
+    }
+
+    /// 第一步：读图、跑 Vision，找出人和脸。结果交给修图界面或直接 render
+    package static func analyze(url: URL) throws -> CutoutDraft {
         // 1. 读图（自动转正方向），太大的先缩小
         guard var ci = CIImage(contentsOf: url, options: [.applyOrientationProperty: true]) else {
             throw MattingError.cannotLoad
@@ -50,37 +56,38 @@ package enum Matting {
         guard let masked = ctx.createCGImage(mci, from: mci.extent, format: .RGBA8, colorSpace: Bitmap.sRGB) else {
             throw MattingError.noSubject
         }
-        let px = ImageKit.pixels(masked)
+        let faceInfo = face.map { f -> CutoutDraft.Face in
+            var contour: [CGPoint]?
+            if let c = f.landmarks?.faceContour, c.pointCount >= 5 {
+                contour = c.pointsInImage(imageSize: CGSize(width: masked.width, height: masked.height))
+            }
+            return CutoutDraft.Face(box: f.boundingBox, contour: contour)
+        }
+        let draft = CutoutDraft(source: src, masked: masked, face: faceInfo)
+        guard ImageKit.alphaBounds(draft.maskedPx) != nil else { throw MattingError.noSubject }
+        return draft
+    }
+
+    /// 第二步：按手动修改（擦掉/补回、头部框）生成素材。没有修改时和以前的自动抠图结果完全一样
+    package static func render(_ d: CutoutDraft, edits: CutoutEdits) throws -> PetAssets {
+        let mask = edits.strokes.isEmpty ? nil : MaskPainter.replay(edits.strokes, on: d.autoMask, w: d.w, h: d.h)
+        let masked = d.masked(with: mask)
+        let px = mask == nil ? d.maskedPx : ImageKit.pixels(masked)
         guard let bodyBox = ImageKit.alphaBounds(px), let bodyCrop = masked.cropping(to: bodyBox) else {
             throw MattingError.noSubject
         }
 
         // 4. 全身（给 B 纸片人用）
         let body = ImageKit.sticker(ImageKit.scaled(bodyCrop, maxSide: 520), outline: 8)
-        var head = body
+        // 5. 头（给 A 大头Q版用）
+        let head = headSticker(d, masked: masked, box: edits.headBox) ?? body
         var skin = DefaultPet.skin
         var shirt = DefaultPet.shirt
 
-        // 5. 头（给 A 大头Q版用）：只要脸 + 头发，下巴以下（脖子、衣服）全部切掉
-        if let f = face {
+        if let b = d.face?.box {
             let W = CGFloat(px.w), H = CGFloat(px.h)
-            let b = f.boundingBox                       // Vision：归一化坐标，原点在左下
             let fx = b.minX * W, fw = b.width * W, fh = b.height * H
             let top = (1 - b.maxY) * H, chin = (1 - b.minY) * H
-            let y0 = top - 0.9 * fh
-            let headRect = CGRect(x: fx - 0.55 * fw, y: y0, width: fw * 2.1, height: chin + 0.1 * fh - y0)
-                .intersection(CGRect(x: 0, y: 0, width: W, height: H)).integral
-            if let hc = masked.cropping(to: headRect) {
-                let clip = headClipPath(face: f, imageW: W, imageH: H, crop: headRect)
-                let clipped = Bitmap.render(hc.width, hc.height) { c in
-                    c.addPath(clip)
-                    c.clip()
-                    c.draw(hc, in: CGRect(x: 0, y: 0, width: hc.width, height: hc.height))
-                }
-                if let ht = ImageKit.trim(clipped) {
-                    head = ImageKit.sticker(ImageKit.scaled(ht, maxSide: 380), outline: 8)
-                }
-            }
             let skinC = ImageKit.averageColor(px, in: CGRect(x: fx + 0.3 * fw, y: top + 0.45 * fh, width: 0.4 * fw, height: 0.25 * fh))
             skin = skinC ?? skin
             // 衣服颜色：取肩膀一带，跳过和肤色接近的像素（脖子、手臂）
@@ -90,7 +97,27 @@ package enum Matting {
             shirt = ImageKit.averageColor(px, in: CGRect(x: bodyBox.minX, y: bodyBox.midY,
                                                          width: bodyBox.width, height: bodyBox.height / 2)) ?? shirt
         }
-        return PetAssets(head: head, body: body, shirt: shirt, skin: skin, hasFace: face != nil)
+        return PetAssets(head: head, body: body, shirt: shirt, skin: skin, hasFace: d.hasFace)
+    }
+
+    /// 头部贴纸。有人脸：只要脸 + 头发，下巴以下（脖子、衣服）全部切掉；
+    /// 没人脸：手动框了就按框裁，没框就返回 nil（= 整个人当头）
+    static func headSticker(_ d: CutoutDraft, masked: CGImage, box: CGRect?) -> CGImage? {
+        guard let rect = box.map(d.pixelRect) ?? d.autoHeadRect, rect.width >= 2, rect.height >= 2,
+              let hc = masked.cropping(to: rect) else { return nil }
+        let cut: CGImage
+        if let f = d.face {
+            let clip = headClipPath(face: f, imageW: CGFloat(d.w), imageH: CGFloat(d.h), crop: rect)
+            cut = Bitmap.render(hc.width, hc.height) { c in
+                c.addPath(clip)
+                c.clip()
+                c.draw(hc, in: CGRect(x: 0, y: 0, width: hc.width, height: hc.height))
+            }
+        } else {
+            cut = hc
+        }
+        guard let ht = ImageKit.trim(cut) else { return nil }
+        return ImageKit.sticker(ImageKit.scaled(ht, maxSide: 380), outline: 8)
     }
 
     private static func area(_ r: CGRect) -> CGFloat { r.width * r.height }
@@ -98,18 +125,18 @@ package enum Matting {
     /// 头部保留区域（裁剪框内的局部坐标，y 向上）：
     /// 下巴轮廓线以上全部保留（脸、耳朵、头发），轮廓线以下切掉。
     /// 轮廓两端（太阳穴）往外斜着延伸到裁剪框边缘，保住两侧的头发，又不会碰到肩膀。
-    private static func headClipPath(face f: VNFaceObservation, imageW W: CGFloat, imageH H: CGFloat, crop: CGRect) -> CGPath {
+    private static func headClipPath(face f: CutoutDraft.Face, imageW W: CGFloat, imageH H: CGFloat, crop: CGRect) -> CGPath {
         let w = crop.width, h = crop.height
-        let fh = f.boundingBox.height * H
+        let fh = f.box.height * H
         let bottomY = H - crop.maxY                       // 裁剪框底边在整图（y 向上）中的位置
         func local(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x - crop.minX, y: p.y - bottomY) }
 
         let path = CGMutablePath()
-        if let contour = f.landmarks?.faceContour, contour.pointCount >= 5 {
-            var pts = contour.pointsInImage(imageSize: CGSize(width: W, height: H)).map(local)
+        if let contour = f.contour {
+            var pts = contour.map(local)
             if let a = pts.first, let z = pts.last, a.x > z.x { pts.reverse() }
             // 以脸中心为基准把轮廓往外放一点点，避免把下巴边缘切掉
-            let c = local(CGPoint(x: f.boundingBox.midX * W, y: f.boundingBox.midY * H))
+            let c = local(CGPoint(x: f.box.midX * W, y: f.box.midY * H))
             pts = pts.map { CGPoint(x: c.x + ($0.x - c.x) * 1.05, y: c.y + ($0.y - c.y) * 1.05) }
             let first = pts.first!, last = pts.last!
             path.move(to: CGPoint(x: 0, y: first.y - 0.2 * fh))
@@ -117,7 +144,7 @@ package enum Matting {
             path.addLine(to: CGPoint(x: w, y: last.y - 0.2 * fh))
         } else {
             // 没拿到关键点：退回到"下巴处画一条弧线"
-            let chin = local(CGPoint(x: f.boundingBox.midX * W, y: f.boundingBox.minY * H - 0.03 * fh))
+            let chin = local(CGPoint(x: f.box.midX * W, y: f.box.minY * H - 0.03 * fh))
             path.move(to: CGPoint(x: 0, y: chin.y + 0.45 * fh))
             path.addQuadCurve(to: CGPoint(x: w, y: chin.y + 0.45 * fh), control: CGPoint(x: chin.x, y: chin.y - 0.45 * fh))
         }

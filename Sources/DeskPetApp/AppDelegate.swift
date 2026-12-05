@@ -18,6 +18,8 @@ import PetRender
     var petsModel: DPPetsModel!
     var petsWindow: DPPetsWindow!
     var petsRefresh: Timer?
+    /// 新建向导 / 修图窗口（同时只开一个）
+    var createWindow: DPCreateWindow?
     /// 收起来的桌宠的头像（面板开着时每半秒要一次，不能每次都从硬盘读 PNG）。换了素材、删除时清掉
     private var headCache: [UUID: CGImage] = [:]
     /// 详情页的全身照，按「id + 造型」缓存
@@ -127,6 +129,30 @@ import PetRender
         if args.contains("--self-test-pets") {
             PetsSelfTest(app: self, shotsDir: args.firstIndex(of: "--shots").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }).start()
         }
+        // 开发用：DeskPet --self-test-create --photo <照片> [--shots <目录>]：在数据副本上走一遍新建向导、修图、取消、换性格
+        func value(_ flag: String) -> String? { args.firstIndex(of: flag).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } }
+        if args.contains("--self-test-create"), let photo = value("--photo") {
+            CreateSelfTest(app: self, photo: URL(fileURLWithPath: photo), shotsDir: value("--shots")).start()
+        }
+        // 开发用：DeskPet --open-create <照片> [light|dark] [主题] [photo|touchUp|head|outfit|identity]：打开向导走到某一步（截图检查用）
+        if let photo = value("--open-create") {
+            if args.contains("light") { NSApp.appearance = NSAppearance(named: .aqua) }
+            if args.contains("dark") { NSApp.appearance = NSAppearance(named: .darkAqua) }
+            if let t = args.first(where: { DPTheme.named($0) != nil }) { DPThemeStore.shared.load(t) }
+            let target = DPCreateStep.allCases.first { s in args.contains("\(s)") } ?? .touchUp
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                self.showCreate(photo: target == .photo ? nil : URL(fileURLWithPath: photo))
+                guard target != .photo, let m = self.createWindow?.model else { return }
+                Task { @MainActor in
+                    while m.editor == nil { try? await Task.sleep(for: .milliseconds(100)) }
+                    while m.step != target && m.canAdvance { m.next(); try? await Task.sleep(for: .milliseconds(100)) }
+                    if target == .identity { m.personality = .lively }
+                    try? await Task.sleep(for: .milliseconds(1500))
+                    print("READY \(self.createWindow?.nsWindow.windowNumber ?? 0)")
+                    fflush(stdout)
+                }
+            }
+        }
         if args.contains("--open-ui-sample") {
             DesignSampleWindow.show(pets: petInfos(),
                                     appearance: args.contains("light") ? .light : args.contains("dark") ? .dark : .system,
@@ -144,6 +170,7 @@ import PetRender
     private func put(_ p: PetProfile, dropIn: Bool = false) -> PetController {
         let assets = store.loadAssets(p) ?? DefaultPet.make()
         let a = stage.add(id: p.id, name: p.name, assets: assets, style: p.style, dropIn: dropIn)
+        a.personality = p.temper
         // 读回属性，补算不在桌面上的这段时间
         a.stats = (store.loadStats(p.id) ?? PetStats()).caughtUp(to: Date())
         return a
@@ -192,7 +219,7 @@ import PetRender
         menu.addItem(.separator())
 
         menu.addItem(item("我的桌宠…", #selector(showPetsItem)))
-        menu.addItem(item("上传朋友照片…（新建一只）", #selector(uploadPhoto)))
+        menu.addItem(item("新建桌宠…（用朋友的照片）", #selector(uploadPhoto)))
         let pets = store.listPets()
         if !pets.isEmpty {
             let sub = NSMenu()
@@ -247,6 +274,18 @@ import PetRender
         m.addItem(.separator())
         mine("A · 大头Q版", #selector(styleChibi(_:)), on: a.style == .chibi)
         mine("B · 纸片人", #selector(stylePaper(_:)), on: a.style == .paper)
+        if let id = a.petID {
+            let sub = NSMenu()
+            for t in PetPersonality.allCases {
+                let i = item(t.title, #selector(pickPersonality(_:)), on: a.personality == t)
+                i.representedObject = (id, t)
+                sub.addItem(i)
+            }
+            let ti = NSMenuItem(title: "性格：\(a.personality.title)", action: nil, keyEquivalent: "")
+            ti.submenu = sub
+            m.addItem(ti)
+            if store.sourcePhotoURL(id) != nil { mine("调整抠图…", #selector(editCutoutItem(_:))) }
+        }
         m.addItem(.separator())
         mine("投喂 🍙", #selector(feedOne(_:)))
         mine(a.mode == .sleeping ? "叫醒它" : "哄它睡觉", #selector(toggleSleep(_:)))
@@ -259,7 +298,7 @@ import PetRender
             mine("删除「\(a.name)」…", #selector(deletePetItem(_:)))
         }
         m.addItem(.separator())
-        m.addItem(item("上传朋友照片…（新建一只）", #selector(uploadPhoto)))
+        m.addItem(item("新建桌宠…（用朋友的照片）", #selector(uploadPhoto)))
         return m
     }
 
@@ -280,28 +319,103 @@ import PetRender
 
     // MARK: 上传 / 重新抠图
 
-    @objc private func uploadPhoto() {
-        NSApp.activate()
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.image]
-        panel.allowsMultipleSelection = false
-        panel.message = "选一张朋友的照片（人物清晰、脸朝前效果最好）"
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+    @objc private func uploadPhoto() { showCreate() }
+
+    /// 打开新建向导（已经开着就拿到前面）
+    func showCreate(photo: URL? = nil) {
+        if let w = createWindow, w.isShown {
+            w.show(focus: !isTestCopy)
+            if let photo, !w.model.isEditing, w.model.editor == nil { w.model.load(photo) }
+            return
+        }
+        let m = DPCreateModel(mode: .create, defaultName: PetStore.nextDefaultName(taken: store.listPets().map(\.name)),
+                              analyze: { url in try await Self.analyze(url, edits: CutoutEdits()) },
+                              portrait: { a, s in Portrait.render(a, style: s) })
+        m.onCreate = { [weak self] new in self?.createPet(new) }
+        openCreateWindow(m)
+        if let photo { m.load(photo) }
+    }
+
+    /// 重新修图（本机要留着原图）
+    func showEditCutout(_ id: UUID) {
+        guard let p = store.profile(id), let src = store.sourcePhotoURL(id) else { return }
+        if let w = createWindow, w.isShown {
+            // 已经开着一个：是同一只就拿到前面，不是就先不开（免得丢掉那边的修改）
+            w.show(focus: !isTestCopy)
+            return
+        }
+        let edits = store.loadEdits(id)
+        let m = DPCreateModel(mode: .edit(id: id, name: p.name),
+                              analyze: { url in try await Self.analyze(url, edits: edits) },
+                              portrait: { a, s in Portrait.render(a, style: s) })
+        m.style = p.style
+        m.onSave = { [weak self] id, edits, assets in self?.saveCutout(id, edits: edits, assets: assets) }
+        openCreateWindow(m)
+        m.load(src)
+    }
+
+    private func openCreateWindow(_ m: DPCreateModel) {
+        let w = DPCreateWindow(model: m)
+        w.onClosed = { [weak self, weak w] in
+            if let self, self.createWindow === w { self.createWindow = nil }
+        }
+        createWindow = w
+        w.show(focus: !isTestCopy)
+    }
+
+    /// 在后台读图、找人找脸，回到主线程做成编辑器
+    private static func analyze(_ url: URL, edits: CutoutEdits) async throws -> any CutoutEditing {
+        let draft = try await Task.detached(priority: .userInitiated) { try Matting.analyze(url: url) }.value
+        return CutoutEditor(draft: draft, edits: edits)
+    }
+
+    /// 向导走完：存档、放上桌面
+    private func createPet(_ n: DPNewPet) {
+        let p: PetProfile
+        do {
+            p = try store.createPet(name: n.name, style: n.style, assets: n.assets, algo: Matting.version, sourcePhoto: n.photo,
+                                    personality: n.personality, edits: n.edits)
+        } catch {
+            createWindow?.model.failed("保存失败：\(error.localizedDescription)")
+            return
+        }
+        createWindow?.close()
         setPetsHidden(false)   // 要看新来的那只，先全部叫出来
-        let speaker = stage.actors.last
-        speaker?.say("正在抠图…", duration: 30)
-        runMatting(url, speaker: speaker) { [weak self] a in
-            guard let self else { return }
-            let p = try self.store.createPet(name: PetStore.nextDefaultName(taken: self.store.listPets().map(\.name)),
-                                             style: speaker?.style ?? .chibi,
-                                             assets: a, algo: Matting.version, sourcePhoto: url)
-            speaker?.say("新朋友来啦!", duration: 2)
-            if let tuanzi = self.stage.actor(id: nil) { self.stage.remove(tuanzi) }   // 有了真的就不要默认团子了
-            let new = self.put(p, dropIn: true)
-            self.saveDesk()
-            new.celebrate()
-            new.say(a.hasFace ? "我来啦!" : "没找到脸，先用整个人啦", duration: 3.5)
-            self.refreshUI()
+        if let tuanzi = stage.actor(id: nil) { stage.remove(tuanzi) }   // 有了真的就不要默认团子了
+        let new = put(p, dropIn: true)
+        saveDesk()
+        new.celebrate()
+        new.say(n.personality == .easygoing ? "我来啦!" : n.personality.sample, duration: 3.5)
+        if petsWindow.isShown { petsModel.open(p.id) }
+        refreshUI()
+    }
+
+    /// 修图保存：换素材、记下修改，桌面上那只马上换
+    private func saveCutout(_ id: UUID, edits: CutoutEdits, assets: PetAssets) {
+        do {
+            try store.updateAssets(id, assets: assets, algo: Matting.version)
+            try store.saveEdits(id, edits)
+        } catch {
+            createWindow?.model.failed("保存失败：\(error.localizedDescription)")
+            return
+        }
+        createWindow?.close()
+        forgetImages(id)
+        if let a = stage.actor(id: id) {
+            a.setAssets(assets)
+            if !stage.isConcealed { a.say("修好啦~ 好看吗?") }
+        }
+        refreshUI()
+    }
+
+    /// 换性格：存档，桌面上的马上生效
+    private func setPersonality(_ id: UUID, _ t: PetPersonality) {
+        guard var p = store.profile(id), p.temper != t else { return }
+        p.personality = t
+        do { try store.saveProfile(p) } catch { alert("没能换性格", error.localizedDescription); return }
+        if let a = stage.actor(id: id) {
+            a.personality = t
+            if !stage.isConcealed { a.say(t.sample) }
         }
     }
 
@@ -311,7 +425,7 @@ import PetRender
         guard p.algo != Matting.version, let src = store.sourcePhotoURL(p.id) else { return false }
         let speaker = stage.actor(id: p.id)
         speaker?.say("抠图算法升级了，正在重新抠…", duration: 30)
-        runMatting(src, speaker: speaker) { [weak self] a in
+        runMatting(src, edits: store.loadEdits(p.id), speaker: speaker) { [weak self] a in
             guard let self else { return }
             try self.store.updateAssets(p.id, assets: a, algo: Matting.version)
             self.forgetImages(p.id)
@@ -323,10 +437,11 @@ import PetRender
         return true
     }
 
-    private func runMatting(_ url: URL, speaker: PetController?,
+    /// 重新抠图（带上以前手动修过的地方）
+    private func runMatting(_ url: URL, edits: CutoutEdits, speaker: PetController?,
                             then onSuccess: @escaping @MainActor (PetAssets) throws -> Void) {
         Task.detached(priority: .userInitiated) {
-            let result = Result { try Matting.process(url: url) }
+            let result = Result { try Matting.render(Matting.analyze(url: url), edits: edits) }
             await MainActor.run {
                 switch result {
                 case .success(let a):
@@ -415,6 +530,16 @@ import PetRender
         guard var p = store.profile(id), p.style != s else { return }
         p.style = s
         try? store.saveProfile(p)
+    }
+
+    @objc private func pickPersonality(_ sender: NSMenuItem) {
+        guard let (id, t) = sender.representedObject as? (UUID, PetPersonality) else { return }
+        setPersonality(id, t)
+        refreshUI()
+    }
+
+    @objc private func editCutoutItem(_ sender: NSMenuItem) {
+        if let id = actor(sender)?.petID { showEditCutout(id) }
     }
 
     @objc private func styleChibi(_ sender: NSMenuItem) { if let a = actor(sender) { setStyle(a, .chibi) } }
@@ -548,14 +673,17 @@ import PetRender
                              status: stage.isConcealed ? .hidden : a.mode == .sleeping ? .sleeping : a.isHidden ? .docked : .onDesk,
                              isDefault: a.petID == nil, isChibi: a.style == .chibi,
                              timesPetted: s.timesPetted, foodsEaten: s.foodsEaten, filesEaten: s.filesEaten,
-                             createdAt: profiles.first { $0.id == a.petID }?.createdAt)
+                             createdAt: profiles.first { $0.id == a.petID }?.createdAt,
+                             personality: a.personality,
+                             canEditCutout: a.petID.map { store.sourcePhotoURL($0) != nil } ?? false)
         }
         for p in profiles where stage.actor(id: p.id) == nil {
             let s = (store.loadStats(p.id) ?? PetStats()).caughtUp(to: Date())
             out.append(DPPetInfo(id: p.id, name: p.name, head: head(p), hunger: s.hunger,
                                  affection: s.affection, status: .stored, isChibi: p.style == .chibi,
                                  timesPetted: s.timesPetted, foodsEaten: s.foodsEaten, filesEaten: s.filesEaten,
-                                 createdAt: p.createdAt))
+                                 createdAt: p.createdAt, personality: p.temper,
+                                 canEditCutout: store.sourcePhotoURL(p.id) != nil))
         }
         return out
     }
@@ -650,7 +778,12 @@ import PetRender
             togglePetsHidden()
         case .newPet:
             panelWindow.close()
-            uploadPhoto()
+            showCreate()
+        case .setPersonality(let id, let t):
+            setPersonality(id, t)
+        case .editCutout(let id):
+            panelWindow.close()
+            showEditCutout(id)
         case .settings:
             settingsMenu().popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
         }

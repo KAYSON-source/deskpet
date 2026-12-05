@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import SwiftUI
+import PetCore
 
 // MARK: - 数据
 
@@ -20,6 +21,10 @@ package enum DPPetAction: Equatable {
     /// 隐藏 / 显示全部桌宠（⌃⌥P）
     case toggleConcealed
     case newPet
+    /// 换性格
+    case setPersonality(UUID, PetPersonality)
+    /// 重新修图（打开修图向导）
+    case editCutout(UUID)
     /// 齿轮：风格、联动、开机启动……（以后挪到设置页）
     case settings
 }

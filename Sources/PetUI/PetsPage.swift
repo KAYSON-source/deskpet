@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import PetCore
 
 // MARK: - 数据
 
@@ -379,6 +380,12 @@ private struct DPPetDetail: View {
                     model.perform(.setChibi(pet.id, false))
                 }
             }
+            if pet.canEditCutout {
+                Button { model.perform(.editCutout(pet.id)) } label: { Label("调整抠图…", systemImage: "scissors") }
+                    .dpButton(.ghost, size: .small)
+                    .padding(.leading, -8)
+                    .help("擦掉抠多的背景、补回抠少的头发，重新框头")
+            }
         }
     }
 
@@ -438,6 +445,7 @@ private struct DPPetDetail: View {
             HStack(spacing: 6) {
                 DPChip("Lv \(pet.level) · \(pet.bondTitle)", symbol: "star.fill", tone: .accent)
                 if let d = pet.dayCount() { DPChip("认识第 \(d) 天", symbol: "calendar") }
+                if !pet.isDefault { PersonalityMenu(model: model, pet: pet) }
             }
             VStack(alignment: .leading, spacing: 10) {
                 DPStatBar(.hunger, value: pet.hunger)
@@ -529,6 +537,43 @@ private struct DPPetDetail: View {
                 .padding(.leading, -8)
                 .help("照片和素材会移到废纸篓，可以找回")
         }
+    }
+}
+
+/// 性格小标签，点开换性格
+private struct PersonalityMenu: View {
+    @ObservedObject var model: DPPetsModel
+    let pet: DPPetInfo
+    @ViewState private var hover = false
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let tint = DPPersonalityStyle.tint(pet.personality).color(scheme)
+        Menu {
+            ForEach(PetPersonality.allCases, id: \.self) { p in
+                Button { model.perform(.setPersonality(pet.id, p)) } label: {
+                    if p == pet.personality { Label(p.title, systemImage: "checkmark") } else { Text(p.title) }
+                }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: pet.personality.symbol).font(.system(size: 9, weight: .bold))
+                Text(pet.personality.title).font(DP.text(11, .medium))
+                Image(systemName: "chevron.down").font(.system(size: 7, weight: .bold)).opacity(0.7)
+            }
+            .foregroundStyle(tint)
+            .padding(.horizontal, 8)
+            .frame(height: 20)
+            .background(tint.opacity(hover ? 0.2 : 0.13), in: Capsule())
+            .contentShape(Capsule())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .onHover { hover = $0 }
+        .help("性格：\(pet.personality.blurb)。点一下可以换")
+        .accessibilityLabel("性格：\(pet.personality.title)")
     }
 }
 

@@ -194,3 +194,34 @@ private func writeLegacy(in root: URL, config: String?, images: Bool, source: Bo
     // 有过 桌宠 2、桌宠 3，删掉了 桌宠 2：下一只不能又叫 桌宠 3
     #expect(PetStore.nextDefaultName(taken: ["我的桌宠", "桌宠 3"]) == "桌宠 4")
 }
+
+// MARK: - 性格、修图记录（1.3）
+
+@Test func personalityAndEditsAreSaved() throws {
+    let store = makeStore()
+    let edits = CutoutEdits(strokes: [CutoutStroke(erase: true, radius: 0.03, points: [CGPoint(x: 0.2, y: 0.3)])],
+                            headBox: CGRect(x: 0.1, y: 0.1, width: 0.4, height: 0.3))
+    let p = try store.createPet(name: "小美", style: .chibi, assets: assets(), algo: 2, sourcePhoto: nil,
+                                personality: .tsundere, edits: edits)
+    #expect(store.profile(p.id)?.personality == .tsundere)
+    #expect(store.loadEdits(p.id) == edits)
+    // 改回没修过：文件删掉，读出来是空的
+    try store.saveEdits(p.id, CutoutEdits())
+    #expect(store.loadEdits(p.id).isEmpty)
+    #expect(!exists(store.root.appendingPathComponent("pets/\(p.id.uuidString)/edits.json")))
+    // 没修过的桌宠也能读（空）
+    let q = try store.createPet(name: "小王", style: .chibi, assets: assets(), algo: 2, sourcePhoto: nil)
+    #expect(store.loadEdits(q.id).isEmpty)
+    #expect(store.profile(q.id)?.personality == nil && store.profile(q.id)?.temper == .easygoing)
+}
+
+/// 旧档案没有性格；以后的新性格旧版本认不出来：都按随和，整只桌宠照样读得出来
+@Test func unknownPersonalityFallsBackToEasygoing() throws {
+    let store = makeStore()
+    let p = try store.createPet(name: "小李", style: .chibi, assets: assets(), algo: 2, sourcePhoto: nil, personality: .lively)
+    let u = store.root.appendingPathComponent("pets/\(p.id.uuidString)/profile.json")
+    let text = try String(contentsOf: u, encoding: .utf8).replacingOccurrences(of: "\"lively\"", with: "\"grumpy\"")
+    try text.write(to: u, atomically: true, encoding: .utf8)
+    #expect(store.profile(p.id)?.temper == .easygoing)
+    #expect(store.listPets().count == 1)
+}

@@ -20,6 +20,15 @@ enum ImageKit {
         return Pixels(w: w, h: h, data: data)
     }
 
+    /// 像素 → 图片（RGBA 预乘）
+    static func image(_ px: Pixels) -> CGImage {
+        var data = px.data
+        return data.withUnsafeMutableBytes { p in
+            CGContext(data: p.baseAddress, width: px.w, height: px.h, bitsPerComponent: 8, bytesPerRow: px.w * 4,
+                      space: Bitmap.sRGB, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.makeImage()!
+        }
+    }
+
     /// 不透明像素的包围盒（左上角为原点的像素坐标）
     static func alphaBounds(_ px: Pixels, threshold: UInt8 = 12) -> CGRect? {
         var minX = px.w, minY = px.h, maxX = -1, maxY = -1
