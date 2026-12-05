@@ -197,7 +197,7 @@ private struct PhotoStep: View {
             }
         }
         .onDrop(of: [.fileURL, .image], isTargeted: $targeted) { providers in
-            Self.receive(providers) { url in model.load(url) }
+            DPPhotoDrop.receive(providers) { url in model.load(url) }
         }
         .animation(.easeOut(duration: 0.15), value: targeted)
     }
@@ -262,8 +262,12 @@ private struct PhotoStep: View {
         }
     }
 
+}
+
+/// 拖照片进来（新建向导、新手介绍共用）
+package enum DPPhotoDrop {
     /// 拖进来的东西：文件就直接用；图片数据（比如从浏览器拖的）先存成临时文件
-    static func receive(_ providers: [NSItemProvider], open: @escaping @MainActor (URL) -> Void) -> Bool {
+    package static func receive(_ providers: [NSItemProvider], open: @escaping @MainActor (URL) -> Void) -> Bool {
         guard let p = providers.first else { return false }
         if p.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
             _ = p.loadObject(ofClass: URL.self) { url, _ in

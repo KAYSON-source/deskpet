@@ -128,3 +128,18 @@ private func write(_ json: String, _ store: PetStore) throws {
     #expect(k.caps == ["⌃", "⌥", "⇧", "⌘", "P"])
     #expect(k.display == "⌃⌥⇧⌘P")
 }
+
+// MARK: - 新手介绍
+
+@Test func onboardingOnlyForBrandNewUsers() throws {
+    #expect(AppSettings.needsOnboarding(AppSettings(), petCount: 0))
+    #expect(!AppSettings.needsOnboarding(AppSettings(), petCount: 2))           // 老用户升级上来：已经有桌宠
+    #expect(!AppSettings.needsOnboarding(AppSettings(onboarded: true), petCount: 0))   // 跳过了、把桌宠都删了：不再打扰
+    let store = makeStore()
+    try write(#"{"autoHide": true}"#, store)
+    #expect(store.loadSettings().onboarded == false)                             // 旧设置文件没有这一项
+    var s = store.loadSettings()
+    s.onboarded = true
+    try store.saveSettings(s)
+    #expect(store.loadSettings().onboarded)
+}
