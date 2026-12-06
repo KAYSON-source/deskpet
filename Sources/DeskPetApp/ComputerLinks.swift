@@ -1,23 +1,24 @@
 import AppKit
 import PetCore
+import PetSensors
 import PetStage
 import PetUI
 
 /// 电脑联动 ↔ App：设置里的开关、「演示」按钮、免打扰
 extension AppDelegate {
-    /// 已经接上真感官的联动（其余的现在只能演示，开关是灰的）
-    static let readyLinks: Set<PetLink> = []
-
-    /// 启动时调用：把设置里的开关、免打扰交给舞台
+    /// 启动时调用：把设置里的开关、免打扰交给舞台，按开关启动各项感官
     func setUpLinks() {
         stage.linkEnabled = { [weak self] l in self?.settings.isOn(l) ?? false }
         stage.quietInFullscreen = settings.quietInFullscreen
         stage.onQuietChange = { [weak self] _ in self?.refreshSettings() }
+        linkHub = LinkHub.standard(bus: bus)
+        for l in linkHub.ready where settings.isOn(l) { linkHub.setEnabled(l, true) }
     }
 
     func setLink(_ id: String, _ on: Bool) {
-        guard let l = PetLink(rawValue: id), Self.readyLinks.contains(l) else { return }
+        guard let l = PetLink(rawValue: id), linkHub.ready.contains(l) else { return }
         settings.linkSwitches[id] = on
+        linkHub.setEnabled(l, on)
         if !on { stage.forget(l) }
         saveSettings()
     }
@@ -40,9 +41,9 @@ extension AppDelegate {
 
     /// 设置页里的联动列表
     func linkInfos() -> [DPLinkInfo] {
-        PetLink.allCases.map { l in
-            let ready = Self.readyLinks.contains(l)
-            return DPLinkInfo(l, isOn: ready && settings.isOn(l), ready: ready)
+        let ready = linkHub?.ready ?? [], missing = linkHub?.unavailable ?? []
+        return PetLink.allCases.filter { !missing.contains($0) }.map { l in
+            DPLinkInfo(l, isOn: ready.contains(l) && settings.isOn(l), ready: ready.contains(l))
         }
     }
 }

@@ -162,11 +162,18 @@ import PetUI
         model.send(.setSensor("nope", false))
         check("不认识的联动：不理它", !saved.disabledSensors.contains("nope"))
         if !wasIdle { model.send(.setSensor("idle", false)) }
-        check("九项电脑联动各一行，都能演示", model.state.links.map(\.id) == PetLink.allCases.map(\.rawValue),
-              "\(model.state.links.map(\.name))")
-        check("还没接上感官的：开关是灰的、写着「还在做」", model.state.links.allSatisfy { !$0.ready && !$0.isOn })
-        model.send(.setLink("heat", false))
-        check("没做好的开关按了不算", saved.linkSwitches.isEmpty)
+        let hub = app.linkHub!
+        check("电脑联动各一行（这台 Mac 用不上的不列）", model.state.links.map(\.id)
+              == PetLink.allCases.filter { !hub.unavailable.contains($0) }.map(\.rawValue), "\(model.state.links.map(\.name))")
+        check("接上感官的能开关，还没接上的是灰的", model.state.links.allSatisfy { $0.ready == hub.ready.contains(PetLink(rawValue: $0.id)!) }
+              && model.state.links.filter { !$0.ready }.allSatisfy { !$0.isOn })
+        model.send(.setLink("downloads", true))
+        check("没做好的开关按了不算", saved.linkSwitches["downloads"] == nil)
+        let wasHeat = app.settings.isOn(.heat)
+        model.send(.setLink("heat", !wasHeat))
+        check("「电脑热」开关能用", hub.isEnabled(.heat) == !wasHeat && saved.linkSwitches["heat"] == !wasHeat)
+        model.send(.setLink("heat", wasHeat))
+        check("改回来", hub.isEnabled(.heat) == wasHeat)
         model.send(.demoLink("screenshot"))
         let demoed = app.stage.lastDispatch.count == 1
         check("点「演示」派一只去反应", demoed || app.stage.isConcealed)

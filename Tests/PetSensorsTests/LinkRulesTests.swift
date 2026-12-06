@@ -1,0 +1,123 @@
+import Foundation
+import Testing
+@testable import PetSensors
+import PetCore
+
+// MARK: - 电脑热
+
+/// 每 2 秒喂一次同样的读数，喂 seconds 秒，收集发出来的事
+private func feed(_ r: inout HeatRule, load: Double, thermal: Thermal = .nominal, from t0: Double, seconds: Double) -> [Happening] {
+    var out: [Happening] = []
+    var t = t0
+    while t <= t0 + seconds { out += r.update(load: load, thermal: thermal, now: t); t += 2 }
+    return out
+}
+
+/// 尖峰不算：高 20 秒又下来，不热
+@Test func shortSpikeIsNotHot() {
+    var r = HeatRule()
+    #expect(feed(&r, load: 0.95, from: 0, seconds: 20).isEmpty)
+    #expect(feed(&r, load: 0.2, from: 22, seconds: 10).isEmpty)
+    #expect(feed(&r, load: 0.95, from: 34, seconds: 20).isEmpty)
+    #expect(!r.hot)
+}
+
+/// 持续 30 秒很忙 → 热（只发一次）；闲下来 20 秒 → 凉快了
+@Test func sustainedLoadIsHotThenCools() {
+    var r = HeatRule()
+    #expect(feed(&r, load: 0.85, from: 0, seconds: 60) == [.busy])
+    #expect(r.hot)
+    // 在门槛中间（不高也不够低）：还算热
+    #expect(feed(&r, load: 0.55, from: 62, seconds: 60).isEmpty)
+    #expect(feed(&r, load: 0.1, from: 124, seconds: 30) == [.cooled])
+    #expect(!r.hot)
+}
+
+/// 系统说发热严重：马上过热；系统降温、CPU 不再持续高 → 凉快了
+@Test func thermalPressureOverheats() {
+    var r = HeatRule()
+    #expect(r.update(load: 0.3, thermal: .serious, now: 0) == [.overheated])
+    #expect(r.update(load: 0.3, thermal: .critical, now: 2).isEmpty)
+    #expect(r.update(load: 0.5, thermal: .fair, now: 4) == [.cooled])
+    #expect(!r.hot && !r.overheated)
+}
+
+// MARK: - 电量
+
+@Test func batteryWarnsAt20And10ThenPlugIn() {
+    var r = BatteryRule()
+    #expect(r.update(percent: 35, onAC: false).isEmpty)
+    #expect(r.update(percent: 20, onAC: false) == [.batteryLow(20)])
+    #expect(r.update(percent: 18, onAC: false).isEmpty)          // 同一档只说一次
+    #expect(r.update(percent: 10, onAC: false) == [.batteryLow(10)])
+    #expect(r.update(percent: 9, onAC: false).isEmpty)
+    #expect(r.update(percent: 9, onAC: true) == [.pluggedIn])
+    #expect(r.update(percent: 12, onAC: true).isEmpty)
+    // 拔了再掉下去：重新提醒
+    #expect(r.update(percent: 12, onAC: false) == [.batteryLow(12)])
+}
+
+/// 一下子掉过两档（睡醒只剩 8%）只提醒一次；没提醒过的插电不说话；一直插着电不提醒
+@Test func batteryEdgeCases() {
+    var r = BatteryRule()
+    #expect(r.update(percent: 8, onAC: false) == [.batteryLow(8)])
+    #expect(r.update(percent: 7, onAC: false).isEmpty)
+    var quiet = BatteryRule()
+    #expect(quiet.update(percent: 50, onAC: false).isEmpty)
+    #expect(quiet.update(percent: 50, onAC: true).isEmpty)
+    var plugged = BatteryRule()
+    #expect(plugged.update(percent: 5, onAC: true).isEmpty)
+}
+
+// MARK: - 开会
+
+@Test func meetingNeedsAppAndMic() {
+    var r = MeetingRule()
+    // 只开着 App、没在用麦克风：不算
+    for _ in 0..<5 { #expect(r.update(app: "Zoom", micInUse: false) == nil) }
+    // 麦克风在用，但没有会议 App（比如语音输入）：不算
+    for _ in 0..<5 { #expect(r.update(app: nil, micInUse: true) == nil) }
+    #expect(r.update(app: "Zoom", micInUse: true) == nil)
+    #expect(r.update(app: "Zoom", micInUse: true) == .meetingStarted("Zoom"))
+    #expect(r.update(app: "Zoom", micInUse: true) == nil)
+    // 中间断一下（静音、切设备）不算结束
+    for _ in 0..<(MeetingRule.endAfter - 1) { #expect(r.update(app: "Zoom", micInUse: false) == nil) }
+    #expect(r.update(app: "Zoom", micInUse: true) == nil)
+    for _ in 0..<(MeetingRule.endAfter - 1) { #expect(r.update(app: "Zoom", micInUse: false) == nil) }
+    #expect(r.update(app: nil, micInUse: false) == .meetingEnded)
+    #expect(r.inMeeting == nil)
+}
+
+@Test func meetingAppsAndGames() {
+    #expect(MeetingRule.meetingApps.contains("us.zoom.xos") && MeetingRule.meetingApps.contains("com.tencent.meeting"))
+    #expect(GameRule.isGame(category: "public.app-category.games"))
+    #expect(GameRule.isGame(category: "public.app-category.puzzle-games"))
+    #expect(!GameRule.isGame(category: "public.app-category.productivity"))
+    #expect(!GameRule.isGame(category: nil))
+}
+
+// MARK: - 复制
+
+@Test func copyCountsChangesOnly() {
+    var r = CopyRule()
+    #expect(r.update(changeCount: 36, now: 0) == nil)        // 第一次只记下来
+    #expect(r.update(changeCount: 36, now: 1) == nil)
+    #expect(r.update(changeCount: 37, now: 2) == .copied(burst: false))
+    // 一分钟里第 8 次：搬运
+    var last: Happening?
+    for k in 0..<7 { last = r.update(changeCount: 38 + k, now: 3 + Double(k)) }
+    #expect(last == .copied(burst: true))
+    // 过了一分钟又是普通的一次
+    #expect(r.update(changeCount: 100, now: 200) == .copied(burst: false))
+}
+
+// MARK: - 截图
+
+@Test func screenshotOnlyFreshOnce() {
+    var r = ScreenshotRule()
+    let now = Date()
+    #expect(r.added(path: "/a.png", created: now.addingTimeInterval(-1), now: now) == .screenshot)
+    #expect(r.added(path: "/a.png", created: now.addingTimeInterval(-1), now: now) == nil)      // 同一张不再算
+    #expect(r.added(path: "/old.png", created: now.addingTimeInterval(-3600), now: now) == nil) // 以前的（被挪过来的）不算
+    #expect(r.added(path: "/x.png", created: nil, now: now) == nil)
+}

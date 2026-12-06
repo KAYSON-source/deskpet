@@ -549,7 +549,8 @@ package final class PetBrain {
     /// 正忙着（吃、睡、被拎着、躲着、去吃东西、去挨着睡……）就不理。返回是否会打招呼
     @discardableResult
     package func meet(_ name: String, delay: Double = 0, reply: Bool = false) -> Bool {
-        guard Self.canMeet(mode: mode, goal: goal), greetAt == nil else { return false }
+        // 举着会议牌子赶去屏幕中间：不停下来打招呼
+        guard Self.canMeet(mode: mode, goal: goal), greetAt == nil, !holdingSign else { return false }
         greetName = name; greetReply = reply
         greetAt = t + delay
         setMode(.idle, duration: delay + 1.8)
