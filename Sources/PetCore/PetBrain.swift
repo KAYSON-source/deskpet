@@ -226,7 +226,7 @@ package final class PetBrain {
         racing = i.racing && mode == .walking && goal == .food
         if racing && !wasRacing && rand() < 0.5 { say(pick(personality.raceLines), 1.4) }
 
-        if let p = pendingSay, t >= p.at || mode != .walking {
+        if !listening, let p = pendingSay, t >= p.at || mode != .walking {
             pendingSay = nil
             if mode != .sleeping && mode != .dragging { say(p.text) }
         }
@@ -239,7 +239,9 @@ package final class PetBrain {
 
         switch mode {
         case .walking:
-            if goal == .food {
+            if listening {
+                setMode(.idle, duration: 3)                          // 在听你说话：停下
+            } else if goal == .food {
                 if !i.foodAvailable { setMode(.idle, duration: 1) }   // 食物被拿走了
             } else if i.foodAvailable {
                 goToFood()
@@ -249,7 +251,12 @@ package final class PetBrain {
             }
 
         case .idle, .sitting, .lying:
-            if i.foodAvailable { goToFood() }
+            if listening {
+                // 在听你说话：原地待着（站着的隔一会儿换个站姿，坐着躺着的就这样）
+                lastInteract = t
+                if mode == .idle && modeTime > modeDuration { setMode(.idle, duration: 3) }
+            }
+            else if i.foodAvailable { goToFood() }
             else if greetAt != nil { break }
             else if holdingSign {
                 // 举着会议牌子：站在原地等你看到，不乱跑、不去躲边
@@ -274,7 +281,8 @@ package final class PetBrain {
             else if modeTime > modeDuration { setMode(.idle, duration: rand(1...2.5)) }
 
         case .rolling:
-            if i.foodAvailable { goToFood() }
+            if listening { setMode(.idle, duration: 3) }
+            else if i.foodAvailable { goToFood() }
 
         case .docked:
             if i.mouseNearPet && !mouseWasNear && rand() < 0.35 {
@@ -297,7 +305,7 @@ package final class PetBrain {
         }
 
         // 深夜催睡觉 / 饿了要吃的
-        if (mode == .idle || mode == .sitting || mode == .lying) && !holdingSign {
+        if (mode == .idle || mode == .sitting || mode == .lying) && !holdingSign && !listening {
             if pendingNag {
                 pendingNag = false
                 say(pick(Self.nagLines))
@@ -543,6 +551,24 @@ package final class PetBrain {
     package static let signHoldTime = 90.0
 
     // MARK: 用户操作
+
+    /// 在听你说话（聊天框开着）：站着不走、不去躲边、不睡觉、不主动念叨
+    package private(set) var listening = false
+
+    /// 打开聊天框：躲着的出来、睡着的醒来、走着的停下
+    package func startListening() {
+        replying = true; defer { replying = false }
+        listening = true
+        interacted()
+        if mode == .sleeping { wake("嗯？你叫我？") }
+        else if mode == .walking || mode == .rolling { setMode(.idle, duration: 3) }
+    }
+
+    /// 聊天框关了：接着自己玩（从现在起重新算多久没理它）
+    package func stopListening() {
+        listening = false
+        lastInteract = t
+    }
 
     /// 用户和桌宠有互动：重新计时；如果躲着就出来
     package func interacted() {

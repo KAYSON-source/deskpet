@@ -64,6 +64,16 @@ import PetVoice
     var voiceTask: Task<Void, Never>?
     /// 测试副本里本来要打开的网页、系统设置（不真的打开，自测拿来对）
     var lastOpenedURL: URL?
+    /// 聊天：输入框、在跟哪只聊、跟着它动的定时器、正在等的回答
+    var chatWindow: DPChatWindow?
+    weak var chatPet: PetController?
+    var chatFollow: Timer?
+    var chatTask: Task<Void, Never>?
+    /// 今天的小事有新的次数还没存
+    var tallyDirty = false
+    /// 自测用：假模型报这个错（nil = 正常回答）；上一次聊天发给模型的聊天记录
+    var voiceFakeFailure: VoiceError?
+    var lastChatTurns: [VoiceTurn] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         do { try store.migrateLegacyIfNeeded() } catch { NSLog("DeskPet 迁移旧数据失败: \(error)") }
@@ -78,6 +88,11 @@ import PetVoice
         stage.petScale = settings.petScale
         stage.reminders = settings.reminders
         stage.menuProvider = { [weak self] a in self?.petMenu(for: a) ?? NSMenu() }
+        stage.chatOpener = { [weak self] a in self?.openChat(a) }
+        stage.onTally = { [weak self] k, n in
+            self?.settings.today.bump(k, by: n, now: Date())
+            self?.tallyDirty = true
+        }
         stage.faceMaker = { FaceRig.frames(for: $0) }
         if settings.petsHidden { stage.setConcealed(true) }   // 上次是隐藏着退出的：继续藏着
 
@@ -255,6 +270,10 @@ import PetVoice
         if args.contains("--self-test-actions") {
             ActionsSelfTest(app: self, shotsDir: value("--shots")).start()
         }
+        // 开发用：DeskPet --self-test-chat [--shots <目录>]：用假模型跟桌宠聊一遍（不联网、不花钱）
+        if args.contains("--self-test-chat") {
+            ChatSelfTest(app: self, shotsDir: value("--shots")).start()
+        }
         if args.contains("--open-ui-sample") {
             DesignSampleWindow.show(pets: petInfos(),
                                     appearance: args.contains("light") ? .light : args.contains("dark") ? .dark : .system,
@@ -296,6 +315,7 @@ import PetVoice
 
     private func saveAllStats() {
         for a in stage.actors { saveStats(a) }
+        if tallyDirty { tallyDirty = false; saveSettings() }
     }
 
     private func putDefault() {
@@ -379,6 +399,7 @@ import PetVoice
             return i
         }
         m.addItem(infoItem(a))
+        mine("跟它说话…", #selector(chatItem(_:)))
         mine("详情…", #selector(showPetDetail(_:)))
         m.addItem(.separator())
         let styles = NSMenu()
@@ -772,7 +793,7 @@ import PetVoice
 
     @objc func togglePetsHidden() { setPetsHidden(!stage.isConcealed) }
 
-    private func setPetsHidden(_ on: Bool) {
+    func setPetsHidden(_ on: Bool) {
         guard on != stage.isConcealed else { return }
         if on { saveAllStats() }
         stage.setConcealed(on)

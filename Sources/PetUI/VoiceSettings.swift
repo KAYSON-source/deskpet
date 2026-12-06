@@ -34,11 +34,16 @@ struct VoiceSection: View {
                           isOn: Binding(get: { s.shareDetails }, set: { model.send(.setVoiceShare($0)) }))
                 DPDivider()
                 TryRow(model: model)
+                DPDivider()
+                ChatHistoryRow(model: model)
                 if v.fake {
                     Label("这是测试用的数据副本：用假模型，不联网、不花钱", systemImage: "testtube.2")
                         .font(DP.caption).foregroundStyle(DP.ink3)
                         .padding(.leading, 40)
                 }
+            } else if v.chatCount > 0 {
+                DPDivider()
+                ChatHistoryRow(model: model)
             }
         }
     }
@@ -211,6 +216,29 @@ private struct ModelChoice: View {
     static func perChat(_ m: ClaudeModel) -> String {
         let c = m.price.cost(VoiceUsage(input: 2000, output: 300))
         return c >= 0.001 ? String(format: "约 $%.3f", c) : String(format: "约 $%.4f", c)
+    }
+}
+
+/// 聊天记录：一共几句、清空
+private struct ChatHistoryRow: View {
+    @ObservedObject var model: DPSettingsModel
+    @ViewState private var confirming = false
+
+    var body: some View {
+        let n = model.state.voice.chatCount
+        DPSettingRow("聊天记录",
+                     detail: (n == 0 ? "还没有。" : "一共 \(n) 句，") + "只存在这台 Mac 上；每次只带最近 \(VoicePrompt.historyLimit) 句给模型。右键桌宠「跟它说话…」或者双击它开始聊",
+                     symbol: "text.bubble", tint: DP.ink2) {
+            Button("清空") { confirming = true }
+                .dpButton(.ghost, size: .small)
+                .disabled(n == 0)
+                .confirmationDialog("清空全部桌宠的聊天记录？", isPresented: $confirming) {
+                    Button("清空", role: .destructive) { model.send(.clearChats) }
+                    Button("算了", role: .cancel) {}
+                } message: {
+                    Text("清空后找不回来。它们说话的样子（人设）不受影响")
+                }
+        }
     }
 }
 

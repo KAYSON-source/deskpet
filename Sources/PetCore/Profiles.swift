@@ -73,6 +73,8 @@ package struct AppSettings: Codable, Equatable {
     package var voice = VoiceSettings()
     /// 会说话花了多少钱（今天、这个月）
     package var voiceSpend = VoiceLedger()
+    /// 今天的几件小事各几次（聊天时告诉模型；只有次数）
+    package var today = DayTally()
 
     /// 这项联动开着吗
     package func isOn(_ l: PetLink) -> Bool { linkSwitches[l.rawValue] ?? l.defaultOn }
@@ -94,7 +96,7 @@ package struct AppSettings: Codable, Equatable {
     private enum CodingKeys: String, CodingKey {
         case autoHide, activePetIDs, disabledSensors, petsHidden, themeID
         case petScale, reminders, hideHotKey, hideHotKeyOn, onboarded, windowPlay, linkSwitches, quietInFullscreen, pomodoro, calendarLead, calendarsOff
-        case voice, voiceSpend
+        case voice, voiceSpend, today
         case activePetID    // 旧版（只能放一只）的字段，只读不写
     }
 
@@ -125,6 +127,7 @@ package struct AppSettings: Codable, Equatable {
         calendarsOff = (try? c.decodeIfPresent([String].self, forKey: .calendarsOff)) ?? []
         voice = (try? c.decodeIfPresent(VoiceSettings.self, forKey: .voice)) ?? VoiceSettings()
         voiceSpend = (try? c.decodeIfPresent(VoiceLedger.self, forKey: .voiceSpend)) ?? VoiceLedger()
+        today = (try? c.decodeIfPresent(DayTally.self, forKey: .today)) ?? DayTally()
     }
 
     package func encode(to encoder: Encoder) throws {
@@ -147,5 +150,6 @@ package struct AppSettings: Codable, Equatable {
         try c.encode(calendarsOff, forKey: .calendarsOff)
         try c.encode(voice, forKey: .voice)
         try c.encode(voiceSpend, forKey: .voiceSpend)
+        try c.encode(today, forKey: .today)
     }
 }
