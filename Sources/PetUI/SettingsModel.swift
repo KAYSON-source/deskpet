@@ -71,6 +71,15 @@ package struct DPLinkInfo: Identifiable, Equatable, Sendable {
     }
 }
 
+/// 会议提醒里的一个日历（设置里勾选看不看）
+package struct DPCalendarInfo: Identifiable, Equatable, Sendable {
+    package let id: String
+    package let name: String
+    package let color: Int
+    package var isOn: Bool
+    package init(id: String, name: String, color: Int, isOn: Bool) { self.id = id; self.name = name; self.color = color; self.isOn = isOn }
+}
+
 package struct DPSettingsState: Equatable, Sendable {
     package var themeID: String
     package var petScale: Double
@@ -84,6 +93,9 @@ package struct DPSettingsState: Equatable, Sendable {
     package var quietInFullscreen = true
     /// 现在正安静着的原因（「全屏中」「开会中」）；nil = 没有
     package var quietNow: String?
+    /// 会议提醒：提前几分钟、看哪些日历
+    package var calendarLead = 5
+    package var calendars: [DPCalendarInfo] = []
     package var hotKey: HotKeySpec
     package var hotKeyOn: Bool
     package var hotKeyState: DPHotKeyState
@@ -97,11 +109,13 @@ package struct DPSettingsState: Equatable, Sendable {
     package init(themeID: String = DPTheme.default.id, petScale: Double = PetSize.standard, autoHide: Bool = true,
                  windowPlay: Bool = true, reminders: ReminderFrequency = .normal, sensors: [DPSensorInfo] = [],
                  links: [DPLinkInfo] = [], quietInFullscreen: Bool = true, quietNow: String? = nil,
+                 calendarLead: Int = 5, calendars: [DPCalendarInfo] = [],
                  hotKey: HotKeySpec = .hidePetsDefault, hotKeyOn: Bool = true, hotKeyState: DPHotKeyState = .active,
                  hotKeyNote: String? = nil, loginItem: DPLoginItemState = .off,
                  dataPath: String = "~/Library/Application Support/DeskPet", version: String = "") {
         self.themeID = themeID; self.petScale = petScale; self.autoHide = autoHide; self.windowPlay = windowPlay; self.reminders = reminders
         self.sensors = sensors; self.links = links; self.quietInFullscreen = quietInFullscreen; self.quietNow = quietNow
+        self.calendarLead = calendarLead; self.calendars = calendars
         self.hotKey = hotKey; self.hotKeyOn = hotKeyOn; self.hotKeyState = hotKeyState
         self.hotKeyNote = hotKeyNote; self.loginItem = loginItem; self.dataPath = dataPath; self.version = version
     }
@@ -135,6 +149,10 @@ package enum DPSettingsAction: Equatable, Sendable {
     case demoLink(String)
     /// 权限被拒了：打开系统设置的「隐私与安全性」那一页
     case openLinkPermission(String)
+    /// 会议提醒提前几分钟
+    case setCalendarLead(Int)
+    /// 会议提醒看不看这个日历
+    case setCalendarOn(String, Bool)
     case setQuietInFullscreen(Bool)
     case setLoginItem(Bool)
     case openLoginItemSettings
@@ -182,6 +200,9 @@ package enum DPSettingsAction: Equatable, Sendable {
         case .setLink(let id, let on):
             if let i = state.links.firstIndex(where: { $0.id == id }) { state.links[i].isOn = on }
         case .setQuietInFullscreen(let on): state.quietInFullscreen = on
+        case .setCalendarLead(let m): state.calendarLead = m
+        case .setCalendarOn(let id, let on):
+            if let i = state.calendars.firstIndex(where: { $0.id == id }) { state.calendars[i].isOn = on }
         case .demoLink, .openLinkPermission: break
         case .setHotKey(let k):
             state.hotKey = k

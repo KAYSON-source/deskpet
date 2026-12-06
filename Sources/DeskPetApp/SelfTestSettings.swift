@@ -1,6 +1,7 @@
 import AppKit
 import PetCore
 import PetRender
+import PetSensors
 import PetUI
 
 /// `DeskPet --self-test-settings [--shots <目录>]`：把设置页的每一项都改一遍，检查桌宠、存档、菜单是不是都跟着变了。
@@ -54,6 +55,22 @@ import PetUI
 
     private var model: DPSettingsModel { app.settingsModel }
     private var saved: AppSettings { app.store.loadSettings() }
+
+    /// 窗口临时拉高，让设置页自己画一整段（看得到一屏放不下的那几行；不碰屏幕、不抢焦点）
+    private func tallShot(_ name: String, at section: DPSettingsSection, height: CGFloat = 1900) async {
+        guard let dir = shotsDir, app.settingsWindow.isShown else { return }
+        let w = app.settingsWindow.nsWindow, old = w.frame
+        w.setContentSize(NSSize(width: w.contentLayoutRect.width, height: height))
+        model.scrollTarget = section
+        await wait(900)
+        shotIndex += 1
+        if let v = w.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
+            v.cacheDisplay(in: v.bounds, to: rep)
+            try? rep.representation(using: .png, properties: [:])?
+                .write(to: URL(fileURLWithPath: "\(dir)/s\(String(format: "%02d", shotIndex))-\(name).png"))
+        }
+        w.setFrame(old, display: false)
+    }
 
     private func shot(_ name: String, at section: DPSettingsSection? = nil) async {
         guard let dir = shotsDir, app.settingsWindow.isShown else { return }
@@ -177,8 +194,8 @@ import PetUI
               == PetLink.allCases.filter { !hub.unavailable.contains($0) }.map(\.rawValue), "\(model.state.links.map(\.name))")
         check("接上感官的能开关，还没接上的是灰的", model.state.links.allSatisfy { $0.ready == app.readyLinks.contains(PetLink(rawValue: $0.id)!) }
               && model.state.links.filter { !$0.ready }.allSatisfy { !$0.isOn })
-        model.send(.setLink("calendar", true))
-        check("没做好的开关按了不算", saved.linkSwitches["calendar"] == nil)
+        model.send(.setLink("typing", true))
+        check("没做好的开关按了不算", saved.linkSwitches["typing"] == nil)
         let wasHeat = app.settings.isOn(.heat)
         model.send(.setLink("heat", !wasHeat))
         check("「电脑热」开关能用", hub.isEnabled(.heat) == !wasHeat && saved.linkSwitches["heat"] == !wasHeat)
@@ -205,6 +222,36 @@ import PetUI
               && saved.linkSwitches["downloads"] == true)
         model.send(.setLink("downloads", false))
         check("关掉", !hub.isEnabled(.downloads) && saved.linkSwitches["downloads"] == false)
+
+        // 会议提醒：同样打开时才问（假日程放在副本的「假日历」文件夹，设成不能读 = 被拒）；拿到之后能选提前几分钟、看哪些日历
+        guard let fake = hub.calendar?.source as? FakeCalendarSource else { check("用的是假日程", false); return }
+        fake.write(.init(calendars: [CalendarInfo(id: "work", name: "工作", color: 0x3478F6),
+                                     CalendarInfo(id: "life", name: "生活", color: 0x34C759)], events: []))
+        let calDir = fake.url.deletingLastPathComponent().path
+        check("用的是假日程", calDir.hasPrefix(ProcessInfo.processInfo.environment["DESKPET_DATA_DIR"] ?? "/nowhere"), calDir)
+        let calRow = { self.model.state.links.first { $0.id == "calendar" } }
+        check("会议提醒现在能开关了", calRow()?.ready == true && hub.needsPermission(.calendar))
+        chmod(calDir, 0o000)
+        model.send(.setLink("calendar", true))
+        _ = await waitUntil(5) { !app.askingLinks.contains(.calendar) }
+        check("日历没给权限：开关回到关、提示去系统设置", calRow()?.isOn == false && calRow()?.blocked == true
+              && !hub.isEnabled(.calendar) && model.state.calendars.isEmpty)
+        chmod(calDir, 0o755)
+        model.send(.setLink("calendar", true))
+        let calOn = await waitUntil(5) { hub.isEnabled(.calendar) }
+        check("给了权限：打开了，列出两个日历（都勾着）", calOn && calRow()?.isOn == true
+              && model.state.calendars.map(\.name) == ["工作", "生活"] && model.state.calendars.allSatisfy(\.isOn),
+              "\(model.state.calendars.map(\.name))")
+        model.send(.setCalendarLead(10))
+        check("提前 10 分钟：存下了、感官也改了", saved.calendarLead == 10 && hub.calendar?.leadMinutes == 10)
+        model.send(.setCalendarOn("life", false))
+        check("不看「生活」：存下了、感官也改了", saved.calendarsOff == ["life"] && hub.calendar?.calendarsOff == ["life"]
+              && model.state.calendars.first { $0.id == "life" }?.isOn == false)
+        await tallShot("联动-会议提醒选项", at: .links)
+        model.send(.setCalendarOn("life", true))
+        model.send(.setCalendarLead(5))
+        model.send(.setLink("calendar", false))
+        check("关掉会议提醒：选项收起来", !hub.isEnabled(.calendar) && model.state.calendars.isEmpty)
         model.send(.demoLink("screenshot"))
         let demoed = app.stage.lastDispatch.count == 1
         check("点「演示」派一只去反应", demoed || app.stage.isConcealed)

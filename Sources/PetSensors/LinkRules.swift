@@ -237,3 +237,67 @@ package struct DownloadRule {
         return .downloaded(name: name, path: folder.appendingPathComponent(first).path)
     }
 }
+
+// MARK: - 会议提醒
+
+/// 日历里的一个日程（只用到标题、时间、在哪个日历、你是不是拒绝了）
+package struct CalendarEvent: Codable, Equatable, Sendable {
+    package var id: String
+    package var title: String
+    package var start: Date
+    package var end: Date
+    package var allDay: Bool
+    package var calendarID: String
+    /// 你点了「拒绝」
+    package var declined: Bool
+    /// 组织者取消了
+    package var canceled: Bool
+
+    package init(id: String, title: String, start: Date, end: Date, allDay: Bool = false, calendarID: String = "",
+                 declined: Bool = false, canceled: Bool = false) {
+        self.id = id; self.title = title; self.start = start; self.end = end; self.allDay = allDay
+        self.calendarID = calendarID; self.declined = declined; self.canceled = canceled
+    }
+}
+
+/// 一个日历（设置里选看哪些）
+package struct CalendarInfo: Codable, Equatable, Sendable {
+    package var id: String
+    package var name: String
+    /// 日历的颜色（0xRRGGBB）
+    package var color: Int
+    package init(id: String, name: String, color: Int) { self.id = id; self.name = name; self.color = color }
+}
+
+/// 哪些日程提醒、什么时候提醒：有具体时间的（全天的不算、跨一整天的不算、拒绝了 / 取消了的不算），
+/// 开始前 lead 秒内提醒一次；已经开始了的不再提醒（电脑刚醒、App 刚开时不补）。同一个日程只提醒一次（改了时间算新的）
+package struct MeetingReminderRule {
+    package static let longest = 20 * 3600.0
+    private var reminded: Set<String> = []
+
+    package init() {}
+
+    private static func key(_ e: CalendarEvent) -> String { "\(e.id)|\(e.start.timeIntervalSinceReferenceDate)" }
+
+    /// 现在该提醒的（按开始时间排）；返回的都记成提醒过了
+    package mutating func due(_ events: [CalendarEvent], now: Date, lead: Double, calendarsOff: Set<String> = []) -> [CalendarEvent] {
+        let out = events.filter { e in
+            let left = e.start.timeIntervalSince(now)
+            return !e.allDay && !e.declined && !e.canceled && !calendarsOff.contains(e.calendarID)
+                && e.end.timeIntervalSince(e.start) < Self.longest
+                && left > 0 && left <= lead && !reminded.contains(Self.key(e))
+        }.sorted { $0.start < $1.start }
+        for e in out { reminded.insert(Self.key(e)) }
+        if reminded.count > 2000 { reminded = Set(out.map(Self.key)) }
+        return out
+    }
+
+    /// 举的牌子上写什么：同一时间好几个会只举一块
+    package static func happening(_ due: [CalendarEvent], calendar: Calendar = .current) -> Happening? {
+        guard let first = due.first else { return nil }
+        let title = first.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = (title.isEmpty ? "（没有标题的日程）" : String(title.prefix(24))) + (due.count > 1 ? " 等 \(due.count) 个" : "")
+        let c = calendar.dateComponents([.hour, .minute], from: first.start)
+        return .meetingSoon(title: name, time: String(format: "%d:%02d", c.hour ?? 0, c.minute ?? 0))
+    }
+}

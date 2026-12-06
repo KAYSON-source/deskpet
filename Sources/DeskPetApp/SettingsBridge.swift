@@ -46,6 +46,7 @@ extension AppDelegate {
                              isOn: sensors.isEnabled($0.id))
             },
             links: linkInfos(), quietInFullscreen: settings.quietInFullscreen, quietNow: stage.quiet.reason?.title,
+            calendarLead: settings.calendarLead, calendars: calendarInfos(),
             hotKey: settings.hideHotKey, hotKeyOn: settings.hideHotKeyOn, hotKeyState: hotKeyState, hotKeyNote: hotKeyNote,
             loginItem: login, dataPath: path,
             version: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
@@ -83,6 +84,10 @@ extension AppDelegate {
             demoLink(id)
         case .openLinkPermission(let id):
             openLinkPermission(id)
+        case .setCalendarLead(let m):
+            setCalendarLead(m)
+        case .setCalendarOn(let id, let on):
+            setCalendarOn(id, on)
         case .setQuietInFullscreen(let on):
             setQuietInFullscreen(on)
         case .setLoginItem(let on):

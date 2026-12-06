@@ -61,6 +61,10 @@ package struct AppSettings: Codable, Equatable {
     package var quietInFullscreen = true
     /// 番茄钟（正在走的那一段、今天完成几个）：App 重开后接着算
     package var pomodoro = Pomodoro()
+    /// 会议提醒：提前几分钟
+    package var calendarLead = 5
+    /// 会议提醒：不看的日历（默认都看）
+    package var calendarsOff: [String] = []
 
     /// 这项联动开着吗
     package func isOn(_ l: PetLink) -> Bool { linkSwitches[l.rawValue] ?? l.defaultOn }
@@ -81,7 +85,7 @@ package struct AppSettings: Codable, Equatable {
 
     private enum CodingKeys: String, CodingKey {
         case autoHide, activePetIDs, disabledSensors, petsHidden, themeID
-        case petScale, reminders, hideHotKey, hideHotKeyOn, onboarded, windowPlay, linkSwitches, quietInFullscreen, pomodoro
+        case petScale, reminders, hideHotKey, hideHotKeyOn, onboarded, windowPlay, linkSwitches, quietInFullscreen, pomodoro, calendarLead, calendarsOff
         case activePetID    // 旧版（只能放一只）的字段，只读不写
     }
 
@@ -108,6 +112,8 @@ package struct AppSettings: Codable, Equatable {
         linkSwitches = (try? c.decodeIfPresent([String: Bool].self, forKey: .linkSwitches)) ?? [:]
         quietInFullscreen = (try? c.decodeIfPresent(Bool.self, forKey: .quietInFullscreen)) ?? true
         pomodoro = (try? c.decodeIfPresent(Pomodoro.self, forKey: .pomodoro)) ?? Pomodoro()
+        calendarLead = (try? c.decodeIfPresent(Int.self, forKey: .calendarLead)) ?? 5
+        calendarsOff = (try? c.decodeIfPresent([String].self, forKey: .calendarsOff)) ?? []
     }
 
     package func encode(to encoder: Encoder) throws {
@@ -126,5 +132,7 @@ package struct AppSettings: Codable, Equatable {
         try c.encode(linkSwitches, forKey: .linkSwitches)
         try c.encode(quietInFullscreen, forKey: .quietInFullscreen)
         try c.encode(pomodoro, forKey: .pomodoro)
+        try c.encode(calendarLead, forKey: .calendarLead)
+        try c.encode(calendarsOff, forKey: .calendarsOff)
     }
 }

@@ -296,6 +296,7 @@ private struct LinksSection: View {
             ForEach(st.links) { l in
                 DPDivider()
                 LinkRow(link: l, model: model)
+                if l.id == "calendar" && l.isOn { CalendarOptions(model: model).padding(.leading, 40) }
             }
             DPDivider()
             ToggleRow(title: "全屏时安静",
@@ -304,6 +305,45 @@ private struct LinksSection: View {
                       symbol: "moon.zzz.fill", tint: DP.sage,
                       isOn: Binding(get: { st.quietInFullscreen }, set: { model.send(.setQuietInFullscreen($0)) }))
         }
+    }
+}
+
+/// 会议提醒打开后：提前几分钟、看哪些日历
+private struct CalendarOptions: View {
+    @ObservedObject var model: DPSettingsModel
+    static let leads = [1, 3, 5, 10, 15]
+
+    var body: some View {
+        let st = model.state
+        VStack(alignment: .leading, spacing: DP.Space.s) {
+            HStack(spacing: DP.Space.s) {
+                Text("提前").font(DP.body).foregroundStyle(DP.ink2)
+                Picker("提前几分钟", selection: Binding(get: { st.calendarLead }, set: { model.send(.setCalendarLead($0)) })) {
+                    ForEach(Self.leads, id: \.self) { Text("\($0) 分钟").tag($0) }
+                }
+                .labelsHidden()
+                .fixedSize()
+                Text("提醒").font(DP.body).foregroundStyle(DP.ink2)
+                Spacer()
+            }
+            if st.calendars.isEmpty {
+                Text("还没读到日历").font(DP.caption).foregroundStyle(DP.ink3)
+            } else {
+                Text("看这些日历里的日程（全天的、你拒绝了的不提醒）").font(DP.caption).foregroundStyle(DP.ink3)
+                ForEach(st.calendars) { c in
+                    Toggle(isOn: Binding(get: { c.isOn }, set: { model.send(.setCalendarOn(c.id, $0)) })) {
+                        HStack(spacing: 6) {
+                            Circle().fill(Color(red: Double((c.color >> 16) & 0xFF) / 255, green: Double((c.color >> 8) & 0xFF) / 255,
+                                                blue: Double(c.color & 0xFF) / 255))
+                                .frame(width: 9, height: 9)
+                            Text(c.name).font(DP.body).foregroundStyle(DP.ink).lineLimit(1)
+                        }
+                    }
+                    .toggleStyle(.checkbox)
+                }
+            }
+        }
+        .padding(.vertical, DP.Space.xs)
     }
 }
 

@@ -189,3 +189,53 @@ private func item(_ name: String, _ size: Int64 = 1000, q: Bool = true, dir: Boo
     #expect(r.update([item("f.pdf", 50)], now: 8).isEmpty)   // g 半路没了
     #expect(!r.hasPending)
 }
+
+// MARK: - 会议提醒
+
+private let base = Date(timeIntervalSince1970: 1_800_000_000)
+private func ev(_ id: String, in minutes: Double, long: Double = 30, allDay: Bool = false, cal: String = "work",
+                declined: Bool = false, canceled: Bool = false, title: String = "周会") -> CalendarEvent {
+    let s = base.addingTimeInterval(minutes * 60)
+    return CalendarEvent(id: id, title: title, start: s, end: s.addingTimeInterval(long * 60), allDay: allDay,
+                         calendarID: cal, declined: declined, canceled: canceled)
+}
+
+/// 开始前 5 分钟提醒一次；早了不提醒，提醒过不再提醒
+@Test func remindsOnceInsideLead() {
+    var r = MeetingReminderRule()
+    let e = ev("a", in: 10)
+    #expect(r.due([e], now: base, lead: 300).isEmpty)                                  // 还有 10 分钟
+    #expect(r.due([e], now: base.addingTimeInterval(5 * 60 - 1), lead: 300).isEmpty)  // 还有 5 分 1 秒
+    #expect(r.due([e], now: base.addingTimeInterval(5 * 60), lead: 300) == [e])        // 正好 5 分钟
+    #expect(r.due([e], now: base.addingTimeInterval(6 * 60), lead: 300).isEmpty)      // 不重复
+    // 改了时间：算新的，到时候再提醒
+    let moved = ev("a", in: 20)
+    #expect(r.due([moved], now: base.addingTimeInterval(16 * 60), lead: 300) == [moved])
+}
+
+/// 全天的、跨一整天的、拒绝了的、取消了的、不看的日历：都不提醒；已经开始的不补
+@Test func skipsWhatShouldNotRemind() {
+    var r = MeetingReminderRule()
+    let now = base
+    let events = [ev("allday", in: 3, allDay: true), ev("long", in: 3, long: 24 * 60), ev("no", in: 3, declined: true),
+                  ev("gone", in: 3, canceled: true), ev("home", in: 3, cal: "life"), ev("started", in: -1),
+                  ev("ok", in: 3)]
+    #expect(r.due(events, now: now, lead: 300, calendarsOff: ["life"]).map(\.id) == ["ok"])
+}
+
+/// 提前几分钟可以改；同一时间两个会举一块牌子；标题太长截断、没标题有个说法
+@Test func leadAndSignText() {
+    var r = MeetingReminderRule()
+    let a = ev("a", in: 9, title: "产品评审"), b = ev("b", in: 9, title: "1:1")
+    #expect(r.due([a, b], now: base, lead: 300).isEmpty)
+    let due = r.due([a, b], now: base, lead: 600)
+    #expect(due.count == 2)
+    var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "Asia/Shanghai")!
+    let h = MeetingReminderRule.happening(due, calendar: cal)
+    let hm = cal.dateComponents([.hour, .minute], from: a.start)
+    #expect(h == .meetingSoon(title: "产品评审 等 2 个", time: String(format: "%d:%02d", hm.hour!, hm.minute!)))
+    let long = ev("l", in: 1, title: String(repeating: "很长的标题", count: 10))
+    if case .meetingSoon(let t, _)? = MeetingReminderRule.happening([long]) { #expect(t.count == 24) }
+    if case .meetingSoon(let t, _)? = MeetingReminderRule.happening([ev("x", in: 1, title: "  ")]) { #expect(t == "（没有标题的日程）") }
+    #expect(MeetingReminderRule.happening([]) == nil)
+}

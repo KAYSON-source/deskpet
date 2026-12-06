@@ -148,7 +148,7 @@ package enum PetLink: String, CaseIterable, Sendable {
         case .screenshot: return "截图时比个耶「拍到我了吗」"
         case .pomodoro: return "专注 25 分钟时它坐到屏幕下角安静看书，休息时间到了叫你起来动动。在菜单栏面板或右键菜单里开始"
         case .downloads: return "下载好了，它跑到屏幕边把文件叼回来放在身边，点一下在访达里显示"
-        case .calendar: return "会议开始前 5 分钟，它举着牌子提醒你"
+        case .calendar: return "会议快开始时（默认提前 5 分钟），它走到屏幕中间举牌写着几点、什么会；点它一下表示知道了"
         case .typing: return "你连续打字时它坐下跟着敲小键盘。只数按键次数，不知道按了什么"
         }
     }
