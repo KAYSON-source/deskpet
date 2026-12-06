@@ -47,6 +47,10 @@ package protocol VoiceEngine: Sendable {
     /// - system: 人设和说话规则（`VoicePrompt.system`）
     /// - turns: 聊天记录，最后一句是你说的（`VoicePrompt.chat`）
     func reply(system: String, turns: [VoiceTurn]) -> AsyncThrowingStream<VoiceEvent, Error>
+
+    /// 写一段东西（台词本）：一次给全，不用一个字一个字地出。
+    /// schema = 要的 JSON 格式（Claude 用结构化输出保证格式；本机模型只能靠请求里说清楚）
+    func write(system: String, prompt: String, schema: String?) async throws -> (text: String, usage: VoiceUsage)
 }
 
 package extension VoiceEngine {
@@ -80,6 +84,24 @@ package struct FakeVoiceEngine: VoiceEngine {
     package static func answer(to turns: [VoiceTurn]) -> String {
         let said = turns.last?.text.split(separator: "\n").last.map(String.init) ?? ""
         return "（假模型）收到：\(said.prefix(12))"
+    }
+
+    /// 假台词本：每种事几句，有几句带占位符，还混了一句不合格的（自测检查会被丢掉）
+    package static func book() -> String {
+        var obj: [String: [String]] = [:]
+        for k in LineKey.allCases { obj[k.rawValue] = ["（假台词本）\(k.rawValue) 一", "（假台词本）\(k.rawValue) 二"] }
+        obj["batteryLow"] = ["（假台词本）只剩 {电量} 了", "（假台词本）{密码}"]
+        obj["meetingSoon"] = ["（假台词本）{时间} 开「{会议}」", "（假台词本）{时间} 有会"]
+        obj["downloaded"] = ["（假台词本）{文件名} 到了"]
+        obj["gameOpened"] = ["（假台词本）在玩 {App} 呀", "（假台词本）玩游戏呢"]
+        let d = (try? JSONSerialization.data(withJSONObject: obj, options: [.sortedKeys])) ?? Data()
+        return String(decoding: d, as: UTF8.self)
+    }
+
+    package func write(system: String, prompt: String, schema: String?) async throws -> (text: String, usage: VoiceUsage) {
+        if let failWith { throw failWith }
+        if delay > 0 { try? await Task.sleep(for: .seconds(delay * 10)) }
+        return (Self.book(), VoiceUsage(input: 1500, output: 1800))
     }
 
     package func reply(system: String, turns: [VoiceTurn]) -> AsyncThrowingStream<VoiceEvent, Error> {

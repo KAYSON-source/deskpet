@@ -20,8 +20,27 @@ package struct ClaudeVoiceEngine: VoiceEngine {
     }
 
     package func reply(system: String, turns: [VoiceTurn]) -> AsyncThrowingStream<VoiceEvent, Error> {
-        let request = Self.request(apiKey: apiKey, model: model, system: system, turns: turns, timeout: timeout)
-        return AsyncThrowingStream { c in
+        stream(Self.request(apiKey: apiKey, model: model, system: system, turns: turns, timeout: timeout))
+    }
+
+    /// 写台词本：结构化输出保证是那个格式的 JSON；写得长，多留点 token、多等一会儿
+    package func write(system: String, prompt: String, schema: String?) async throws -> (text: String, usage: VoiceUsage) {
+        let r = Self.request(apiKey: apiKey, model: model, system: system, turns: [VoiceTurn(.you, prompt)],
+                             schema: schema, maxTokens: Self.bookMaxTokens, timeout: 150)
+        var text = "", usage = VoiceUsage()
+        for try await e in stream(r) {
+            switch e {
+            case .text(let t): text += t
+            case .usage(let u): usage = usage + u
+            }
+        }
+        return (text, usage)
+    }
+
+    package static let bookMaxTokens = 8000
+
+    private func stream(_ request: URLRequest) -> AsyncThrowingStream<VoiceEvent, Error> {
+        AsyncThrowingStream { c in
             let task = Task {
                 do {
                     let (bytes, response) = try await URLSession.shared.bytes(for: request)
@@ -55,14 +74,19 @@ package struct ClaudeVoiceEngine: VoiceEngine {
     /// 请求体（JSON）。思考关不掉，用 effort low 让它快一点、省一点；
     /// 被安全规则拒绝时让服务器换一个模型接着答（Haiku 没有这个功能，不发）；
     /// 顶层的缓存标记让人设 + 聊天记录在几分钟内复用（太短的话服务器自己不缓存，不收钱）
-    package static func body(model: ClaudeModel, system: String, turns: [VoiceTurn]) -> [String: Any] {
+    package static func body(model: ClaudeModel, system: String, turns: [VoiceTurn], schema: String? = nil,
+                             maxTokens: Int = maxTokens) -> [String: Any] {
+        var output: [String: Any] = ["effort": "low"]
+        if let schema, let s = try? JSONSerialization.jsonObject(with: Data(schema.utf8)) {
+            output["format"] = ["type": "json_schema", "schema": s]
+        }
         var b: [String: Any] = [
             "model": model.rawValue,
             "max_tokens": maxTokens,
             "stream": true,
             "system": [["type": "text", "text": system]],
             "messages": turns.map { ["role": $0.who == .you ? "user" : "assistant", "content": $0.text] },
-            "output_config": ["effort": "low"],
+            "output_config": output,
             "cache_control": ["type": "ephemeral"],
         ]
         if model.hasServerFallback { b["fallbacks"] = "default" }
@@ -70,14 +94,15 @@ package struct ClaudeVoiceEngine: VoiceEngine {
     }
 
     package static func request(apiKey: String, model: ClaudeModel, system: String, turns: [VoiceTurn],
-                                timeout: TimeInterval = 40) -> URLRequest {
+                                schema: String? = nil, maxTokens: Int = maxTokens, timeout: TimeInterval = 40) -> URLRequest {
         var r = URLRequest(url: endpoint, timeoutInterval: timeout)
         r.httpMethod = "POST"
         r.setValue("application/json", forHTTPHeaderField: "Content-Type")
         r.setValue(apiKey, forHTTPHeaderField: "x-api-key")
         r.setValue(apiVersion, forHTTPHeaderField: "anthropic-version")
         if model.hasServerFallback { r.setValue(fallbackBeta, forHTTPHeaderField: "anthropic-beta") }
-        r.httpBody = try? JSONSerialization.data(withJSONObject: body(model: model, system: system, turns: turns),
+        r.httpBody = try? JSONSerialization.data(withJSONObject: body(model: model, system: system, turns: turns,
+                                                                      schema: schema, maxTokens: maxTokens),
                                                  options: [.sortedKeys])
         return r
     }

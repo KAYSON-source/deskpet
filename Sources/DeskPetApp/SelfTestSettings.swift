@@ -101,6 +101,7 @@ import PetUI
     // MARK: 步骤
 
     private func run() async {
+        app.booksAuto = false          // 台词本有自己的自测；这里不让后台去写（会记账、打乱检查）
         await wait(800)
         let original = app.settings
         let actors = app.stage.actors

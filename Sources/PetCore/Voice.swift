@@ -196,7 +196,7 @@ package enum VoicePrompt {
         }
         s += p.nickname.isEmpty ? "\n称呼用户为「你」。" : "\n称呼用户为「\(p.nickname)」。"
         if !p.examples.isEmpty {
-            s += "\n他平时会这样说话（学语气，不要照抄）：\n" + p.examples.map { "- \($0)" }.joined(separator: "\n")
+            s += "\n这位朋友平时会这样说话（学语气，不要照抄）：\n" + p.examples.map { "- \($0)" }.joined(separator: "\n")
         }
         s += """
 

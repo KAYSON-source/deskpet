@@ -106,8 +106,27 @@ package struct DPVoiceInfo: Equatable, Sendable {
     package var fake = false
     /// 聊天记录一共几句（全部桌宠）
     package var chatCount = 0
+    /// 桌面上每只的事件台词本
+    package var books: [DPBookInfo] = []
 
     package init() {}
+}
+
+/// 一只桌宠的事件台词本（设置页显示）
+package struct DPBookInfo: Identifiable, Equatable, Sendable {
+    package enum State: Equatable, Sendable { case idle, writing, failed(String) }
+    package let id: String
+    package var name: String
+    package var state = State.idle
+    /// 有几句；0 = 还没有
+    package var count = 0
+    /// 「今天 10:32 写好（Claude Opus 5.5）」
+    package var written: String?
+    /// 还能用（没过期）
+    package var usable = false
+    /// 给你看的几句
+    package var sample: [String] = []
+    package init(id: String, name: String) { self.id = id; self.name = name }
 }
 
 /// 「试一试」的结果
@@ -217,6 +236,8 @@ package enum DPSettingsAction: Equatable, Sendable {
     case openClaudeConsole
     /// 清空全部聊天记录
     case clearChats
+    /// 马上给桌面上的每只重写台词本
+    case rewriteBooks
     case setLoginItem(Bool)
     case openLoginItemSettings
     case setHotKey(HotKeySpec)
@@ -274,6 +295,7 @@ package enum DPSettingsAction: Equatable, Sendable {
         case .setVoiceShare(let on): state.voice.settings.shareDetails = on
         case .tryVoice: state.voice.trying = true; state.voice.tryResult = nil
         case .clearChats: state.voice.chatCount = 0
+        case .rewriteBooks: break
         case .saveVoiceKey, .deleteVoiceKey, .toggleVoicePreview, .openAppleIntelligenceSettings, .openClaudeConsole: break
         case .setHotKey(let k):
             state.hotKey = k
