@@ -20,6 +20,7 @@ package enum PetEffect: Equatable {
     case undock                  // 从边上滑出来
     case chooseDockSide          // 选躲哪一边（要看有几块屏幕，交给外面决定）
     case hideBubble
+    case revealFile(String)      // 在访达里显示这个文件（点了叼来的下载文件）
 }
 
 /// 身体（物理）告诉大脑发生了什么
@@ -135,6 +136,33 @@ package final class PetBrain {
     private var awaySince = 0.0
     package static let waitForBuddyLimit = 8.0
 
+    // 电脑联动
+    /// 免打扰（全屏、开会、专注）：自己不主动说话；你直接逗它（摸、戳、喂）照样回你
+    package var quiet = false
+    /// 电脑很热（CPU 一直很忙）：拿扇子、冒汗
+    package private(set) var hot = false
+    /// 电脑快没电了：走得慢
+    package private(set) var lowPower = false
+    /// 在陪你做一件事（专注时看书、打字时敲键盘）：坐着不乱跑
+    package private(set) var activity: Activity?
+    /// 一会儿就放下的道具（叼来的文件、会议牌子）
+    private var held: (prop: Prop, until: Double)?
+    private var nextSweat = 0.0
+    /// 最近一帧的屏幕区域（走到屏幕中间举牌用）
+    private var lastArea = CGRect(x: 0, y: 0, width: 1440, height: 875)
+    /// 正在回应你的操作（免打扰时也说话）
+    private var replying = false
+
+    /// 现在手里 / 身边的道具：叼来的文件、牌子优先，其次是在做的事，再其次是热了拿扇子
+    package var prop: Prop? {
+        if let h = held { return h.prop }
+        switch activity {
+        case .reading?: return .book
+        case .typing?: return .keyboard
+        case nil: return hot ? .fan : nil
+        }
+    }
+
     private var lastInteract = 0.0
     private var wasSleeping = false, wasDocked = false
     private var mouseWasNear = false
@@ -151,7 +179,7 @@ package final class PetBrain {
     package var walkSpeed: CGFloat {
         if mode == .rolling { return Self.rollSpeed }
         let food = mode == .walking && goal == .food
-        return (food ? (racing ? 125 : 95) : (hunger < 20 ? 35 : 58)) * CGFloat(personality.walkScale)
+        return (food ? (racing ? 125 : 95) : (hunger < 20 ? 35 : 58)) * CGFloat(personality.walkScale) * (lowPower ? 0.6 : 1)
     }
     /// 多久不理它就去躲边（按性格）
     package var autoHideAfter: Double { Self.autoHideDelay * personality.autoHideScale }
@@ -169,6 +197,12 @@ package final class PetBrain {
     package func tick(_ i: BrainInput) {
         t += i.dt; modeTime += i.dt
         hunger = max(0, hunger - i.dt / 36)
+        lastArea = i.area
+        if let h = held, t >= h.until { held = nil }
+        if hot && awake && t > nextSweat {
+            nextSweat = t + rand(2.5...4)
+            emit(.burst("💦", count: 1, size: 18, rise: 40))
+        }
         if i.mouseOverPet && mode != .docked { lastInteract = t }   // 鼠标停在它身上也算在陪它玩
 
         // 抢食物：刚发现有同伴和它抢同一份，喊一声
@@ -201,6 +235,14 @@ package final class PetBrain {
         case .idle, .sitting, .lying:
             if i.foodAvailable { goToFood() }
             else if greetAt != nil { break }
+            else if holdingSign {
+                // 举着会议牌子：站在原地等你看到，不乱跑、不去躲边
+                if mode != .idle || modeTime > modeDuration { setMode(.idle, duration: 4) }
+            }
+            else if activity != nil && !userAway {
+                // 陪你专注 / 打字：一直坐着
+                if mode != .sitting { setMode(.sitting, duration: .infinity) }
+            }
             else if autoHide && t - lastInteract > autoHideAfter { goDock() }
             else if userAway {
                 if let s = i.sleepSpot { goSnuggle(s) }
@@ -236,7 +278,7 @@ package final class PetBrain {
         }
 
         // 深夜催睡觉 / 饿了要吃的
-        if mode == .idle || mode == .sitting || mode == .lying {
+        if (mode == .idle || mode == .sitting || mode == .lying) && !holdingSign {
             if pendingNag {
                 pendingNag = false
                 say(pick(Self.nagLines))
@@ -259,8 +301,137 @@ package final class PetBrain {
             if mode == .sleeping && !manualSleep { wake("你回来啦!") }
         case .lateNight:
             pendingNag = true        // 等它闲下来再说，不打断正在做的事
+        case .computer(let h):
+            perform(h, cue: Cue())   // 一般由舞台派过来（perform），这里是直接收到的
         }
     }
+
+    // MARK: 电脑联动
+
+    /// 陪你做的事
+    package enum Activity: Equatable, Sendable { case reading, typing }
+
+    /// 醒着、脚踩在地上，能做反应
+    private var awake: Bool {
+        switch mode {
+        case .sleeping, .dragging, .falling: return false
+        default: return true
+        }
+    }
+
+    /// 电脑上发生的一件事派给了它（cue：第几个去的、要不要出声）
+    package func perform(_ h: Happening, cue: Cue) {
+        func line(_ a: [String], _ d: Double = 2.8) { if !cue.quiet { emit(.say(cue.line(a), duration: d)) } }
+        switch h {
+        case .busy:
+            if !hot { nextSweat = t + 0.4 + Double(cue.index) * 0.7 }
+            hot = true
+            if awake { line(["电脑好热…", "好烫好烫", "要被烤熟了…", "呼——好热"]) }
+        case .overheated:
+            hot = true
+            if awake && !isHidden {
+                setMode(.lying, duration: 8)
+                emit(.burst("🥵", count: 1, size: 22, rise: 45))
+                line(["热化了…", "不行了 要融化了", "(吐舌头)"])
+            }
+        case .cooled:
+            guard hot else { return }
+            hot = false
+            if awake { line(["凉快了~", "呼 舒服多了", "活过来了!"]) }
+        case .batteryLow(let p):
+            lowPower = true
+            if awake && !isHidden {
+                if mode == .idle || mode == .sitting { setMode(.stretching, duration: Self.stretchLength) }
+                line(["快没电了…(\(p)%)", "好困… 电量只有 \(p)%", "给电脑充充电吧"])
+            }
+        case .pluggedIn:
+            guard lowPower else { return }
+            lowPower = false
+            if awake && !isHidden {
+                emit(.hop(380)); setMode(.falling)
+                emit(.burst("⚡️", count: 2, size: 20, rise: 50))
+                line(["充上电啦!", "满血复活~", "有电了!"])
+            }
+        case .gameOpened(let name):
+            guard awake else { return }
+            if mode == .docked { undock() }
+            setMode(.happy, duration: 1.8)
+            emit(.burst("🎮", count: 1, size: 22, rise: 50))
+            line(["玩什么呢?", "带我一个!", "\(name)! 我也要玩"])
+        case .meetingStarted:
+            // 开会：自己躲到边上不出声
+            activity = nil
+            if mode != .docked && mode != .dragging { goDock() }
+        case .meetingEnded:
+            if mode == .docked { undock(); setMode(.idle, duration: 1.5) }
+            if awake { line(["开完会啦?", "辛苦啦~", "会开完了吗"]) }
+        case .copied(let burst):
+            guard awake else { return }
+            emit(.burst("📝", count: 1, size: 20, rise: 55))
+            if burst { line(["你在搬运什么呀", "复制这么多…", "抄作业呢?"]) }
+        case .screenshot:
+            guard awake, !isHidden else { return }
+            setMode(.happy, duration: 1.8)
+            emit(.burst("✌️", count: 1, size: 24, rise: 45))
+            line(["咔嚓! 拍到我了吗", "茄子~", "要把我拍好看点!"])
+        case .focusStarted:
+            activity = .reading
+            if mode == .docked { undock() }
+            if awake { line(["一起加油!", "我也看会儿书", "专心专心"]) }
+        case .breakStarted:
+            activity = nil
+            if mode == .sleeping { wake("休息时间到!") } else if awake { stretchNow() }
+            if awake { line(["休息一下!", "起来动一动~", "休息时间到!"]) }
+        case .focusEnded:
+            if activity == .reading { activity = nil; if mode == .sitting { setMode(.idle, duration: 1) } }
+        case .downloaded(let name, let path):
+            if mode == .docked { undock() }
+            if mode == .sleeping { wake("嗯? 有快递") }
+            held = (.file(name: name, path: path), t + Self.fileHoldTime)
+            if awake { setMode(.happy, duration: 1.6) }
+            line(["你的文件到啦", "下载好了!", "「\(name)」到啦"], 3.2)
+        case .meetingSoon(let title, let time):
+            if mode == .docked { undock() }
+            if mode == .sleeping { wake("要开会了!") }
+            activity = nil
+            held = (.sign("\(time)\n\(title)"), t + Self.signHoldTime)
+            if awake {
+                // 走到屏幕中间举牌（几只的话错开一点）
+                goal = .wander(lastArea.midX + CGFloat(cue.index) * 120)
+                setMode(.walking)
+            }
+            line(["要开会啦!", "\(time) 有会哦", "别忘了开会~"], 4)
+        case .typingStarted:
+            guard activity == nil else { return }
+            activity = .typing
+            if mode == .docked { undock() }
+        case .typingStopped:
+            if activity == .typing { activity = nil; if mode == .sitting { setMode(.idle, duration: 1) } }
+        case .typedLong:
+            if awake { line(["歇会儿手吧", "手酸不酸呀", "打了好久了~"]) }
+        }
+    }
+
+    /// 这项联动被关掉了：它带来的状态都悄悄收起来（不说话）
+    package func forget(_ l: PetLink) {
+        switch l {
+        case .heat: hot = false
+        case .battery: lowPower = false
+        case .pomodoro: if activity == .reading { activity = nil }
+        case .typing: if activity == .typing { activity = nil }
+        case .downloads: if case .file? = held?.prop { held = nil }
+        case .calendar: if case .sign? = held?.prop { held = nil }
+        case .apps, .copy, .screenshot: break
+        }
+    }
+
+    /// 举着会议牌子（这时不念叨别的、不乱跑）
+    private var holdingSign: Bool { if case .sign? = held?.prop { return true } else { return false } }
+
+    /// 叼来的文件放多久（点了就收）
+    package static let fileHoldTime = 60.0
+    /// 会议牌子举多久（点一下表示知道了）
+    package static let signHoldTime = 90.0
 
     // MARK: 用户操作
 
@@ -278,6 +449,7 @@ package final class PetBrain {
     }
 
     package func toggleSleep() {
+        replying = true; defer { replying = false }   // 回应你的操作：免打扰时也说
         interacted()
         // 还在空中（刚放上桌面、被甩出去）：不能在半空睡着，记下来，落稳了再睡；再按一次就算了
         if mode == .falling || mode == .dragging {
@@ -289,11 +461,13 @@ package final class PetBrain {
     }
 
     package func toggleHide() {
+        replying = true; defer { replying = false }   // 回应你的操作：免打扰时也说
         if isHidden { interacted(); say("出来玩啦!") } else { goDock() }
     }
 
     /// 召回到屏幕中间（身体由外面直接放过去，这里只管状态）
     package func recall() {
+        replying = true; defer { replying = false }   // 回应你的操作：免打扰时也说
         lastInteract = t
         manualSleep = false
         setMode(.falling)
@@ -301,6 +475,7 @@ package final class PetBrain {
     }
 
     package func petted() {
+        replying = true; defer { replying = false }   // 回应你的操作：免打扰时也说
         interacted()
         stats.timesPetted += 1
         stats.affection = min(100, stats.affection + 2 * personality.affectionScale)
@@ -314,12 +489,14 @@ package final class PetBrain {
     }
 
     package func foodSpawned() {
+        replying = true; defer { replying = false }   // 回应你的操作：免打扰时也说
         interacted()
         if mode == .sleeping { wake("闻到香味了!") } else { say("哇! 有吃的!") }
     }
 
     /// 吃到一份食物（自己走过去吃的，或者被直接喂到嘴边）
     package func ate(handFed: Bool, beat rival: String? = nil) {
+        replying = true; defer { replying = false }   // 回应你的操作：免打扰时也说
         if handFed { manualSleep = false }
         racing = false
         let wasHungry = hunger < 25
@@ -337,6 +514,7 @@ package final class PetBrain {
 
     /// 有文件拖到它身上（on）/ 拖走了（off）
     package func fileHover(_ on: Bool) {
+        replying = true; defer { replying = false }   // 回应你的操作：免打扰时也说
         if on {
             interacted()
             if mode != .dragging && mode != .excited {
@@ -351,6 +529,7 @@ package final class PetBrain {
 
     /// 吃掉了 n 个文件（已经移到废纸篓）；n == 0 表示一个都没吃成
     package func ateFiles(_ n: Int) {
+        replying = true; defer { replying = false }   // 回应你的操作：免打扰时也说
         if n > 0 {
             setMode(.eating, duration: 2.0)
             emit(.squash(-2))
@@ -428,9 +607,16 @@ package final class PetBrain {
     }
 
     package func released(_ r: ReleaseOutcome) {
+        replying = true; defer { replying = false }   // 回应你的操作：免打扰时也说
         switch r {
         case .poke:
-            if wasDocked {
+            if let h = held {
+                // 点一下：文件 → 在访达里显示；牌子 → 知道啦
+                held = nil
+                if case .file(_, let path) = h.prop { emit(.revealFile(path)); say("在这儿~", 1.6) }
+                else { say("好哒 别迟到哦", 1.8) }
+                emit(.hop(300)); setMode(.falling)
+            } else if wasDocked {
                 // 点一下躲着的它：自己从边上滑出来
                 undock()
                 setMode(.idle, duration: 2)
@@ -462,7 +648,7 @@ package final class PetBrain {
     package func handle(_ e: BodyEvent) {
         switch e {
         case .landed(let impact, let settled):
-            if impact > 1700 { say(pick(Self.ouchLines)) }
+            if impact > 1700 { replying = true; say(pick(Self.ouchLines)); replying = false }
             if settled {
                 if sleepAfterLanding { sleepAfterLanding = false; sleep(manual: true) }
                 else { setMode(.idle, duration: rand(1...2.5)) }
@@ -560,6 +746,8 @@ package final class PetBrain {
         if mode == .lying && rand() < 0.6 { stretch() } else { setMode(.idle, duration: rand(1...2.5)) }
     }
 
+    private func stretchNow() { setMode(.stretching, duration: Self.stretchLength) }
+
     private func stretch() {
         setMode(.stretching, duration: Self.stretchLength)
         if rand() < 0.3 { say(pick(["哈~欠", "伸个懒腰~", "嗯——"]), 1.6) }
@@ -599,7 +787,12 @@ package final class PetBrain {
         say(line)
     }
 
-    private func say(_ s: String, _ duration: Double = 2.8) { emit(.say(s, duration: duration)) }
+    /// 免打扰时只回应你的操作（replying），自己不主动说话
+    private func say(_ s: String, _ duration: Double = 2.8) {
+        if quiet && !replying { return }
+        emit(.say(s, duration: duration))
+    }
+
     private func emit(_ e: PetEffect) { outbox.append(e) }
     private func rand() -> Double { Double.random(in: 0..<1, using: &rng) }
     private func rand(_ r: ClosedRange<Double>) -> Double { Double.random(in: r, using: &rng) }

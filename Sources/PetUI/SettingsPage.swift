@@ -285,14 +285,44 @@ private struct LinksSection: View {
     @ObservedObject var model: DPSettingsModel
 
     var body: some View {
-        let needPermission = model.state.sensors.contains { $0.permission != nil }
-        Section("电脑联动", detail: needPermission ? "桌宠会对你在电脑上做的事有反应。需要权限的会写明用途"
-                                                  : "桌宠会对你在电脑上做的事有反应。都在本机判断，不需要任何权限") {
-            ForEach(Array(model.state.sensors.enumerated()), id: \.element.id) { i, s in
+        let st = model.state
+        Section("电脑联动", detail: "桌宠会对你在电脑上做的事有反应。只看「发生了」，不看内容；都在本机判断，要权限的会写明用途。点「演示」马上看它怎么反应") {
+            ForEach(Array(st.sensors.enumerated()), id: \.element.id) { i, s in
                 if i > 0 { DPDivider() }
                 ToggleRow(title: s.name, detail: s.permission.map { "\(s.detail)\n需要权限：\($0)" } ?? s.detail,
                           symbol: s.symbol, tint: DP.sage,
                           isOn: Binding(get: { s.isOn }, set: { model.send(.setSensor(s.id, $0)) }))
+            }
+            ForEach(st.links) { l in
+                DPDivider()
+                LinkRow(link: l, model: model)
+            }
+            DPDivider()
+            ToggleRow(title: "全屏时安静",
+                      detail: "全屏看视频、演示、玩全屏游戏时，桌宠不主动说话（你逗它照样回你）。开视频会议、番茄钟专注时也会自动安静"
+                        + (st.quietNow.map { "\n现在：\($0)，安静着" } ?? ""),
+                      symbol: "moon.zzz.fill", tint: DP.sage,
+                      isOn: Binding(get: { st.quietInFullscreen }, set: { model.send(.setQuietInFullscreen($0)) }))
+        }
+    }
+}
+
+/// 电脑联动的一行：开关 + 「演示」按钮
+private struct LinkRow: View {
+    let link: DPLinkInfo
+    @ObservedObject var model: DPSettingsModel
+
+    var body: some View {
+        var detail = link.detail
+        if let p = link.permission { detail += "\n需要权限：\(p)" }
+        if !link.ready { detail += "\n还在做，现在可以先点「演示」看看" }
+        return DPSettingRow(link.name, detail: detail, symbol: link.symbol, tint: DP.sage) {
+            HStack(spacing: DP.Space.s) {
+                Button("演示") { model.send(.demoLink(link.id)) }
+                    .dpButton(.ghost, size: .small)
+                    .help("让一只桌宠马上演示这个反应")
+                DPToggle(link.name, isOn: Binding(get: { link.isOn }, set: { model.send(.setLink(link.id, $0)) }))
+                    .disabled(!link.ready)
             }
         }
     }

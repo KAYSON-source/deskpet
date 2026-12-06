@@ -8,6 +8,9 @@ package enum PetEvent: Equatable {
     case userAway        // 用户离开电脑（一段时间没碰键盘鼠标）
     case userBack        // 用户回来了
     case lateNight       // 深夜还在用电脑（感官自己控制频率）
+    /// 电脑联动的一件事（下载完了、电脑热了……）。舞台按 Dispatcher 的规则派一只或几只去反应，
+    /// 不是每只都收到（见 Computer.swift）
+    case computer(Happening)
 }
 
 /// 事件总线：发布 / 订阅。只在主线程用

@@ -262,6 +262,14 @@ final class MochiBodyPainter {
             tilt = CGFloat(sin(s.modeTime * 3)) * 0.06 * k
         }
 
+        // 拿着道具：左手扇扇子、右手举牌、两只手捧着、敲键盘
+        switch s.holding {
+        case .fan?: p.handL = 1.6 + CGFloat(sin(t * 11)) * 0.25
+        case .sign?: p.handR = 1.2
+        case .file?, .book?: p.handL = 0.8; p.handR = 0.8
+        case .keyboard?: p.handL = 0.25 + CGFloat(sin(t * 17)) * 0.15; p.handR = 0.25 + CGFloat(sin(t * 17 + 1.7)) * 0.15
+        case nil: break
+        }
         pose(p)
         head.layer.position = CGPoint(x: 0, y: neck(p) + headDY)
         head.layer.setAffineTransform(CGAffineTransform(rotationAngle: tilt))

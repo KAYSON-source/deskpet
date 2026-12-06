@@ -354,6 +354,14 @@ final class CatBodyPainter {
             tilt = CGFloat(sin(s.modeTime * 3)) * 0.06 * k
         }
 
+        // 拿着道具：左爪扇扇子、右爪举牌、两只前爪捧着、敲键盘
+        switch s.holding {
+        case .fan?: p.pawL = -1.6 + CGFloat(sin(t * 11)) * 0.25; p.liftL = 4
+        case .sign?: p.pawR = 1.35; p.liftR = 4
+        case .file?, .book?: p.pawL = 0.42; p.pawR = -0.42; p.liftL = 7; p.liftR = 7
+        case .keyboard?: p.pawL = 0.3 + CGFloat(sin(t * 17)) * 0.12; p.pawR = -0.3 + CGFloat(sin(t * 17 + 1.7)) * 0.12
+        case nil: break
+        }
         pose(p)
         head.layer.position = CGPoint(x: 0, y: neckY + headDY)
         head.layer.setAffineTransform(CGAffineTransform(rotationAngle: tilt))

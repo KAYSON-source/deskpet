@@ -45,6 +45,7 @@ extension AppDelegate {
                 DPSensorInfo(id: $0.id, name: $0.name, detail: $0.title, symbol: $0.symbol, permission: $0.permission,
                              isOn: sensors.isEnabled($0.id))
             },
+            links: linkInfos(), quietInFullscreen: settings.quietInFullscreen, quietNow: stage.quiet.reason?.title,
             hotKey: settings.hideHotKey, hotKeyOn: settings.hideHotKeyOn, hotKeyState: hotKeyState, hotKeyNote: hotKeyNote,
             loginItem: login, dataPath: path,
             version: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
@@ -76,6 +77,12 @@ extension AppDelegate {
             saveSettings()
         case .setSensor(let id, let on):
             setSensor(id, on)
+        case .setLink(let id, let on):
+            setLink(id, on)
+        case .demoLink(let id):
+            demoLink(id)
+        case .setQuietInFullscreen(let on):
+            setQuietInFullscreen(on)
         case .setLoginItem(let on):
             setLoginItem(on)
         case .openLoginItemSettings:

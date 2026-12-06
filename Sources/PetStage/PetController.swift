@@ -30,6 +30,8 @@ import PetRender
 
     private let brain = PetBrain()
     private let body = PetBody()
+    /// 手里 / 身边的道具（扇子、牌子、文件、键盘、书）
+    private let props = PropLayers()
     private var rub = RubDetector()
     /// 鼠标在它附近（要摸头、要拖了）：这时保持满帧率，手感不打折
     private var mouseNear = false
@@ -94,6 +96,7 @@ import PetRender
         panel.contentView = view
         view.controller = self
         view.rigHost.addSublayer(rig.root)
+        props.attach(to: rig, host: view.rigHost)
         makeFace()
     }
 
@@ -214,6 +217,7 @@ import PetRender
         rig = RigFactory.make(s, assets)
         rig.setOutfit(outfit)
         view.rigHost.addSublayer(rig.root)
+        props.attach(to: rig, host: view.rigHost)
         style = s
         body.impulse(-3)
     }
@@ -239,6 +243,29 @@ import PetRender
 
     /// 电脑上发生了什么（来自 EventBus）
     package func handle(_ e: PetEvent) { brain.react(to: e); flush() }
+
+    // MARK: 电脑联动
+
+    /// 舞台派给它的一件事
+    package func perform(_ h: Happening, cue: Cue) { brain.perform(h, cue: cue); flush() }
+    /// 某项联动关掉了：收起它带来的道具和状态
+    func forget(_ l: PetLink) { brain.forget(l) }
+    /// 免打扰：自己不主动说话
+    var quiet: Bool {
+        get { brain.quiet }
+        set { brain.quiet = newValue }
+    }
+    /// 能被派去做反应：在桌面上、没被你拎着
+    var canReact: Bool { !isConcealed && brain.mode != .dragging }
+    var isAwake: Bool { brain.mode != .sleeping }
+    /// 大脑想拿的道具 / 实际画出来的（自测用）
+    package var prop: Prop? { brain.prop }
+    package var propShown: Prop? { props.shown }
+    package var isHot: Bool { brain.hot }
+    package var isLowPower: Bool { brain.lowPower }
+    package var activity: PetBrain.Activity? { brain.activity }
+    /// 自测：相当于你点了它一下（直接调大脑，不模拟鼠标）
+    package func testPoke() { brain.beginDrag(); brain.released(.poke); flush() }
 
     package func recall(to p: CGPoint) {
         body.place(at: p)
@@ -300,10 +327,13 @@ import PetRender
         }
         flush()
 
+        let prop = brain.prop
+        let holding = prop.flatMap { $0.kind.shown(in: brain.mode) ? $0.kind : nil }
         rig.update(RigState(mode: brain.mode, t: brain.t, modeTime: brain.modeTime, facing: body.facing,
                             walkPhase: body.walkPhase, squash: body.squash, swing: body.swing, reveal: body.reveal,
                             perched: body.perch != nil, variant: brain.variant,
-                            talking: brain.t < talkUntil, blinkSeed: blinkSeed))
+                            talking: brain.t < talkUntil, blinkSeed: blinkSeed, holding: holding))
+        props.update(prop, mode: brain.mode, t: brain.t)
         view.updateShadow(visible: body.onSurface(area: area), scale: 2 - body.squash)
         view.bubble.tick(brain.t)
         applyWindowPosition()
@@ -320,6 +350,7 @@ import PetRender
             case .jump(let target): body.jump(to: target)
             case .undock: body.undock()
             case .hideBubble: view.bubble.hide()
+            case .revealFile(let path): stage?.revealFile(path)
             case .chooseDockSide:
                 let scr = screen(containing: body.feet)
                 dockScreen = scr

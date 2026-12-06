@@ -1,0 +1,252 @@
+import CoreGraphics
+import Testing
+@testable import PetCore
+
+private let frame = 1.0 / 60
+
+private func lines(_ effects: [PetEffect]) -> [String] {
+    effects.compactMap { if case .say(let s, _) = $0 { return s } else { return nil } }
+}
+
+private func standing(seed: UInt64 = 1) -> PetBrain {
+    let b = PetBrain(rng: PetRandom(seed: seed))
+    b.autoHide = false
+    b.start()
+    b.handle(.landed(impact: 0, settled: true))
+    _ = b.drain()
+    return b
+}
+
+private func tick(_ b: PetBrain, _ seconds: Double, _ input: BrainInput = BrainInput(dt: frame)) -> [PetEffect] {
+    var out: [PetEffect] = []
+    let end = b.t + seconds
+    while b.t < end { b.tick(input); out += b.drain() }
+    return out
+}
+
+// MARK: - 派谁去
+
+/// 只派一只：离鼠标最近、有空、醒着的那只
+@Test func oneGoesNearestToMouse() {
+    var d = Dispatcher()
+    let pets = [Dispatcher.Pet(id: 0, x: 100), Dispatcher.Pet(id: 1, x: 800), Dispatcher.Pet(id: 2, x: 500)]
+    let p = d.plan(.screenshot, pets: pets, mouseX: 700, now: 0, quiet: false, frequency: .normal)
+    #expect(p.map(\.id) == [1])
+    #expect(p.first?.delay == 0)
+}
+
+/// 最近的那只被你拎着 / 睡着：派下一只；全都睡着就叫醒最近的
+@Test func oneSkipsBusyAndSleepingPets() {
+    var d = Dispatcher()
+    var pets = [Dispatcher.Pet(id: 0, x: 100), Dispatcher.Pet(id: 1, x: 800, free: false), Dispatcher.Pet(id: 2, x: 500, awake: false)]
+    #expect(d.plan(.downloaded(name: "a", path: "/a"), pets: pets, mouseX: 790, now: 0, quiet: false, frequency: .normal).map(\.id) == [0])
+    pets = [Dispatcher.Pet(id: 0, x: 100, awake: false), Dispatcher.Pet(id: 1, x: 800, awake: false)]
+    d.reset()
+    #expect(d.plan(.downloaded(name: "a", path: "/a"), pets: pets, mouseX: 790, now: 0, quiet: false, frequency: .normal).map(\.id) == [1])
+}
+
+/// 大家一起：一只比一只晚一点，台词编号不同（不重样）
+@Test func everyoneStaggered() {
+    var d = Dispatcher()
+    let pets = [Dispatcher.Pet(id: 0, x: 100), Dispatcher.Pet(id: 1, x: 800), Dispatcher.Pet(id: 2, x: 500)]
+    let p = d.plan(.busy, pets: pets, mouseX: 750, now: 0, quiet: false, frequency: .normal, seed: 4)
+    #expect(p.map(\.id) == [1, 2, 0])
+    #expect(p.map(\.delay) == [0, Dispatcher.stagger, 2 * Dispatcher.stagger])
+    let ls = ["a", "b", "c", "d"]
+    #expect(Set(p.map { $0.cue.line(ls) }).count == 3)
+}
+
+/// 冷却：同一类事短时间内不重复；提醒频率「少一点」冷却翻倍、「多一点」减半
+@Test func cooldownScalesWithFrequency() {
+    let pets = [Dispatcher.Pet(id: 0, x: 0)]
+    var d = Dispatcher()
+    #expect(!d.plan(.screenshot, pets: pets, mouseX: nil, now: 0, quiet: false, frequency: .normal).isEmpty)
+    #expect(d.plan(.screenshot, pets: pets, mouseX: nil, now: 19, quiet: false, frequency: .normal).isEmpty)
+    #expect(!d.plan(.screenshot, pets: pets, mouseX: nil, now: 21, quiet: false, frequency: .normal).isEmpty)
+    #expect(d.plan(.screenshot, pets: pets, mouseX: nil, now: 50, quiet: false, frequency: .fewer).isEmpty)
+    #expect(!d.plan(.screenshot, pets: pets, mouseX: nil, now: 32, quiet: false, frequency: .more).isEmpty)
+    // 别的事不受影响
+    #expect(!d.plan(.copied(burst: false), pets: pets, mouseX: nil, now: 33, quiet: false, frequency: .normal).isEmpty)
+}
+
+/// 免打扰：一次性的小事不反应；状态类照样送到（不出声）；会议提醒照样出声
+@Test func quietDropsMomentsKeepsStatesAndUrgent() {
+    var d = Dispatcher()
+    let pets = [Dispatcher.Pet(id: 0, x: 0), Dispatcher.Pet(id: 1, x: 300)]
+    #expect(d.plan(.screenshot, pets: pets, mouseX: nil, now: 0, quiet: true, frequency: .normal).isEmpty)
+    let hot = d.plan(.busy, pets: pets, mouseX: nil, now: 0, quiet: true, frequency: .normal)
+    #expect(hot.count == 2 && hot.allSatisfy { $0.cue.quiet })
+    let meet = d.plan(.meetingSoon(title: "周会", time: "10:00"), pets: pets, mouseX: nil, now: 0, quiet: true, frequency: .normal)
+    #expect(meet.count == 1 && meet[0].cue.quiet == false)
+    // 状态类不受冷却影响（热了 → 凉了 → 又热了，每次都要送到）
+    #expect(d.plan(.busy, pets: pets, mouseX: nil, now: 1, quiet: false, frequency: .normal).count == 2)
+}
+
+/// 没有桌宠 / 一只有空的都没有：不派
+@Test func nobodyToSend() {
+    var d = Dispatcher()
+    #expect(d.plan(.screenshot, pets: [], mouseX: nil, now: 0, quiet: false, frequency: .normal).isEmpty)
+    let busy = [Dispatcher.Pet(id: 0, x: 0, free: false)]
+    #expect(d.plan(.screenshot, pets: busy, mouseX: nil, now: 0, quiet: false, frequency: .normal).isEmpty)
+    // 没派出去就不算冷却：马上再来一次能派
+    #expect(!d.plan(.screenshot, pets: [Dispatcher.Pet(id: 0, x: 0)], mouseX: nil, now: 1, quiet: false, frequency: .normal).isEmpty)
+}
+
+// MARK: - 免打扰
+
+@Test func quietStateReasons() {
+    var q = QuietState()
+    #expect(!q.isQuiet)
+    q.apply(.meetingStarted("Zoom"))
+    q.set(.fullscreen, true)
+    #expect(q.reason == .meeting)
+    q.apply(.meetingEnded)
+    #expect(q.reason == .fullscreen)
+    q.set(.fullscreen, false)
+    q.apply(.focusStarted)
+    #expect(q.reason == .focus)
+    q.apply(.breakStarted)
+    #expect(!q.isQuiet)
+}
+
+/// 全屏：窗口盖满整块屏幕（含菜单栏）才算；只是拉到最大（菜单栏下面）不算
+@Test func fullscreenDetection() {
+    let screens = [CGRect(x: 0, y: 0, width: 1440, height: 900), CGRect(x: 1440, y: 0, width: 1920, height: 1080)]
+    #expect(QuietState.isFullscreen(frontWindows: [CGRect(x: 0, y: 0, width: 1440, height: 900)], screens: screens))
+    #expect(QuietState.isFullscreen(frontWindows: [CGRect(x: 1440, y: 0, width: 1920, height: 1080)], screens: screens))
+    #expect(!QuietState.isFullscreen(frontWindows: [CGRect(x: 0, y: 0, width: 1440, height: 875)], screens: screens))
+    #expect(!QuietState.isFullscreen(frontWindows: [CGRect(x: 100, y: 100, width: 800, height: 600)], screens: screens))
+    #expect(!QuietState.isFullscreen(frontWindows: [], screens: screens))
+}
+
+// MARK: - 联动项
+
+@Test func everyHappeningBelongsToALinkAndHasDemo() {
+    for l in PetLink.allCases {
+        #expect(!l.name.isEmpty && !l.detail.isEmpty && !l.symbol.isEmpty)
+        #expect(Happening.demo(l).allSatisfy { $0.link == l })
+        if let end = Happening.demoEnd(l) { #expect(end.1.link == l && end.1.isState) }
+    }
+    #expect(PetLink.downloads.permission != nil && PetLink.calendar.permission != nil)
+    #expect(!PetLink.downloads.defaultOn && !PetLink.calendar.defaultOn && !PetLink.typing.defaultOn)
+    #expect(PetLink.heat.defaultOn && PetLink.copy.defaultOn)
+}
+
+/// 书和键盘要坐下才拿出来；睡着、被拎着时都收起来
+@Test func propVisibility() {
+    #expect(PropKind.fan.shown(in: .walking))
+    #expect(!PropKind.book.shown(in: .walking))
+    #expect(PropKind.book.shown(in: .sitting) && PropKind.keyboard.shown(in: .sitting))
+    for k in PropKind.allCases { #expect(!k.shown(in: .sleeping) && !k.shown(in: .dragging)) }
+}
+
+// MARK: - 大脑的反应
+
+/// 电脑热：拿扇子、隔几秒冒汗；凉下来放下扇子说一句
+@Test func hotHoldsFanAndSweats() {
+    let b = standing()
+    b.perform(.busy, cue: Cue())
+    #expect(b.hot && b.prop == .fan)
+    #expect(!lines(b.drain()).isEmpty)
+    let e = tick(b, 6)
+    #expect(e.contains(.burst("💦", count: 1, size: 18, rise: 40)))
+    b.perform(.cooled, cue: Cue())
+    #expect(!b.hot && b.prop == nil)
+    #expect(["凉快了~", "呼 舒服多了", "活过来了!"].contains(lines(b.drain()).first ?? ""))
+    // 没热过就不说「凉快了」
+    b.perform(.cooled, cue: Cue())
+    #expect(lines(b.drain()).isEmpty)
+}
+
+/// 没电走得慢；插上电蹦一下
+@Test func lowBatterySlowsDown() {
+    let b = standing()
+    let normal = b.walkSpeed
+    b.perform(.batteryLow(15), cue: Cue())
+    #expect(b.lowPower && b.walkSpeed < normal * 0.7)
+    b.perform(.pluggedIn, cue: Cue())
+    #expect(!b.lowPower)
+    let e = b.drain()
+    #expect(e.contains(.hop(380)))
+}
+
+/// 专注：坐下看书、一直坐着；休息时间到伸懒腰叫你
+@Test func focusReadsUntilBreak() {
+    let b = standing()
+    b.perform(.focusStarted, cue: Cue())
+    _ = tick(b, 1)
+    #expect(b.mode == .sitting && b.prop == .book)
+    _ = tick(b, 60)
+    #expect(b.mode == .sitting && b.activity == .reading)
+    b.perform(.breakStarted, cue: Cue())
+    #expect(b.mode == .stretching && b.prop == nil)
+    #expect(["休息一下!", "起来动一动~", "休息时间到!"].contains(lines(b.drain()).last ?? ""))
+}
+
+/// 打字：坐下敲键盘，停了就起来
+@Test func typingSitsWithKeyboard() {
+    let b = standing()
+    b.perform(.typingStarted, cue: Cue())
+    _ = tick(b, 1)
+    #expect(b.mode == .sitting && b.prop == .keyboard)
+    b.perform(.typingStopped, cue: Cue())
+    #expect(b.prop == nil && b.mode == .idle)
+}
+
+/// 叼来的文件：点一下在访达里显示，收起来；不点一分钟后自己收
+@Test func downloadedFileRevealOnPoke() {
+    let b = standing()
+    b.perform(.downloaded(name: "a.zip", path: "/tmp/a.zip"), cue: Cue())
+    #expect(b.prop == .file(name: "a.zip", path: "/tmp/a.zip"))
+    _ = b.drain()
+    b.beginDrag(); b.released(.poke)
+    #expect(b.drain().contains(.revealFile("/tmp/a.zip")))
+    #expect(b.prop == nil)
+    b.handle(.landed(impact: 0, settled: true))
+    b.perform(.downloaded(name: "b.zip", path: "/tmp/b.zip"), cue: Cue())
+    _ = tick(b, PetBrain.fileHoldTime + 1)
+    #expect(b.prop == nil)
+}
+
+/// 会议提醒：举牌走到屏幕中间；睡着的也叫醒；点一下知道了
+@Test func meetingSignWalksToCenter() {
+    let b = standing()
+    b.toggleSleep(); _ = b.drain()
+    b.perform(.meetingSoon(title: "周会", time: "10:00"), cue: Cue())
+    #expect(b.prop == .sign("10:00\n周会"))
+    #expect(b.mode != .sleeping)
+    _ = tick(b, PetBrain.stretchLength + 0.2, BrainInput(dt: frame, feetX: 200))
+    b.handle(.arrived)
+    // 到了中间就站着举牌：不乱跑、饿了也不念叨（别把会议提醒盖掉）
+    b.hunger = 10
+    let held = tick(b, 30, BrainInput(dt: frame, feetX: 720))
+    #expect(b.mode == .idle && lines(held).isEmpty)
+    b.handle(.landed(impact: 0, settled: true))
+    b.beginDrag(); b.released(.poke)
+    #expect(b.prop == nil)
+}
+
+/// 免打扰：自己不主动说话（饿了不念叨、热了不喊），你摸它照样回你
+@Test func quietSilencesChatterButNotReplies() {
+    let b = standing()
+    b.quiet = true
+    b.hunger = 10
+    let e = tick(b, 120)
+    #expect(lines(e).isEmpty)
+    b.perform(.busy, cue: Cue(quiet: true))
+    #expect(lines(b.drain()).isEmpty && b.hot)
+    b.petted()
+    #expect(!lines(b.drain()).isEmpty)
+}
+
+/// 联动关掉了：它带来的状态悄悄收起来
+@Test func forgetClearsLinkState() {
+    let b = standing()
+    b.perform(.busy, cue: Cue()); b.perform(.typingStarted, cue: Cue())
+    _ = b.drain()
+    b.forget(.heat)
+    #expect(!b.hot)
+    b.forget(.typing)
+    #expect(b.activity == nil && b.prop == nil)
+    #expect(lines(b.drain()).isEmpty)
+}

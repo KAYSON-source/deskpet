@@ -43,6 +43,27 @@ package enum DPHotKeyState: Equatable, Sendable {
 }
 
 /// 设置页显示的全部内容。App 每次改完设置都重新拼一份填回来（以真实结果为准，比如快捷键注册失败）
+/// 电脑联动的一项（设置页一行：开关 + 演示）
+package struct DPLinkInfo: Identifiable, Equatable, Sendable {
+    package let id: String
+    package let name: String
+    package let detail: String
+    package let symbol: String
+    package let permission: String?
+    package var isOn: Bool
+    /// 已经能感知到真的事了；false = 还在做，现在只能点「演示」看看
+    package let ready: Bool
+
+    package init(id: String, name: String, detail: String, symbol: String, permission: String? = nil, isOn: Bool, ready: Bool) {
+        self.id = id; self.name = name; self.detail = detail; self.symbol = symbol
+        self.permission = permission; self.isOn = isOn; self.ready = ready
+    }
+
+    package init(_ l: PetLink, isOn: Bool, ready: Bool) {
+        self.init(id: l.rawValue, name: l.name, detail: l.detail, symbol: l.symbol, permission: l.permission, isOn: isOn, ready: ready)
+    }
+}
+
 package struct DPSettingsState: Equatable, Sendable {
     package var themeID: String
     package var petScale: Double
@@ -50,6 +71,12 @@ package struct DPSettingsState: Equatable, Sendable {
     package var windowPlay: Bool
     package var reminders: ReminderFrequency
     package var sensors: [DPSensorInfo]
+    /// 电脑联动（电脑热、下载、会议……）
+    package var links: [DPLinkInfo] = []
+    /// 全屏时自动安静
+    package var quietInFullscreen = true
+    /// 现在正安静着的原因（「全屏中」「开会中」）；nil = 没有
+    package var quietNow: String?
     package var hotKey: HotKeySpec
     package var hotKeyOn: Bool
     package var hotKeyState: DPHotKeyState
@@ -62,11 +89,13 @@ package struct DPSettingsState: Equatable, Sendable {
 
     package init(themeID: String = DPTheme.default.id, petScale: Double = PetSize.standard, autoHide: Bool = true,
                  windowPlay: Bool = true, reminders: ReminderFrequency = .normal, sensors: [DPSensorInfo] = [],
+                 links: [DPLinkInfo] = [], quietInFullscreen: Bool = true, quietNow: String? = nil,
                  hotKey: HotKeySpec = .hidePetsDefault, hotKeyOn: Bool = true, hotKeyState: DPHotKeyState = .active,
                  hotKeyNote: String? = nil, loginItem: DPLoginItemState = .off,
                  dataPath: String = "~/Library/Application Support/DeskPet", version: String = "") {
         self.themeID = themeID; self.petScale = petScale; self.autoHide = autoHide; self.windowPlay = windowPlay; self.reminders = reminders
-        self.sensors = sensors; self.hotKey = hotKey; self.hotKeyOn = hotKeyOn; self.hotKeyState = hotKeyState
+        self.sensors = sensors; self.links = links; self.quietInFullscreen = quietInFullscreen; self.quietNow = quietNow
+        self.hotKey = hotKey; self.hotKeyOn = hotKeyOn; self.hotKeyState = hotKeyState
         self.hotKeyNote = hotKeyNote; self.loginItem = loginItem; self.dataPath = dataPath; self.version = version
     }
 
@@ -94,6 +123,10 @@ package enum DPSettingsAction: Equatable, Sendable {
     case setWindowPlay(Bool)
     case setReminders(ReminderFrequency)
     case setSensor(String, Bool)
+    case setLink(String, Bool)
+    /// 让桌宠演示一下这项联动的反应（不用真的等电脑发热）
+    case demoLink(String)
+    case setQuietInFullscreen(Bool)
     case setLoginItem(Bool)
     case openLoginItemSettings
     case setHotKey(HotKeySpec)
@@ -137,6 +170,10 @@ package enum DPSettingsAction: Equatable, Sendable {
         case .setReminders(let f): state.reminders = f
         case .setSensor(let id, let on):
             if let i = state.sensors.firstIndex(where: { $0.id == id }) { state.sensors[i].isOn = on }
+        case .setLink(let id, let on):
+            if let i = state.links.firstIndex(where: { $0.id == id }) { state.links[i].isOn = on }
+        case .setQuietInFullscreen(let on): state.quietInFullscreen = on
+        case .demoLink: break
         case .setHotKey(let k):
             state.hotKey = k
             state.hotKeyNote = nil
@@ -240,7 +277,16 @@ extension DPSettingsState {
         DPSettingsState(themeID: DP.theme.id, sensors: [
             DPSensorInfo(id: "idle", name: "离开时睡觉", detail: "你离开电脑一会儿它就睡着，回来时醒来打招呼", symbol: "zzz", isOn: true),
             DPSensorInfo(id: "lateNight", name: "深夜催你睡觉", detail: "凌晨还在用电脑时，它会催你早点睡", symbol: "moon.stars.fill", isOn: true),
-        ], version: "0.1.0")
+        ], version: "0.1.0").withLinks
+    }
+}
+
+extension DPSettingsState {
+    /// 加上全部电脑联动（按默认开关；没做好的标成只能演示）
+    var withLinks: DPSettingsState {
+        var s = self
+        s.links = PetLink.allCases.map { DPLinkInfo($0, isOn: $0.defaultOn, ready: false) }
+        return s
     }
 }
 

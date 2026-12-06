@@ -104,6 +104,7 @@ import PetRender
         sensors = SensorHub.standard(bus: bus)
         sensors.setReminders(settings.reminders)
         sensors.start(disabled: settings.disabledSensors)
+        setUpLinks()
 
         // 第一次用：打开新手介绍。老用户升级上来（已经有桌宠）就直接记成看过了
         let firstRun = AppSettings.needsOnboarding(settings, petCount: store.listPets().count)

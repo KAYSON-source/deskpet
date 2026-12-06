@@ -162,6 +162,20 @@ import PetUI
         model.send(.setSensor("nope", false))
         check("不认识的联动：不理它", !saved.disabledSensors.contains("nope"))
         if !wasIdle { model.send(.setSensor("idle", false)) }
+        check("九项电脑联动各一行，都能演示", model.state.links.map(\.id) == PetLink.allCases.map(\.rawValue),
+              "\(model.state.links.map(\.name))")
+        check("还没接上感官的：开关是灰的、写着「还在做」", model.state.links.allSatisfy { !$0.ready && !$0.isOn })
+        model.send(.setLink("heat", false))
+        check("没做好的开关按了不算", saved.linkSwitches.isEmpty)
+        model.send(.demoLink("screenshot"))
+        let demoed = app.stage.lastDispatch.count == 1
+        check("点「演示」派一只去反应", demoed || app.stage.isConcealed)
+        await wait(600)
+        await shot("联动-演示和开关", at: .links)
+        model.send(.setQuietInFullscreen(false))
+        check("关掉「全屏时安静」", !saved.quietInFullscreen && !app.stage.quietInFullscreen)
+        model.send(.setQuietInFullscreen(true))
+        check("再打开", saved.quietInFullscreen && app.stage.quietInFullscreen)
 
         section("快捷键：录新的")
         model.startRecording()

@@ -46,6 +46,31 @@ import PetRender
     /// Mac 正在睡眠（合盖、休眠）
     package private(set) var systemAsleep = false
 
+    // MARK: 电脑联动的状态
+    /// 派谁去（冷却、只派一只还是大家）
+    private var dispatcher = Dispatcher()
+    /// 免打扰：全屏、开会、专注时自己不出声
+    package private(set) var quiet = QuietState() {
+        didSet { if quiet != oldValue { applyQuiet() } }
+    }
+    /// 这项联动开着吗（设置里的开关，App 装上）。关着的事件直接丢掉
+    package var linkEnabled: (PetLink) -> Bool = { _ in true }
+    /// 「全屏时安静」开着吗（设置里的开关）
+    package var quietInFullscreen = true {
+        didSet { if !quietInFullscreen { quiet.set(.fullscreen, false) } }
+    }
+    /// 点了叼来的文件：在访达里显示。自测换成只记下来
+    package var revealFile: (String) -> Void = { path in
+        // 演示用的文件不存在：不打开访达
+        guard FileManager.default.fileExists(atPath: path) else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+    }
+    /// 免打扰变了（菜单栏、设置页显示用）
+    package var onQuietChange: ((QuietReason?) -> Void)?
+    private var fullscreenTimer: Timer?
+    /// 自测：假装现在是全屏（nil = 真的去看）
+    package var testFullscreen: Bool?
+
     package init(bus: EventBus) {
         super.init()
         bus.subscribe { [weak self] e in
@@ -54,6 +79,7 @@ import PetRender
                 if e == .userAway || e == .userBack { self.missedPresence = e }   // 深夜催睡这种过了就算了
                 return
             }
+            if case .computer(let h) = e { self.dispatch(h); return }
             for a in self.actors { a.handle(e) }
         }
         let nc = NotificationCenter.default, ws = NSWorkspace.shared.notificationCenter
@@ -71,6 +97,7 @@ import PetRender
         a.autoHide = autoHide
         a.setScale(petScale)
         a.reminders = reminders
+        a.quiet = quiet.isQuiet
         if isConcealed { a.conceal() }
         actors.append(a)
         let vf = mainArea()
@@ -99,6 +126,10 @@ import PetRender
     package func start() {
         guard link == nil else { return }
         makeLink()
+        let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.checkFullscreen() } }
+        t.tolerance = 0.3
+        RunLoop.main.add(t, forMode: .common)
+        fullscreenTimer = t
     }
 
     /// 每帧回调挂在一块屏幕上；那块屏幕被拔掉，回调就停了，所以屏幕变了要重新挂
@@ -334,6 +365,85 @@ import PetRender
                 if f.vy < -350 { f.vy = -f.vy * 0.3 } else { f.vy = 0; f.onGround = true }
             }
             f.applyPosition()
+        }
+    }
+
+    // MARK: 电脑联动
+
+    /// 一件电脑上的事：按规则派一只或几只去（几只一起的错开一点时间、台词不重样）
+    /// - force: 演示用，不管设置里的开关
+    package func dispatch(_ h: Happening, force: Bool = false) {
+        lastDispatch = []
+        guard force || linkEnabled(h.link) else { return }
+        // 结束免打扰的事（开完会、休息时间到）先解除再派，好让它说出来；开始的派完再进入
+        let ends: Bool
+        switch h { case .meetingEnded, .breakStarted, .focusEnded: ends = true; default: ends = false }
+        if ends { quiet.apply(h) }
+        defer { if !ends { quiet.apply(h) } }
+        let live = actors.filter { !$0.isConcealed }
+        if live.isEmpty {
+            // 都藏起来了：状态类的悄悄记下（显示出来时照样热、照样没电），一次性的就算了
+            if h.isState { for a in actors { a.perform(h, cue: Cue(quiet: true)) } }
+            return
+        }
+        let pets = live.enumerated().map { i, a in Dispatcher.Pet(id: i, x: a.feet.x, free: a.canReact, awake: a.isAwake) }
+        let plan = dispatcher.plan(h, pets: pets, mouseX: NSEvent.mouseLocation.x, now: CACurrentMediaTime(),
+                                   quiet: quiet.isQuiet, frequency: reminders, seed: Int.random(in: 0..<60))
+        for p in plan {
+            let a = live[p.id]
+            if p.delay <= 0 { a.perform(h, cue: p.cue) } else {
+                DispatchQueue.main.asyncAfter(deadline: .now() + p.delay) { [weak a] in a?.perform(h, cue: p.cue) }
+            }
+        }
+        lastDispatch = plan.map { (live[$0.id], $0.cue) }
+    }
+
+    /// 最近一次派了谁（自测用）
+    package private(set) var lastDispatch: [(PetController, Cue)] = []
+
+    /// 某项联动在设置里关掉了：大家把它带来的道具、状态收起来
+    package func forget(_ l: PetLink) {
+        for a in actors { a.forget(l) }
+        switch l {
+        case .apps: quiet.set(.meeting, false)
+        case .pomodoro: quiet.set(.focus, false)
+        default: break
+        }
+    }
+
+    /// 忘掉冷却（自测、演示用）
+    package func resetLinkCooldowns() { dispatcher.reset() }
+
+    private func applyQuiet() {
+        for a in actors { a.quiet = quiet.isQuiet }
+        onQuietChange?(quiet.reason)
+    }
+
+    /// 一秒看一次：最前面的 App 有没有盖满整块屏幕的窗口（全屏看视频、演示、全屏游戏）
+    private func checkFullscreen() {
+        guard quietInFullscreen, !isConcealed, !systemAsleep else { return }
+        let on: Bool
+        if let t = testFullscreen { on = t } else {
+            guard let front = NSWorkspace.shared.frontmostApplication,
+                  front.processIdentifier != ProcessInfo.processInfo.processIdentifier else {
+                quiet.set(.fullscreen, false); return
+            }
+            on = QuietState.isFullscreen(frontWindows: Self.windows(of: front.processIdentifier),
+                                         screens: NSScreen.screens.map(\.frame))
+        }
+        quiet.set(.fullscreen, on)
+    }
+
+    /// 某个 App 在屏幕上的普通窗口（屏幕坐标，左下角原点）。只读位置大小，不读内容
+    private static func windows(of pid: pid_t) -> [CGRect] {
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+                as? [[String: Any]] else { return [] }
+        let primaryH = NSScreen.screens.first?.frame.height ?? 0
+        return list.compactMap { d in
+            guard (d[kCGWindowOwnerPID as String] as? Int32) == pid, (d[kCGWindowLayer as String] as? Int) == 0,
+                  let bd = d[kCGWindowBounds as String] as? NSDictionary,
+                  let r = CGRect(dictionaryRepresentation: bd) else { return nil }
+            return CGRect(x: r.minX, y: primaryH - r.maxY, width: r.width, height: r.height)
         }
     }
 

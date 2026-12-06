@@ -88,6 +88,8 @@ MVP 的代码能跑，但有三个问题，会让后面越写越难：
 - 拖文件给它吃**不是**感官：那是对某一只桌宠的直接互动（只有被拖到的那只会吃），所以仍然直接调用那只的大脑；感官发的是"所有桌宠都该知道"的事
 - 每个感官的判断规则写成纯逻辑的小结构（`IdleTracker`、`LateNightRule`），可以单独测试；Sensor 本身只负责定时读系统状态
 - 以后加联动 = 新写一个 Sensor 文件，核心代码不用动
+- **电脑联动**（第 3 阶段）：感官发 `PetEvent.computer(Happening)`，事件带内容（文件名、会议标题……）。舞台**不是**广播给每只，而是交给 `Dispatcher`（纯规则，`PetCore/Computer.swift`）决定派谁：只派一只（离鼠标最近、有空、醒着）还是大家一起（错开时间、台词不重样），加上冷却和免打扰（`QuietState`：全屏、开会、专注）。派到的那只调 `PetBrain.perform(_:cue:)`
+- 道具（扇子、牌子、文件、书、键盘）：大脑只说「现在拿着什么」（`PetBrain.prop`），`PropLayers`（`PetRender/Props.swift`）画出来、挂到骨骼上；`RigState.holding` 让骨骼摆出拿着的姿势。每副骨架可以自己改拿在哪（`PetRig.propSpot`）
 
 ### PetUI（界面，SwiftUI）
 - **设计基础** `DP`（`Theme.swift`）：颜色（每个都有浅色 / 深色两套，`DPColor`）、字体、间距、圆角、阴影。页面里不写死颜色、字号和尺寸（特殊字号用 `DP.text(size, weight)`）

@@ -55,6 +55,13 @@ package struct AppSettings: Codable, Equatable {
     package var hideHotKeyOn: Bool
     /// 看过（或者跳过了）首次启动的介绍
     package var onboarded: Bool
+    /// 电脑联动各项的开关（PetLink.rawValue → 开 / 关）。没设过的按 PetLink.defaultOn
+    package var linkSwitches: [String: Bool] = [:]
+    /// 全屏（看视频、演示、全屏游戏）时桌宠自动安静
+    package var quietInFullscreen = true
+
+    /// 这项联动开着吗
+    package func isOn(_ l: PetLink) -> Bool { linkSwitches[l.rawValue] ?? l.defaultOn }
 
     package init(autoHide: Bool = true, activePetIDs: [UUID] = [], disabledSensors: [String] = [], petsHidden: Bool = false,
                  themeID: String = "clay", petScale: Double = PetSize.standard, reminders: ReminderFrequency = .normal,
@@ -72,7 +79,7 @@ package struct AppSettings: Codable, Equatable {
 
     private enum CodingKeys: String, CodingKey {
         case autoHide, activePetIDs, disabledSensors, petsHidden, themeID
-        case petScale, reminders, hideHotKey, hideHotKeyOn, onboarded, windowPlay
+        case petScale, reminders, hideHotKey, hideHotKeyOn, onboarded, windowPlay, linkSwitches, quietInFullscreen
         case activePetID    // 旧版（只能放一只）的字段，只读不写
     }
 
@@ -96,6 +103,8 @@ package struct AppSettings: Codable, Equatable {
         hideHotKeyOn = (try? c.decodeIfPresent(Bool.self, forKey: .hideHotKeyOn)) ?? true
         onboarded = (try? c.decodeIfPresent(Bool.self, forKey: .onboarded)) ?? false
         windowPlay = (try? c.decodeIfPresent(Bool.self, forKey: .windowPlay)) ?? true
+        linkSwitches = (try? c.decodeIfPresent([String: Bool].self, forKey: .linkSwitches)) ?? [:]
+        quietInFullscreen = (try? c.decodeIfPresent(Bool.self, forKey: .quietInFullscreen)) ?? true
     }
 
     package func encode(to encoder: Encoder) throws {
@@ -111,5 +120,7 @@ package struct AppSettings: Codable, Equatable {
         try c.encode(hideHotKeyOn, forKey: .hideHotKeyOn)
         try c.encode(onboarded, forKey: .onboarded)
         try c.encode(windowPlay, forKey: .windowPlay)
+        try c.encode(linkSwitches, forKey: .linkSwitches)
+        try c.encode(quietInFullscreen, forKey: .quietInFullscreen)
     }
 }

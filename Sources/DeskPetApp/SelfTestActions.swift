@@ -212,6 +212,7 @@ import PetStage
         await faces()
         await outfits()
         await together()
+        await links()
     }
 
     /// 照片的表情：眨眼、睡觉闭眼、说话嘴动、吃东西嚼、开心张大嘴。
@@ -413,5 +414,117 @@ import PetStage
         let woke = await waitUntil(3) { a.mode != .sleeping && b.mode != .sleeping }
         check("你回来了一起醒", woke)
         calm()
+    }
+
+    /// 电脑联动：演示按钮、派谁去、道具、免打扰。全部是直接往舞台上发假事件，不碰你真的下载文件夹和日历
+    private func links() async {
+        section("电脑联动")
+        let profiles = app.store.listPets()
+        guard profiles.count >= 2, let a = stage.actor(id: profiles[0].id), let b = stage.actor(id: profiles[1].id) else {
+            check("两只都在桌面上", false); return
+        }
+        let vf = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
+        var revealed: [String] = []
+        let oldReveal = stage.revealFile
+        stage.revealFile = { revealed.append($0) }
+        defer { stage.revealFile = oldReveal }
+        func reset() async {
+            a.recall(to: CGPoint(x: vf.midX - 170, y: vf.minY + 200))
+            b.recall(to: CGPoint(x: vf.midX + 170, y: vf.minY + 200))
+            _ = await waitUntil(5) { onFloor(a) && onFloor(b) && a.mode != .falling && b.mode != .falling }
+            for p in [a, b] { here(p); p.noteInteraction(); p.force(.idle, duration: 60) }
+            stage.resetLinkCooldowns()
+            stage.forgetMeetings()
+        }
+
+        // 1. 演示「电脑热」：大家一起拿扇子，错开一点、台词不重样；几秒后凉快了放下
+        await reset()
+        app.performSetting(.demoLink("heat"))
+        let fans = await waitUntil(3) { a.propShown == .fan && b.propShown == .fan }
+        check("演示电脑热：两只都拿起扇子", fans, "a=\(String(describing: a.propShown)) b=\(String(describing: b.propShown))")
+        check("台词不重样", a.lastSaid != b.lastSaid && !a.lastSaid.isEmpty, "a：\(a.lastSaid) b：\(b.lastSaid)")
+        await wait(1500)
+        await shotMany("电脑热-扇扇子", [a, b])
+        let cooled = await waitUntil(9) { a.prop == nil && b.prop == nil && !a.isHot }
+        check("演示完凉快了，放下扇子", cooled)
+
+        // 2. 截图：只派一只
+        await reset()
+        stage.dispatch(.screenshot, force: true)
+        check("截图只派一只去比耶", stage.lastDispatch.count == 1)
+        if let (p, _) = stage.lastDispatch.first {
+            await wait(200)
+            check("比耶说「拍到我了吗」之类", ["咔嚓! 拍到我了吗", "茄子~", "要把我拍好看点!"].contains(p.lastSaid), p.lastSaid)
+            await shotMany("截图-比耶", [p])
+        }
+
+        // 3. 下载：没打开的联动不反应；打开（演示）后叼着文件，点一下在访达里显示
+        await reset()
+        let file = NSTemporaryDirectory() + "自测下载.pdf"
+        FileManager.default.createFile(atPath: file, contents: Data("%PDF-1.4".utf8))
+        stage.dispatch(.downloaded(name: "自测下载.pdf", path: file))
+        check("「下载」默认关着：不反应", stage.lastDispatch.isEmpty && a.prop == nil && b.prop == nil)
+        stage.dispatch(.downloaded(name: "自测下载.pdf", path: file), force: true)
+        guard let (got, _) = stage.lastDispatch.first else { check("派了一只去拿文件", false); return }
+        let holding = await waitUntil(2) { if case .file? = got.propShown { return true } else { return false } }
+        check("叼着文件", holding, String(describing: got.propShown))
+        await shotMany("下载-叼文件", [got])
+        got.testPoke()
+        check("点一下在访达里显示（这里只记下来）", revealed == [file], "\(revealed)")
+        check("点了就收起来", got.prop == nil)
+        try? FileManager.default.removeItem(atPath: file)
+
+        // 4. 会议提醒：举牌走到屏幕中间
+        await reset()
+        let farX = abs(a.feet.x - vf.midX) > abs(b.feet.x - vf.midX) ? a.feet.x : b.feet.x
+        stage.dispatch(.meetingSoon(title: "产品评审", time: "10:30"), force: true)
+        guard let (m, _) = stage.lastDispatch.first else { check("派了一只去举牌", false); return }
+        let sign = await waitUntil(2) { m.propShown == .sign("10:30\n产品评审") }
+        check("举着会议牌子", sign, String(describing: m.propShown))
+        let center = await waitUntil(10) { abs(m.feet.x - vf.midX) < 40 && m.mode != .walking }
+        check("走到屏幕中间", center, "x=\(Int(m.feet.x)) 中间=\(Int(vf.midX)) 出发点约 \(Int(farX))")
+        await shotMany("会议-举牌", [m])
+        m.testPoke()
+        check("点一下知道了，放下牌子", m.prop == nil)
+
+        // 5. 番茄钟专注：坐下看书，大家安静；休息时间到叫你
+        await reset()
+        stage.dispatch(.focusStarted, force: true)
+        let reading = await waitUntil(4) { [a, b].contains { $0.propShown == .book && $0.mode == .sitting } }
+        check("专注：坐下看书", reading, "a=\(a.mode) \(String(describing: a.prop)) b=\(b.mode)")
+        check("专注时免打扰", stage.quiet.reason == .focus)
+        await shotMany("专注-看书", [a, b])
+        stage.dispatch(.breakStarted, force: true)
+        check("休息时间到：不再安静", !stage.quiet.isQuiet)
+        let breakLine = await waitUntil(3) { [a, b].contains { ["休息一下!", "起来动一动~", "休息时间到!"].contains($0.lastSaid) } }
+        check("叫你起来动一动", breakLine, "a：\(a.lastSaid) b：\(b.lastSaid)")
+
+        // 6. 打字：坐下敲小键盘
+        await reset()
+        stage.dispatch(.typingStarted, force: true)
+        guard let (k, _) = stage.lastDispatch.first else { check("派了一只去打字", false); return }
+        let typing = await waitUntil(3) { k.propShown == .keyboard && k.mode == .sitting }
+        check("坐下敲键盘", typing, "\(k.mode) \(String(describing: k.propShown))")
+        await shotMany("打字-敲键盘", [k])
+        stage.dispatch(.typingStopped, force: true)
+        check("不打了就收起键盘", k.prop == nil)
+
+        // 7. 全屏免打扰：小事不反应，会议提醒照样
+        await reset()
+        stage.testFullscreen = true
+        let quiet = await waitUntil(3) { stage.quiet.reason == .fullscreen }
+        check("全屏时进入免打扰", quiet)
+        stage.dispatch(.screenshot, force: true)
+        check("全屏时截图不反应", stage.lastDispatch.isEmpty)
+        stage.dispatch(.meetingSoon(title: "周会", time: "11:00"), force: true)
+        let urgent = stage.lastDispatch.first?.0
+        await wait(200)
+        check("会议提醒照样说", urgent.map { ["要开会啦!", "11:00 有会哦", "别忘了开会~"].contains($0.lastSaid) } ?? false,
+              urgent?.lastSaid ?? "没派")
+        urgent?.testPoke()
+        stage.testFullscreen = false
+        let loud = await waitUntil(3) { !stage.quiet.isQuiet }
+        check("退出全屏不再安静", loud)
+        for p in [a, b] { p.noteInteraction(); p.force(.idle, duration: 5) }
     }
 }
