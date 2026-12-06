@@ -121,3 +121,71 @@ private func feed(_ r: inout HeatRule, load: Double, thermal: Thermal = .nominal
     #expect(r.added(path: "/old.png", created: now.addingTimeInterval(-3600), now: now) == nil) // 以前的（被挪过来的）不算
     #expect(r.added(path: "/x.png", created: nil, now: now) == nil)
 }
+
+// MARK: - 下载完成
+
+private func item(_ name: String, _ size: Int64 = 1000, q: Bool = true, dir: Bool = false) -> DownloadItem {
+    DownloadItem(name: name, size: size, isDirectory: dir, quarantined: q)
+}
+
+/// 启动时已经在的不算；Chrome：先是 .crdownload，改名成正式名字、大小 2 秒不变才算
+@Test func chromeDownloadCountsAfterRenameAndSettle() {
+    var r = DownloadRule()
+    #expect(r.update([item("旧的.pdf")], now: 0).isEmpty)
+    #expect(r.update([item("旧的.pdf"), item("照片.zip.crdownload", 10)], now: 1).isEmpty)
+    #expect(r.update([item("旧的.pdf"), item("照片.zip.crdownload", 5000)], now: 2).isEmpty)
+    #expect(r.update([item("旧的.pdf"), item("照片.zip", 9000)], now: 3).isEmpty)   // 刚改名：等一等
+    #expect(r.update([item("旧的.pdf"), item("照片.zip", 9000)], now: 4).isEmpty)
+    #expect(r.update([item("旧的.pdf"), item("照片.zip", 9000)], now: 5) == ["照片.zip"])
+    #expect(r.update([item("旧的.pdf"), item("照片.zip", 9000)], now: 9).isEmpty)  // 只说一次
+}
+
+/// Firefox：先放一个 0 字节的正式名字 + .part；.part 还在就不算
+@Test func firefoxPlaceholderWaitsForPart() {
+    var r = DownloadRule()
+    _ = r.update([], now: 0)
+    for t in stride(from: 1.0, through: 6, by: 1) {
+        #expect(r.update([item("a.dmg", 0), item("a.dmg.part", Int64(t) * 100)], now: t).isEmpty)
+    }
+    #expect(r.update([item("a.dmg", 600)], now: 7).isEmpty)
+    #expect(r.update([item("a.dmg", 600)], now: 9) == ["a.dmg"])
+}
+
+/// 还在变大的（拷贝中）不算；大小稳定了才算
+@Test func growingFileWaitsUntilStable() {
+    var r = DownloadRule()
+    _ = r.update([], now: 0)
+    #expect(r.update([item("big.mov", 100)], now: 1).isEmpty)
+    #expect(r.update([item("big.mov", 200)], now: 2).isEmpty)
+    #expect(r.update([item("big.mov", 300)], now: 3.5).isEmpty)
+    #expect(r.hasPending)
+    #expect(r.update([item("big.mov", 300)], now: 5.5) == ["big.mov"])
+    #expect(!r.hasPending)
+}
+
+/// 自己拖进来的（没有隔离标记）、隐藏文件、Safari 的 .download 包都不算；同时下好几个合成一件事
+@Test func ignoresNonDownloadsAndBatches() {
+    var r = DownloadRule()
+    _ = r.update([], now: 0)
+    let mixed = [item("拖进来的.txt", q: false), item(".DS_Store"), item("x.download", dir: true),
+                 item("b.png"), item("a.png")]
+    _ = r.update(mixed, now: 1)
+    let done = r.update(mixed, now: 3.2)
+    #expect(done == ["a.png", "b.png"])
+    let h = DownloadRule.happening(done, folder: URL(fileURLWithPath: "/tmp/dl"))
+    #expect(h == .downloaded(name: "a.png 等 2 个", path: "/tmp/dl/a.png"))
+    #expect(DownloadRule.happening(["c.pdf"], folder: URL(fileURLWithPath: "/tmp/dl"))
+            == .downloaded(name: "c.pdf", path: "/tmp/dl/c.pdf"))
+}
+
+/// 删掉了再下一个同名的：照样算；没下完就被删掉：不算
+@Test func redownloadSameNameCountsAgain() {
+    var r = DownloadRule()
+    _ = r.update([item("f.pdf")], now: 0)
+    _ = r.update([], now: 1)                      // 删掉了
+    _ = r.update([item("f.pdf", 50)], now: 2)
+    #expect(r.update([item("f.pdf", 50)], now: 4) == ["f.pdf"])
+    _ = r.update([item("f.pdf", 50), item("g.pdf", 5)], now: 5)
+    #expect(r.update([item("f.pdf", 50)], now: 8).isEmpty)   // g 半路没了
+    #expect(!r.hasPending)
+}

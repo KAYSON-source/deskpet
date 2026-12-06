@@ -180,6 +180,7 @@ package final class PetBrain {
     package var walkSpeed: CGFloat {
         if mode == .rolling { return Self.rollSpeed }
         let food = mode == .walking && goal == .food
+        if fetch != nil { return 110 * CGFloat(personality.walkScale) * (lowPower ? 0.6 : 1) }   // 取快递：小跑
         return (food ? (racing ? 125 : 95) : (hunger < 20 ? 35 : 58)) * CGFloat(personality.walkScale) * (lowPower ? 0.6 : 1)
     }
     /// 多久不理它就去躲边（按性格）
@@ -201,6 +202,9 @@ package final class PetBrain {
         lastArea = i.area
         lastFeetX = i.feetX
         if let h = held, t >= h.until { held = nil }
+        // 取快递半路被打断（被拖走、去吃东西、掉下去）：落稳了就直接把文件放在身边
+        if fetch != nil, mode != .walking, mode != .falling, mode != .dragging { fetchStep(arrived: false) }
+        if fetch != nil, mode == .walking, goal == .food || goal == .dock { fetchStep(arrived: false) }
         if hot && awake && t > nextSweat {
             nextSweat = t + rand(2.5...4)
             emit(.burst("💦", count: 1, size: 18, rise: 40))
@@ -398,11 +402,30 @@ package final class PetBrain {
         case .focusEnded:
             if activity == .reading { activity = nil; if mode == .sitting { setMode(.idle, duration: 1) } }
         case .downloaded(let name, let path):
-            if mode == .docked { undock() }
-            if mode == .sleeping { wake("嗯? 有快递") }
-            held = (.file(name: name, path: path), t + Self.fileHoldTime)
-            if awake { setMode(.happy, duration: 1.6) }
-            line(["你的文件到啦", "下载好了!", "「\(name)」到啦"], 3.2)
+            let file = Prop.file(name: name, path: path)
+            let arrive = cue.quiet ? nil : cue.line(["你的文件到啦", "下载好了!", "「\(name)」到啦"])
+            let free: Bool
+            switch mode {
+            case .idle, .sitting, .lying, .happy: free = true
+            case .walking: if case .wander = goal { free = true } else { free = false }
+            default: free = false
+            }
+            if free && activity == nil && !holdingSign {
+                // 跑到近的屏幕边上去「取快递」，叼着文件回到原来的地方
+                let edge = lastFeetX < lastArea.midX ? lastArea.minX + 45 : lastArea.maxX - 45
+                fetch = Fetch(prop: file, back: lastFeetX, line: arrive, returning: false)
+                held = nil
+                goal = .wander(edge)
+                setMode(.walking)
+                emit(.burst("📦", count: 1, size: 20, rise: 45))
+                if !cue.quiet { say("有快递!", 1.4) }
+            } else {
+                if mode == .docked { undock() }
+                if mode == .sleeping { wake("嗯? 有快递") }
+                held = (file, t + Self.fileHoldTime)
+                if awake { setMode(.happy, duration: 1.6) }
+                if let arrive { emit(.say(arrive, duration: 3.2)) }
+            }
         case .meetingSoon(let title, let time):
             if mode == .docked { undock() }
             if mode == .sleeping { wake("要开会了!") }
@@ -432,7 +455,7 @@ package final class PetBrain {
         case .battery: lowPower = false
         case .pomodoro: if activity == .reading { activity = nil }
         case .typing: if activity == .typing { activity = nil }
-        case .downloads: if case .file? = held?.prop { held = nil }
+        case .downloads: if case .file? = held?.prop { held = nil }; fetch = nil
         case .calendar: if case .sign? = held?.prop { held = nil }
         case .apps, .copy, .screenshot: break
         }
@@ -442,6 +465,30 @@ package final class PetBrain {
     private func focusSpot(_ index: Int) -> CGFloat {
         let step = 110 + CGFloat(index) * 95
         return lastFeetX < lastArea.midX ? min(lastArea.minX + step, lastArea.midX) : max(lastArea.maxX - step, lastArea.midX)
+    }
+
+    /// 取快递：先跑到屏幕边上，叼起文件，再回到原来的地方
+    private struct Fetch { var prop: Prop; var back: CGFloat; var line: String?; var returning: Bool }
+    private var fetch: Fetch?
+    /// 正在跑去取快递 / 叼着回来（自测用）
+    package var isFetching: Bool { fetch != nil }
+
+    /// 到了屏幕边：叼起来往回走；回到了（或者半路被打断）：放在身边说一声
+    private func fetchStep(arrived: Bool) {
+        guard let f = fetch else { return }
+        if arrived && !f.returning {
+            held = (f.prop, t + Self.fileHoldTime)
+            fetch?.returning = true
+            emit(.hop(220))
+            goal = .wander(f.back)
+            setMode(.walking)
+            return
+        }
+        fetch = nil
+        if held?.prop != f.prop { held = (f.prop, t + Self.fileHoldTime) }
+        if arrived { setMode(.happy, duration: 1.6) }
+        if let l = f.line { emit(.say(l, duration: 3.2)) }
+        nextHungry = max(nextHungry, t + 10)   // 「文件到啦」别马上被「肚子饿」盖掉
     }
 
     /// 举着会议牌子（这时不念叨别的、不乱跑）
@@ -501,6 +548,12 @@ package final class PetBrain {
         if mode == .sleeping {
             if manualSleep { say("唔…再睡五分钟"); return }
             wake("嘿嘿 被摸醒了")
+        }
+        if fetch != nil && mode == .walking {
+            // 正在取快递：开心一下，脚不停
+            emit(.burst("💗", count: 2, size: 20, rise: 55))
+            say(fetch?.returning == true ? "马上就到~" : "等我去拿快递!", 1.4)
+            return
         }
         setMode(.happy, duration: 2.2)
         emit(.burst("💗", count: 3, size: 22, rise: 60))
@@ -569,7 +622,7 @@ package final class PetBrain {
     @discardableResult
     package func meet(_ name: String, delay: Double = 0, reply: Bool = false) -> Bool {
         // 举着会议牌子赶去屏幕中间：不停下来打招呼
-        guard Self.canMeet(mode: mode, goal: goal), greetAt == nil, !holdingSign, activity == nil else { return false }
+        guard Self.canMeet(mode: mode, goal: goal), greetAt == nil, !holdingSign, activity == nil, fetch == nil else { return false }
         greetName = name; greetReply = reply
         greetAt = t + delay
         setMode(.idle, duration: delay + 1.8)
@@ -674,7 +727,9 @@ package final class PetBrain {
                 else { setMode(.idle, duration: rand(1...2.5)) }
             }
         case .arrived:
-            if mode == .walking, case .snuggle = goal {
+            if fetch != nil && mode == .walking {
+                fetchStep(arrived: true)
+            } else if mode == .walking, case .snuggle = goal {
                 // 走到同伴旁边了：挨着睡。你在的时候只是打个盹
                 sleep(manual: false, line: pick(personality.snuggleLines))
                 snuggling = true

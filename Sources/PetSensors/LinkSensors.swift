@@ -19,6 +19,14 @@ package extension LinkSensor {
     var available: Bool { true }
 }
 
+/// 要系统权限的感官（「下载」文件夹、日历）：打开开关时先问，被拒了开关回到关
+@MainActor package protocol PermissionedSensor: LinkSensor {
+    /// 现在能不能读（第一次会弹系统的权限框；在后台线程问，问完回到主线程）
+    func requestAccess(_ done: @escaping @MainActor (Bool) -> Void)
+    /// 上次读的时候被系统挡住了（权限被收回）
+    var blocked: Bool { get }
+}
+
 /// 管理电脑联动的感官：按设置开关，事件包成 PetEvent.computer 发到总线上
 @MainActor package final class LinkHub {
     package let bus: EventBus
@@ -30,9 +38,28 @@ package extension LinkSensor {
         self.sensors = sensors
     }
 
-    package static func standard(bus: EventBus) -> LinkHub {
-        LinkHub(bus: bus, sensors: [HeatSensor(), BatterySensor(), AppsSensor(), CopySensor(), ScreenshotSensor()])
+    /// - downloads: 看哪个文件夹（默认是你的「下载」；自测、数据副本用临时文件夹）
+    package static func standard(bus: EventBus, downloads: URL) -> LinkHub {
+        LinkHub(bus: bus, sensors: [HeatSensor(), BatterySensor(), AppsSensor(), CopySensor(), ScreenshotSensor(),
+                                    DownloadsSensor(folder: downloads)])
     }
+
+    package func sensor(_ l: PetLink) -> LinkSensor? { sensors.first { $0.link == l } }
+
+    /// 这项要不要系统权限
+    package func needsPermission(_ l: PetLink) -> Bool { sensor(l) is PermissionedSensor }
+
+    /// 打开要权限的一项：先问系统，拿到了才启动。done(拿到没)
+    package func requestAndEnable(_ l: PetLink, _ done: @escaping @MainActor (Bool) -> Void) {
+        guard let p = sensor(l) as? PermissionedSensor else { setEnabled(l, true); done(true); return }
+        p.requestAccess { [weak self] ok in
+            if ok { self?.setEnabled(l, true) }
+            done(ok)
+        }
+    }
+
+    /// 被系统挡住的（设置页提示去系统设置打开）
+    package var blocked: Set<PetLink> { Set(sensors.compactMap { ($0 as? PermissionedSensor)?.blocked == true ? $0.link : nil }) }
 
     /// 已经有感官的联动（其余的只能演示）
     package var ready: Set<PetLink> { Set(sensors.filter(\.available).map(\.link)) }
@@ -262,6 +289,85 @@ package extension LinkSensor {
                 publish?(.screenshot)
             }
         }
+    }
+}
+
+// MARK: - 下载完成
+
+/// 看「下载」文件夹：文件夹一有变化就看一眼清单，有新文件在等「大小不变」时每秒看一次。
+/// 只读文件名、大小、隔离标记，不打开文件
+@MainActor final class DownloadsSensor: PermissionedSensor {
+    let link = PetLink.downloads
+    let folder: URL
+    private var rule = DownloadRule()
+    private let poller = Poller()
+    private var source: DispatchSourceFileSystemObject?
+    private var publish: ((Happening) -> Void)?
+    private var busyUntil = 0.0
+    private(set) var blocked = false
+
+    init(folder: URL) { self.folder = folder }
+
+    func requestAccess(_ done: @escaping @MainActor (Bool) -> Void) {
+        let path = folder.path
+        DispatchQueue.global(qos: .userInitiated).async {
+            // 第一次读「下载」文件夹时系统会弹框问你；这一句会等你点完
+            let ok = (try? FileManager.default.contentsOfDirectory(atPath: path)) != nil
+            DispatchQueue.main.async { MainActor.assumeIsolated {
+                self.blocked = !ok
+                done(ok)
+            } }
+        }
+    }
+
+    func start(publish: @escaping (Happening) -> Void) {
+        self.publish = publish
+        rule = DownloadRule()
+        scan()                               // 第一次：只记下已经有的
+        let fd = open(folder.path, O_EVTONLY)
+        if fd >= 0 {
+            let src = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd, eventMask: [.write, .rename, .delete],
+                                                                queue: .main)
+            src.setEventHandler { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.busyUntil = ProcessInfo.processInfo.systemUptime + 15
+                    self.scan()
+                }
+            }
+            src.setCancelHandler { close(fd) }
+            src.resume()
+            source = src
+        }
+        poller.start(every: 1) { [weak self] in
+            guard let self, self.rule.hasPending || ProcessInfo.processInfo.systemUptime < self.busyUntil else { return }
+            self.scan()
+        }
+    }
+
+    func stop() {
+        poller.stop()
+        source?.cancel()
+        source = nil
+        publish = nil
+    }
+
+    private func scan() {
+        let keys: [URLResourceKey] = [.fileSizeKey, .isDirectoryKey]
+        guard let urls = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys, options: []) else {
+            blocked = FileManager.default.fileExists(atPath: folder.path)   // 文件夹在、却读不了 = 权限被收回了
+            return
+        }
+        blocked = false
+        let items = urls.map { u -> DownloadItem in
+            let name = u.lastPathComponent
+            let v = try? u.resourceValues(forKeys: Set(keys))
+            // 隔离标记只对新出现的去读（下载文件夹可能有几千个文件）
+            let q = rule.isKnown(name) ? false : getxattr(u.path, "com.apple.quarantine", nil, 0, 0, 0) >= 0
+            return DownloadItem(name: name, size: Int64(v?.fileSize ?? 0), isDirectory: v?.isDirectory ?? false, quarantined: q)
+        }
+        let done = rule.update(items, now: ProcessInfo.processInfo.systemUptime)
+        if let h = DownloadRule.happening(done, folder: folder) { publish?(h) }
     }
 }
 

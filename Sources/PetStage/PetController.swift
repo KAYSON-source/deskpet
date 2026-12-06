@@ -264,6 +264,8 @@ import PetRender
     package var isHot: Bool { brain.hot }
     package var isLowPower: Bool { brain.lowPower }
     package var activity: PetBrain.Activity? { brain.activity }
+    /// 正在跑去取快递 / 叼着回来
+    package var isFetching: Bool { brain.isFetching }
     /// 自测：相当于你点了它一下（直接调大脑，不模拟鼠标）
     package func testPoke() { brain.beginDrag(); brain.released(.poke); flush() }
 

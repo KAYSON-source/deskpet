@@ -210,9 +210,44 @@ private func tick(_ b: PetBrain, _ seconds: Double, _ input: BrainInput = BrainI
 }
 
 /// 叼来的文件：点一下在访达里显示，收起来；不点一分钟后自己收
+/// 下载好了：小跑到近的屏幕边，叼起文件，回到原来的地方，说「到啦」
+@Test func downloadFetchRunsToEdgeAndBack() {
+    let b = standing()
+    _ = tick(b, 0.1, BrainInput(dt: frame, feetX: 1000))
+    b.perform(.downloaded(name: "a.zip", path: "/tmp/a.zip"), cue: Cue())
+    #expect(b.isFetching && b.mode == .walking && b.prop == nil && b.walkSpeed > 90)
+    guard case .wander(let edge) = b.goal else { Issue.record("没去屏幕边"); return }
+    #expect(abs(edge - (1440 - 45)) < 0.5)
+    #expect(!b.meet("阿呆"))                      // 取快递时不停下来打招呼
+    b.petted()                                   // 半路被摸：开心一下，脚不停
+    #expect(b.isFetching && b.mode == .walking)
+    b.handle(.arrived)
+    #expect(b.prop == .file(name: "a.zip", path: "/tmp/a.zip") && b.mode == .walking)
+    guard case .wander(let back) = b.goal else { Issue.record("没往回走"); return }
+    #expect(abs(back - 1000) < 0.5)
+    _ = b.drain()
+    b.handle(.arrived)
+    #expect(!b.isFetching && b.mode == .happy)
+    #expect(["你的文件到啦", "下载好了!", "「a.zip」到啦"].contains(lines(b.drain()).last ?? ""))
+    // 半路被拖走：落地后直接把文件放在身边
+    let c = standing()
+    c.perform(.downloaded(name: "b.zip", path: "/tmp/b.zip"), cue: Cue())
+    c.beginDrag(); _ = tick(c, 0.5)
+    c.handle(.landed(impact: 0, settled: true))
+    _ = tick(c, 0.2)
+    #expect(!c.isFetching && c.prop == .file(name: "b.zip", path: "/tmp/b.zip"))
+    // 饿着的时候：放下文件说完「到啦」，不会马上念叨饿
+    c.hunger = 10
+    c.perform(.downloaded(name: "d.zip", path: "/tmp/d.zip"), cue: Cue())
+    c.handle(.arrived); _ = c.drain(); c.handle(.arrived)
+    let said = lines(tick(c, 3))
+    #expect(said.count == 1 && said[0].contains("到啦") || said == ["下载好了!"], "\(said)")
+}
+
 @Test func downloadedFileRevealOnPoke() {
     let b = standing()
     b.perform(.downloaded(name: "a.zip", path: "/tmp/a.zip"), cue: Cue())
+    b.handle(.arrived); b.handle(.arrived)          // 取回来了
     #expect(b.prop == .file(name: "a.zip", path: "/tmp/a.zip"))
     _ = b.drain()
     b.beginDrag(); b.released(.poke)
@@ -220,6 +255,8 @@ private func tick(_ b: PetBrain, _ seconds: Double, _ input: BrainInput = BrainI
     #expect(b.prop == nil)
     b.handle(.landed(impact: 0, settled: true))
     b.perform(.downloaded(name: "b.zip", path: "/tmp/b.zip"), cue: Cue())
+    b.handle(.arrived); b.handle(.arrived)
+    #expect(b.prop != nil)
     _ = tick(b, PetBrain.fileHoldTime + 1)
     #expect(b.prop == nil)
 }

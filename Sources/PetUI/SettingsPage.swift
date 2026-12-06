@@ -316,13 +316,20 @@ private struct LinkRow: View {
         var detail = link.detail
         if let p = link.permission { detail += "\n需要权限：\(p)" }
         if !link.ready { detail += "\n还在做，现在可以先点「演示」看看" }
-        return DPSettingRow(link.name, detail: detail, symbol: link.symbol, tint: DP.sage) {
+        if link.asking { detail += "\n请在系统弹出的框里点「允许」" }
+        if link.blocked { detail += "\n没拿到权限：在「系统设置 → 隐私与安全性 → 文件和文件夹」里给 DeskPet 打开，再回来打开这个开关" }
+        return DPSettingRow(link.name, detail: detail, symbol: link.symbol, tint: link.blocked ? DP.brick : DP.sage) {
             HStack(spacing: DP.Space.s) {
+                if link.blocked {
+                    Button("去系统设置") { model.send(.openLinkPermission(link.id)) }
+                        .dpButton(.secondary, size: .small)
+                        .help("打开系统设置里的权限页面")
+                }
                 Button("演示") { model.send(.demoLink(link.id)) }
                     .dpButton(.ghost, size: .small)
                     .help("让一只桌宠马上演示这个反应")
                 DPToggle(link.name, isOn: Binding(get: { link.isOn }, set: { model.send(.setLink(link.id, $0)) }))
-                    .disabled(!link.ready)
+                    .disabled(!link.ready || link.asking)
             }
         }
     }
