@@ -25,7 +25,7 @@ import PetStage
             print("自测会修改数据，只能在数据副本上跑：DESKPET_DATA_DIR=<副本目录> DeskPet --self-test-actions")
             exit(2)
         }
-        SelfTestWatchdog.arm("actions")
+        SelfTestWatchdog.arm("actions", seconds: 300)
         Task { @MainActor in
             await run()
             fake?.orderOut(nil)
@@ -491,8 +491,10 @@ import PetStage
         // 5. 番茄钟专注：坐下看书，大家安静；休息时间到叫你
         await reset()
         stage.dispatch(.focusStarted, force: true)
-        let reading = await waitUntil(4) { [a, b].contains { $0.propShown == .book && $0.mode == .sitting } }
-        check("专注：坐下看书", reading, "a=\(a.mode) \(String(describing: a.prop)) b=\(b.mode)")
+        let reading = await waitUntil(40) { [a, b].allSatisfy { $0.propShown == .book && $0.mode == .sitting } }
+        check("专注：大家都坐下看书", reading, "a=\(a.mode) \(String(describing: a.prop)) b=\(b.mode)")
+        check("各自坐到近的屏幕下角，不挤在一起", [a, b].allSatisfy { $0.feet.x > vf.maxX - 320 || $0.feet.x < vf.minX + 320 }
+              && abs(a.feet.x - b.feet.x) > 50, "a.x=\(Int(a.feet.x)) b.x=\(Int(b.feet.x)) 屏幕 \(Int(vf.minX))…\(Int(vf.maxX))")
         check("专注时免打扰", stage.quiet.reason == .focus)
         await shotMany("专注-看书", [a, b])
         stage.dispatch(.breakStarted, force: true)
@@ -529,6 +531,104 @@ import PetStage
         for p in [a, b] { p.noteInteraction(); p.force(.idle, duration: 5) }
 
         await realSensors(a, b)
+        await pomodoroRun(a, b)
+    }
+
+    /// 菜单栏面板截一张（只截那个窗口，不抢焦点）；再让面板自己画一张（锁屏时也能看）
+    private func panelShot(_ name: String) async {
+        app.showPanel()
+        await wait(700)
+        guard let dir = shotsDir, app.panelWindow.isShown else { return }
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        p.arguments = ["-x", "-o", "-l", "\(app.panelWindow.windowNumber)", "\(dir)/\(name).png"]
+        try? p.run(); p.waitUntilExit()
+        try? app.panelWindow.render()?.representation(using: .png, properties: [:])?
+            .write(to: URL(fileURLWithPath: "\(dir)/\(name)-自己画.png"))
+    }
+
+    /// 3.3 番茄钟：缩短成几秒，从开始、暂停、继续、休息、下一个、跳过到结束走一遍；存盘读回来一样
+    private func pomodoroRun(_ a: PetController, _ b: PetController) async {
+        section("番茄钟")
+        let vf = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
+        for p in [a, b] { here(p); p.noteInteraction(); p.force(.idle, duration: 5) }
+        check("番茄钟默认开着、能开关", app.settings.isOn(.pomodoro) && app.linkInfos().first { $0.id == "pomodoro" }?.ready == true)
+        app.settings.pomodoro = Pomodoro(lengths: .init(focus: 5, shortBreak: 3, longBreak: 3))
+        check("没开始：菜单栏只有图标", app.statusItem.button?.title.isEmpty == true)
+        check("面板上有番茄钟一块", app.panelModel.pomodoro?.phase == .idle || app.pomodoroInfo()?.phase == .idle)
+
+        await panelShot("p01-面板-番茄钟没开始")
+        app.panelWindow.close()
+        app.pomodoro(.start)
+        check("开始：在专注", app.settings.pomodoro.phase == .focus && app.pomodoroTimer != nil)
+        check("专注时免打扰", stage.quiet.reason == .focus)
+        let both = await waitUntil(3) { [a, b].allSatisfy { $0.activity == .reading } }
+        check("两只都拿起书（一只比一只晚一点）", both)
+        await wait(1200)
+        let title = app.statusItem.button?.title ?? ""
+        check("菜单栏显示剩余时间", title.contains("0:0"), "「\(title)」")
+        let menu = app.pomodoroMenuItem()
+        check("右键菜单里有番茄钟：暂停 / 跳过 / 结束", menu?.title.hasPrefix("番茄钟：专注中") == true
+              && menu?.submenu?.items.map(\.title).prefix(3) == ["暂停", "跳过，直接休息", "结束番茄钟"],
+              "\(menu?.title ?? "nil") \(menu?.submenu?.items.map(\.title) ?? [])")
+        await panelShot("p02-面板-番茄钟专注中")
+        check("面板开着没抢焦点", app.panelWindow.isShown && !NSApp.isActive, "开着=\(app.panelWindow.isShown) App在前台=\(NSApp.isActive)")
+        app.panelWindow.close()
+
+        app.pomodoro(.pause)
+        let left = app.settings.pomodoro.remaining(now: Date())
+        let down = await waitUntil(3) { [a, b].allSatisfy { $0.activity == nil } }
+        check("暂停：放下书、不再安静", down && stage.quiet.reason != .focus)
+        await wait(1500)
+        check("暂停时不走", abs(app.settings.pomodoro.remaining(now: Date()) - left) < 0.01 && app.pomodoroTimer == nil)
+        check("菜单栏显示暂停", app.statusItem.button?.title.contains("⏸") == true)
+        await panelShot("p03-面板-番茄钟暂停")
+        app.panelWindow.close()
+        app.pomodoro(.resume)
+        let again = await waitUntil(3) { [a, b].allSatisfy { $0.activity == .reading } }
+        check("继续：又拿起书", again && app.pomodoroTimer != nil)
+
+        // 专注满了：休息
+        let rested = await waitUntil(8) { app.settings.pomodoro.phase == .shortBreak }
+        check("时间到：自己进入休息", rested)
+        check("今天完成 1 个", app.settings.pomodoro.doneToday(now: Date()) == 1)
+        let putDown = await waitUntil(3) { [a, b].allSatisfy { $0.activity == nil } }
+        check("休息：放下书", putDown)
+        let lines = ["休息一下!", "起来动一动~", "休息时间到!"]
+        let called = await waitUntil(3) { [a, b].contains { lines.contains($0.lastSaid) } }
+        check("叫你起来动一动", called, "a：\(a.lastSaid) b：\(b.lastSaid)")
+        await shotMany("番茄钟-休息", [a, b])
+        // 存盘：读回来一样（App 重开接着算）
+        let saved = app.store.loadSettings().pomodoro
+        check("存盘了，重开能接着算", saved == app.settings.pomodoro, "\(saved.phase) vs \(app.settings.pomodoro.phase)")
+
+        // 休息完：自己开始下一个
+        let next = await waitUntil(6) { app.settings.pomodoro.phase == .focus }
+        check("休息完：接着下一个专注", next && app.settings.pomodoro.round == 1)
+        let readAgain = await waitUntil(3) { [a, b].allSatisfy { $0.activity == .reading } }
+        check("又坐下看书", readAgain)
+
+        app.pomodoro(.skip)
+        check("跳过专注：直接休息、不算完成", app.settings.pomodoro.phase == .shortBreak
+              && app.settings.pomodoro.doneToday(now: Date()) == 1)
+        app.pomodoro(.skip)
+        check("跳过休息：开始下一个", app.settings.pomodoro.phase == .focus)
+        app.pomodoro(.stop)
+        let stopped = await waitUntil(3) { [a, b].allSatisfy { $0.activity == nil } }
+        check("结束：停下、放下书、菜单栏只剩图标", app.settings.pomodoro.phase == .idle && app.pomodoroTimer == nil
+              && stopped && app.statusItem.button?.title.isEmpty == true)
+        check("结束后不再安静", stage.quiet.reason != .focus)
+
+        // 在设置里关掉番茄钟：正在走的停下，菜单里也没有了
+        app.pomodoro(.start)
+        app.setLink("pomodoro", false)
+        check("关掉番茄钟：停下、菜单里没有了", app.settings.pomodoro.phase == .idle && app.pomodoroMenuItem() == nil
+              && app.panelModel.pomodoro == nil && [a, b].allSatisfy { $0.activity == nil })
+        app.pomodoro(.start)
+        check("关掉时按开始没反应", app.settings.pomodoro.phase == .idle)
+        app.setLink("pomodoro", true)
+        check("再打开：回来了", app.pomodoroMenuItem() != nil)
+        _ = vf
     }
 
     /// 3.2 的真感官：开关真的启动 / 停掉感官；真截一张小图（存在你指定的文件夹里，不放桌面），看它会不会比耶

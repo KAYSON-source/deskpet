@@ -59,6 +59,8 @@ package struct AppSettings: Codable, Equatable {
     package var linkSwitches: [String: Bool] = [:]
     /// 全屏（看视频、演示、全屏游戏）时桌宠自动安静
     package var quietInFullscreen = true
+    /// 番茄钟（正在走的那一段、今天完成几个）：App 重开后接着算
+    package var pomodoro = Pomodoro()
 
     /// 这项联动开着吗
     package func isOn(_ l: PetLink) -> Bool { linkSwitches[l.rawValue] ?? l.defaultOn }
@@ -79,7 +81,7 @@ package struct AppSettings: Codable, Equatable {
 
     private enum CodingKeys: String, CodingKey {
         case autoHide, activePetIDs, disabledSensors, petsHidden, themeID
-        case petScale, reminders, hideHotKey, hideHotKeyOn, onboarded, windowPlay, linkSwitches, quietInFullscreen
+        case petScale, reminders, hideHotKey, hideHotKeyOn, onboarded, windowPlay, linkSwitches, quietInFullscreen, pomodoro
         case activePetID    // 旧版（只能放一只）的字段，只读不写
     }
 
@@ -105,6 +107,7 @@ package struct AppSettings: Codable, Equatable {
         windowPlay = (try? c.decodeIfPresent(Bool.self, forKey: .windowPlay)) ?? true
         linkSwitches = (try? c.decodeIfPresent([String: Bool].self, forKey: .linkSwitches)) ?? [:]
         quietInFullscreen = (try? c.decodeIfPresent(Bool.self, forKey: .quietInFullscreen)) ?? true
+        pomodoro = (try? c.decodeIfPresent(Pomodoro.self, forKey: .pomodoro)) ?? Pomodoro()
     }
 
     package func encode(to encoder: Encoder) throws {
@@ -122,5 +125,6 @@ package struct AppSettings: Codable, Equatable {
         try c.encode(windowPlay, forKey: .windowPlay)
         try c.encode(linkSwitches, forKey: .linkSwitches)
         try c.encode(quietInFullscreen, forKey: .quietInFullscreen)
+        try c.encode(pomodoro, forKey: .pomodoro)
     }
 }

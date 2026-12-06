@@ -172,12 +172,28 @@ private func tick(_ b: PetBrain, _ seconds: Double, _ input: BrainInput = BrainI
 
 /// 专注：坐下看书、一直坐着；休息时间到伸懒腰叫你
 @Test func focusReadsUntilBreak() {
+    // 在屏幕左半边：去左下角（第二只往里排一点）；在右半边：去右下角
+    let left = standing()
+    _ = tick(left, 0.1, BrainInput(dt: frame, feetX: 300))
+    left.perform(.focusStarted, cue: Cue(index: 1, seed: 0, quiet: false))
+    guard case .wander(let lx) = left.goal else { Issue.record("没有往左边走"); return }
+    #expect(abs(lx - 205) < 0.5)
     let b = standing()
-    b.perform(.focusStarted, cue: Cue())
+    _ = tick(b, 0.1, BrainInput(dt: frame, feetX: 1000))
+    b.perform(.focusStarted, cue: Cue(index: 1, seed: 0, quiet: false))
+    #expect(b.mode == .walking && b.prop == .book)
+    guard case .wander(let x) = b.goal else { Issue.record("没有往右边走"); return }
+    #expect(abs(x - 1235) < 0.5, "x=\(x)")
+    b.handle(.arrived)
     _ = tick(b, 1)
     #expect(b.mode == .sitting && b.prop == .book)
-    _ = tick(b, 60)
-    #expect(b.mode == .sitting && b.activity == .reading)
+    #expect(!b.meet("阿呆"))          // 看书时不起来打招呼
+    // 专注中（免打扰）：一直坐着看书，饿了也不念叨
+    b.quiet = true
+    b.hunger = 10
+    let quiet = tick(b, 600)
+    #expect(b.mode == .sitting && b.activity == .reading && lines(quiet).isEmpty)
+    b.quiet = false
     b.perform(.breakStarted, cue: Cue())
     #expect(b.mode == .stretching && b.prop == nil)
     #expect(["休息一下!", "起来动一动~", "休息时间到!"].contains(lines(b.drain()).last ?? ""))

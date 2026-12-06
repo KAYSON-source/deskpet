@@ -7,7 +7,9 @@ import PetUI
 import PetRender
 
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    private var statusItem: NSStatusItem!
+    var statusItem: NSStatusItem!
+    /// 番茄钟每秒走一下（没在走时是 nil）
+    var pomodoroTimer: Timer?
     /// 右键菜单栏图标弹出的完整菜单（老样子，什么都能找到）
     private let classicMenu = NSMenu()
     /// 左键弹出的玻璃面板
@@ -107,6 +109,7 @@ import PetRender
         sensors.setReminders(settings.reminders)
         sensors.start(disabled: settings.disabledSensors)
         setUpLinks()
+        setUpPomodoro()
 
         // 第一次用：打开新手介绍。老用户升级上来（已经有桌宠）就直接记成看过了
         let firstRun = AppSettings.needsOnboarding(settings, petCount: store.listPets().count)
@@ -338,6 +341,7 @@ import PetRender
         if !stage.isConcealed { menu.addItem(item(many ? "全部回到屏幕中间" : "回到屏幕中间", #selector(recallAll))) }
         menu.addItem(.separator())
 
+        if let p = pomodoroMenuItem() { menu.addItem(p) }
         menu.addItem(linksItem())
         menu.addItem(DPThemeStore.shared.menuItem(target: self, action: #selector(pickTheme(_:))))
         menu.addItem(item("新手介绍…", #selector(showOnboardingItem)))
@@ -386,6 +390,7 @@ import PetRender
             if store.sourcePhotoURL(id) != nil { mine("调整抠图…", #selector(editCutoutItem(_:))) }
         }
         m.addItem(.separator())
+        if let p = pomodoroMenuItem() { m.addItem(p) }
         mine("投喂 🍙", #selector(feedOne(_:)))
         mine(a.mode == .sleeping ? "叫醒它" : "哄它睡觉", #selector(toggleSleep(_:)))
         mine(a.isHidden ? "出来玩" : "躲到边上", #selector(toggleHide(_:)))
@@ -958,6 +963,7 @@ import PetRender
 
     private func refreshPanel() {
         panelModel.update(pets: petInfos(), concealed: stage.isConcealed)
+        panelModel.pomodoro = pomodoroInfo()
     }
 
     /// 面板上点了什么。会让人去看桌面的（投喂、叫回来、放上桌面……）做完就收起面板；哄睡、换造型这类留着看结果
@@ -990,6 +996,8 @@ import PetRender
         case .toggleConcealed:
             panelWindow.close()
             togglePetsHidden()
+        case .pomodoro(let c):
+            pomodoro(c)
         case .newPet:
             panelWindow.close()
             showCreate()

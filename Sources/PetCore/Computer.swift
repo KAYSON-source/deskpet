@@ -67,7 +67,8 @@ package enum Happening: Equatable, Sendable {
     /// 派谁去：一只（离你鼠标最近的）/ 大家（都能感觉到的，比如电脑热、快没电）
     package var audience: Audience {
         switch self {
-        case .busy, .overheated, .cooled, .batteryLow, .pluggedIn, .meetingStarted, .meetingEnded, .focusEnded:
+        case .busy, .overheated, .cooled, .batteryLow, .pluggedIn, .meetingStarted, .meetingEnded,
+             .focusStarted, .breakStarted, .focusEnded:
             return .everyone
         default:
             return .one
@@ -145,7 +146,7 @@ package enum PetLink: String, CaseIterable, Sendable {
         case .apps: return "打开游戏它凑过来看；开视频会议时自己躲到边上不出声"
         case .copy: return "复制一下头顶飘张小便签。只知道「复制了」，不看复制了什么"
         case .screenshot: return "截图时比个耶「拍到我了吗」"
-        case .pomodoro: return "专注时它坐在一边安静看书，休息时间到了叫你起来动动"
+        case .pomodoro: return "专注 25 分钟时它坐到右下角安静看书，休息时间到了叫你起来动动。在菜单栏面板或右键菜单里开始"
         case .downloads: return "下载好了，它把文件叼到身边，点一下在访达里显示"
         case .calendar: return "会议开始前 5 分钟，它举着牌子提醒你"
         case .typing: return "你连续打字时它坐下跟着敲小键盘。只数按键次数，不知道按了什么"

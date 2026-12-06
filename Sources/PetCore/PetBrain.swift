@@ -150,6 +150,7 @@ package final class PetBrain {
     private var nextSweat = 0.0
     /// 最近一帧的屏幕区域（走到屏幕中间举牌用）
     private var lastArea = CGRect(x: 0, y: 0, width: 1440, height: 875)
+    private var lastFeetX: CGFloat = 700
     /// 正在回应你的操作（免打扰时也说话）
     private var replying = false
 
@@ -198,6 +199,7 @@ package final class PetBrain {
         t += i.dt; modeTime += i.dt
         hunger = max(0, hunger - i.dt / 36)
         lastArea = i.area
+        lastFeetX = i.feetX
         if let h = held, t >= h.until { held = nil }
         if hot && awake && t > nextSweat {
             nextSweat = t + rand(2.5...4)
@@ -377,10 +379,21 @@ package final class PetBrain {
         case .focusStarted:
             activity = .reading
             if mode == .docked { undock() }
-            if awake { line(["一起加油!", "我也看会儿书", "专心专心"]) }
+            if mode == .sleeping && !manualSleep { wake("一起专注吧") }
+            if awake {
+                line(["一起加油!", "我也看会儿书", "专心专心"])
+                // 走到近的那个屏幕下角坐下看书（几只的话排开），不挡着你干活
+                if mode != .dragging && mode != .falling {
+                    goal = .wander(focusSpot(cue.index))
+                    setMode(.walking)
+                }
+            }
         case .breakStarted:
             activity = nil
-            if mode == .sleeping { wake("休息时间到!") } else if awake { stretchNow() }
+            if mode == .sleeping { wake("休息时间到!") } else if awake {
+                stretchNow()
+                emit(.burst("🍅", count: 1, size: 22, rise: 50))
+            }
             if awake { line(["休息一下!", "起来动一动~", "休息时间到!"]) }
         case .focusEnded:
             if activity == .reading { activity = nil; if mode == .sitting { setMode(.idle, duration: 1) } }
@@ -423,6 +436,12 @@ package final class PetBrain {
         case .calendar: if case .sign? = held?.prop { held = nil }
         case .apps, .copy, .screenshot: break
         }
+    }
+
+    /// 专注时坐在哪：离它近的那个屏幕下角（不用横穿整个屏幕），几只的话往里排开
+    private func focusSpot(_ index: Int) -> CGFloat {
+        let step = 110 + CGFloat(index) * 95
+        return lastFeetX < lastArea.midX ? min(lastArea.minX + step, lastArea.midX) : max(lastArea.maxX - step, lastArea.midX)
     }
 
     /// 举着会议牌子（这时不念叨别的、不乱跑）
@@ -550,7 +569,7 @@ package final class PetBrain {
     @discardableResult
     package func meet(_ name: String, delay: Double = 0, reply: Bool = false) -> Bool {
         // 举着会议牌子赶去屏幕中间：不停下来打招呼
-        guard Self.canMeet(mode: mode, goal: goal), greetAt == nil, !holdingSign else { return false }
+        guard Self.canMeet(mode: mode, goal: goal), greetAt == nil, !holdingSign, activity == nil else { return false }
         greetName = name; greetReply = reply
         greetAt = t + delay
         setMode(.idle, duration: delay + 1.8)
