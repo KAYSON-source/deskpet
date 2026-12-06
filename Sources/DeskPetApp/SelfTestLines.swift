@@ -169,10 +169,19 @@ import PetVoice
         app.performVoiceSetting(.setVoiceShare(false))
         _ = await waitUntil(10) { app.bookTask == nil && a.lineBook?.fingerprint == app.bookFingerprint(a) }
 
+        section("藏起来时不写")
+        app.setPetsHidden(true)
+        app.performVoiceSetting(.rewriteBooks)
+        await wait(300)
+        check("桌宠都藏起来：不写", app.bookTask == nil && app.bookWriting == nil)
+        app.setPetsHidden(false)
+        ok = await waitUntil(10) { app.bookTask == nil && app.bookForce.isEmpty }
+        check("出来以后补上", ok)
+
         section("写不成：留着旧的，说明原因")
         app.booksAuto = false
         app.performVoiceSetting(.setVoiceEngine(.claude))
-        let kept = a.lineBook
+        var kept = a.lineBook
         app.performVoiceSetting(.rewriteBooks)
         await wait(300)
         var info = app.settingsModel.state.voice.books.first { $0.id == app.bookKey(a) }
@@ -180,7 +189,20 @@ import PetVoice
               "\(String(describing: info?.state))")
         check("旧的照样用", a.lineBook == kept && kept != nil)
         await tallShot("没写成")
-        app.performVoiceSetting(.saveVoiceKey("sk-ant-api03-selftest-000000000000-lmno"))
+        // 让它的台词本到了该重写的时候（4 天前写的，还能用），再填 Key：不该等 30 分钟
+        if var stale = kept {
+            stale.createdAt = Date().addingTimeInterval(-4 * 86_400)
+            app.books[app.bookKey(a)] = stale
+            app.applyBooks()
+            app.booksAuto = true
+            app.performVoiceSetting(.saveVoiceKey("sk-ant-api03-selftest-000000000000-lmno"))
+            ok = await waitUntil(10) {
+                app.bookTask == nil && app.bookFailed.isEmpty && (a.lineBook?.createdAt ?? .distantPast) > Date().addingTimeInterval(-60)
+            }
+            check("填好 Key：不等 30 分钟，马上写", ok, "\(app.bookFailed)")
+            app.booksAuto = false
+            kept = a.lineBook
+        }
         app.voiceFakeFailure = .overloaded
         app.performVoiceSetting(.rewriteBooks)
         ok = await waitUntil(10) { app.bookTask == nil && app.bookForce.isEmpty }
@@ -198,10 +220,10 @@ import PetVoice
 
         section("过期、关掉：退回内置台词")
         if var old = a.lineBook {
-            old.createdAt = Date().addingTimeInterval(-4 * 86_400)
+            old.createdAt = Date().addingTimeInterval(-8 * 86_400)
             app.books[app.bookKey(a)] = old
             app.applyBooks()
-            check("3 天以前写的：不用了", a.lineBook == nil)
+            check("7 天以前写的：不用了", a.lineBook == nil)
             let s = said(a, .screenshot)
             check("事件用内置台词", !s.hasPrefix("（假台词本）"), s)
             app.books[app.bookKey(a)] = app.store.loadBook(a.petID)

@@ -150,12 +150,32 @@ package struct DPChatBox: View {
         anchor = body
         place(force: true)
         panel.alphaValue = 0
-        if focus { panel.makeKeyAndOrderFront(nil) } else { panel.orderFrontRegardless() }
+        if focus {
+            panel.makeKeyAndOrderFront(nil)
+            // 光标直接放进输入框（不用先点一下）
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let field = Self.textField(in: self.panel.contentView) else { return }
+                self.panel.makeFirstResponder(field)
+            }
+        } else {
+            panel.orderFrontRegardless()
+        }
         NSAnimationContext.runAnimationGroup { c in
             c.duration = 0.15
             panel.animator().alphaValue = 1
         }
     }
+
+    /// 输入框背后的 NSTextField（SwiftUI 的 TextField 在 Mac 上就是它）
+    static func textField(in v: NSView?) -> NSTextField? {
+        guard let v else { return nil }
+        if let f = v as? NSTextField, f.isEditable { return f }
+        for s in v.subviews { if let f = textField(in: s) { return f } }
+        return nil
+    }
+
+    /// 自测用：输入框找得到
+    package var hasTextField: Bool { Self.textField(in: panel.contentView) != nil }
 
     /// 桌宠动了（被拖走、掉下来）：跟过去
     package func follow(_ body: CGRect) {

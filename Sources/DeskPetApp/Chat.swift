@@ -9,6 +9,15 @@ import PetVoice
 // 没开「会说话」、没网、出错、到上限时用内置台词回你（输入框下面说明为什么）
 
 extension AppDelegate {
+    /// 聊天框开着、你多久没碰键盘鼠标就收起
+    static let chatAwayAfter: Double = 180
+
+    /// 多久没碰键盘鼠标了（秒）。自测换成假的
+    func chatIdleSeconds() -> Double {
+        if let fake = chatIdleOverride { return fake }
+        return CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
+    }
+
     @objc func chatItem(_ sender: NSMenuItem) {
         guard let a = sender.representedObject as? PetController else { return }
         openChat(a)
@@ -41,6 +50,10 @@ extension AppDelegate {
             MainActor.assumeIsolated {
                 guard let self, let w = self.chatWindow else { return }
                 guard let a = self.chatPet, !a.isConcealed, self.stage.actors.contains(where: { $0 === a }) else {
+                    self.closeChat(); return
+                }
+                // 你离开电脑一阵了（没在等它回话）：收起来，它接着自己玩、该睡就睡
+                if w.model.waiting == false, self.chatIdleSeconds() > Self.chatAwayAfter {
                     self.closeChat(); return
                 }
                 w.follow(a.bodyFrame)
@@ -82,10 +95,6 @@ extension AppDelegate {
     func sendChat(_ text: String, to a: PetController) {
         guard let text = ChatLog.clean(text) else { return }
         let now = Date()
-        var log = store.loadChat(a.petID)
-        let history = log.recent(now: now)
-        log.add(.you, text, at: now)
-        try? store.saveChat(a.petID, log)
         chatWindow?.model.waiting = true
         chatTask?.cancel()
 
@@ -102,6 +111,11 @@ extension AppDelegate {
             return
         }
 
+        // 只记真的发给模型的话：没开「会说话」、用内置台词回的那些不记，以后打开了也不会被一起发出去
+        var log = store.loadChat(a.petID)
+        let history = log.recent(now: now)
+        log.add(.you, text, at: now)
+        try? store.saveChat(a.petID, log)
         let system = voiceSystem(for: a)
         let turns = VoicePrompt.chat(history: history, message: text, today: voiceToday(now: now))
         lastChatTurns = turns

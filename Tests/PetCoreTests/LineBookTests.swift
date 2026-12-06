@@ -59,7 +59,8 @@ private func book(_ lines: [String: [String]]) -> LineBook {
     #expect(!b.needsRefresh(now: t0.addingTimeInterval(3600), fingerprint: "fp"))
     #expect(b.needsRefresh(now: t0.addingTimeInterval(3600), fingerprint: "别的"))
     #expect(b.needsRefresh(now: t0.addingTimeInterval(LineBook.refreshAfter + 1), fingerprint: "fp"))
-    #expect(b.isUsable(now: t0.addingTimeInterval(2 * 86_400)) && !b.isUsable(now: t0.addingTimeInterval(4 * 86_400)))
+    #expect(!b.needsRefresh(now: t0.addingTimeInterval(2 * 86_400), fingerprint: "fp"))     // 3 天一本
+    #expect(b.isUsable(now: t0.addingTimeInterval(6 * 86_400)) && !b.isUsable(now: t0.addingTimeInterval(8 * 86_400)))
     let p = PetPersona(nickname: "老板")
     let f1 = LineBook.fingerprint(name: "阿呆", personality: .lively, persona: p, details: false)
     #expect(f1 == LineBook.fingerprint(name: "阿呆", personality: .lively, persona: p, details: false))
@@ -77,6 +78,10 @@ private func book(_ lines: [String: [String]]) -> LineBook {
     #expect(off.contains("{时间}") && off.contains("{电量}") && !off.contains("{文件名}") && !off.contains("{会议}"))
     let on = LineBookPrompt.request(details: true)
     #expect(on.contains("{文件名}") && on.contains("{会议}") && on.contains("{App}"))
+    // 写台词本的 system：有人设，没有聊天的「一两句、不超过 40 个字」，要 JSON
+    let sys = LineBookPrompt.system(name: "阿呆", personality: .tsundere, persona: PetPersona(nickname: "老板", catchphrases: ["绝了"]))
+    #expect(sys.contains("「阿呆」") && sys.contains("「绝了」") && sys.contains("称呼用户为「老板」") && sys.contains("JSON"))
+    #expect(!sys.contains("不超过 40 个字") && !sys.contains("一两句"))
     let schema = try #require(try JSONSerialization.jsonObject(with: Data(LineBookPrompt.schema.utf8)) as? [String: Any])
     #expect((schema["required"] as? [String])?.count == LineKey.allCases.count)
 }

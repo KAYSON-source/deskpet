@@ -109,6 +109,7 @@ import PetVoice
             await wait(500)
         }
         let original = app.settings
+        app.chatIdleOverride = 0           // 跑自测时你多半不在电脑前：先当你一直在
         stage.autoHide = false
         a.handle(.userBack)
         app.settings.voice = VoiceSettings()
@@ -126,6 +127,7 @@ import PetVoice
         check("没有抢焦点（数据副本）", app.chatWindow?.isKey == false && !NSApp.isActive)
         check("它在听", a.chatting && app.chatPet === a)
         check("名字在输入框里", box?.petName == a.name)
+        check("输入框里有能放光标的地方（打开时光标直接放进去）", app.chatWindow?.hasTextField == true)
         if let f = app.chatWindow?.frame {
             let b = a.bodyFrame
             let pad: CGFloat = 16      // 窗口四周留给阴影的透明边
@@ -148,7 +150,7 @@ import PetVoice
         let comfort = ["辛苦啦，歇会儿吧", "抱抱你", "我陪着你呢"]
         check("按话里的意思挑（累了 → 安慰）", comfort.contains { a.lastSaid.hasPrefix(String($0.prefix(3))) }, a.lastSaid)
         var log = app.store.loadChat(a.petID)
-        check("记下你说的，不记内置台词", log.lines.last?.who == .you && log.lines.last?.text == "今天好累", "\(log.lines)")
+        check("没开「会说话」：你说的、它回的都不记（以后打开也不会被发出去）", log.isEmpty, "\(log.lines)")
         await shot("内置台词回答", a)
 
         section("站着听你说")
@@ -187,8 +189,7 @@ import PetVoice
         check("发给模型的：今天的小事在你这句前面（时间、截图次数）",
               sent.last?.text.contains("今天截了 1 次图") == true && sent.last?.text.contains("现在是") == true
               && sent.last?.text.hasSuffix("在吗") == true, sent.last?.text ?? "")
-        check("发给模型的：上一句「今天好累」也带上了（它的内置回答不带）",
-              sent.last?.text.contains("今天好累") == true && !sent.contains { $0.who == .pet }, "\(sent)")
+        check("没开时说的「今天好累」不发给模型", !sent.contains { $0.text.contains("今天好累") } && sent.count == 1, "\(sent)")
         check("本机模型免费：不记账", app.settings.voiceSpend.requestsToday(now: Date()) == 0)
         await shot("说完", a)
         await say("你喜欢吃什么")
@@ -226,6 +227,11 @@ import PetVoice
         a.recall(to: CGPoint(x: a.feet.x > vf.midX ? vf.minX + 300 : vf.maxX - 500, y: vf.minY))
         ok = await waitUntil(2) { abs((app.chatWindow?.frame.minX ?? f0.minX) - f0.minX) > 50 }
         check("它被挪走：输入框跟过去", ok, "\(f0) → \(app.chatWindow?.frame ?? .zero)")
+        app.chatIdleOverride = AppDelegate.chatAwayAfter + 20
+        ok = await waitUntil(1) { app.chatWindow == nil }
+        check("你离开电脑 3 分钟：自己收起，它接着自己玩", ok && !a.chatting)
+        app.chatIdleOverride = 0
+        app.openChat(a)
         box?.onClose()
         check("Esc / 点别处：收起，它接着自己玩", app.chatWindow == nil && !a.chatting)
         check("双击它：打开", a.doubleClicked() && app.chatWindow?.isShown == true && app.chatPet === a)
@@ -249,7 +255,7 @@ import PetVoice
         section("设置里的聊天记录")
         app.refreshSettings(force: true)
         let n = app.settingsModel.state.voice.chatCount
-        check("设置页显示一共几句", n == app.store.chatCount() && n >= 8, "\(n)")
+        check("设置页显示一共几句（只有跟模型聊的）", n == app.store.chatCount() && n == 7, "\(n)")
         app.settingsModel.send(.clearChats)
         check("清空", app.store.chatCount() == 0 && app.settingsModel.state.voice.chatCount == 0)
         app.settingsWindow.close()

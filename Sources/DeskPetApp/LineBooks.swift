@@ -5,8 +5,9 @@ import PetUI
 import PetVoice
 
 // 事件台词本（第 4 阶段 4.4）：开了「会说话」时，后台按人设给桌面上的每只写一本台词（每种事几句），
-// 平时发生事件时大脑直接从里面挑。一次只写一只；每天重写一次，人设、名字、性格、「带具体内容」变了马上重写；
-// 写失败了 30 分钟后再试，一直写不成的旧台词本 3 天后不再用（退回内置台词）。关掉「会说话」立刻不用
+// 平时发生事件时大脑直接从里面挑。一次只写一只；3 天重写一次，人设、名字、性格、「带具体内容」变了马上重写；
+// 写失败了 30 分钟后再试（改了 Key、模型、上限马上再试），一直写不成的旧台词本 7 天后不再用（退回内置台词）。
+// 关掉「会说话」立刻不用；桌宠都藏起来时不写
 
 extension AppDelegate {
     /// 写失败了多久以后再试
@@ -55,7 +56,8 @@ extension AppDelegate {
     func refreshBooks(now: Date = Date()) {
         applyBooks(now: now)
         refreshSettings()
-        guard settings.voice.on, bookTask == nil, booksAuto || !bookForce.isEmpty else { return }
+        // 桌宠都藏起来了：用不上，先不写（不花这个钱）
+        guard settings.voice.on, bookTask == nil, booksAuto || !bookForce.isEmpty, !stage.isConcealed else { return }
         for a in stage.actors {
             let key = bookKey(a)
             let forced = bookForce.contains(key)
@@ -91,7 +93,7 @@ extension AppDelegate {
         }
         let details = settings.voice.shareDetails
         let fp = bookFingerprint(a)
-        let system = voiceSystem(for: a)
+        let system = LineBookPrompt.system(name: a.name, personality: a.personality, persona: a.persona)
         let prompt = LineBookPrompt.request(details: details)
         let author = isTestCopy ? "假模型" : picked.paid.map { "Claude \($0.title)" } ?? "Apple 本机模型"
         bookWriting = key

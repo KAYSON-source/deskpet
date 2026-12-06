@@ -183,7 +183,21 @@ package enum VoicePrompt {
     /// 回答最长多少字（气泡放得下）
     package static let replyLimit = 40
 
+    /// 聊天用：人设 + 说话规则
     package static func system(name: String, personality: PetPersonality, persona: PetPersona) -> String {
+        Self.persona(name: name, personality: personality, persona: persona) + """
+
+        说话规则：
+        - 用中文口语，像朋友发微信：一般一两句，不超过 \(replyLimit) 个字。
+        - 只说话本身：不用 Markdown、列表、引号，不写动作说明。
+        - 你是以朋友为原型的桌宠，不假装是朋友本人，不替朋友做承诺，不编朋友的私事。
+        - 不知道的事就说不知道；不给医疗、法律、投资建议，只陪聊。
+        - 用户心情不好时温和地陪着。
+        """
+    }
+
+    /// 人设部分（聊天和写台词本共用）：名字、性格、关系、风格、口头禅、称呼、例句
+    package static func persona(name: String, personality: PetPersonality, persona: PetPersona) -> String {
         let p = persona.cleaned()
         var s = """
         你是桌面宠物「\(name)」，住在用户的 Mac 桌面上，会走来走去、睡觉、吃东西。你的样子和说话方式来自用户的一位朋友。
@@ -198,15 +212,6 @@ package enum VoicePrompt {
         if !p.examples.isEmpty {
             s += "\n这位朋友平时会这样说话（学语气，不要照抄）：\n" + p.examples.map { "- \($0)" }.joined(separator: "\n")
         }
-        s += """
-
-        说话规则：
-        - 用中文口语，像朋友发微信：一般一两句，不超过 \(replyLimit) 个字。
-        - 只说话本身：不用 Markdown、列表、引号，不写动作说明。
-        - 你是以朋友为原型的桌宠，不假装是朋友本人，不替朋友做承诺，不编朋友的私事。
-        - 不知道的事就说不知道；不给医疗、法律、投资建议，只陪聊。
-        - 用户心情不好时温和地陪着。
-        """
         return s
     }
 
