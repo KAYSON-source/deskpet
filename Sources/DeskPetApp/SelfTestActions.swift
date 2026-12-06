@@ -527,7 +527,8 @@ import PetStage
         check("坐下敲键盘", typing, "\(k.mode) \(String(describing: k.propShown))")
         await shotMany("打字-敲键盘", [k])
         stage.dispatch(.typingStopped, force: true)
-        check("不打了就收起键盘", k.prop == nil)
+        let putAway = await waitUntil(3) { k.prop == nil }      // 「不打了」大家都听，一只比一只晚一点
+        check("不打了就收起键盘", putAway)
 
         // 7. 全屏免打扰：小事不反应，会议提醒照样
         await reset()
@@ -551,6 +552,7 @@ import PetStage
         await pomodoroRun(a, b)
         await downloadsRun(a, b)
         await calendarRun(a, b)
+        await typingRun(a, b)
     }
 
     /// 3.5 会议提醒：数据副本里的假日程（不碰你真的日历、不弹权限框）。会在 5 分钟 + 几秒后开始，看它到点举牌
@@ -619,6 +621,75 @@ import PetStage
         await wait(3500)
         check("关掉以后不提醒", [a, b].allSatisfy { signOf($0) == nil } && !app.linkHub.isEnabled(.calendar))
         app.setCalendarOn("life", true)
+    }
+
+    /// 3.6 打字节奏：真的感官 + 假的按键计数器（不碰真键盘、不模拟按键，只是让计数器的读数自己涨）
+    private func typingRun(_ a: PetController, _ b: PetController) async {
+        section("打字节奏：假的按键计数器")
+        guard let sensor = app.linkHub.typing else { check("有打字的感官", false); return }
+        final class Keys { var count: UInt32 = 1000; var perTick: UInt32 = 0; var timer: Timer? }
+        let keys = Keys()
+        sensor.counter = { keys.count }
+        var tuning = TypingRule.Tuning(); tuning.stopAfter = 4; tuning.longAfter = 14; tuning.restGap = 30
+        sensor.tuning = tuning
+        let t = Timer(timeInterval: 0.25, repeats: true) { _ in MainActor.assumeIsolated { keys.count &+= keys.perTick } }
+        RunLoop.main.add(t, forMode: .common)
+        keys.timer = t
+        defer { t.invalidate(); app.setLink("typing", false) }
+        let vf = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
+        func reset() async {
+            keys.perTick = 0
+            a.recall(to: CGPoint(x: vf.midX - 300, y: vf.minY + 200))
+            b.recall(to: CGPoint(x: vf.midX + 300, y: vf.minY + 200))
+            _ = await waitUntil(5) { onFloor(a) && onFloor(b) && a.mode != .falling && b.mode != .falling }
+            for p in [a, b] { here(p); p.noteInteraction(); p.force(.idle, duration: 60) }
+            stage.forget(.typing)
+            stage.resetLinkCooldowns()
+        }
+        let typers = { [a, b].filter { $0.propShown == .keyboard && $0.mode == .sitting } }
+
+        await reset()
+        app.setLink("typing", true)
+        check("打开「陪你一起打字」（不要权限，马上开）", app.linkHub.isEnabled(.typing) && app.settings.linkSwitches["typing"] == true)
+        // 1. 一下子涨 40（像粘贴快捷键、按住一个键）：不算打字
+        keys.count &+= 40
+        await wait(3000)
+        check("一下子按很多不算打字", typers().isEmpty)
+        // 2. 连着打（每秒 8 下）：一只坐下敲小键盘
+        let started = Date()
+        keys.perTick = 2
+        let sat = await waitUntil(8) { !typers().isEmpty }
+        check("连着打字：坐下敲小键盘", sat, "a：\(a.mode) b：\(b.mode)")
+        check("只派一只", typers().count == 1)
+        guard let k = typers().first else { return }
+        check("大约 4 秒后坐下", Date().timeIntervalSince(started) < 6.5, "\(Date().timeIntervalSince(started)) 秒")
+        await wait(2500)
+        check("一直打：一直坐着敲", typers().first === k)
+        await shotMany("真打字-敲键盘", [k])
+        // 3. 停一下（3 秒，比「不打了」短）：还坐着
+        keys.perTick = 0
+        await wait(2500)
+        keys.perTick = 2
+        await wait(1000)
+        check("停一下想一想：还坐着", typers().first === k)
+        // 4. 累计打到「很久」（自测缩短成 14 秒）：叫你歇会儿手
+        let longLines = ["歇会儿手吧", "手酸不酸呀", "打了好久了~"]
+        let rest = await waitUntil(14) { [a, b].contains { longLines.contains($0.lastSaid) } }
+        check("打了很久：「歇会儿手吧」", rest, "a：\(a.lastSaid) b：\(b.lastSaid)")
+        // 5. 不打了：4 秒后站起来、收起键盘
+        keys.perTick = 0
+        await wait(2000)
+        check("刚停下还坐着", typers().first === k)
+        let up = await waitUntil(6) { k.prop == nil && k.mode != .sitting }
+        check("不打了：收起键盘站起来", up, "\(k.mode) \(String(describing: k.propShown))")
+        // 6. 关掉：再打也不理
+        await reset()
+        app.setLink("typing", false)
+        check("关掉了", !app.linkHub.isEnabled(.typing) && app.settings.linkSwitches["typing"] == false)
+        keys.perTick = 2
+        await wait(6000)
+        check("关掉以后打字不理", typers().isEmpty)
+        keys.perTick = 0
     }
 
     /// 3.4 下载完成：真的看文件夹——数据副本里的假「下载」文件夹，不碰你真的。

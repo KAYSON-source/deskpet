@@ -239,3 +239,66 @@ private func ev(_ id: String, in minutes: Double, long: Double = 30, allDay: Boo
     if case .meetingSoon(let t, _)? = MeetingReminderRule.happening([ev("x", in: 1, title: "  ")]) { #expect(t == "（没有标题的日程）") }
     #expect(MeetingReminderRule.happening([]) == nil)
 }
+
+// MARK: - 打字节奏
+
+/// 每秒读一次计数器：keys[i] = 第 i 秒新按了几下。返回每秒发出的事
+private func typeAlong(_ r: inout TypingRule, from t0: Double, _ keys: [Int], count: inout UInt32) -> [(Double, Happening)] {
+    var out: [(Double, Happening)] = []
+    for (i, k) in keys.enumerated() {
+        count &+= UInt32(k)
+        let t = t0 + Double(i)
+        for h in r.update(count: count, now: t) { out.append((t, h)) }
+    }
+    return out
+}
+
+/// 连着打一会儿才算开始；一下子按很多（粘贴快捷键、游戏里按住）不算；停 20 秒才算不打了
+@Test func typingStartsAndStops() {
+    var r = TypingRule(), c: UInt32 = 1000
+    _ = r.update(count: c, now: 0)                                     // 第一次只记下来（之前按的不算）
+    #expect(typeAlong(&r, from: 1, [30, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], count: &c).isEmpty)   // 一下 30 下：不算
+    #expect(!r.typing)
+    let a = typeAlong(&r, from: 20, [3, 4, 3, 5, 3], count: &c)        // 每秒几下，连着打
+    #expect(a.map(\.1) == [.typingStarted] && a.first?.0 == 23)        // 第 4 次读到按键时才算
+    // 想一想停 15 秒、接着打：一直算在打（不来回坐下站起来）
+    #expect(typeAlong(&r, from: 25, Array(repeating: 0, count: 15) + [3, 3], count: &c).isEmpty)
+    #expect(r.typing)
+    let b = typeAlong(&r, from: 42, Array(repeating: 0, count: 21), count: &c)
+    #expect(b.map(\.1) == [.typingStopped] && b.first?.0 == 61)        // 最后一下在 41 秒，停满 20 秒
+    #expect(!r.typing)
+}
+
+/// 计数器重置（重启了键盘之类）不会被当成按了一大堆
+@Test func typingCounterResetIgnored() {
+    var r = TypingRule(), c: UInt32 = 5_000_000
+    _ = r.update(count: c, now: 0)
+    c = 0
+    #expect(typeAlong(&r, from: 1, [0, 0, 0], count: &c).isEmpty && !r.typing)
+}
+
+/// 累计打 40 分钟（中间没歇满 5 分钟）：「歇会儿手吧」一次；再打 40 分钟再说；歇够了重新算
+@Test func typingLongReminds() {
+    var t = TypingRule.Tuning(); t.longAfter = 60; t.restGap = 30; t.stopAfter = 5
+    var r = TypingRule(tuning: t), c: UInt32 = 0
+    _ = r.update(count: c, now: 0)
+    var all: [(Double, Happening)] = []
+    // 打 40 秒、歇 10 秒（没歇够）、再打 40 秒
+    all += typeAlong(&r, from: 1, Array(repeating: 3, count: 40), count: &c)
+    all += typeAlong(&r, from: 41, Array(repeating: 0, count: 10), count: &c)
+    all += typeAlong(&r, from: 51, Array(repeating: 3, count: 40), count: &c)
+    let long = all.filter { $0.1 == .typedLong }
+    #expect(long.count == 1)
+    // 第一段算 1...40 = 39 秒；第二段从 51 开始，再 21 秒满 60
+    #expect(long.first?.0 == 72)
+    #expect(all.filter { $0.1 == .typingStarted }.count == 2 && all.filter { $0.1 == .typingStopped }.count == 1)
+    // 歇 40 秒（够了）：重新算，再打 40 秒不提醒
+    var more = typeAlong(&r, from: 91, Array(repeating: 0, count: 40), count: &c)
+    more += typeAlong(&r, from: 131, Array(repeating: 3, count: 40), count: &c)
+    #expect(!more.contains { $0.1 == .typedLong })
+    // 接着一直打：满 60 秒提醒，再满 60 秒又一次
+    more = typeAlong(&r, from: 171, Array(repeating: 3, count: 50), count: &c)
+    #expect(more.filter { $0.1 == .typedLong }.map(\.0) == [191])      // 这段从 131 开始
+    more = typeAlong(&r, from: 221, Array(repeating: 3, count: 60), count: &c)
+    #expect(more.filter { $0.1 == .typedLong }.map(\.0) == [251])
+}

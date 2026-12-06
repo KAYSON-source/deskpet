@@ -301,3 +301,72 @@ package struct MeetingReminderRule {
         return .meetingSoon(title: name, time: String(format: "%d:%02d", c.hour ?? 0, c.minute ?? 0))
     }
 }
+
+// MARK: - 打字节奏
+
+/// 系统的按键计数器（只有「一共按了几次」，不知道按了哪个键；3.0 验证过不要「输入监控」权限）每秒读一次：
+/// - 连着打了一会儿（最近 10 秒里至少 15 下、分布在至少 4 次读数里，不是一下粘贴快捷键）→ 开始打字
+/// - 停下来 20 秒没按 → 不打了（想一想再接着打的那种停顿不算，免得它坐下站起来晃个不停）
+/// - 一段时间里（中间没歇满 5 分钟）累计打了 40 分钟 → 「歇会儿手吧」，再打 40 分钟再说一次
+package struct TypingRule {
+    package struct Tuning: Equatable, Sendable {
+        package var window = 10.0, startKeys = 15, startReads = 4
+        package var stopAfter = 20.0
+        package var longAfter = 40 * 60.0, restGap = 5 * 60.0
+        package init() {}
+        package static let standard = Tuning()
+    }
+
+    package var tuning: Tuning
+    /// 现在算不算在打字
+    package private(set) var typing = false
+    private var lastCount: UInt32?
+    private var recent: [(t: Double, keys: Int)] = []
+    private var lastKeyAt = -Double.infinity
+    private var sessionStart = 0.0
+    /// 上一段打字停在什么时候（判断歇没歇够）
+    private var lastStop = -Double.infinity
+    /// 这一阵（没歇够）已经打了多久（不含正在打的这一段）
+    private var stretch = 0.0
+    /// 累计打到多久时提醒
+    private var remindAt: Double
+
+    package init(tuning: Tuning = .standard) {
+        self.tuning = tuning
+        remindAt = tuning.longAfter
+    }
+
+    /// - count: 系统按键计数器现在的读数；now: 现在（秒，墙上时钟：电脑睡着也算歇着）
+    package mutating func update(count: UInt32, now: Double) -> [Happening] {
+        defer { lastCount = count }
+        guard let last = lastCount else { return [] }          // 第一次只记下来
+        let keys = count >= last ? Int(count - last) : 0      // 计数器重置了：这次不算
+        if keys > 0 { recent.append((now, keys)); lastKeyAt = now }
+        recent.removeAll { now - $0.t >= tuning.window }
+
+        var out: [Happening] = []
+        if !typing {
+            let total = recent.reduce(0) { $0 + $1.keys }
+            guard total >= tuning.startKeys, recent.count >= tuning.startReads else { return [] }
+            typing = true
+            let start = recent.first?.t ?? now
+            if start - lastStop >= tuning.restGap { stretch = 0; remindAt = tuning.longAfter }   // 歇够了：重新算
+            sessionStart = start
+            out.append(.typingStarted)
+        } else if now - lastKeyAt >= tuning.stopAfter {
+            typing = false
+            stretch += max(0, lastKeyAt - sessionStart)
+            lastStop = lastKeyAt
+            recent = []
+            return [.typingStopped]
+        }
+        if stretch + (now - sessionStart) >= remindAt {
+            remindAt += tuning.longAfter
+            out.append(.typedLong)
+        }
+        return out
+    }
+
+    /// 关掉这项时：忘掉正在打的这一段（再打开从头算）
+    package mutating func reset() { self = TypingRule(tuning: tuning) }
+}

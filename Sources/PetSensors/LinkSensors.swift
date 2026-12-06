@@ -4,7 +4,7 @@ import IOKit.ps
 import PetCore
 
 // 电脑联动的感官：定时读系统状态（或者听系统通知），喂给 LinkRules 里的规则，有事就发出去。
-// 全部不需要任何系统权限：CPU 占用、发热等级、电量、前台 App、麦克风「在不在用」、剪贴板计数、Spotlight 的截图标记
+// 这几项不需要任何系统权限：CPU 占用、发热等级、电量、前台 App、麦克风「在不在用」、剪贴板计数、Spotlight 的截图标记、按键计数
 
 /// 一项电脑联动的感官。和 Sensor 不同：开关在设置页「电脑联动」那九项里（PetLink），不单独列
 @MainActor package protocol LinkSensor: AnyObject {
@@ -42,8 +42,11 @@ package extension LinkSensor {
     /// - calendar: 日程从哪来（系统日历；自测、数据副本用假日程）
     package static func standard(bus: EventBus, downloads: URL, calendar: CalendarSource) -> LinkHub {
         LinkHub(bus: bus, sensors: [HeatSensor(), BatterySensor(), AppsSensor(), CopySensor(), ScreenshotSensor(),
-                                    DownloadsSensor(folder: downloads), CalendarSensor(source: calendar)])
+                                    DownloadsSensor(folder: downloads), CalendarSensor(source: calendar), TypingSensor()])
     }
+
+    /// 打字节奏的感官（自测换成假的计数器用）
+    package var typing: TypingSensor? { sensor(.typing) as? TypingSensor }
 
     /// 会议提醒的感官（设置里改提前几分钟、看哪些日历用）
     package var calendar: CalendarSensor? { sensor(.calendar) as? CalendarSensor }
@@ -251,6 +254,38 @@ package extension LinkSensor {
     }
 
     func stop() { poller.stop() }
+}
+
+// MARK: - 打字节奏
+
+/// 每秒读一次系统的按键计数器：只有「一共按了几次」，不知道按了哪个键、在哪个 App 里按的。
+/// 3.0 验证过不要「输入监控」权限（读的是系统给所有 App 都开放的计数，不是监听键盘）
+@MainActor package final class TypingSensor: LinkSensor {
+    package let link = PetLink.typing
+    /// 读计数器（自测换成假的，不碰真键盘）
+    package var counter: () -> UInt32 = { CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown) }
+    /// 多久算「打了很久」等（自测缩短）
+    package var tuning = TypingRule.Tuning.standard
+    private var rule = TypingRule()
+    private let poller = Poller()
+
+    package init() {}
+
+    package var isTyping: Bool { rule.typing }
+
+    package func start(publish: @escaping (Happening) -> Void) {
+        rule = TypingRule(tuning: tuning)
+        _ = rule.update(count: counter(), now: Date().timeIntervalSinceReferenceDate)
+        poller.start(every: 1) { [weak self] in
+            guard let self else { return }
+            for h in self.rule.update(count: self.counter(), now: Date().timeIntervalSinceReferenceDate) { publish(h) }
+        }
+    }
+
+    package func stop() {
+        poller.stop()
+        rule.reset()
+    }
 }
 
 // MARK: - 截图
