@@ -5,9 +5,11 @@
 ## 运行
 
 ```bash
-./build_app.sh          # 生成 build/DeskPet.app
-open build/DeskPet.app
+./build_app.sh          # 生成 build/DeskPet.app，并装一份到 /Applications/DeskPet.app
+open /Applications/DeskPet.app
 ```
+
+只要 build/ 里那份、不装到「应用程序」：`DESKPET_NO_INSTALL=1 ./build_app.sh`。
 
 需要 macOS 14+。菜单栏出现爪印图标即运行成功。
 
