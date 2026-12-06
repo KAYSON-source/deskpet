@@ -82,6 +82,9 @@ import PetRender
         get { brain.personality }
         set { brain.personality = newValue }
     }
+    /// 人设：口头禅、称呼混进它说的话里
+    package var persona = PetPersona()
+    private var voiceRng = PetRandom()
 
     init(id: UUID?, name: String, assets: PetAssets, style: PetStyle, stage: Stage) {
         self.petID = id
@@ -275,7 +278,9 @@ import PetRender
         flush()
     }
 
-    package func say(_ s: String, duration: Double = 2.8) {
+    /// - flavored: 混进口头禅、称呼（模型写好的话、你自己打的字不混）
+    package func say(_ s: String, duration: Double = 2.8, flavored: Bool = true) {
+        let s = flavored ? PersonaFlavor.apply(s, persona, using: &voiceRng) : s
         lastSaid = s
         // 气泡只放在屏幕内可见的那部分窗口里（躲边时窗口有一半在屏幕外）
         let vf = currentScreen().visibleFrame

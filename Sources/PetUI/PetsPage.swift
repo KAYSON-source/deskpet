@@ -328,6 +328,12 @@ private struct DPPetDetail: View {
                         bond
                         actions
                         record
+                        if !pet.isDefault {
+                            DPPersonaEditor(pet: pet, canTry: pet.status != .stored && pet.status != .hidden,
+                                            save: { model.perform(.setPersona(pet.id, $0)) },
+                                            tryIt: { model.perform(.tryPersona(pet.id)) })
+                                .id(pet.id)
+                        }
                         footer
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

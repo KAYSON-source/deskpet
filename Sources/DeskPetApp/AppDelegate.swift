@@ -262,6 +262,7 @@ import PetRender
         let assets = store.loadAssets(p) ?? DefaultPet.make()
         let a = stage.add(id: p.id, name: p.name, assets: assets, style: p.style, dropIn: dropIn)
         a.personality = p.temper
+        a.persona = p.voice
         a.setOutfit(p.wearing)
         // 读回属性，补算不在桌面上的这段时间
         a.stats = (store.loadStats(p.id) ?? PetStats()).caughtUp(to: Date())
@@ -557,6 +558,22 @@ import PetRender
             a.personality = t
             if !stage.isConcealed { a.say(t.sample) }
         }
+    }
+
+    /// 改人设：整理一下（去空白、截长度）再存档，桌面上的马上生效
+    func setPersona(_ id: UUID, _ raw: PetPersona) {
+        let persona = raw.cleaned()
+        guard var p = store.profile(id), p.voice != persona else { return }
+        p.persona = persona.isEmpty ? nil : persona
+        do { try store.saveProfile(p) } catch { alert("没能保存人设", error.localizedDescription); return }
+        stage.actor(id: id)?.persona = persona
+        refreshUI()
+    }
+
+    /// 试听：桌面上的它按人设说一句（一定带上称呼或口头禅）
+    func tryPersona(_ id: UUID) {
+        guard let a = stage.actor(id: id), !stage.isConcealed else { return }
+        a.say(PersonaFlavor.sample(a.persona, personality: a.personality), duration: 3.5, flavored: false)
     }
 
     /// 抠图算法升级了而本机存有原图：后台重新抠。返回是否开始了重抠
@@ -877,7 +894,8 @@ import PetRender
                              createdAt: profiles.first { $0.id == a.petID }?.createdAt,
                              personality: a.personality,
                              canEditCutout: a.petID.map { store.sourcePhotoURL($0) != nil } ?? false,
-                             outfit: a.outfit, canWearGlasses: a.petID.map(canWearGlasses) ?? false)
+                             outfit: a.outfit, canWearGlasses: a.petID.map(canWearGlasses) ?? false,
+                             persona: a.persona)
         }
         for p in profiles where stage.actor(id: p.id) == nil {
             let s = (store.loadStats(p.id) ?? PetStats()).caughtUp(to: Date())
@@ -886,7 +904,7 @@ import PetRender
                                  timesPetted: s.timesPetted, foodsEaten: s.foodsEaten, filesEaten: s.filesEaten,
                                  createdAt: p.createdAt, personality: p.temper,
                                  canEditCutout: store.sourcePhotoURL(p.id) != nil,
-                                 outfit: p.wearing, canWearGlasses: p.hasFace))
+                                 outfit: p.wearing, canWearGlasses: p.hasFace, persona: p.voice))
         }
         return out
     }
@@ -1007,6 +1025,10 @@ import PetRender
             setPersonality(id, t)
         case .setOutfit(let id, let o):
             setOutfit(id, o)
+        case .setPersona(let id, let p):
+            setPersona(id, p)
+        case .tryPersona(let id):
+            tryPersona(id)
         case .editCutout(let id):
             panelWindow.close()
             showEditCutout(id)
