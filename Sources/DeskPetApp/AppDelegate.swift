@@ -36,6 +36,8 @@ import PetRender
     var sensors: SensorHub!
     /// 电脑联动的感官（电脑热、电量、开会、复制、截图……）
     var linkHub: LinkHub!
+    /// 正在等系统权限弹框的联动
+    var askingLinks: Set<PetLink> = []
     var stage: Stage!
     private var autosave: Timer?
     /// 隐藏 / 显示全部桌宠的全局快捷键（没开、注册失败、测试副本时是 nil）

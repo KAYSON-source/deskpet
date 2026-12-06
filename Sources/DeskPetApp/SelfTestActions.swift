@@ -467,8 +467,25 @@ import PetStage
         check("「下载」默认关着：不反应", stage.lastDispatch.isEmpty && a.prop == nil && b.prop == nil)
         stage.dispatch(.downloaded(name: "自测下载.pdf", path: file), force: true)
         guard let (got, _) = stage.lastDispatch.first else { check("派了一只去拿文件", false); return }
-        let holding = await waitUntil(2) { if case .file? = got.propShown { return true } else { return false } }
-        check("叼着文件", holding, String(describing: got.propShown))
+        let startX = got.feet.x
+        let side = startX < vf.midX ? "左" : "右"
+        var edgeX = startX
+        var trail: [String] = []
+        let carrying = await waitUntil(30) {
+            edgeX = startX < vf.midX ? min(edgeX, got.feet.x) : max(edgeX, got.feet.x)
+            let m = "\(got.mode)@\(Int(got.feet.x))\(got.isFetching ? "" : "(不取了)")"
+            if trail.last?.split(separator: "@").first != m.split(separator: "@").first { trail.append(m) }
+            if case .file? = got.propShown, got.isFetching { return true } else { return false }
+        }
+        check("小跑到\(side)边屏幕边，叼起文件往回走", carrying && (edgeX < vf.minX + 90 || edgeX > vf.maxX - 90),
+              "出发 x=\(Int(startX)) 最远 x=\(Int(edgeX)) 屏幕 \(Int(vf.minX))…\(Int(vf.maxX)) 经过 \(trail.joined(separator: " → "))")
+        await shotMany("下载-叼着跑回来", [got])
+        let back = await waitUntil(30) { !got.isFetching }
+        let holding: Bool
+        if case .file? = got.propShown { holding = true } else { holding = false }
+        check("回到原来的地方，文件放在身边", back && holding && abs(got.feet.x - startX) < 6,
+              "x=\(Int(got.feet.x)) 出发=\(Int(startX)) \(String(describing: got.propShown))")
+        check("说「文件到啦」之类", ["你的文件到啦", "下载好了!", "「自测下载.pdf」到啦"].contains(got.lastSaid), got.lastSaid)
         await shotMany("下载-叼文件", [got])
         got.testPoke()
         check("点一下在访达里显示（这里只记下来）", revealed == [file], "\(revealed)")
@@ -532,6 +549,95 @@ import PetStage
 
         await realSensors(a, b)
         await pomodoroRun(a, b)
+        await downloadsRun(a, b)
+    }
+
+    /// 3.4 下载完成：真的看文件夹——数据副本里的假「下载」文件夹，不碰你真的。
+    /// 照浏览器的样子造文件：先是 .crdownload，写完改名，打上「从网上下载的」标记
+    private func downloadsRun(_ a: PetController, _ b: PetController) async {
+        section("下载完成：真的看文件夹")
+        let folder = app.downloadsFolder()
+        let env = ProcessInfo.processInfo.environment
+        guard folder.path.hasPrefix(env["DESKPET_DATA_DIR"] ?? "/nowhere") else {
+            check("用的是假的下载文件夹（不是你的）", false, folder.path); return
+        }
+        check("用的是假的下载文件夹（不是你的）", true)
+        let vf = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
+        var revealed: [String] = []
+        let oldReveal = stage.revealFile
+        stage.revealFile = { revealed.append($0) }
+        defer { stage.revealFile = oldReveal }
+        func reset() async {
+            a.recall(to: CGPoint(x: vf.midX - 170, y: vf.minY + 200))
+            b.recall(to: CGPoint(x: vf.midX + 170, y: vf.minY + 200))
+            _ = await waitUntil(5) { onFloor(a) && onFloor(b) && a.mode != .falling && b.mode != .falling }
+            for p in [a, b] { here(p); p.noteInteraction(); p.force(.idle, duration: 60) }
+            stage.forget(.downloads)
+            stage.resetLinkCooldowns()
+        }
+        func make(_ name: String, quarantine: Bool = true, bytes: Int = 4000) -> String {
+            let path = folder.appendingPathComponent(name).path
+            FileManager.default.createFile(atPath: path, contents: Data(count: bytes))
+            if quarantine {
+                let q = "0081;\(String(Int(Date().timeIntervalSince1970), radix: 16));DeskPet自测;"
+                _ = q.withCString { setxattr(path, "com.apple.quarantine", $0, strlen($0), 0, 0) }
+            }
+            return path
+        }
+        let fetched = { (name: String) -> PetController? in
+            [a, b].first { p in if case .file(let n, _)? = p.propShown, n == name, !p.isFetching { return true } else { return false } }
+        }
+
+        app.setLink("downloads", true)
+        let on = await waitUntil(5) { self.app.linkHub.isEnabled(.downloads) }
+        check("打开「下载完成」（假文件夹能读，不弹系统框）", on)
+        await reset()
+
+        // 1. Chrome 的样子：下载中 → 改名 → 2 秒不变才算
+        let part = make("旅行照片.zip.crdownload", bytes: 1000)
+        await wait(1200)
+        let noFile = { [a, b].allSatisfy { p in
+            if p.isFetching { return false }
+            if case .file? = p.prop { return false }
+            return true
+        } }
+        check("下载中（.crdownload）不反应", noFile())
+        // 接着写（像浏览器一样往同一个文件里追加，不换文件，隔离标记还在）
+        if let h = FileHandle(forWritingAtPath: part) { h.seekToEndOfFile(); h.write(Data(count: 8000)); h.closeFile() }
+        let final = folder.appendingPathComponent("旅行照片.zip").path
+        try? FileManager.default.moveItem(atPath: part, toPath: final)
+        let early = [a, b].contains { $0.isFetching }
+        let got = await waitUntil(40) { fetched("旅行照片.zip") != nil }
+        check("下完了：派一只去取、叼回来", got && !early, "a=\(String(describing: a.propShown)) b=\(String(describing: b.propShown))")
+        if let p = fetched("旅行照片.zip") {
+            check("只派了一只", [a, b].filter { if case .file? = $0.propShown { return true } else { return false } }.count == 1)
+            await shotMany("真下载-叼回来", [p])
+            p.testPoke()
+            check("点一下在访达里显示的是这个文件", revealed == [final], "\(revealed)")
+        }
+
+        // 2. 自己拖进来的（没有「从网上下载」标记）：不算
+        await reset()
+        _ = make("自己拖进来的.txt", quarantine: false)
+        await wait(4000)
+        check("自己拖进来的文件不反应", noFile())
+
+        // 3. 一下子下好几个：只去一趟，说「等 2 个」
+        await reset()
+        _ = make("发票-1.pdf"); _ = make("发票-2.pdf")
+        let two = await waitUntil(40) { fetched("发票-1.pdf 等 2 个") != nil }
+        check("同时下好几个：只取一趟，名字写「等 2 个」", two,
+              "a=\(String(describing: a.propShown)) b=\(String(describing: b.propShown))")
+
+        // 4. 关掉：再下也不理
+        app.setLink("downloads", false)
+        await reset()
+        _ = make("关掉以后.pdf")
+        await wait(4000)
+        check("关掉以后不再反应", noFile() && !app.linkHub.isEnabled(.downloads))
+        for n in ["旅行照片.zip", "自己拖进来的.txt", "发票-1.pdf", "发票-2.pdf", "关掉以后.pdf"] {
+            try? FileManager.default.removeItem(at: folder.appendingPathComponent(n))
+        }
     }
 
     /// 菜单栏面板截一张（只截那个窗口，不抢焦点）；再让面板自己画一张（锁屏时也能看）

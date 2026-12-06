@@ -163,3 +163,77 @@ package struct ScreenshotRule {
         return .screenshot
     }
 }
+
+// MARK: - 下载完成
+
+/// 「下载」文件夹里的一项（只看名字、大小、是不是文件夹、有没有「从网上下载的」隔离标记）
+package struct DownloadItem: Equatable, Sendable {
+    package var name: String
+    package var size: Int64
+    package var isDirectory: Bool
+    /// 有 com.apple.quarantine 标记 = 浏览器、AirDrop 下下来的（你自己拖进来的文件没有）
+    package var quarantined: Bool
+    package init(name: String, size: Int64, isDirectory: Bool = false, quarantined: Bool = true) {
+        self.name = name; self.size = size; self.isDirectory = isDirectory; self.quarantined = quarantined
+    }
+}
+
+/// 判断「下完了」：新出现的、不是下载中的临时文件、旁边没有同名的临时文件、大小 2 秒没变。
+/// 启动时已经在的不算；一次下好几个的合成一件事
+package struct DownloadRule {
+    /// 各家浏览器下载中的临时文件（Chrome / Edge、Safari、Firefox、旧版 Opera、各种下载器）
+    package static let partialExtensions: Set<String> = ["crdownload", "download", "part", "partial", "opdownload", "tmp", "!qb", "aria2"]
+    package static let stableFor = 2.0
+
+    private var known: Set<String>?
+    private var pending: [String: (size: Int64, since: Double)] = [:]
+
+    package init() {}
+
+    /// 已经见过（不是新的）：感官对这些就不用去读隔离标记了
+    package func isKnown(_ name: String) -> Bool { known?.contains(name) ?? true }
+    /// 有新文件在等「大小不变」：感官要接着每秒看一次
+    package var hasPending: Bool { !pending.isEmpty }
+
+    package static func isPartial(_ name: String) -> Bool {
+        let ext = (name as NSString).pathExtension.lowercased()
+        return partialExtensions.contains(ext) || name.hasPrefix(".") || name.hasPrefix("Unconfirmed ")
+    }
+
+    /// 每次文件夹有变化、或者每秒，喂一份当前的清单；返回这次下完的文件名（按名字排）
+    package mutating func update(_ items: [DownloadItem], now: Double) -> [String] {
+        let names = Set(items.map(\.name))
+        guard let seen = known else {
+            known = names          // 第一次：只记下来
+            return []
+        }
+        // 正在下（有临时文件）的「主名字」：Firefox 先放一个 0 字节的空文件，旁边是 .part
+        let busy = Set(items.filter { Self.isPartial($0.name) }.map { ($0.name as NSString).deletingPathExtension })
+        var done: [String] = []
+        for it in items where !seen.contains(it.name) {
+            guard !Self.isPartial(it.name), it.quarantined, !busy.contains(it.name), it.size > 0 || it.isDirectory else {
+                pending[it.name] = nil
+                continue
+            }
+            if let p = pending[it.name], p.size == it.size {
+                if now - p.since >= Self.stableFor { done.append(it.name) }
+            } else {
+                pending[it.name] = (it.size, now)
+            }
+        }
+        // 下完的不再看；临时文件也记成见过（改名成正式名字时才算新的）。
+        // 没有隔离标记的（你自己拖进来的）不记：万一标记晚一点才打上，之后还能算
+        known = seen.union(done).union(items.filter { Self.isPartial($0.name) }.map(\.name))
+        pending = pending.filter { names.contains($0.key) && !done.contains($0.key) }
+        // 被删掉的名字忘掉：之后再下一个同名的照样算
+        known = known?.intersection(names)
+        return done.sorted()
+    }
+
+    /// 一次下好几个：说第一个的名字 + 一共几个
+    package static func happening(_ done: [String], folder: URL) -> Happening? {
+        guard let first = done.first else { return nil }
+        let name = done.count == 1 ? first : "\(first) 等 \(done.count) 个"
+        return .downloaded(name: name, path: folder.appendingPathComponent(first).path)
+    }
+}

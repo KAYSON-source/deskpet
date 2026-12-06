@@ -81,6 +81,8 @@ extension AppDelegate {
             setLink(id, on)
         case .demoLink(let id):
             demoLink(id)
+        case .openLinkPermission(let id):
+            openLinkPermission(id)
         case .setQuietInFullscreen(let on):
             setQuietInFullscreen(on)
         case .setLoginItem(let on):

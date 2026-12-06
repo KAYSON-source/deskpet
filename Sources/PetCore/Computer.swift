@@ -146,8 +146,8 @@ package enum PetLink: String, CaseIterable, Sendable {
         case .apps: return "打开游戏它凑过来看；开视频会议时自己躲到边上不出声"
         case .copy: return "复制一下头顶飘张小便签。只知道「复制了」，不看复制了什么"
         case .screenshot: return "截图时比个耶「拍到我了吗」"
-        case .pomodoro: return "专注 25 分钟时它坐到右下角安静看书，休息时间到了叫你起来动动。在菜单栏面板或右键菜单里开始"
-        case .downloads: return "下载好了，它把文件叼到身边，点一下在访达里显示"
+        case .pomodoro: return "专注 25 分钟时它坐到屏幕下角安静看书，休息时间到了叫你起来动动。在菜单栏面板或右键菜单里开始"
+        case .downloads: return "下载好了，它跑到屏幕边把文件叼回来放在身边，点一下在访达里显示"
         case .calendar: return "会议开始前 5 分钟，它举着牌子提醒你"
         case .typing: return "你连续打字时它坐下跟着敲小键盘。只数按键次数，不知道按了什么"
         }
@@ -170,7 +170,7 @@ package enum PetLink: String, CaseIterable, Sendable {
     /// 需要什么系统权限；nil = 不需要
     package var permission: String? {
         switch self {
-        case .downloads: return "「下载」文件夹（只看文件名和图标）"
+        case .downloads: return "「下载」文件夹（只看有没有新文件、叫什么，不打开文件）"
         case .calendar: return "日历（只读，只在本机看）"
         default: return nil
         }

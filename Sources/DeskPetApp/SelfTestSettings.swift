@@ -42,6 +42,16 @@ import PetUI
     private func section(_ s: String) { print("\n【\(s)】") }
     private func wait(_ ms: Int = 300) async { try? await Task.sleep(for: .milliseconds(ms)) }
 
+    /// 等到条件成立（最多 seconds 秒）
+    private func waitUntil(_ seconds: Double, _ cond: () -> Bool) async -> Bool {
+        let end = Date().addingTimeInterval(seconds)
+        while Date() < end {
+            if cond() { return true }
+            await wait(50)
+        }
+        return cond()
+    }
+
     private var model: DPSettingsModel { app.settingsModel }
     private var saved: AppSettings { app.store.loadSettings() }
 
@@ -167,13 +177,34 @@ import PetUI
               == PetLink.allCases.filter { !hub.unavailable.contains($0) }.map(\.rawValue), "\(model.state.links.map(\.name))")
         check("接上感官的能开关，还没接上的是灰的", model.state.links.allSatisfy { $0.ready == app.readyLinks.contains(PetLink(rawValue: $0.id)!) }
               && model.state.links.filter { !$0.ready }.allSatisfy { !$0.isOn })
-        model.send(.setLink("downloads", true))
-        check("没做好的开关按了不算", saved.linkSwitches["downloads"] == nil)
+        model.send(.setLink("calendar", true))
+        check("没做好的开关按了不算", saved.linkSwitches["calendar"] == nil)
         let wasHeat = app.settings.isOn(.heat)
         model.send(.setLink("heat", !wasHeat))
         check("「电脑热」开关能用", hub.isEnabled(.heat) == !wasHeat && saved.linkSwitches["heat"] == !wasHeat)
         model.send(.setLink("heat", wasHeat))
         check("改回来", hub.isEnabled(.heat) == wasHeat)
+
+        // 要权限的「下载完成」：打开时先问；被拒了开关回到关、给「去系统设置」。
+        // 拒绝用「把假下载文件夹设成谁都不能读」来模拟，不碰系统的权限设置
+        let folder = app.downloadsFolder().path
+        check("数据副本用的是假的下载文件夹", folder.hasPrefix(ProcessInfo.processInfo.environment["DESKPET_DATA_DIR"] ?? "/nowhere"), folder)
+        check("「下载完成」要权限", hub.needsPermission(.downloads))
+        chmod(folder, 0o000)
+        model.send(.setLink("downloads", true))
+        let answered = await waitUntil(5) { !app.askingLinks.contains(.downloads) }
+        let row = { self.model.state.links.first { $0.id == "downloads" } }
+        check("没拿到权限：开关回到关", answered && row()?.isOn == false && !hub.isEnabled(.downloads)
+              && saved.linkSwitches["downloads"] == false, "\(String(describing: row()))")
+        check("没拿到权限：提示去系统设置", row()?.blocked == true)
+        await shot("联动-下载没拿到权限", at: .links)
+        chmod(folder, 0o755)
+        model.send(.setLink("downloads", true))
+        let granted = await waitUntil(5) { hub.isEnabled(.downloads) }
+        check("拿到权限：打开了、提示没了", granted && row()?.isOn == true && row()?.blocked == false
+              && saved.linkSwitches["downloads"] == true)
+        model.send(.setLink("downloads", false))
+        check("关掉", !hub.isEnabled(.downloads) && saved.linkSwitches["downloads"] == false)
         model.send(.demoLink("screenshot"))
         let demoed = app.stage.lastDispatch.count == 1
         check("点「演示」派一只去反应", demoed || app.stage.isConcealed)

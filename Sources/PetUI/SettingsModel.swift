@@ -53,14 +53,21 @@ package struct DPLinkInfo: Identifiable, Equatable, Sendable {
     package var isOn: Bool
     /// 已经能感知到真的事了；false = 还在做，现在只能点「演示」看看
     package let ready: Bool
+    /// 要的权限被拒了 / 被收回了：显示「去系统设置打开」
+    package var blocked: Bool
+    /// 正在等你在系统弹框里点
+    package var asking: Bool
 
-    package init(id: String, name: String, detail: String, symbol: String, permission: String? = nil, isOn: Bool, ready: Bool) {
+    package init(id: String, name: String, detail: String, symbol: String, permission: String? = nil, isOn: Bool, ready: Bool,
+                 blocked: Bool = false, asking: Bool = false) {
         self.id = id; self.name = name; self.detail = detail; self.symbol = symbol
         self.permission = permission; self.isOn = isOn; self.ready = ready
+        self.blocked = blocked; self.asking = asking
     }
 
-    package init(_ l: PetLink, isOn: Bool, ready: Bool) {
-        self.init(id: l.rawValue, name: l.name, detail: l.detail, symbol: l.symbol, permission: l.permission, isOn: isOn, ready: ready)
+    package init(_ l: PetLink, isOn: Bool, ready: Bool, blocked: Bool = false, asking: Bool = false) {
+        self.init(id: l.rawValue, name: l.name, detail: l.detail, symbol: l.symbol, permission: l.permission, isOn: isOn, ready: ready,
+                  blocked: blocked, asking: asking)
     }
 }
 
@@ -126,6 +133,8 @@ package enum DPSettingsAction: Equatable, Sendable {
     case setLink(String, Bool)
     /// 让桌宠演示一下这项联动的反应（不用真的等电脑发热）
     case demoLink(String)
+    /// 权限被拒了：打开系统设置的「隐私与安全性」那一页
+    case openLinkPermission(String)
     case setQuietInFullscreen(Bool)
     case setLoginItem(Bool)
     case openLoginItemSettings
@@ -173,7 +182,7 @@ package enum DPSettingsAction: Equatable, Sendable {
         case .setLink(let id, let on):
             if let i = state.links.firstIndex(where: { $0.id == id }) { state.links[i].isOn = on }
         case .setQuietInFullscreen(let on): state.quietInFullscreen = on
-        case .demoLink: break
+        case .demoLink, .openLinkPermission: break
         case .setHotKey(let k):
             state.hotKey = k
             state.hotKeyNote = nil
