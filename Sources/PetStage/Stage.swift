@@ -194,12 +194,34 @@ import PetRender
         a.noticeFood()
     }
 
+    /// 自测用：在指定的地方掉一份
+    package func spawnFood(at p: CGPoint) {
+        foods.append(FoodItem(image: emoji("🍙"), at: p, stage: self))
+    }
+    /// 自测用：忘掉谁和谁最近打过招呼
+    package func forgetMeetings() { lastPairMet = [:]; lastPetMet = [:] }
+    /// 自测用：地上还有几份
+    package var foodCount: Int { foods.count }
+
     /// 地上可以吃的食物（没被拿着、已经落地）
     var edibleFoods: [FoodItem] { foods.filter { $0.onGround && !$0.held } }
 
     func removeFood(_ f: FoodItem) {
         foods.removeAll { $0 === f }
         f.remove()
+    }
+
+    /// 和 a 抢同一份的同伴（正往那儿跑的）
+    func rival(for f: FoodItem, except a: PetController) -> PetController? {
+        actors.first { $0 !== a && $0.targetFood === f && $0.racing && $0.mode == .walking }
+    }
+
+    /// 食物被吃掉：本来也要去吃这份的同伴（离得不远的）会不高兴
+    func foodEaten(_ f: FoodItem, by eater: PetController, handFed: Bool) {
+        for a in actors where a !== eater && a.targetFood === f && abs(a.feet.x - f.pos.x) < 500 {
+            a.lostFood(to: eater, handFed: handFed)
+        }
+        removeFood(f)
     }
 
     /// 把食物拖到某只桌宠身上松手 = 亲手喂它
@@ -215,6 +237,7 @@ import PetRender
         lastTS = now
         updateFoods(dt)
         pollPlatforms(now)
+        updateSocial(now)
         for a in actors { a.update(dt, now: now, platforms: platforms) }
         setCalm(foods.isEmpty && actors.allSatisfy(\.isCalm))
         if Self.logFPS { logFrame(now) }
@@ -261,6 +284,43 @@ import PetRender
         lastPlatformPoll = now
         platforms = PlatformFinder.platforms(from: PlatformFinder.onScreenWindows(alsoOwn: testPlatformWindows),
                                              areas: NSScreen.screens.map(\.visibleFrame), headroom: 200 * CGFloat(petScale))
+    }
+
+    // MARK: 几只之间
+
+    private var lastPairMet: [Social.Pair: Double] = [:]
+    private var lastPetMet: [Int: Double] = [:]
+    private var lastMeetCheck: CFTimeInterval = 0
+
+    /// 每帧：分食物、找挨着睡的地方；一秒五次看看有没有碰到的
+    private func updateSocial(_ now: CFTimeInterval) {
+        let live = actors.filter { !$0.isConcealed }
+        guard !live.isEmpty else { return }
+        let ids = live.map { ObjectIdentifier($0).hashValue }
+        let pets = zip(live, ids).map { $0.social(id: $1) }
+
+        let edible = edibleFoods
+        let wants = pets.map { p in ![.sleeping, .dragging, .falling, .excited].contains(p.mode) }
+        let targets = Social.assignFood(pets: zip(pets, wants).map { ($0.x, $1) }, foods: edible.map(\.pos.x))
+        let racing = Social.racing(targets)
+        for (k, a) in live.enumerated() {
+            a.targetFood = targets[k].map { edible[$0] }
+            a.racing = racing[k]
+            a.sleepSpot = live.count > 1 ? Social.sleepSpot(for: pets[k], among: pets) : nil
+            a.waitForBuddy = live.count > 1 && Social.waitsForBuddy(pets[k], among: pets)
+        }
+
+        guard live.count > 1, now - lastMeetCheck >= 0.2 else { return }
+        lastMeetCheck = now
+        let byID = Dictionary(uniqueKeysWithValues: zip(ids, live))
+        for m in Social.meetings(pets, now: now, lastPair: lastPairMet, lastPet: lastPetMet) {
+            guard let a = byID[m.first], let b = byID[m.second] else { continue }
+            guard a.meet(b, delay: 0, reply: false) else { continue }
+            b.meet(a, delay: 0.7, reply: true)
+            lastPairMet[Social.Pair(m.first, m.second)] = now
+            lastPetMet[m.first] = now
+            lastPetMet[m.second] = now
+        }
     }
 
     private func updateFoods(_ dt: Double) {

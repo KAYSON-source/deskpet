@@ -211,6 +211,7 @@ import PetStage
 
         await faces()
         await outfits()
+        await together()
     }
 
     /// 照片的表情：眨眼、睡觉闭眼、说话嘴动、吃东西嚼、开心张大嘴。
@@ -318,5 +319,99 @@ import PetStage
         }
         check("详情页开着没抢焦点", app.petsWindow.isShown && !app.petsWindow.nsWindow.isKeyWindow)
         app.petsWindow.close()
+    }
+
+    /// 几只桌宠的窗口一起截一张（按屏幕上的位置拼）
+    private func shotMany(_ name: String, _ pets: [PetController]) async {
+        guard let dir = shotsDir else { return }
+        await wait(400)
+        shotIndex += 1
+        var parts: [(CGImage, CGRect)] = []
+        for (k, a) in pets.enumerated() {
+            let path = NSTemporaryDirectory() + "many\(k).png"
+            try? FileManager.default.removeItem(atPath: path)
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+            p.arguments = ["-x", "-o", "-l", "\(a.windowNumber)", path]
+            try? p.run(); p.waitUntilExit()
+            if let img = Bitmap.loadCG(URL(fileURLWithPath: path)) { parts.append((img, a.windowFrame)) }
+        }
+        guard let first = parts.first else { return }
+        let box = parts.map(\.1).reduce(first.1) { $0.union($1) }.insetBy(dx: -20, dy: -20)
+        let s = CGFloat(first.0.width) / first.1.width
+        let c = Bitmap.context(Int(box.width * s), Int(box.height * s))
+        c.setFillColor(CGColor(srgbRed: 0.86, green: 0.89, blue: 0.93, alpha: 1))
+        c.fill(CGRect(x: 0, y: 0, width: c.width, height: c.height))
+        for (img, f) in parts {
+            c.draw(img, in: CGRect(x: (f.minX - box.minX) * s, y: (f.minY - box.minY) * s, width: f.width * s, height: f.height * s))
+        }
+        Bitmap.writePNG(c.makeImage()!, to: URL(fileURLWithPath: "\(dir)/a\(String(format: "%02d", shotIndex))-\(name).png"))
+    }
+
+    /// 几只之间：碰到打招呼、抢一份食物、走过去挨着睡。用数据副本里的头两只（都放上桌面）
+    private func together() async {
+        section("多只互动")
+        let profiles = app.store.listPets()
+        guard profiles.count >= 2 else { check("数据副本里至少有两只桌宠", false); return }
+        for p in profiles.prefix(2) where stage.actor(id: p.id) == nil { app.putOnDesk(p) }
+        guard let a = stage.actor(id: profiles[0].id), let b = stage.actor(id: profiles[1].id) else {
+            check("两只都在桌面上", false); return
+        }
+        // 别的先收起来，免得掺和
+        for o in stage.actors where o !== a && o !== b { app.perform(.putAway(o.petID ?? AppDelegate.defaultPetID)) }
+        let vf = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
+        func settle() async { _ = await waitUntil(5) { onFloor(a) && onFloor(b) && a.mode != .falling && b.mode != .falling } }
+        func calm() { for p in [a, b] { here(p); p.noteInteraction(); p.force(.idle, duration: 60) } }
+
+        // 1. 碰到打招呼：b 走到 a 身边
+        a.recall(to: CGPoint(x: vf.midX - 150, y: vf.minY + 200))
+        b.recall(to: CGPoint(x: vf.midX + 150, y: vf.minY + 200))
+        await settle(); calm()
+        stage.forgetMeetings()           // 前面几节它们可能已经碰过面了
+        b.force(.walking, duration: 60, walkTo: a.feet.x + 30)
+        let met = await waitUntil(12) { a.mode == .happy || b.mode == .happy }
+        check("走到同伴身边会打招呼", met, "a=\(a.mode) b=\(b.mode)")
+        let replied = await waitUntil(3) { a.mode == .happy && b.mode == .happy }
+        check("对方也挥手回应", replied, "a=\(a.mode) \(a.lastSaid) / b=\(b.mode) \(b.lastSaid)")
+        check("说的是打招呼的话（带名字或回应）",
+              b.personality.greetLines(a.name).contains(b.lastSaid) && a.personality.replyLines.contains(a.lastSaid),
+              "b：\(b.lastSaid)  a：\(a.lastSaid)")
+        check("面对面", (b.feet.x - a.feet.x) * a.facing > 0 && (a.feet.x - b.feet.x) * b.facing > 0,
+              "a 朝 \(a.facing) b 朝 \(b.facing)")
+        await shotMany("打招呼", [a, b])
+
+        // 2. 抢一份食物：两只离得一样远
+        a.recall(to: CGPoint(x: vf.midX - 260, y: vf.minY + 200))
+        b.recall(to: CGPoint(x: vf.midX + 260, y: vf.minY + 200))
+        await settle(); calm()
+        stage.spawnFood(at: CGPoint(x: vf.midX, y: vf.minY + 120))
+        let raced = await waitUntil(4) { a.mode == .walking && b.mode == .walking }
+        check("两只都冲过去", raced, "a=\(a.mode) b=\(b.mode)")
+        let eaten = await waitUntil(10) { stage.foodCount == 0 }
+        check("被吃掉了", eaten)
+        await wait(150)
+        let (win, lose) = a.mode == .eating ? (a, b) : (b, a)
+        check("抢赢的得意", win.personality.winLines(lose.name).contains(win.lastSaid), "\(win.name)：\(win.lastSaid)")
+        let gapBefore = abs(win.feet.x - lose.feet.x)
+        let sulked = await waitUntil(3) { lose.personality.lostFoodLines(win.name).contains(lose.lastSaid) }
+        check("没抢到的退开一步再嘟囔", sulked && abs(win.feet.x - lose.feet.x) > gapBefore + 40,
+              "\(lose.name)：\(lose.lastSaid)，相距 \(Int(gapBefore)) → \(Int(abs(win.feet.x - lose.feet.x)))")
+        await shotMany("抢食物", [a, b])
+
+        // 3. 一起睡：a 睡着，你「离开了」，b 走过去挨着它睡
+        a.recall(to: CGPoint(x: vf.midX - 250, y: vf.minY + 200))
+        b.recall(to: CGPoint(x: vf.midX + 150, y: vf.minY + 200))
+        await settle(); calm()
+        a.force(.sleeping, duration: 60)
+        b.handle(.userAway)
+        let snuggled = await waitUntil(15) { b.isSnuggling }
+        check("走过去挨着睡下", snuggled && b.mode == .sleeping, "b=\(b.mode) 说：\(b.lastSaid)")
+        let gap = abs(a.feet.x - b.feet.x)
+        check("挨得很近（身子稍微叠着）", gap < a.windowFrame.width * 0.45, "相距 \(Int(gap))")
+        await shotMany("一起睡", [a, b])
+        for p in [a, b] { p.handle(.userBack) }
+        let woke = await waitUntil(3) { a.mode != .sleeping && b.mode != .sleeping }
+        check("你回来了一起醒", woke)
+        calm()
     }
 }
