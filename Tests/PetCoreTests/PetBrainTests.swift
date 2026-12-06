@@ -563,3 +563,31 @@ private func dockedBrain() -> PetBrain {
     #expect(jumps(span: nil) > 0)
     #expect(jumps(span: 400...900) == 0)
 }
+
+/// 聊天框开着：躲着的出来、睡着的醒来；一直站着听，不走、不躲边、不睡、不催；关了接着玩
+@Test func listeningStaysPutAndQuiet() {
+    let isNag: (String) -> Bool = { PetBrain.nagLines.contains($0) || PetBrain.hungryLines.contains($0) }
+    let d = dockedBrain()
+    d.startListening()
+    #expect(d.drain().contains(.undock) && d.listening && !d.isHidden)
+
+    let s = makeBrain()
+    s.start()
+    run(s, seconds: 1)
+    s.toggleSleep()
+    _ = s.drain()
+    #expect(s.mode == .sleeping)
+    s.startListening()
+    #expect(s.mode != .sleeping && lines(s.drain()) == ["嗯？你叫我？"])
+
+    let b = makeBrain(seed: 3)
+    b.start()
+    b.startListening()
+    b.react(to: .lateNight)
+    let e = run(b, seconds: 300)                                     // 五分钟：比躲边、发呆的时间都长
+    #expect(!e.contains { if case .jump = $0 { return true } else { return false } })
+    #expect(!lines(e).contains(where: isNag))
+    #expect(b.mode != .walking && b.mode != .rolling && b.mode != .sleeping && !b.isHidden)
+    b.stopListening()
+    #expect(lines(run(b, seconds: 2)).contains(where: isNag))         // 关了以后该催的接着催
+}

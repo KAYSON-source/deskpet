@@ -20,11 +20,11 @@ extension AppDelegate {
             if settings.voiceSpend.overCap(v.dailyCap, now: Date()) {
                 return .failure(.unavailable("今天已经花到上限（\(VoiceLedger.money(v.dailyCap ?? 0))）了，明天自动恢复。也可以在下面调高上限"))
             }
-            if isTestCopy { return .success((FakeVoiceEngine(), v.model)) }
+            if isTestCopy { return .success((FakeVoiceEngine(failWith: voiceFakeFailure), v.model)) }
             guard let key = voiceKeys.read() else { return .failure(.noKey) }
             return .success((ClaudeVoiceEngine(apiKey: key, model: v.model), v.model))
         case .apple:
-            if isTestCopy { return .success((FakeVoiceEngine(), nil)) }
+            if isTestCopy { return .success((FakeVoiceEngine(failWith: voiceFakeFailure), nil)) }
             guard let e = AppleVoice.engine() else { return .failure(.unavailable(AppleVoice.status().why)) }
             return .success((e, nil))
         }
@@ -40,10 +40,8 @@ extension AppDelegate {
         let f = DateFormatter()
         f.locale = Locale(identifier: "zh_CN")
         f.dateFormat = "EEEE HH:mm"
-        var out = ["现在是\(f.string(from: now))"]
-        let done = settings.pomodoro.doneToday(now: now)
-        if done > 0 { out.append("今天完成了 \(done) 个番茄") }
-        return out
+        return ["现在是\(f.string(from: now))"]
+            + settings.today.lines(now: now, pomodoros: settings.pomodoro.doneToday(now: now))
     }
 
     /// 试一试 / 预览用哪只：桌面上看得见的第一只
@@ -81,6 +79,7 @@ extension AppDelegate {
         v.tryResult = voiceTry
         v.preview = voicePreviewShown ? voicePreviewText() : nil
         v.fake = isTestCopy
+        v.chatCount = store.chatCount()
         return v
     }
 
@@ -115,6 +114,9 @@ extension AppDelegate {
             return
         case .openAppleIntelligenceSettings:
             open(URL(string: "x-apple.systempreferences:com.apple.Siri-Settings.extension")!)
+            return
+        case .clearChats:
+            store.deleteAllChats()
             return
         case .openClaudeConsole:
             open(URL(string: "https://console.anthropic.com/settings/keys")!)

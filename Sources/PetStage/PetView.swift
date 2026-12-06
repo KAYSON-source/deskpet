@@ -104,7 +104,11 @@ final class PetPanel: NSPanel {
 
     // MARK: 鼠标：拖拽 / 戳 / 右键菜单
 
-    override func mouseDown(with event: NSEvent) { controller?.beginDrag() }
+    override func mouseDown(with event: NSEvent) {
+        // 双击：打开聊天框（第二下不再算拖 / 戳）
+        if event.clickCount >= 2, controller?.doubleClicked() == true { return }
+        controller?.beginDrag()
+    }
     override func mouseDragged(with event: NSEvent) { controller?.dragMoved() }
     override func mouseUp(with event: NSEvent) { controller?.endDrag() }
     override func rightMouseDown(with event: NSEvent) {

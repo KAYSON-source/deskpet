@@ -212,13 +212,17 @@ package enum VoicePrompt {
 
     /// 聊天：最近的聊天记录 + 你这句（今天的小事放在你这句前面，只有次数）
     package static func chat(history: [VoiceTurn], message: String, today: [String]) -> [VoiceTurn] {
-        var turns = Array(history.suffix(historyLimit))
-        // 模型要求一问一答交替、第一句是你说的：开头是它说的就去掉
+        // 一问一答交替：连着几句同一个人说的合成一句（你连着说了两句、它用内置台词回的不记）
+        var turns: [VoiceTurn] = []
+        for t in history.suffix(historyLimit) {
+            if let last = turns.last, last.who == t.who { turns[turns.count - 1].text += "\n" + t.text } else { turns.append(t) }
+        }
+        // 第一句要是你说的：开头是它说的就去掉
         while turns.first?.who == .pet { turns.removeFirst() }
         var text = message
-        if !today.isEmpty { text = "（今天的小事：" + today.joined(separator: "；") + "）\n" + message }
         // 上一句也是你说的（它没来得及回）：合成一句
         if turns.last?.who == .you, let last = turns.popLast() { text = last.text + "\n" + text }
+        if !today.isEmpty { text = "（今天的小事：" + today.joined(separator: "；") + "）\n" + text }
         turns.append(VoiceTurn(.you, text))
         return turns
     }

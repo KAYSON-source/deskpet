@@ -104,6 +104,8 @@ package struct DPVoiceInfo: Equatable, Sendable {
     package var preview: String?
     /// 测试副本：用假模型（不联网、不花钱）
     package var fake = false
+    /// 聊天记录一共几句（全部桌宠）
+    package var chatCount = 0
 
     package init() {}
 }
@@ -213,6 +215,8 @@ package enum DPSettingsAction: Equatable, Sendable {
     case openAppleIntelligenceSettings
     /// 浏览器打开 Claude 控制台建 Key 的页面
     case openClaudeConsole
+    /// 清空全部聊天记录
+    case clearChats
     case setLoginItem(Bool)
     case openLoginItemSettings
     case setHotKey(HotKeySpec)
@@ -269,6 +273,7 @@ package enum DPSettingsAction: Equatable, Sendable {
         case .setVoiceCap(let c): state.voice.settings.dailyCap = c
         case .setVoiceShare(let on): state.voice.settings.shareDetails = on
         case .tryVoice: state.voice.trying = true; state.voice.tryResult = nil
+        case .clearChats: state.voice.chatCount = 0
         case .saveVoiceKey, .deleteVoiceKey, .toggleVoicePreview, .openAppleIntelligenceSettings, .openClaudeConsole: break
         case .setHotKey(let k):
             state.hotKey = k

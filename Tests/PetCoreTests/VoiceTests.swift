@@ -63,6 +63,10 @@ private var utc: Calendar { var c = Calendar(identifier: .gregorian); c.timeZone
     #expect(zip(t, t.dropFirst()).allSatisfy { $0.who != $1.who })      // 一问一答交替
     let twice = VoicePrompt.chat(history: [VoiceTurn(.you, "你好")], message: "人呢", today: [])
     #expect(twice == [VoiceTurn(.you, "你好\n人呢")])
+    // 中间连着两句你说的也合成一句；今天的小事放在最前面
+    let mid = VoicePrompt.chat(history: [VoiceTurn(.you, "累"), VoiceTurn(.you, "在吗"), VoiceTurn(.pet, "在")],
+                               message: "吃了吗", today: ["截了 1 次图"])
+    #expect(mid == [VoiceTurn(.you, "累\n在吗"), VoiceTurn(.pet, "在"), VoiceTurn(.you, "（今天的小事：截了 1 次图）\n吃了吗")])
 }
 
 /// 回答整理：去引号、换行，太长截短

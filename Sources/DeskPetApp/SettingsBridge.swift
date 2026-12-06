@@ -93,7 +93,7 @@ extension AppDelegate {
         case .setQuietInFullscreen(let on):
             setQuietInFullscreen(on)
         case .setVoiceOn, .setVoiceEngine, .setVoiceModel, .setVoiceCap, .setVoiceShare, .saveVoiceKey, .deleteVoiceKey,
-             .tryVoice, .toggleVoicePreview, .openAppleIntelligenceSettings, .openClaudeConsole:
+             .tryVoice, .toggleVoicePreview, .openAppleIntelligenceSettings, .openClaudeConsole, .clearChats:
             performVoiceSetting(a)
         case .setLoginItem(let on):
             setLoginItem(on)

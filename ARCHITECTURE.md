@@ -98,6 +98,7 @@ MVP 的代码能跑，但有三个问题，会让后面越写越难：
   - `AppleVoiceEngine`：macOS 26 的 FoundationModels，本机生成；`AppleVoice.status()` 给设置页说明能不能用
   - `FakeVoiceEngine`：固定回答，测试副本一律用它，绝不调用真的 API
 - API Key 只在系统钥匙串（`KeychainKeyStore`，服务名 `local.deskpet.app.claude-api-key`）；条目的说明里存头尾（`sk-ant-…1a2b`），设置页只读说明，不读 Key 本身，打开设置页不会弹授权框。测试副本用 `MemoryKeyStore`
+- 聊天（4.3）：纯规则在 `PetCore/Chat.swift`（`ChatLog` 聊天记录、`DayTally` 今天的小事几次、`ChatFallback` 内置回答）；大脑 `startListening` / `stopListening`（站着听、不插嘴）；`PetController.listen` 时大脑自己想说的话不出气泡；输入框 `DPChatWindow`（PetUI，`.nonactivatingPanel`，能打字但不抢别的 App）；App 这边 `DeskPetApp/Chat.swift` 挑嘴、流式出字、记账、出错退回内置。双击由 `Stage.chatOpener` 交给 App，今天的小事由 `Stage.onTally` 报给 App 存进 `AppSettings.today`
 - App 这边在 `DeskPetApp/Voice.swift`：`voiceEngine()` 按设置挑嘴（没 Key、到上限、本机模型不能用都返回原因），`voiceSystem(for:)` 按每只的名字、性格、人设拼 system，`voiceToday()` 只放时间和次数；设置页「试一试」「看看会发什么」走这里
 
 ### PetUI（界面，SwiftUI）

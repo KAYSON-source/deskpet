@@ -12,6 +12,10 @@ import PetRender
     private(set) var foods: [FoodItem] = []
     /// 右键某只桌宠时弹出的菜单
     package var menuProvider: (@MainActor (PetController) -> NSMenu)?
+    /// 双击桌宠：打开聊天框（App 接）
+    package var chatOpener: (@MainActor (PetController) -> Void)?
+    /// 今天的小事发生了一次（喂文件、摸头、下载……）：App 记下来，聊天时告诉模型
+    package var onTally: (@MainActor (DayTally.Kind, Int) -> Void)?
     /// 从照片头做表情图（眨眼、张嘴）。App 装上（PetStudio 里的 FaceRig）；在后台线程调用
     package var faceMaker: (@Sendable (CGImage) -> FaceFrames?)?
     package var autoHide = true {
@@ -379,6 +383,13 @@ import PetRender
         guard force || linkEnabled(h.link) else { return }
         // 开视频会议时不陪你打字（大家都躲在边上，会议里打字不该把谁叫出来）
         if h == .typingStarted && quiet.reasons.contains(.meeting) { return }
+        switch h {
+        case .downloaded: onTally?(.downloaded, 1)
+        case .screenshot: onTally?(.screenshot, 1)
+        case .meetingStarted: onTally?(.meeting, 1)
+        case .typedLong: onTally?(.typedLong, 1)
+        default: break
+        }
         // 结束免打扰的事（开完会、休息时间到）先解除再派，好让它说出来；开始的派完再进入
         let ends: Bool
         switch h { case .meetingEnded, .breakStarted, .focusEnded: ends = true; default: ends = false }

@@ -296,6 +296,30 @@ import PetRender
     /// 收起气泡（比如「…」等到一半出错了）
     package func hush() { view.bubble.hide() }
 
+    // MARK: - 聊天
+
+    /// 聊天框开着：站着听你说，大脑自己想说的话先不说（气泡留给聊天）
+    package private(set) var chatting = false
+
+    package func listen(_ on: Bool) {
+        guard on != chatting else { return }
+        if on { brain.startListening() } else { brain.stopListening() }
+        flush()                 // 睡醒的那句照样说
+        chatting = on
+    }
+
+    /// 身体在屏幕上占的地方（头 + 身子），聊天框摆在它旁边
+    package var bodyFrame: CGRect {
+        headRect.union(hitRect).offsetBy(dx: body.feet.x, dy: body.feet.y)
+    }
+
+    /// 双击：打开聊天框（舞台没接就当没双击）
+    package func doubleClicked() -> Bool {
+        guard let open = stage?.chatOpener else { return false }
+        open(self)
+        return true
+    }
+
     /// 在它旁边找个地方掉食物（先让它从躲着的地方出来）
     func foodDropPoint() -> CGPoint {
         brain.interacted()
@@ -353,13 +377,13 @@ import PetRender
     private func flush() {
         for e in brain.drain() {
             switch e {
-            case .say(let s, let d): say(s, duration: d)
+            case .say(let s, let d): if !chatting { say(s, duration: d) }
             case .burst(let s, let n, let size, let rise): burst(s, count: n, size: size, rise: rise)
             case .squash(let v): body.impulse(v)
             case .hop(let vy): body.hop(vy)
             case .jump(let target): body.jump(to: target)
             case .undock: body.undock()
-            case .hideBubble: view.bubble.hide()
+            case .hideBubble: if !chatting { view.bubble.hide() }
             case .revealFile(let path): stage?.revealFile(path)
             case .chooseDockSide:
                 let scr = screen(containing: body.feet)
@@ -384,6 +408,7 @@ import PetRender
         let onHead = brain.mode != .dragging && NSEvent.pressedMouseButtons == 0 && head.insetBy(dx: -4, dy: -4).contains(m)
         if rub.update(mouse: m, onHead: onHead, dt: dt) {
             brain.petted()
+            stage?.onTally?(.petted, 1)
             flush()
         }
         return over
@@ -431,6 +456,7 @@ import PetRender
         var n = 0
         for u in urls where (try? FileManager.default.trashItem(at: u, resultingItemURL: nil)) != nil { n += 1 }
         brain.ateFiles(n)
+        stage?.onTally?(.fed, n)
         flush()
     }
 

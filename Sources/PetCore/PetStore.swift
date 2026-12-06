@@ -83,6 +83,33 @@ package final class PetStore {
         try Self.encoder.encode(s).write(to: file(id, "stats.json"), options: .atomic)
     }
 
+    // MARK: 聊天记录（每只一个文件；默认团子没有档案，存在根目录）
+
+    private func chatURL(_ id: UUID?) -> URL {
+        id.map { file($0, "chat.json") } ?? root.appendingPathComponent("default-chat.json")
+    }
+
+    package func loadChat(_ id: UUID?) -> ChatLog {
+        guard let d = try? Data(contentsOf: chatURL(id)) else { return ChatLog() }
+        return (try? Self.decoder.decode(ChatLog.self, from: d)) ?? ChatLog()
+    }
+
+    package func saveChat(_ id: UUID?, _ log: ChatLog) throws {
+        if let id, !fm.fileExists(atPath: dir(id).path) { return }   // 已经删掉了就不再写
+        try Self.encoder.encode(log).write(to: chatURL(id), options: .atomic)
+    }
+
+    /// 全部聊天记录一共几句
+    package func chatCount() -> Int {
+        listPets().reduce(loadChat(nil).count) { $0 + loadChat($1.id).count }
+    }
+
+    /// 清空全部聊天记录
+    package func deleteAllChats() {
+        try? fm.removeItem(at: chatURL(nil))
+        for p in listPets() { try? fm.removeItem(at: chatURL(p.id)) }
+    }
+
     /// 新建一只：写图片、复制原图、写档案
     @discardableResult
     package func createPet(name: String, style: PetStyle, assets: PetAssets, algo: Int?, sourcePhoto: URL?,
