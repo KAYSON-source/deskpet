@@ -34,5 +34,14 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
 </plist>
 EOF
 
-codesign --force --sign - "$APP" >/dev/null 2>&1 || true
+# 签名：这台 Mac 上有「DeskPet Local Signing」本地证书就用它（签名要求 = 这张证书，
+# 重新打包后系统还认得是同一个 App，给过的权限不会丢）；没有就退回临时签名（每次都像新 App）
+IDENTITY="DeskPet Local Signing"
+if security find-identity -p codesigning 2>/dev/null | grep -q "\"$IDENTITY\"" \
+   && codesign --force --sign "$IDENTITY" "$APP" >/dev/null 2>&1; then
+  echo "🔏 用本地证书「$IDENTITY」签名"
+else
+  codesign --force --sign - "$APP" >/dev/null 2>&1 || true
+  echo "⚠️  没找到本地证书，用临时签名（重新打包后系统权限可能要重新给）"
+fi
 echo "✅ 已生成 $APP"
