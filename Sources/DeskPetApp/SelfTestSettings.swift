@@ -194,8 +194,8 @@ import PetUI
               == PetLink.allCases.filter { !hub.unavailable.contains($0) }.map(\.rawValue), "\(model.state.links.map(\.name))")
         check("接上感官的能开关，还没接上的是灰的", model.state.links.allSatisfy { $0.ready == app.readyLinks.contains(PetLink(rawValue: $0.id)!) }
               && model.state.links.filter { !$0.ready }.allSatisfy { !$0.isOn })
-        model.send(.setLink("typing", true))
-        check("没做好的开关按了不算", saved.linkSwitches["typing"] == nil)
+        model.send(.setLink("nope", true))
+        check("不认识的开关按了不算", saved.linkSwitches["nope"] == nil)
         let wasHeat = app.settings.isOn(.heat)
         model.send(.setLink("heat", !wasHeat))
         check("「电脑热」开关能用", hub.isEnabled(.heat) == !wasHeat && saved.linkSwitches["heat"] == !wasHeat)

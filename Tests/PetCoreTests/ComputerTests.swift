@@ -36,6 +36,14 @@ private func tick(_ b: PetBrain, _ seconds: Double, _ input: BrainInput = BrainI
 }
 
 /// 最近的那只被你拎着 / 睡着：派下一只；全都睡着就叫醒最近的
+/// 开始打字只派一只；不打了大家都听（敲键盘那只不一定还离鼠标最近）
+@Test func typingStartOneStopEveryone() {
+    var d = Dispatcher()
+    let pets = [Dispatcher.Pet(id: 0, x: 100), Dispatcher.Pet(id: 1, x: 800)]
+    #expect(d.plan(.typingStarted, pets: pets, mouseX: 120, now: 0, quiet: false, frequency: .normal).map(\.id) == [0])
+    #expect(d.plan(.typingStopped, pets: pets, mouseX: 790, now: 1, quiet: false, frequency: .normal).map(\.id).sorted() == [0, 1])
+}
+
 @Test func oneSkipsBusyAndSleepingPets() {
     var d = Dispatcher()
     var pets = [Dispatcher.Pet(id: 0, x: 100), Dispatcher.Pet(id: 1, x: 800, free: false), Dispatcher.Pet(id: 2, x: 500, awake: false)]

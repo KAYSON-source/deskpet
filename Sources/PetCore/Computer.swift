@@ -68,7 +68,8 @@ package enum Happening: Equatable, Sendable {
     package var audience: Audience {
         switch self {
         case .busy, .overheated, .cooled, .batteryLow, .pluggedIn, .meetingStarted, .meetingEnded,
-             .focusStarted, .breakStarted, .focusEnded:
+             .focusStarted, .breakStarted, .focusEnded,
+             .typingStopped:   // 不打了：在敲键盘的那只不一定还是离鼠标最近的，大家都听一下（没在敲的不理）
             return .everyone
         default:
             return .one
