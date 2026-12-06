@@ -145,6 +145,12 @@ package final class PetBrain {
     package private(set) var lowPower = false
     /// 在陪你做一件事（专注时看书、打字时敲键盘）：坐着不乱跑
     package private(set) var activity: Activity?
+    /// 被会议提醒 / 开会打断的那件事：放下牌子、开完会接着做
+    private var pausedActivity: Activity?
+    /// 专注时坐的位置（接着看书时走回去）
+    private var focusX: CGFloat?
+    /// 接着看书：先走回屏幕下角再坐下
+    private var returnTo: CGFloat?
     /// 一会儿就放下的道具（叼来的文件、会议牌子）
     private var held: (prop: Prop, until: Double)?
     private var nextSweat = 0.0
@@ -201,7 +207,11 @@ package final class PetBrain {
         hunger = max(0, hunger - i.dt / 36)
         lastArea = i.area
         lastFeetX = i.feetX
-        if let h = held, t >= h.until { held = nil }
+        if let h = held, t >= h.until {
+            let wasSign = holdingSign
+            held = nil
+            if wasSign { resumeActivity() }
+        }
         // 取快递半路被打断（被拖走、去吃东西、掉下去）：落稳了就直接把文件放在身边
         if fetch != nil, mode != .walking, mode != .falling, mode != .dragging { fetchStep(arrived: false) }
         if fetch != nil, mode == .walking, goal == .food || goal == .dock { fetchStep(arrived: false) }
@@ -246,8 +256,11 @@ package final class PetBrain {
                 if mode != .idle || modeTime > modeDuration { setMode(.idle, duration: 4) }
             }
             else if activity != nil && !userAway {
-                // 陪你专注 / 打字：一直坐着
-                if mode != .sitting { setMode(.sitting, duration: .infinity) }
+                // 陪你专注 / 打字：一直坐着（接着看书的先走回屏幕下角）
+                if activity == .reading, let x = returnTo {
+                    returnTo = nil
+                    if abs(x - i.feetX) > 30 { goal = .wander(x); setMode(.walking) }
+                } else if mode != .sitting { setMode(.sitting, duration: .infinity) }
             }
             else if autoHide && t - lastInteract > autoHideAfter { goDock() }
             else if userAway {
@@ -365,11 +378,12 @@ package final class PetBrain {
             emit(.burst("🎮", count: 1, size: 22, rise: 50))
             line(["玩什么呢?", "带我一个!", "\(name)! 我也要玩"])
         case .meetingStarted:
-            // 开会：自己躲到边上不出声
-            activity = nil
+            // 开会：自己躲到边上不出声（在看书、打字的先放下，开完会接着）
+            setAsideActivity()
             if mode != .docked && mode != .dragging { goDock() }
         case .meetingEnded:
             if mode == .docked { undock(); setMode(.idle, duration: 1.5) }
+            resumeActivity()
             if awake { line(["开完会啦?", "辛苦啦~", "会开完了吗"]) }
         case .copied(let burst):
             guard awake else { return }
@@ -382,24 +396,31 @@ package final class PetBrain {
             line(["咔嚓! 拍到我了吗", "茄子~", "要把我拍好看点!"])
         case .focusStarted:
             activity = .reading
+            pausedActivity = nil
+            focusX = focusSpot(cue.index)
+            returnTo = nil
             if mode == .docked { undock() }
             if mode == .sleeping && !manualSleep { wake("一起专注吧") }
             if awake {
                 line(["一起加油!", "我也看会儿书", "专心专心"])
                 // 走到近的那个屏幕下角坐下看书（几只的话排开），不挡着你干活
                 if mode != .dragging && mode != .falling {
-                    goal = .wander(focusSpot(cue.index))
+                    goal = .wander(focusX ?? focusSpot(cue.index))
                     setMode(.walking)
                 }
             }
         case .breakStarted:
             activity = nil
+            if pausedActivity == .reading { pausedActivity = nil }
+            returnTo = nil
             if mode == .sleeping { wake("休息时间到!") } else if awake {
                 stretchNow()
                 emit(.burst("🍅", count: 1, size: 22, rise: 50))
             }
             if awake { line(["休息一下!", "起来动一动~", "休息时间到!"]) }
         case .focusEnded:
+            if pausedActivity == .reading { pausedActivity = nil }
+            returnTo = nil
             if activity == .reading { activity = nil; if mode == .sitting { setMode(.idle, duration: 1) } }
         case .downloaded(let name, let path):
             let file = Prop.file(name: name, path: path)
@@ -429,7 +450,7 @@ package final class PetBrain {
         case .meetingSoon(let title, let time):
             if mode == .docked { undock() }
             if mode == .sleeping { wake("要开会了!") }
-            activity = nil
+            setAsideActivity()                 // 在看书、打字的先放下，放下牌子接着做
             held = (.sign("\(time)\n\(title)"), t + Self.signHoldTime)
             if awake {
                 // 走到屏幕中间举牌（几只的话错开一点）
@@ -438,10 +459,12 @@ package final class PetBrain {
             }
             line(["要开会啦!", "\(time) 有会哦", "别忘了开会~"], 4)
         case .typingStarted:
-            guard activity == nil else { return }
+            // 在做别的事（看书、举牌）不理；免打扰时躲在边上的（开会、全屏）不出来
+            guard activity == nil, pausedActivity == nil, !holdingSign, !(quiet && isHidden) else { return }
             activity = .typing
             if mode == .docked { undock() }
         case .typingStopped:
+            if pausedActivity == .typing { pausedActivity = nil }
             if activity == .typing { activity = nil; if mode == .sitting { setMode(.idle, duration: 1) } }
         case .typedLong:
             if awake { line(["歇会儿手吧", "手酸不酸呀", "打了好久了~"]) }
@@ -453,12 +476,32 @@ package final class PetBrain {
         switch l {
         case .heat: hot = false
         case .battery: lowPower = false
-        case .pomodoro: if activity == .reading { activity = nil }
-        case .typing: if activity == .typing { activity = nil }
+        case .pomodoro:
+            if activity == .reading { activity = nil }
+            if pausedActivity == .reading { pausedActivity = nil }
+            returnTo = nil
+        case .typing:
+            if activity == .typing { activity = nil }
+            if pausedActivity == .typing { pausedActivity = nil }
         case .downloads: if case .file? = held?.prop { held = nil }; fetch = nil
-        case .calendar: if case .sign? = held?.prop { held = nil }
+        case .calendar: if case .sign? = held?.prop { held = nil; resumeActivity() }
         case .apps, .copy, .screenshot: break
         }
+    }
+
+    /// 先放下手上的事（会议提醒、开会），记着之后接着做
+    private func setAsideActivity() {
+        if let a = activity { pausedActivity = a }
+        activity = nil
+    }
+
+    /// 放下牌子 / 开完会：接着做原来的事（看书的走回屏幕下角，打字的就地坐下）
+    private func resumeActivity() {
+        guard let p = pausedActivity else { return }
+        pausedActivity = nil
+        guard activity == nil, !holdingSign else { return }
+        activity = p
+        if p == .reading { returnTo = focusX ?? focusSpot(0) }
     }
 
     /// 专注时坐在哪：离它近的那个屏幕下角（不用横穿整个屏幕），几只的话往里排开
@@ -687,7 +730,7 @@ package final class PetBrain {
                 // 点一下：文件 → 在访达里显示；牌子 → 知道啦
                 held = nil
                 if case .file(_, let path) = h.prop { emit(.revealFile(path)); say("在这儿~", 1.6) }
-                else { say("好哒 别迟到哦", 1.8) }
+                else { say("好哒 别迟到哦", 1.8); resumeActivity() }
                 emit(.hop(300)); setMode(.falling)
             } else if wasDocked {
                 // 点一下躲着的它：自己从边上滑出来

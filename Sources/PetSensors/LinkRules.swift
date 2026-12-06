@@ -111,6 +111,7 @@ package struct MeetingRule {
         "com.apple.FaceTime",
         "com.microsoft.teams", "com.microsoft.teams2",
         "com.cisco.webexmeetingsapp", "Cisco-Systems.Spark",   // Webex
+        "com.tencent.xinWeChat",             // 微信（语音、视频通话；录很长的语音消息也会被当成开会，只是躲一会儿）
         "com.alibaba.DingTalkMac",           // 钉钉
         "com.electron.lark", "com.bytedance.lark.Feishu",      // 飞书
         "com.hnc.Discord", "com.tinyspeck.slackmacgap",

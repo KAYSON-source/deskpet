@@ -312,3 +312,70 @@ private func tick(_ b: PetBrain, _ seconds: Double, _ input: BrainInput = BrainI
     #expect(b.activity == nil && b.prop == nil)
     #expect(lines(b.drain()).isEmpty)
 }
+
+// MARK: - 被会议提醒、开会打断后接着做
+
+/// 专注看书时来了会议提醒：举牌时不去打字；点一下放下牌子后走回原来的位置接着看书
+@Test func readingResumesAfterMeetingSign() {
+    let b = standing()
+    _ = tick(b, 0.1, BrainInput(dt: frame, feetX: 1000))
+    b.perform(.focusStarted, cue: Cue(index: 1, seed: 0, quiet: false))
+    b.handle(.arrived)
+    _ = tick(b, 1, BrainInput(dt: frame, feetX: 1235))
+    #expect(b.mode == .sitting && b.activity == .reading)
+    b.perform(.meetingSoon(title: "周会", time: "10:00"), cue: Cue(quiet: true))
+    #expect(b.prop == .sign("10:00\n周会") && b.activity == nil)
+    b.perform(.typingStarted, cue: Cue())
+    #expect(b.activity == nil)                   // 举着牌子不去打字
+    b.handle(.arrived)
+    _ = tick(b, 2, BrainInput(dt: frame, feetX: 720))
+    b.beginDrag(); b.released(.poke)
+    #expect(b.prop == .book && b.activity == .reading)
+    b.handle(.landed(impact: 0, settled: true))
+    _ = tick(b, 0.5, BrainInput(dt: frame, feetX: 720))
+    guard b.mode == .walking, case .wander(let x) = b.goal else { Issue.record("没走回去 \(b.mode)"); return }
+    #expect(abs(x - 1235) < 0.5)
+    b.handle(.arrived)
+    _ = tick(b, 1, BrainInput(dt: frame, feetX: 1235))
+    #expect(b.mode == .sitting && b.prop == .book)
+}
+
+/// 打字时来了会议提醒：牌子自己放下后接着敲键盘；举牌时你已经不打了就不用接着
+@Test func typingResumesAfterSignUnlessStopped() {
+    let b = standing()
+    b.perform(.typingStarted, cue: Cue()); _ = tick(b, 1)
+    b.perform(.meetingSoon(title: "周会", time: "10:00"), cue: Cue())
+    b.handle(.arrived)
+    _ = tick(b, PetBrain.signHoldTime + 1, BrainInput(dt: frame, feetX: 720))
+    #expect(b.activity == .typing && b.prop == .keyboard && b.mode == .sitting)
+
+    let c = standing()
+    c.perform(.typingStarted, cue: Cue()); _ = tick(c, 1)
+    c.perform(.meetingSoon(title: "周会", time: "10:00"), cue: Cue())
+    c.perform(.typingStopped, cue: Cue())
+    c.handle(.arrived)
+    _ = tick(c, PetBrain.signHoldTime + 1, BrainInput(dt: frame, feetX: 720))
+    #expect(c.activity == nil && c.prop == nil)
+}
+
+/// 开会：看书的先放下躲起来，开完会接着看；躲着的时候打字不出来
+@Test func meetingPausesActivityAndHidesFromTyping() {
+    let b = standing()
+    _ = tick(b, 0.1, BrainInput(dt: frame, feetX: 1000))
+    b.perform(.focusStarted, cue: Cue())
+    b.handle(.arrived); _ = tick(b, 1, BrainInput(dt: frame, feetX: 1330))
+    b.quiet = true
+    b.perform(.meetingStarted("腾讯会议"), cue: Cue(quiet: true))
+    #expect(b.activity == nil && b.isHidden && b.prop == nil)
+    b.perform(.meetingEnded, cue: Cue())
+    #expect(b.activity == .reading && b.prop == .book)
+
+    let c = standing()
+    c.quiet = true
+    c.perform(.meetingStarted("腾讯会议"), cue: Cue(quiet: true))
+    c.perform(.typingStarted, cue: Cue(quiet: true))
+    #expect(c.activity == nil && c.isHidden)     // 开会躲着：会议里打字不出来
+    c.quiet = false
+    c.perform(.meetingEnded, cue: Cue())
+    #expect(c.activity == nil)                    // 开会前没在做事：开完会也不凭空打字
+}

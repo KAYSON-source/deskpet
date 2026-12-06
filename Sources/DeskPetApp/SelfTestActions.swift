@@ -676,13 +676,36 @@ import PetStage
         let longLines = ["歇会儿手吧", "手酸不酸呀", "打了好久了~"]
         let rest = await waitUntil(14) { [a, b].contains { longLines.contains($0.lastSaid) } }
         check("打了很久：「歇会儿手吧」", rest, "a：\(a.lastSaid) b：\(b.lastSaid)")
+        check("是敲键盘那只说的", longLines.contains(k.lastSaid))
         // 5. 不打了：4 秒后站起来、收起键盘
         keys.perTick = 0
         await wait(2000)
         check("刚停下还坐着", typers().first === k)
         let up = await waitUntil(6) { k.prop == nil && k.mode != .sitting }
         check("不打了：收起键盘站起来", up, "\(k.mode) \(String(describing: k.propShown))")
-        // 6. 关掉：再打也不理
+        // 6. 开视频会议时打字：大家躲在边上，谁都不出来
+        await reset()
+        stage.dispatch(.meetingStarted("自测会议"), force: true)
+        let hid = await waitUntil(3) { a.isHidden && b.isHidden }
+        check("开会：大家躲到边上", hid)
+        keys.perTick = 2
+        await wait(6000)
+        check("开会时打字：躲着的不出来", typers().isEmpty && a.isHidden && b.isHidden, "a：\(a.mode) b：\(b.mode)")
+        keys.perTick = 0
+        stage.dispatch(.meetingEnded, force: true)
+        await wait(5000)                                // 等「不打了」
+        // 7. 全藏起来时打字：放出来不会每只都坐着敲键盘
+        await reset()
+        stage.setConcealed(true)
+        keys.perTick = 2
+        await wait(6000)
+        stage.setConcealed(false)
+        await wait(800)
+        check("藏起来时打字：放出来不会都在敲键盘", a.activity == nil && b.activity == nil,
+              "a：\(String(describing: a.activity)) \(a.mode) b：\(String(describing: b.activity)) \(b.mode) 在打字：\(sensor.isTyping)")
+        keys.perTick = 0
+        await wait(5000)
+        // 8. 关掉：再打也不理
         await reset()
         app.setLink("typing", false)
         check("关掉了", !app.linkHub.isEnabled(.typing) && app.settings.linkSwitches["typing"] == false)
@@ -874,6 +897,8 @@ import PetStage
         check("关掉时按开始没反应", app.settings.pomodoro.phase == .idle)
         app.setLink("pomodoro", true)
         check("再打开：回来了", app.pomodoroMenuItem() != nil)
+        await wait(1500)
+        check("关了马上又打开：排队晚到的那只不会自己坐下看书", [a, b].allSatisfy { $0.activity == nil })
         _ = vf
     }
 
