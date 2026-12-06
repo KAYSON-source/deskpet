@@ -263,6 +263,12 @@ package struct DPMenuPanel: View {
     package var isShown: Bool { panel.isVisible }
     /// 自测只截这个窗口用
     package var windowNumber: Int { panel.windowNumber }
+    /// 自测用：面板自己画一张（屏幕锁着、显示器睡着也能画）
+    package func render() -> NSBitmapImageRep? {
+        guard let v = panel.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return nil }
+        v.cacheDisplay(in: v.bounds, to: rep)
+        return rep
+    }
     private var autoClosedAt = Date.distantPast
     /// 刚因为「点了别处」收起来（不到 0.4 秒）。点菜单栏图标时会先触发这个，
     /// 图标自己的点击紧跟着到：这时应该保持收起，而不是又打开

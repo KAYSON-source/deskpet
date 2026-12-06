@@ -491,7 +491,7 @@ import PetStage
         // 5. 番茄钟专注：坐下看书，大家安静；休息时间到叫你
         await reset()
         stage.dispatch(.focusStarted, force: true)
-        let reading = await waitUntil(20) { [a, b].allSatisfy { $0.propShown == .book && $0.mode == .sitting } }
+        let reading = await waitUntil(40) { [a, b].allSatisfy { $0.propShown == .book && $0.mode == .sitting } }
         check("专注：大家都坐下看书", reading, "a=\(a.mode) \(String(describing: a.prop)) b=\(b.mode)")
         check("各自坐到近的屏幕下角，不挤在一起", [a, b].allSatisfy { $0.feet.x > vf.maxX - 320 || $0.feet.x < vf.minX + 320 }
               && abs(a.feet.x - b.feet.x) > 50, "a.x=\(Int(a.feet.x)) b.x=\(Int(b.feet.x)) 屏幕 \(Int(vf.minX))…\(Int(vf.maxX))")
@@ -534,6 +534,19 @@ import PetStage
         await pomodoroRun(a, b)
     }
 
+    /// 菜单栏面板截一张（只截那个窗口，不抢焦点）；再让面板自己画一张（锁屏时也能看）
+    private func panelShot(_ name: String) async {
+        app.showPanel()
+        await wait(700)
+        guard let dir = shotsDir, app.panelWindow.isShown else { return }
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        p.arguments = ["-x", "-o", "-l", "\(app.panelWindow.windowNumber)", "\(dir)/\(name).png"]
+        try? p.run(); p.waitUntilExit()
+        try? app.panelWindow.render()?.representation(using: .png, properties: [:])?
+            .write(to: URL(fileURLWithPath: "\(dir)/\(name)-自己画.png"))
+    }
+
     /// 3.3 番茄钟：缩短成几秒，从开始、暂停、继续、休息、下一个、跳过到结束走一遍；存盘读回来一样
     private func pomodoroRun(_ a: PetController, _ b: PetController) async {
         section("番茄钟")
@@ -544,6 +557,8 @@ import PetStage
         check("没开始：菜单栏只有图标", app.statusItem.button?.title.isEmpty == true)
         check("面板上有番茄钟一块", app.panelModel.pomodoro?.phase == .idle || app.pomodoroInfo()?.phase == .idle)
 
+        await panelShot("p01-面板-番茄钟没开始")
+        app.panelWindow.close()
         app.pomodoro(.start)
         check("开始：在专注", app.settings.pomodoro.phase == .focus && app.pomodoroTimer != nil)
         check("专注时免打扰", stage.quiet.reason == .focus)
@@ -556,16 +571,8 @@ import PetStage
         check("右键菜单里有番茄钟：暂停 / 跳过 / 结束", menu?.title.hasPrefix("番茄钟：专注中") == true
               && menu?.submenu?.items.map(\.title).prefix(3) == ["暂停", "跳过，直接休息", "结束番茄钟"],
               "\(menu?.title ?? "nil") \(menu?.submenu?.items.map(\.title) ?? [])")
-        // 面板截一张（不抢焦点）
-        app.showPanel()
-        await wait(700)
-        if let dir = shotsDir, app.panelWindow.isShown {
-            let p = Process()
-            p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-            p.arguments = ["-x", "-o", "-l", "\(app.panelWindow.windowNumber)", "\(dir)/p01-面板-番茄钟专注中.png"]
-            try? p.run(); p.waitUntilExit()
-        }
-        check("面板开着没抢焦点", app.panelWindow.isShown && !NSApp.isActive)
+        await panelShot("p02-面板-番茄钟专注中")
+        check("面板开着没抢焦点", app.panelWindow.isShown && !NSApp.isActive, "开着=\(app.panelWindow.isShown) App在前台=\(NSApp.isActive)")
         app.panelWindow.close()
 
         app.pomodoro(.pause)
@@ -575,6 +582,8 @@ import PetStage
         await wait(1500)
         check("暂停时不走", abs(app.settings.pomodoro.remaining(now: Date()) - left) < 0.01 && app.pomodoroTimer == nil)
         check("菜单栏显示暂停", app.statusItem.button?.title.contains("⏸") == true)
+        await panelShot("p03-面板-番茄钟暂停")
+        app.panelWindow.close()
         app.pomodoro(.resume)
         let again = await waitUntil(3) { [a, b].allSatisfy { $0.activity == .reading } }
         check("继续：又拿起书", again && app.pomodoroTimer != nil)

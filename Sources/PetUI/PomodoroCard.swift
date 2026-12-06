@@ -27,6 +27,10 @@ package struct DPPomodoroInfo: Equatable, Sendable {
         phase == .idle ? "番茄钟" : "\(phase.title) \(clock)\(paused ? "（暂停）" : "")"
     }
     package var doneText: String { doneToday == 0 ? "今天还没完成番茄" : "今天完成 \(doneToday) 个 🍅" }
+    /// 开始了之后的小字（面板右边有三个按钮，要短）：「第 2/4 个 · 今天 3 🍅」
+    package var progressText: String {
+        "第 \(roundIndex)/\(Pomodoro.roundsPerCycle) 个" + (doneToday > 0 ? " · 今天 \(doneToday) 🍅" : "")
+    }
 }
 
 package enum DPPomodoroCommand: Equatable, Sendable { case start, pause, resume, skip, stop }
@@ -50,13 +54,13 @@ struct DPPomodoroCard: View {
                     Text("番茄钟").font(DP.headline).foregroundStyle(DP.ink)
                 } else {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(info.phase.title).font(DP.headline).foregroundStyle(DP.ink)
+                        Text(info.paused ? "暂停中" : info.phase.title).font(DP.headline).foregroundStyle(DP.ink)
                         Text(info.clock).font(DP.text(17, .semibold).monospacedDigit())
                             .foregroundStyle(info.paused ? DP.ink3 : DP.ink)
-                        if info.paused { Text("暂停").font(DP.caption).foregroundStyle(DP.ink3) }
                     }
+                    .lineLimit(1).fixedSize()
                 }
-                Text(info.phase == .idle ? info.doneText : "第 \(info.roundIndex)/\(Pomodoro.roundsPerCycle) 个 · \(info.doneText)")
+                Text(info.phase == .idle ? info.doneText : info.progressText)
                     .font(DP.caption).foregroundStyle(DP.ink3).lineLimit(1)
             }
             Spacer(minLength: 4)
@@ -64,7 +68,7 @@ struct DPPomodoroCard: View {
                 Button { send(.start) } label: { Text("开始 \(info.focusMinutes) 分钟") }
                     .dpButton(.secondary, size: .small)
                     .fixedSize()
-                    .help("开始专注：桌宠会坐到右下角陪你看书，不说话、不乱跑")
+                    .help("开始专注：桌宠会坐到屏幕下角陪你看书，不说话、不乱跑")
             } else {
                 HStack(spacing: 6) {
                     if info.paused {
