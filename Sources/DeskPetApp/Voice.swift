@@ -94,11 +94,14 @@ extension AppDelegate {
         case .setVoiceEngine(let e):
             settings.voice.engine = e
             voiceTry = nil
+            retryBooksSoon()
         case .setVoiceModel(let m):
             settings.voice.model = m
             voiceTry = nil
+            retryBooksSoon()
         case .setVoiceCap(let c):
             settings.voice.dailyCap = c
+            retryBooksSoon()
         case .setVoiceShare(let on):
             settings.voice.shareDetails = on
             applyBooks()
@@ -135,6 +138,12 @@ extension AppDelegate {
         saveSettings()
     }
 
+    /// 改了 Key、模型、上限：之前没写成的台词本不用等 30 分钟，马上再试
+    func retryBooksSoon() {
+        bookFailed = [:]
+        scheduleBooks()
+    }
+
     /// 打开网页 / 系统设置（测试副本只记下来）
     private func open(_ url: URL) {
         lastOpenedURL = url
@@ -154,6 +163,7 @@ extension AppDelegate {
         }
         voiceKeyNote = k.hasPrefix("sk-ant-") ? nil : "已保存。不过 Claude 的 Key 一般是 sk-ant- 开头，点「试一试」看看通不通"
         voiceTry = nil
+        retryBooksSoon()
     }
 
     /// 试一试：桌面上的一只用现在选的模型回一句，告诉你通了没有、多久、花了多少

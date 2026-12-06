@@ -61,6 +61,11 @@ private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
     var rng = PetRandom(seed: 7)
     #expect(["晚安~ 早点睡", "晚安，做个好梦", "嗯嗯 晚安"].contains(ChatFallback.reply(to: "我睡了晚安", personality: .lively, using: &rng)))
     #expect(["辛苦啦，歇会儿吧", "抱抱你", "我陪着你呢"].contains(ChatFallback.reply(to: "今天好累", personality: .lazy, using: &rng)))
+    let night = ["晚安~ 早点睡", "晚安，做个好梦", "嗯嗯 晚安"], morning = ["早呀~", "早！今天也加油", "早上好~"]
+    #expect(night.contains(ChatFallback.reply(to: "我去早点睡了", personality: .lively, using: &rng)))   // 不是「早呀」
+    #expect(night.contains(ChatFallback.reply(to: "困了，睡觉去", personality: .lively, using: &rng)))
+    #expect(morning.contains(ChatFallback.reply(to: "早", personality: .lively, using: &rng)))
+    #expect(morning.contains(ChatFallback.reply(to: "早上好呀", personality: .lively, using: &rng)))
     for p in PetPersonality.allCases {
         let r = ChatFallback.reply(to: "我今天去公园了", personality: p, using: &rng)
         #expect(ChatFallback.lines(p).contains(r))

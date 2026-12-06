@@ -118,8 +118,12 @@ package struct DayTally: Codable, Equatable, Sendable {
 package enum ChatFallback {
     package static func reply(to message: String, personality: PetPersonality, using rng: inout some RandomNumberGenerator) -> String {
         let m = message
-        if m.contains("晚安") { return pick(["晚安~ 早点睡", "晚安，做个好梦", "嗯嗯 晚安"], &rng) }
-        if m.contains("早") && m.count <= 6 { return pick(["早呀~", "早！今天也加油", "早上好~"], &rng) }
+        if m.contains("晚安") || m.contains("睡了") || m.contains("去睡") || m.contains("早点睡") || m.contains("睡觉") {
+            return pick(["晚安~ 早点睡", "晚安，做个好梦", "嗯嗯 晚安"], &rng)
+        }
+        if m.contains("早上好") || m.contains("早安") || (m.hasPrefix("早") && m.count <= 4 && !m.contains("早点")) {
+            return pick(["早呀~", "早！今天也加油", "早上好~"], &rng)
+        }
         if m.contains("谢") { return pick(["不客气~", "嘿嘿 小事", "应该的"], &rng) }
         if m.contains("累") || m.contains("烦") || m.contains("难受") {
             return pick(["辛苦啦，歇会儿吧", "抱抱你", "我陪着你呢"], &rng)

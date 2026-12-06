@@ -84,10 +84,10 @@ package struct LineBook: Codable, Equatable, Sendable {
     /// 每种事最多留几句、一句最长多少字（气泡放得下）
     package static let maxPerKey = 6
     package static let maxLength = 30
-    /// 写好多久以后该重写（每天一本）
-    package static let refreshAfter: TimeInterval = 20 * 3600
+    /// 写好多久以后该重写（3 天一本；人设变了马上重写）
+    package static let refreshAfter: TimeInterval = 3 * 86_400
     /// 多久以后就不用了（重写一直失败时退回内置台词）
-    package static let expireAfter: TimeInterval = 3 * 86_400
+    package static let expireAfter: TimeInterval = 7 * 86_400
     /// 至少要有几种事有台词才算写成了
     package static let minKeys = 8
 
@@ -177,6 +177,18 @@ package struct LineBook: Codable, Equatable, Sendable {
 // MARK: - 让模型写
 
 package enum LineBookPrompt {
+    /// 写台词本用的 system：人设 + 写台词的规则（不用聊天的「一两句话、不写列表」，那会让它写得太少、不肯写 JSON）
+    package static func system(name: String, personality: PetPersonality, persona: PetPersona) -> String {
+        VoicePrompt.persona(name: name, personality: personality, persona: persona) + """
+
+        这次不是聊天：是给你自己写一本台词，电脑上发生某件事时，你会从里面挑一句说出来。
+        写台词的规则：
+        - 每句都是你会说的一句话：中文口语，像朋友随口说的，不超过 \(LineBook.maxLength) 个字，不写动作说明。
+        - 你是以朋友为原型的桌宠，不假装是朋友本人，不编朋友的私事。
+        - 按要求只回答 JSON，JSON 前后不写别的。
+        """
+    }
+
     /// 请模型写台词本的那句话（只描述事的类型，没有任何具体文件名、会议名）
     package static func request(details: Bool) -> String {
         var s = """

@@ -73,6 +73,8 @@ import PetVoice
     var tallyDirty = false
     /// 自测用：假模型报这个错（nil = 正常回答）；上一次聊天发给模型的聊天记录
     var voiceFakeFailure: VoiceError?
+    /// 自测用：假装你多久没碰电脑了（nil = 用真的）
+    var chatIdleOverride: Double?
     var lastChatTurns: [VoiceTurn] = []
     /// 台词本：读进来的（按桌宠）、正在给谁写、没写成的原因、要马上重写的、定时检查
     var books: [String: LineBook] = [:]
@@ -819,7 +821,10 @@ import PetVoice
         saveSettings()
         updateStatusIcon()
         refreshUI()
-        if !on { stage.actors.randomElement()?.say(["我在这儿~", "躲猫猫结束!", "想我了吗"].randomElement()!) }
+        if !on {
+            stage.actors.randomElement()?.say(["我在这儿~", "躲猫猫结束!", "想我了吗"].randomElement()!)
+            scheduleBooks()          // 藏着的时候没写的台词本，现在补上
+        }
     }
 
     /// 菜单栏图标：系统的爪印符号，做成模板图，深色 / 浅色菜单栏都由系统上色（🐾 表情是深色的，深色菜单栏上看不清）
