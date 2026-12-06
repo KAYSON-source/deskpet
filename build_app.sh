@@ -1,5 +1,6 @@
 #!/bin/bash
-# 编译并打包成 DeskPet.app（放在 build/ 目录）
+# 编译并打包成 DeskPet.app（放在 build/ 目录），再装一份到「应用程序」
+# 不想装（只要 build/ 里的）：DESKPET_NO_INSTALL=1 ./build_app.sh
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -47,3 +48,20 @@ else
   echo "⚠️  没找到本地证书，用临时签名（重新打包后系统权限可能要重新给）"
 fi
 echo "✅ 已生成 $APP"
+
+# 装到「应用程序」：先完整复制到旁边（ditto 保留签名），再换掉旧的，中途失败旧的还在。
+# build/ 里那份从启动台、聚焦搜索里去掉，免得出现两个「桌宠」
+if [ "${DESKPET_NO_INSTALL:-}" != "1" ]; then
+  DEST="/Applications/DeskPet.app"
+  NEW="/Applications/.DeskPet.app.new"
+  if [ -w /Applications ] && rm -rf "${NEW:?}" && ditto "$APP" "$NEW"; then
+    rm -rf "${DEST:?}" && mv "$NEW" "$DEST"
+    LSREG=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+    "$LSREG" -f "$DEST" >/dev/null 2>&1 || true
+    "$LSREG" -u "$APP" >/dev/null 2>&1 || true
+    echo "📦 已装到 $DEST"
+  else
+    rm -rf "${NEW:?}" 2>/dev/null || true
+    echo "⚠️  没能装到「应用程序」（没有写入权限？），只在 $APP"
+  fi
+fi
