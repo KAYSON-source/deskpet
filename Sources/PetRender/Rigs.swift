@@ -178,6 +178,14 @@ import PetCore
         }
 
         p.legL += legA + walkLean; p.legR += -legA + walkLean
+        // 拿着道具：左手扇扇子、右手举牌、两只手捧着文件 / 书、敲键盘
+        switch s.holding {
+        case .fan?: p.armL = -1.75 + CGFloat(sin(t * 11)) * 0.25
+        case .sign?: p.armR = 1.45
+        case .file?, .book?: p.armL = 1.1; p.armR = -1.1
+        case .keyboard?: p.armL = 0.6 + CGFloat(sin(t * 17)) * 0.14; p.armR = -0.6 + CGFloat(sin(t * 17 + 1.7)) * 0.14
+        case nil: break
+        }
         pose(p)
         if legsShown { legL.isHidden = false; legR.isHidden = false }
         head.position = CGPoint(x: 0, y: neckY + headDY)
@@ -220,6 +228,10 @@ import PetCore
     private var photo: CGImage?
     func setOutfit(_ o: Outfit) { outfit = o; redress() }
     var outfitShown: Outfit { dressing.shown }
+    /// 纸片人没有手：扇子贴在脸旁边（左肩上面）
+    func propSpot(_ k: PropKind) -> PropSpot {
+        k == .fan ? PropSpot(at: CGPoint(x: -size.width * 0.4, y: size.height * 0.52), angle: 0.3) : defaultPropSpot(k)
+    }
     private func redress() {
         guard let photo else { return }
         dressing.update(outfit: outfit, image: photo, anchors: face?.anchors, size: size)

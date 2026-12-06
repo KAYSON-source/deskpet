@@ -131,4 +131,41 @@ import PetCore
         }
         return sheet.makeImage()!
     }
+
+    /// 道具一览：一行一种造型，一列一种道具（扇子、牌子、文件站着拿；书、键盘坐着）
+    package nonisolated static let sampleProps: [Prop] = [
+        .fan, .sign("10:30\n产品评审"), .file(name: "旅行照片.zip", path: "/tmp/旅行照片.zip"), .book, .keyboard,
+    ]
+
+    package static func propSheet(_ assets: PetAssets, props: [Prop] = sampleProps,
+                                  styles: [PetStyle] = [.hoodie, .cat, .mochi, .paper], t: Double = 0.45) -> CGImage {
+        let cw = Int(K.winW), ch = Int(K.winH), sc = 2
+        let W = cw * sc * props.count, H = ch * sc * styles.count
+        let sheet = Bitmap.context(W, H)
+        sheet.setFillColor(CGColor(srgbRed: 0.86, green: 0.89, blue: 0.93, alpha: 1))
+        sheet.fill(CGRect(x: 0, y: 0, width: W, height: H))
+        for (row, style) in styles.enumerated() {
+            for (col, prop) in props.enumerated() {
+                let rig = RigFactory.make(style, assets)
+                let host = CALayer()
+                host.bounds = CGRect(x: 0, y: 0, width: cw, height: ch)
+                let feet = CALayer()
+                feet.position = CGPoint(x: K.winW / 2, y: K.feetY)
+                host.addSublayer(feet)
+                feet.addSublayer(rig.root)
+                let props = PropLayers()
+                props.attach(to: rig, host: feet)
+                let mode: PetMode = prop.kind == .book || prop.kind == .keyboard ? .sitting : .idle
+                rig.update(RigState(mode: mode, t: t, modeTime: 2, facing: 1, walkPhase: 0, squash: 1, swing: 0,
+                                    holding: prop.kind))
+                props.update(prop, mode: mode, t: t)
+                sheet.saveGState()
+                sheet.translateBy(x: CGFloat(col * cw * sc), y: CGFloat((styles.count - 1 - row) * ch * sc))
+                sheet.scaleBy(x: CGFloat(sc), y: CGFloat(sc))
+                host.render(in: sheet)
+                sheet.restoreGState()
+            }
+        }
+        return sheet.makeImage()!
+    }
 }

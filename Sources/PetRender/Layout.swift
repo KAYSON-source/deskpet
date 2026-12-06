@@ -28,13 +28,16 @@ package struct RigState {
     package var talking: Bool = false
     /// 眨眼节奏的错开量：几只桌宠不会同时眨眼
     package var blinkSeed: Double = 0
+    /// 手里拿着什么（骨骼摆出拿着的姿势：举牌、扇扇子、捧着、敲键盘）。拿不住的姿势下是 nil
+    package var holding: PropKind? = nil
 
     package init(mode: PetMode, t: Double, modeTime: Double, facing: CGFloat, walkPhase: Double,
                  squash: CGFloat, swing: CGFloat, reveal: CGFloat = 0, perched: Bool = false, variant: Int = 0,
-                 talking: Bool = false, blinkSeed: Double = 0) {
+                 talking: Bool = false, blinkSeed: Double = 0, holding: PropKind? = nil) {
         self.mode = mode; self.t = t; self.modeTime = modeTime; self.facing = facing
         self.walkPhase = walkPhase; self.squash = squash; self.swing = swing; self.reveal = reveal
         self.perched = perched; self.variant = variant; self.talking = talking; self.blinkSeed = blinkSeed
+        self.holding = holding
     }
 
     /// 一次性动作（伸懒腰）的进度包络：0 → 1（慢慢伸开）→ 保持 → 1 → 0（收回来）
@@ -125,6 +128,8 @@ package struct Figure {
     func setOutfit(_ o: Outfit)
     /// 现在真的戴在身上的（眼镜要找到眼睛才戴得上）
     var outfitShown: Outfit { get }
+    /// 道具拿在哪（默认按头和身子的范围算，见 Props.swift）
+    func propSpot(_ k: PropKind) -> PropSpot
 }
 
 extension PetRig {
