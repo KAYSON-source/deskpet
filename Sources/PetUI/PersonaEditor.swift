@@ -177,7 +177,7 @@ struct DPPersonaEditor: View {
 }
 
 /// 输入框外面的一圈：凸起的底 + 描边，正在输入时描边变成强调色
-private struct FieldBox: ViewModifier {
+struct FieldBox: ViewModifier {
     let focused: Bool
     func body(content: Content) -> some View {
         content

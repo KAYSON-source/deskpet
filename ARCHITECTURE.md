@@ -30,8 +30,8 @@ MVP 的代码能跑，但有三个问题，会让后面越写越难：
 ```
                     DeskPetApp（可执行程序：菜单栏、SwiftUI 界面、组装）
                    /        |          \            \
-            PetStage    PetSensors    PetStudio      |
-           (窗口/物理)   (电脑联动)    (抠图)          |
+            PetStage    PetSensors    PetStudio   PetVoice
+           (窗口/物理)   (电脑联动)    (抠图)       (会说话)
               |    \        |            |           |
               |   PetRender |            |           |
               |   (骨骼动画) |            |           |
@@ -90,6 +90,15 @@ MVP 的代码能跑，但有三个问题，会让后面越写越难：
 - 以后加联动 = 新写一个 Sensor 文件，核心代码不用动
 - **电脑联动**（第 3 阶段）：感官发 `PetEvent.computer(Happening)`，事件带内容（文件名、会议标题……）。舞台**不是**广播给每只，而是交给 `Dispatcher`（纯规则，`PetCore/Computer.swift`）决定派谁：只派一只（离鼠标最近、有空、醒着）还是大家一起（错开时间、台词不重样），加上冷却和免打扰（`QuietState`：全屏、开会、专注）。派到的那只调 `PetBrain.perform(_:cue:)`。真的感官是 `LinkSensor`（`PetSensors/LinkSensors.swift`），由 `LinkHub` 按设置里每项联动的开关启停；判断「算不算一回事」的规则（持续多久算热、哪些 App 算会议……）单独放在 `LinkRules.swift`，只吃读数、吐 `Happening`，可以直接单元测试。番茄钟不是感官，是 App 自己的计时器：规则在 `PetCore/Pomodoro.swift`（只吃「现在几点」、吐 `focusStarted` / `breakStarted` / `focusEnded`），状态存在 `AppSettings.pomodoro`，每秒的表和菜单入口在 `DeskPetApp/PomodoroClock.swift`。要系统权限的感官（「下载」文件夹、日历）实现 `PermissionedSensor`：设置里打开时 `LinkHub.requestAndEnable` 先问系统、拿到了才启动，被拒了 `blocked`，设置页给「去系统设置」；数据副本运行时 `downloadsFolder()` 返回副本里的假文件夹、`calendarSource()` 返回假日程（`FakeCalendarSource`），绝不碰真的「下载」和日历。打字节奏（`TypingSensor`）只读系统的按键计数器（`CGEventSource.counterForEventType`，只有次数），自测把 `counter` 换成假的
 - 道具（扇子、牌子、文件、书、键盘）：大脑只说「现在拿着什么」（`PetBrain.prop`），`PropLayers`（`PetRender/Props.swift`）画出来、挂到骨骼上；`RigState.holding` 让骨骼摆出拿着的姿势。每副骨架可以自己改拿在哪（`PetRig.propSpot`）
+
+### PetVoice（会说话，第 4 阶段）
+- 依赖 PetCore。纯规则（用哪档、价格、记账 `VoiceLedger`、拼发出去的文字 `VoicePrompt`、设置 `VoiceSettings`）放在 `PetCore/Voice.swift`，不碰网络，可以直接单元测试
+- 一张「嘴」= `VoiceEngine` 协议：给人设（system）和聊天记录，吐 `AsyncThrowingStream<VoiceEvent>`（一小段一小段的字 + 用量）。三种：
+  - `ClaudeVoiceEngine`：Swift 没有官方 SDK，`URLSession` 直接调 `POST /v1/messages`（流式），请求体用 `effort: low`、顶层 `cache_control`，Opus / Sonnet 带服务端 `fallbacks`；`ClaudeStreamParser` 一行一行读 SSE，只要文字和用量，被拒（`refusal`）就报错、半句作废
+  - `AppleVoiceEngine`：macOS 26 的 FoundationModels，本机生成；`AppleVoice.status()` 给设置页说明能不能用
+  - `FakeVoiceEngine`：固定回答，测试副本一律用它，绝不调用真的 API
+- API Key 只在系统钥匙串（`KeychainKeyStore`，服务名 `local.deskpet.app.claude-api-key`）；条目的说明里存头尾（`sk-ant-…1a2b`），设置页只读说明，不读 Key 本身，打开设置页不会弹授权框。测试副本用 `MemoryKeyStore`
+- App 这边在 `DeskPetApp/Voice.swift`：`voiceEngine()` 按设置挑嘴（没 Key、到上限、本机模型不能用都返回原因），`voiceSystem(for:)` 按每只的名字、性格、人设拼 system，`voiceToday()` 只放时间和次数；设置页「试一试」「看看会发什么」走这里
 
 ### PetUI（界面，SwiftUI）
 - **设计基础** `DP`（`Theme.swift`）：颜色（每个都有浅色 / 深色两套，`DPColor`）、字体、间距、圆角、阴影。页面里不写死颜色、字号和尺寸（特殊字号用 `DP.text(size, weight)`）

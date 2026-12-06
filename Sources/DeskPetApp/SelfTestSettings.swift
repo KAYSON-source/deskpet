@@ -54,6 +54,15 @@ import PetUI
     }
 
     private var model: DPSettingsModel { app.settingsModel }
+
+    /// 数据文件夹里的设置、档案（json）有没有这段字
+    private func dataContains(_ needle: String) -> Bool {
+        guard let e = FileManager.default.enumerator(at: app.store.root, includingPropertiesForKeys: nil) else { return false }
+        for case let u as URL in e where u.pathExtension == "json" {
+            if let t = try? String(contentsOf: u, encoding: .utf8), t.contains(needle) { return true }
+        }
+        return false
+    }
     private var saved: AppSettings { app.store.loadSettings() }
 
     /// 窗口临时拉高，让设置页自己画一整段（看得到一屏放不下的那几行；不碰屏幕、不抢焦点）
@@ -310,6 +319,82 @@ import PetUI
         check("菜单里的键：F5", spec("F5", 96, ctrl: true).menuKeyEquivalent == String(UnicodeScalar(UInt32(NSF5FunctionKey))!))
         check("菜单里的键：空格", spec("空格", 49, opt: true).menuKeyEquivalent == " ")
 
+        section("会说话（假模型，不联网、不花钱）")
+        let v0 = model.state.voice
+        check("默认关", !v0.settings.on && !saved.voice.on)
+        check("测试副本标明用假模型", v0.fake)
+        check("默认：Apple、Opus、每天 $1、不带具体内容",
+              v0.settings.engine == .apple && v0.settings.model == .opus && v0.settings.dailyCap == 1 && !v0.settings.shareDetails)
+        model.send(.setVoiceOn(true))
+        check("打开：存下来", saved.voice.on && model.state.voice.settings.on)
+        check("本机模型的状态有说明", !model.state.voice.appleWhy.isEmpty, model.state.voice.appleWhy)
+        let spent0 = saved.voiceSpend.requestsToday(now: Date())
+        let pet = app.voiceActor()
+        model.send(.tryVoice)
+        check("试一试：马上显示在等", model.state.voice.trying)
+        var ok = await waitUntil(5) { !model.state.voice.trying && model.state.voice.tryResult != nil }
+        var r = model.state.voice.tryResult
+        check("本机模型（假）回了一句", ok && r?.ok == true && r?.text.contains("（假模型）收到：") == true, "\(String(describing: r))")
+        check("桌宠说出来了（不加口头禅）", pet?.lastSaid.hasPrefix("（假模型）收到：") == true, pet?.lastSaid ?? "")
+        check("本机模型免费：不记账", r?.detail.contains("免费") == true && saved.voiceSpend.requestsToday(now: Date()) == spent0)
+        await tallShot("会说话-本机", at: .voice, height: 1400)
+
+        model.send(.setVoiceEngine(.claude))
+        check("换成 Claude：存下来，旧结果清掉", saved.voice.engine == .claude && model.state.voice.tryResult == nil)
+        check("还没有 Key", model.state.voice.keyMasked == nil)
+        model.send(.tryVoice)
+        r = model.state.voice.tryResult
+        check("没 Key 试一试：马上说缺 Key", !model.state.voice.trying && r?.ok == false && r?.text.contains("API Key") == true,
+              "\(String(describing: r))")
+        model.send(.saveVoiceKey("短"))
+        check("不像 Key 的不收", model.state.voice.keyMasked == nil && model.state.voice.keyNote?.contains("不像") == true)
+        let fakeKey = "sk-ant-api03-selftest-000000000000-abcd"
+        model.send(.saveVoiceKey("  \(fakeKey)\n"))
+        check("存好 Key：只露头尾", model.state.voice.keyMasked == "sk-ant-…abcd" && model.state.voice.keyNote == nil,
+              model.state.voice.keyMasked ?? "nil")
+        check("Key 不在数据文件夹的任何文件里", !dataContains("sk-ant-api03"))
+        model.send(.tryVoice)
+        ok = await waitUntil(5) { !model.state.voice.trying && model.state.voice.tryResult != nil }
+        r = model.state.voice.tryResult
+        check("Claude（假）回了一句", ok && r?.ok == true, "\(String(describing: r))")
+        check("记账：今天 1 次、花了钱", saved.voiceSpend.requestsToday(now: Date()) == spent0 + 1
+              && model.state.voice.spentToday != "$0", model.state.voice.spentToday)
+        check("结果写了 token 和钱", r?.detail.contains("token") == true && r?.detail.contains("$") == true, r?.detail ?? "")
+        model.send(.toggleVoicePreview)
+        let pv = model.state.voice.preview ?? ""
+        check("看看会发什么：发给谁、人设、规则、这句话", pv.contains("Claude Opus 5.5") && pv.contains(pet?.name ?? "?")
+              && pv.contains("不超过 40 个字") && pv.contains(AppDelegate.voiceTryMessage), pv)
+        check("发的文字里没有 Key", !pv.contains("sk-ant"))
+        await tallShot("会说话-Claude", at: .voice, height: 1900)
+        model.send(.toggleVoicePreview)
+        check("收起预览", model.state.voice.preview == nil)
+
+        model.send(.setVoiceModel(.haiku))
+        check("换 Haiku：存下来", saved.voice.model == .haiku && model.state.voice.tryResult == nil)
+        model.send(.setVoiceCap(0.000001))
+        check("到上限了：设置页标出来", model.state.voice.overCap)
+        model.send(.tryVoice)
+        r = model.state.voice.tryResult
+        check("到上限了：不发，说明原因", r?.ok == false && r?.text.contains("上限") == true, "\(String(describing: r))")
+        await tallShot("会说话-到上限", at: .voice, height: 1400)
+        model.send(.setVoiceCap(nil))
+        check("不设上限：存得下来", saved.voice.dailyCap == nil && !model.state.voice.overCap)
+        model.send(.setVoiceCap(1))
+        model.send(.setVoiceShare(true))
+        check("带具体内容：存下来", saved.voice.shareDetails)
+        model.send(.setVoiceShare(false))
+        model.send(.openClaudeConsole)
+        check("打开 Claude 控制台（测试副本只记下）", app.lastOpenedURL?.host == "console.anthropic.com")
+        model.send(.openAppleIntelligenceSettings)
+        check("打开 Apple 智能设置（测试副本只记下）", app.lastOpenedURL?.scheme == "x-apple.systempreferences")
+        model.send(.deleteVoiceKey)
+        check("删掉 Key", model.state.voice.keyMasked == nil)
+        model.send(.setVoiceModel(.opus))
+        model.send(.setVoiceEngine(.apple))
+        model.send(.setVoiceOn(false))
+        check("关掉：回到默认", saved.voice.on == false && saved.voice.engine == .apple && saved.voice.model == .opus
+              && saved.voice.dailyCap == 1)
+
         section("和菜单同步")
         app.setAutoHide(!app.stage.autoHide)
         check("菜单里改了自动躲边：设置页跟着变", model.state.autoHide == app.stage.autoHide)
@@ -324,7 +409,7 @@ import PetUI
         check("设置都回到原样", end.themeID == original.themeID && end.petScale == original.petScale
               && end.autoHide == original.autoHide && end.windowPlay == original.windowPlay && end.reminders == original.reminders
               && end.hideHotKey == original.hideHotKey && end.hideHotKeyOn == original.hideHotKeyOn
-              && Set(end.disabledSensors) == Set(original.disabledSensors))
+              && Set(end.disabledSensors) == Set(original.disabledSensors) && end.voice == original.voice)
         w.close()
         await wait(200)
         check("窗口关了", !w.isShown)

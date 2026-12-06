@@ -80,6 +80,44 @@ package struct DPCalendarInfo: Identifiable, Equatable, Sendable {
     package init(id: String, name: String, color: Int, isOn: Bool) { self.id = id; self.name = name; self.color = color; self.isOn = isOn }
 }
 
+/// 「会说话」一块显示的内容
+package struct DPVoiceInfo: Equatable, Sendable {
+    package var settings = VoiceSettings()
+    /// 本机模型现在能不能用、为什么
+    package var appleOK = false
+    package var appleWhy = ""
+    /// 存好的 Key（只露头尾）；nil = 还没填
+    package var keyMasked: String?
+    /// 刚才存 Key 的结果（「看起来不像 API Key」）
+    package var keyNote: String?
+    /// 今天、这个月花了多少（「$0.13」）、今天问了几次
+    package var spentToday = "$0"
+    package var spentMonth = "$0"
+    package var requestsToday = 0
+    /// 今天花到上限了
+    package var overCap = false
+    /// 「试一试」正在等回答
+    package var trying = false
+    /// 「试一试」的结果
+    package var tryResult: DPVoiceTry?
+    /// 「看看会发什么」：完整的文字；nil = 收着
+    package var preview: String?
+    /// 测试副本：用假模型（不联网、不花钱）
+    package var fake = false
+
+    package init() {}
+}
+
+/// 「试一试」的结果
+package struct DPVoiceTry: Equatable, Sendable {
+    package var ok: Bool
+    /// 它说了什么 / 为什么不行
+    package var text: String
+    /// 用了多久、多少 token、多少钱
+    package var detail: String
+    package init(ok: Bool, text: String, detail: String = "") { self.ok = ok; self.text = text; self.detail = detail }
+}
+
 package struct DPSettingsState: Equatable, Sendable {
     package var themeID: String
     package var petScale: Double
@@ -96,6 +134,8 @@ package struct DPSettingsState: Equatable, Sendable {
     /// 会议提醒：提前几分钟、看哪些日历
     package var calendarLead = 5
     package var calendars: [DPCalendarInfo] = []
+    /// 会说话（AI）
+    package var voice = DPVoiceInfo()
     package var hotKey: HotKeySpec
     package var hotKeyOn: Bool
     package var hotKeyState: DPHotKeyState
@@ -132,7 +172,7 @@ package struct DPSettingsState: Equatable, Sendable {
 
 /// 设置页的几个区块（打开时可以直接滚到某一块）
 package enum DPSettingsSection: String, CaseIterable, Sendable {
-    case appearance, behavior, links, hotKey, general
+    case appearance, behavior, links, voice, hotKey, general
 }
 
 /// 设置页上的操作。界面只发这些，App 去改真正的设置、存盘，再把新的 `DPSettingsState` 填回来
@@ -154,6 +194,25 @@ package enum DPSettingsAction: Equatable, Sendable {
     /// 会议提醒看不看这个日历
     case setCalendarOn(String, Bool)
     case setQuietInFullscreen(Bool)
+    // 会说话
+    case setVoiceOn(Bool)
+    case setVoiceEngine(VoiceEngineKind)
+    case setVoiceModel(ClaudeModel)
+    /// 每天最多花多少美元；nil = 不设上限
+    case setVoiceCap(Double?)
+    /// 事件台词能不能带具体内容（文件名、会议标题）
+    case setVoiceShare(Bool)
+    /// 存 Key（存进钥匙串，不进设置文件）
+    case saveVoiceKey(String)
+    case deleteVoiceKey
+    /// 发一句测试：通了没有、花了多少
+    case tryVoice
+    /// 打开 / 收起「看看会发什么」
+    case toggleVoicePreview
+    /// 系统设置 → Apple 智能与 Siri
+    case openAppleIntelligenceSettings
+    /// 浏览器打开 Claude 控制台建 Key 的页面
+    case openClaudeConsole
     case setLoginItem(Bool)
     case openLoginItemSettings
     case setHotKey(HotKeySpec)
@@ -204,6 +263,13 @@ package enum DPSettingsAction: Equatable, Sendable {
         case .setCalendarOn(let id, let on):
             if let i = state.calendars.firstIndex(where: { $0.id == id }) { state.calendars[i].isOn = on }
         case .demoLink, .openLinkPermission: break
+        case .setVoiceOn(let on): state.voice.settings.on = on
+        case .setVoiceEngine(let e): state.voice.settings.engine = e; state.voice.tryResult = nil
+        case .setVoiceModel(let m): state.voice.settings.model = m; state.voice.tryResult = nil
+        case .setVoiceCap(let c): state.voice.settings.dailyCap = c
+        case .setVoiceShare(let on): state.voice.settings.shareDetails = on
+        case .tryVoice: state.voice.trying = true; state.voice.tryResult = nil
+        case .saveVoiceKey, .deleteVoiceKey, .toggleVoicePreview, .openAppleIntelligenceSettings, .openClaudeConsole: break
         case .setHotKey(let k):
             state.hotKey = k
             state.hotKeyNote = nil

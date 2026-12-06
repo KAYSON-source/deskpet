@@ -22,6 +22,7 @@ package struct DPSettingsPage: View {
                     AppearanceSection(model: model).id(DPSettingsSection.appearance)
                     BehaviorSection(model: model).id(DPSettingsSection.behavior)
                     LinksSection(model: model).id(DPSettingsSection.links)
+                    VoiceSection(model: model).id(DPSettingsSection.voice)
                     HotKeySection(model: model).id(DPSettingsSection.hotKey)
                     GeneralSection(model: model).id(DPSettingsSection.general)
                 }
@@ -50,7 +51,7 @@ package struct DPSettingsPage: View {
 
 
 /// 一个区块：标题 + 一张卡片
-private struct Section<Content: View>: View {
+struct Section<Content: View>: View {
     let title: String
     let detail: String?
     let content: Content
@@ -72,7 +73,7 @@ private struct Section<Content: View>: View {
 }
 
 /// 设置行 + 右边一个开关
-private struct ToggleRow: View {
+struct SettingToggleRow: View {
     let title: String
     let detail: String?
     let symbol: String
@@ -215,12 +216,12 @@ private struct BehaviorSection: View {
 
     var body: some View {
         Section("桌宠行为") {
-            ToggleRow(title: "不用时自动躲到侧边",
+            SettingToggleRow(title: "不用时自动躲到侧边",
                       detail: "一阵子不理它，它就走到屏幕边上探头看你。黏人的不太舍得走",
                       symbol: "arrow.right.to.line",
                       isOn: Binding(get: { model.state.autoHide }, set: { model.send(.setAutoHide($0)) }))
             DPDivider()
-            ToggleRow(title: "在窗口上玩",
+            SettingToggleRow(title: "在窗口上玩",
                       detail: "跳到别的窗口顶上走走、坐在边上晃腿。只看窗口在哪，不看内容",
                       symbol: "macwindow",
                       isOn: Binding(get: { model.state.windowPlay }, set: { model.send(.setWindowPlay($0)) }))
@@ -235,7 +236,7 @@ private struct BehaviorSection: View {
 }
 
 /// 几个选项选一个（胶囊底 + 浮起来的选中项）
-private struct DPSegmented<T: Hashable>: View {
+struct DPSegmented<T: Hashable>: View {
     let options: [T]
     let selection: T
     let title: (T) -> String
@@ -289,7 +290,7 @@ private struct LinksSection: View {
         Section("电脑联动", detail: "桌宠会对你在电脑上做的事有反应。只看「发生了」，不看内容；都在本机判断，要权限的会写明用途。点「演示」马上看它怎么反应") {
             ForEach(Array(st.sensors.enumerated()), id: \.element.id) { i, s in
                 if i > 0 { DPDivider() }
-                ToggleRow(title: s.name, detail: s.permission.map { "\(s.detail)\n需要权限：\($0)" } ?? s.detail,
+                SettingToggleRow(title: s.name, detail: s.permission.map { "\(s.detail)\n需要权限：\($0)" } ?? s.detail,
                           symbol: s.symbol, tint: DP.sage,
                           isOn: Binding(get: { s.isOn }, set: { model.send(.setSensor(s.id, $0)) }))
             }
@@ -299,7 +300,7 @@ private struct LinksSection: View {
                 if l.id == "calendar" && l.isOn { CalendarOptions(model: model).padding(.leading, 40) }
             }
             DPDivider()
-            ToggleRow(title: "全屏时安静",
+            SettingToggleRow(title: "全屏时安静",
                       detail: "全屏看视频、演示、玩全屏游戏时，桌宠不主动说话（你逗它照样回你）。开视频会议、番茄钟专注时也会自动安静"
                         + (st.quietNow.map { "\n现在：\($0)，安静着" } ?? ""),
                       symbol: "moon.zzz.fill", tint: DP.sage,
