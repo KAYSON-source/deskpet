@@ -108,3 +108,27 @@ private let turns = [VoiceTurn(.you, "在吗")]
     let p = AppleVoice.prompt([VoiceTurn(.you, "早"), VoiceTurn(.pet, "早呀"), VoiceTurn(.you, "吃了吗")])
     #expect(p == "最近的聊天：\n用户：早\n你：早呀\n\n用户刚说：\n吃了吗")
 }
+
+/// 写台词本的请求：结构化输出（JSON Schema）、effort 还是 low、多留 token；聊天的请求没有 format
+@Test func claudeBookRequest() throws {
+    let r = ClaudeVoiceEngine.request(apiKey: "k", model: .opus, system: "人设", turns: [VoiceTurn(.you, "写台词本")],
+                                      schema: LineBookPrompt.schema, maxTokens: ClaudeVoiceEngine.bookMaxTokens)
+    let j = try #require(try JSONSerialization.jsonObject(with: r.httpBody!) as? [String: Any])
+    let out = try #require(j["output_config"] as? [String: Any])
+    let format = try #require(out["format"] as? [String: Any])
+    #expect(out["effort"] as? String == "low" && format["type"] as? String == "json_schema")
+    #expect(((format["schema"] as? [String: Any])?["required"] as? [String])?.count == LineKey.allCases.count)
+    #expect(j["max_tokens"] as? Int == 8000)
+    let chat = ClaudeVoiceEngine.request(apiKey: "k", model: .opus, system: "s", turns: turns)
+    let cj = try #require(try JSONSerialization.jsonObject(with: chat.httpBody!) as? [String: Any])
+    #expect((cj["output_config"] as? [String: Any])?["format"] == nil && cj["max_tokens"] as? Int == 2000)
+}
+
+/// 假台词本：读得出来，不合格的那句被丢掉
+@Test func fakeBookParses() async throws {
+    let r = try await FakeVoiceEngine(delay: 0).write(system: "", prompt: "", schema: nil)
+    let lines = try #require(LineBook.parse(r.text, details: false))
+    #expect(lines.count == LineKey.allCases.count - 1)                // 只有带 {文件名} 的下载那种没有能用的
+    #expect(lines["batteryLow"] == ["（假台词本）只剩 {电量} 了"])
+    #expect(LineBook.parse(r.text, details: true)?["downloaded"] == ["（假台词本）{文件名} 到了"])
+}

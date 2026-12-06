@@ -50,6 +50,29 @@ package enum AppleVoice {
 #if canImport(FoundationModels)
 @available(macOS 26, *)
 struct AppleVoiceEngine: VoiceEngine {
+    /// 写台词本：本机模型没有结构化输出（要宏，这台电脑编译不了），靠请求里说清楚要 JSON，读的时候再检查
+    func write(system: String, prompt: String, schema: String?) async throws -> (text: String, usage: VoiceUsage) {
+        do {
+            let session = LanguageModelSession(instructions: system)
+            let r = try await session.respond(to: prompt)
+            return (r.content, VoiceUsage())
+        } catch let e as LanguageModelSession.GenerationError {
+            throw Self.error(e)
+        } catch let e as VoiceError {
+            throw e
+        } catch {
+            throw VoiceError.server(0, error.localizedDescription)
+        }
+    }
+
+    static func error(_ e: LanguageModelSession.GenerationError) -> VoiceError {
+        switch e {
+        case .guardrailViolation, .refusal: return .refused
+        case .assetsUnavailable: return .unavailable(AppleVoice.status().why)
+        default: return .server(0, e.localizedDescription)
+        }
+    }
+
     func reply(system: String, turns: [VoiceTurn]) -> AsyncThrowingStream<VoiceEvent, Error> {
         AsyncThrowingStream { c in
             let task = Task {
@@ -70,11 +93,7 @@ struct AppleVoiceEngine: VoiceEngine {
                 } catch let e as VoiceError {
                     c.finish(throwing: e)
                 } catch let e as LanguageModelSession.GenerationError {
-                    switch e {
-                    case .guardrailViolation, .refusal: c.finish(throwing: VoiceError.refused)
-                    case .assetsUnavailable: c.finish(throwing: VoiceError.unavailable(AppleVoice.status().why))
-                    default: c.finish(throwing: VoiceError.server(0, e.localizedDescription))
-                    }
+                    c.finish(throwing: Self.error(e))
                 } catch {
                     c.finish(throwing: VoiceError.server(0, error.localizedDescription))
                 }

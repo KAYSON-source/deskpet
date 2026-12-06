@@ -80,6 +80,7 @@ extension AppDelegate {
         v.preview = voicePreviewShown ? voicePreviewText() : nil
         v.fake = isTestCopy
         v.chatCount = store.chatCount()
+        v.books = bookInfos()
         return v
     }
 
@@ -88,6 +89,8 @@ extension AppDelegate {
         case .setVoiceOn(let on):
             settings.voice.on = on
             if !on { voiceTask?.cancel(); voiceTrying = false }
+            applyBooks()
+            scheduleBooks()
         case .setVoiceEngine(let e):
             settings.voice.engine = e
             voiceTry = nil
@@ -98,6 +101,8 @@ extension AppDelegate {
             settings.voice.dailyCap = c
         case .setVoiceShare(let on):
             settings.voice.shareDetails = on
+            applyBooks()
+            scheduleBooks()
         case .saveVoiceKey(let raw):
             saveVoiceKey(raw)
             return
@@ -114,6 +119,9 @@ extension AppDelegate {
             return
         case .openAppleIntelligenceSettings:
             open(URL(string: "x-apple.systempreferences:com.apple.Siri-Settings.extension")!)
+            return
+        case .rewriteBooks:
+            rewriteBooks()
             return
         case .clearChats:
             store.deleteAllChats()

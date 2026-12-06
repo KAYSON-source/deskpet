@@ -99,6 +99,22 @@ package final class PetStore {
         try Self.encoder.encode(log).write(to: chatURL(id), options: .atomic)
     }
 
+    // MARK: 台词本（每只一个文件；默认团子存在根目录）
+
+    private func bookURL(_ id: UUID?) -> URL {
+        id.map { file($0, "lines.json") } ?? root.appendingPathComponent("default-lines.json")
+    }
+
+    package func loadBook(_ id: UUID?) -> LineBook? {
+        guard let d = try? Data(contentsOf: bookURL(id)) else { return nil }
+        return try? Self.decoder.decode(LineBook.self, from: d)
+    }
+
+    package func saveBook(_ id: UUID?, _ b: LineBook) throws {
+        if let id, !fm.fileExists(atPath: dir(id).path) { return }
+        try Self.encoder.encode(b).write(to: bookURL(id), options: .atomic)
+    }
+
     /// 全部聊天记录一共几句
     package func chatCount() -> Int {
         listPets().reduce(loadChat(nil).count) { $0 + loadChat($1.id).count }

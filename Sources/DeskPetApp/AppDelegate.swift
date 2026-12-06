@@ -74,6 +74,16 @@ import PetVoice
     /// 自测用：假模型报这个错（nil = 正常回答）；上一次聊天发给模型的聊天记录
     var voiceFakeFailure: VoiceError?
     var lastChatTurns: [VoiceTurn] = []
+    /// 台词本：读进来的（按桌宠）、正在给谁写、没写成的原因、要马上重写的、定时检查
+    var books: [String: LineBook] = [:]
+    var bookWriting: String?
+    var bookFailed: [String: (at: Date, why: String)] = [:]
+    var bookForce: Set<String> = []
+    var bookTask: Task<Void, Never>?
+    var bookTimer: Timer?
+    var bookPending = false
+    /// 自己去写台词本（自测关掉，免得后台记账打乱别的检查）
+    var booksAuto = true
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         do { try store.migrateLegacyIfNeeded() } catch { NSLog("DeskPet 迁移旧数据失败: \(error)") }
@@ -133,6 +143,7 @@ import PetVoice
         let t = Timer(timeInterval: 30, repeats: true) { _ in MainActor.assumeIsolated { self.saveAllStats() } }
         RunLoop.main.add(t, forMode: .common)
         autosave = t
+        startBooks()
         sensors = SensorHub.standard(bus: bus)
         sensors.setReminders(settings.reminders)
         sensors.start(disabled: settings.disabledSensors)
@@ -270,6 +281,10 @@ import PetVoice
         if args.contains("--self-test-actions") {
             ActionsSelfTest(app: self, shotsDir: value("--shots")).start()
         }
+        // 开发用：DeskPet --self-test-lines [--shots <目录>]：用假模型写台词本、事件时用上（不联网、不花钱）
+        if args.contains("--self-test-lines") {
+            LinesSelfTest(app: self, shotsDir: value("--shots")).start()
+        }
         // 开发用：DeskPet --self-test-chat [--shots <目录>]：用假模型跟桌宠聊一遍（不联网、不花钱）
         if args.contains("--self-test-chat") {
             ChatSelfTest(app: self, shotsDir: value("--shots")).start()
@@ -296,6 +311,7 @@ import PetVoice
         a.setOutfit(p.wearing)
         // 读回属性，补算不在桌面上的这段时间
         a.stats = (store.loadStats(p.id) ?? PetStats()).caughtUp(to: Date())
+        scheduleBooks()
         return a
     }
 
@@ -590,6 +606,7 @@ import PetVoice
             a.personality = t
             if !stage.isConcealed { a.say(t.sample) }
         }
+        scheduleBooks()
     }
 
     /// 改人设：整理一下（去空白、截长度）再存档，桌面上的马上生效
@@ -599,6 +616,7 @@ import PetVoice
         p.persona = persona.isEmpty ? nil : persona
         do { try store.saveProfile(p) } catch { alert("没能保存人设", error.localizedDescription); return }
         stage.actor(id: id)?.persona = persona
+        scheduleBooks()
         refreshUI()
     }
 
@@ -1111,6 +1129,7 @@ import PetVoice
             a.name = name
             if !stage.isConcealed { a.say("以后叫我「\(name)」啦~") }
         }
+        scheduleBooks()
     }
 
     private func linksItem() -> NSMenuItem {

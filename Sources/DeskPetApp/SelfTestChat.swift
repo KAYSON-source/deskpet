@@ -98,6 +98,7 @@ import PetVoice
     // MARK: 步骤
 
     private func run() async {
+        app.booksAuto = false          // 台词本有自己的自测；这里不让后台去写（会记账、打乱检查）
         await wait(800)
         guard let a = stage.actors.first(where: { $0.petID != nil }) ?? stage.actors.first else {
             check("数据副本里有桌宠在桌面上", false); return

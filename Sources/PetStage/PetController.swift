@@ -293,6 +293,16 @@ import PetRender
                          visMin: visMin, visMax: visMax, maxY: winSize.height)
     }
 
+    /// 台词本（App 按设置装上；nil = 用内置台词）
+    package var lineBook: LineBook? {
+        get { brain.lineBook }
+        set { brain.lineBook = newValue }
+    }
+    package var bookDetails: Bool {
+        get { brain.bookDetails }
+        set { brain.bookDetails = newValue }
+    }
+
     /// 收起气泡（比如「…」等到一半出错了）
     package func hush() { view.bubble.hide() }
 
@@ -378,6 +388,7 @@ import PetRender
         for e in brain.drain() {
             switch e {
             case .say(let s, let d): if !chatting { say(s, duration: d) }
+            case .sayAsIs(let s, let d): if !chatting { say(s, duration: d, flavored: false) }
             case .burst(let s, let n, let size, let rise): burst(s, count: n, size: size, rise: rise)
             case .squash(let v): body.impulse(v)
             case .hop(let vy): body.hop(vy)

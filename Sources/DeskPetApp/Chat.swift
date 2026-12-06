@@ -149,7 +149,7 @@ extension AppDelegate {
     }
 
     /// Claude 的话记账（本机模型、假模型的本机那条免费）
-    private func charge(_ model: ClaudeModel?, _ usage: VoiceUsage) {
+    func charge(_ model: ClaudeModel?, _ usage: VoiceUsage) {
         guard let model, usage != VoiceUsage() else { return }
         settings.voiceSpend.add(model.price.cost(usage), now: Date())
         saveSettings()

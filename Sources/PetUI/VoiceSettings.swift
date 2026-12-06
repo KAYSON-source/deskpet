@@ -28,10 +28,12 @@ struct VoiceSection: View {
                 .padding(.leading, 40)
                 DPDivider()
                 SettingToggleRow(title: "台词里带具体内容",
-                          detail: s.shareDetails ? "开着：它会说出文件名、会议标题（这些文字会发给模型）"
-                                                 : "关着：只说「下载好了一个文件」「10 分钟后有个会」，名字不发给模型",
+                          detail: s.shareDetails ? "开着：台词本里的话可以说出文件名、会议名、游戏名（在这台 Mac 上填进去，名字不发给模型）"
+                                                 : "关着：台词本里只说「下载好了一个文件」「10 点半有个会」，不说名字",
                           symbol: "doc.text.magnifyingglass", tint: DP.amber,
                           isOn: Binding(get: { s.shareDetails }, set: { model.send(.setVoiceShare($0)) }))
+                DPDivider()
+                BookRow(model: model)
                 DPDivider()
                 TryRow(model: model)
                 DPDivider()
@@ -216,6 +218,76 @@ private struct ModelChoice: View {
     static func perChat(_ m: ClaudeModel) -> String {
         let c = m.price.cost(VoiceUsage(input: 2000, output: 300))
         return c >= 0.001 ? String(format: "约 $%.3f", c) : String(format: "约 $%.4f", c)
+    }
+}
+
+/// 事件台词本：每只一本，写好了几句、什么时候写的、给你看几句；「现在重写」
+private struct BookRow: View {
+    @ObservedObject var model: DPSettingsModel
+
+    var body: some View {
+        let v = model.state.voice
+        VStack(alignment: .leading, spacing: DP.Space.s) {
+            DPSettingRow("事件台词本",
+                         detail: "按人设给每只写一本台词（下载好了、要开会、电脑热、打字很久……），平时直接从里面挑：不慢、没网也行。每天重写一次，改了人设马上重写"
+                            + (v.settings.engine == .claude && !v.fake ? "（Claude 每只每次约 \(Self.perBook(v.settings.model))）" : ""),
+                         symbol: "book.closed.fill", tint: DP.amber) {
+                Button("现在重写") { model.send(.rewriteBooks) }
+                    .dpButton(.secondary, size: .small)
+                    .disabled(v.books.contains { $0.state == .writing })
+                    .help("给桌面上的每只马上重写一本")
+            }
+            ForEach(v.books) { b in BookLine(book: b) }
+        }
+    }
+
+    /// 写一本大概多少钱：人设 + 请求约 1500 token 进去，台词 + 思考约 2000 token 出来
+    static func perBook(_ m: ClaudeModel) -> String {
+        let c = m.price.cost(VoiceUsage(input: 1500, output: 2000))
+        return c >= 0.001 ? String(format: "$%.3f", c) : String(format: "$%.4f", c)
+    }
+}
+
+private struct BookLine: View {
+    let book: DPBookInfo
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 6) {
+                Text(book.name).font(DP.text(13, .semibold)).foregroundStyle(DP.ink)
+                switch book.state {
+                case .writing:
+                    ProgressView().controlSize(.mini)
+                    Text("正在写…").font(DP.callout).foregroundStyle(DP.ink2)
+                case .failed(let why):
+                    Image(systemName: "exclamationmark.circle.fill").foregroundStyle(DP.brick)
+                    Text("没写成：\(why)").font(DP.callout).foregroundStyle(DP.brick).lineLimit(2)
+                case .idle:
+                    EmptyView()
+                }
+                if book.state != .writing {
+                    Text(status).font(DP.callout).foregroundStyle(DP.ink3)
+                }
+                Spacer(minLength: 0)
+            }
+            if !book.sample.isEmpty {
+                Text(book.sample.map { "「\($0)」" }.joined(separator: " "))
+                    .font(DP.caption).foregroundStyle(DP.ink2)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+            }
+        }
+        .padding(.leading, 40)
+    }
+
+    private var status: String {
+        guard book.count > 0, let w = book.written else {
+            return book.state == .idle ? "还没有，先用内置台词" : ""
+        }
+        if !book.usable { return "\(book.count) 句 · \(w) · 太旧了，先用内置台词" }
+        if case .failed = book.state { return "先用旧的 \(book.count) 句 · \(w)" }
+        return "\(book.count) 句 · \(w)"
     }
 }
 
