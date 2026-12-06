@@ -5,6 +5,7 @@ import PetStage
 import PetSensors
 import PetUI
 import PetRender
+import PetVoice
 
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var statusItem: NSStatusItem!
@@ -53,6 +54,16 @@ import PetRender
     var hotKeyNote: String?
     /// 用数据副本跑（DESKPET_DATA_DIR）：开窗口不抢焦点、不注册全局快捷键，删除不进废纸篓
     let isTestCopy = ProcessInfo.processInfo.environment["DESKPET_DATA_DIR"] != nil
+    /// 会说话：Claude 的 Key 存在哪（测试副本放内存里，不碰你的钥匙串）
+    lazy var voiceKeys: KeyStore = isTestCopy ? MemoryKeyStore() : KeychainKeyStore()
+    /// 「试一试」正在等回答 / 结果 / 「看看会发什么」开着 / 刚才存 Key 的结果
+    var voiceTrying = false
+    var voiceTry: DPVoiceTry?
+    var voicePreviewShown = false
+    var voiceKeyNote: String?
+    var voiceTask: Task<Void, Never>?
+    /// 测试副本里本来要打开的网页、系统设置（不真的打开，自测拿来对）
+    var lastOpenedURL: URL?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         do { try store.migrateLegacyIfNeeded() } catch { NSLog("DeskPet 迁移旧数据失败: \(error)") }

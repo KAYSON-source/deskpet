@@ -38,7 +38,7 @@ extension AppDelegate {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         var path = store.root.path
         if path.hasPrefix(home) { path = "~" + path.dropFirst(home.count) }
-        return DPSettingsState(
+        var state = DPSettingsState(
             themeID: DP.theme.id, petScale: settings.petScale, autoHide: settings.autoHide, windowPlay: settings.windowPlay,
             reminders: settings.reminders,
             sensors: sensors.sensors.map {
@@ -50,6 +50,8 @@ extension AppDelegate {
             hotKey: settings.hideHotKey, hotKeyOn: settings.hideHotKeyOn, hotKeyState: hotKeyState, hotKeyNote: hotKeyNote,
             loginItem: login, dataPath: path,
             version: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
+        state.voice = voiceInfo()
+        return state
     }
 
     func performSetting(_ a: DPSettingsAction) {
@@ -90,6 +92,9 @@ extension AppDelegate {
             setCalendarOn(id, on)
         case .setQuietInFullscreen(let on):
             setQuietInFullscreen(on)
+        case .setVoiceOn, .setVoiceEngine, .setVoiceModel, .setVoiceCap, .setVoiceShare, .saveVoiceKey, .deleteVoiceKey,
+             .tryVoice, .toggleVoicePreview, .openAppleIntelligenceSettings, .openClaudeConsole:
+            performVoiceSetting(a)
         case .setLoginItem(let on):
             setLoginItem(on)
         case .openLoginItemSettings:

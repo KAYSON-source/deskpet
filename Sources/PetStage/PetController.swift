@@ -293,6 +293,9 @@ import PetRender
                          visMin: visMin, visMax: visMax, maxY: winSize.height)
     }
 
+    /// 收起气泡（比如「…」等到一半出错了）
+    package func hush() { view.bubble.hide() }
+
     /// 在它旁边找个地方掉食物（先让它从躲着的地方出来）
     func foodDropPoint() -> CGPoint {
         brain.interacted()
