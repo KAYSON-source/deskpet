@@ -57,6 +57,21 @@ import PetUI
         p.waitUntilExit()
     }
 
+    /// 把窗口临时拉高再截（详情页下面的人设也截进来），截完放回原来的大小
+    private func tallShot(_ name: String, height: CGFloat = 1500) async {
+        guard let dir = shotsDir, app.petsWindow.isShown else { return }
+        let w = app.petsWindow.nsWindow, old = w.frame
+        w.setContentSize(NSSize(width: w.contentLayoutRect.width, height: height))
+        await wait(900)
+        shotIndex += 1
+        if let v = w.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
+            v.cacheDisplay(in: v.bounds, to: rep)
+            try? rep.representation(using: .png, properties: [:])?
+                .write(to: URL(fileURLWithPath: "\(dir)/\(String(format: "%02d", shotIndex))-\(name).png"))
+        }
+        w.setFrame(old, display: false)
+    }
+
     /// 等它从空中落稳（最多 5 秒）
     private func waitLanded(_ id: UUID) async {
         for _ in 0..<50 {
@@ -133,6 +148,43 @@ import PetUI
         check("桌面上的把 \(BodyCatalog.all.count) 种造型挨个换一遍：桌面、存档、界面都跟着变", allOK, bad.joined(separator: "、"))
         app.perform(.setStyle(deskPet.id, .hoodie))
         await wait()
+
+        section("人设")
+        app.perform(.showPets(deskPet.id))
+        await wait(600)
+        check("详情里有人设（还是空的）", info(deskPet.id)?.persona.isEmpty == true)
+        await tallShot("人设-空的")
+        app.perform(.setPersona(deskPet.id, PetPersona(nickname: "  老板 ", catchphrases: ["绝了", "绝了", " 冲冲冲", ""],
+                                                       style: "爱抬杠，但很照顾人", relationship: "大学室友",
+                                                       examples: ["你又熬夜？明天别喊困啊", ""])))
+        await wait()
+        let want = PetPersona(nickname: "老板", catchphrases: ["绝了", "冲冲冲"], style: "爱抬杠，但很照顾人",
+                              relationship: "大学室友", examples: ["你又熬夜？明天别喊困啊"])
+        check("存档：整理过的人设（去空白、去重复）", app.store.profile(deskPet.id)?.persona == want,
+              "\(String(describing: app.store.profile(deskPet.id)?.persona))")
+        check("桌面上那只马上用上", app.stage.actor(id: deskPet.id)?.persona == want)
+        check("界面上显示新的人设", info(deskPet.id)?.persona == want)
+        if let a = app.stage.actor(id: deskPet.id) {
+            app.perform(.tryPersona(deskPet.id))
+            check("「让它说一句」：带上称呼和口头禅", a.lastSaid == "老板，\(a.personality.sample) 绝了", a.lastSaid)
+            var nick = false, phrase = false, plain = false
+            for _ in 0..<60 {
+                a.say("你的文件到啦")
+                nick = nick || a.lastSaid.hasPrefix("老板的文件到啦")
+                phrase = phrase || a.lastSaid.hasSuffix(" 绝了") || a.lastSaid.hasSuffix(" 冲冲冲")
+                plain = plain || a.lastSaid == "你的文件到啦"
+            }
+            check("平时说话：有时叫「老板」、有时带口头禅、有时原样", nick && phrase && plain)
+            a.say("模型写好的话", flavored: false)
+            check("模型写好的话不加料", a.lastSaid == "模型写好的话")
+        }
+        await tallShot("人设-填好了")
+        app.perform(.setPersona(deskPet.id, PetPersona()))
+        await wait()
+        check("清空人设：存档里不留空壳", app.store.profile(deskPet.id)?.persona == nil)
+        check("清空后桌面上那只不再加料", app.stage.actor(id: deskPet.id)?.persona.isEmpty == true)
+        app.perform(.showPets(stored.id))       // 回到收起来那只的详情，接着往下测
+        await wait(400)
 
         section("放到桌面上 / 收起")
         app.perform(.putOnDesk(stored.id))

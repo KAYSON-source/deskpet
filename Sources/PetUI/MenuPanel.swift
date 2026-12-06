@@ -28,6 +28,10 @@ package enum DPPetAction: Equatable {
     case editCutout(UUID)
     /// 换装扮（帽子、眼镜、脖子上的）
     case setOutfit(UUID, Outfit)
+    /// 改人设（口头禅、称呼、说话风格……）
+    case setPersona(UUID, PetPersona)
+    /// 让桌面上的它按人设说一句（试听口头禅、称呼）
+    case tryPersona(UUID)
     /// 齿轮：打开设置页
     case settings
     /// 番茄钟：开始 / 暂停 / 继续 / 跳过 / 结束

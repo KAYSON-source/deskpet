@@ -28,11 +28,14 @@ package struct DPPetInfo: Identifiable, Sendable {
     package var outfit: Outfit
     /// 照片上找得到眼睛（才戴得上眼镜）
     package var canWearGlasses: Bool
+    /// 人设（口头禅、称呼、说话风格……）
+    package var persona: PetPersona
 
     package init(id: UUID = UUID(), name: String, head: CGImage?, hunger: Double, affection: Double, status: DPPetStatus,
                  isDefault: Bool = false, style: PetStyle = .hoodie, timesPetted: Int = 0, foodsEaten: Int = 0,
                  filesEaten: Int = 0, createdAt: Date? = nil, personality: PetPersonality = .easygoing,
-                 canEditCutout: Bool = false, outfit: Outfit = Outfit(), canWearGlasses: Bool = true) {
+                 canEditCutout: Bool = false, outfit: Outfit = Outfit(), canWearGlasses: Bool = true,
+                 persona: PetPersona = PetPersona()) {
         self.id = id; self.name = name; self.head = head
         self.hunger = hunger; self.affection = affection; self.status = status
         self.isDefault = isDefault; self.style = BodyCatalog.known(style)
@@ -40,6 +43,7 @@ package struct DPPetInfo: Identifiable, Sendable {
         self.createdAt = createdAt
         self.personality = personality; self.canEditCutout = canEditCutout
         self.outfit = outfit; self.canWearGlasses = canWearGlasses
+        self.persona = persona
     }
 
     /// 一句话心情（和桌面上桌宠说话的口吻一致）

@@ -15,13 +15,15 @@ package struct PetProfile: Codable, Identifiable, Equatable {
     package var personality: PetPersonality?
     /// 装扮；旧档案没有这一项 = 什么都没戴
     package var outfit: Outfit?
+    /// 人设（口头禅、称呼……）；旧档案没有这一项 = 空的
+    package var persona: PetPersona?
 
     package init(id: UUID = UUID(), name: String, style: PetStyle = .hoodie, shirt: RGB = PetDefaults.shirt,
                  skin: RGB = PetDefaults.skin, hasFace: Bool = false, algo: Int? = nil, createdAt: Date = Date(),
-                 personality: PetPersonality? = nil, outfit: Outfit? = nil) {
+                 personality: PetPersonality? = nil, outfit: Outfit? = nil, persona: PetPersona? = nil) {
         self.id = id; self.name = name; self.style = style; self.shirt = shirt; self.skin = skin
         self.hasFace = hasFace; self.algo = algo; self.createdAt = createdAt; self.personality = personality
-        self.outfit = outfit
+        self.outfit = outfit; self.persona = persona
     }
 
     /// 实际戴着的（没设过 = 什么都没戴）
@@ -29,6 +31,8 @@ package struct PetProfile: Codable, Identifiable, Equatable {
 
     /// 实际用的性格（没设过 = 随和）
     package var temper: PetPersonality { personality ?? .easygoing }
+    /// 实际的人设（没设过 = 空的）
+    package var voice: PetPersona { persona ?? PetPersona() }
 }
 
 /// 全局设置
