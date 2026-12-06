@@ -215,6 +215,7 @@ private func tick(_ b: PetBrain, _ seconds: Double, _ input: BrainInput = BrainI
     b.perform(.meetingSoon(title: "周会", time: "10:00"), cue: Cue())
     #expect(b.prop == .sign("10:00\n周会"))
     #expect(b.mode != .sleeping)
+    #expect(!b.meet("阿呆"))          // 举着牌子不停下来打招呼
     _ = tick(b, PetBrain.stretchLength + 0.2, BrainInput(dt: frame, feetX: 200))
     b.handle(.arrived)
     // 到了中间就站着举牌：不乱跑、饿了也不念叨（别把会议提醒盖掉）

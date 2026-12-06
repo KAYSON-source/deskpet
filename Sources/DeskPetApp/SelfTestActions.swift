@@ -1,6 +1,7 @@
 import AppKit
 import PetCore
 import PetRender
+import PetSensors
 import PetStage
 
 /// `DeskPet --self-test-actions [--shots <目录>]`：2.2 的新动作和「在窗口上玩」。
@@ -526,5 +527,50 @@ import PetStage
         let loud = await waitUntil(3) { !stage.quiet.isQuiet }
         check("退出全屏不再安静", loud)
         for p in [a, b] { p.noteInteraction(); p.force(.idle, duration: 5) }
+
+        await realSensors(a, b)
+    }
+
+    /// 3.2 的真感官：开关真的启动 / 停掉感官；真截一张小图（存在你指定的文件夹里，不放桌面），看它会不会比耶
+    private func realSensors(_ a: PetController, _ b: PetController) async {
+        section("电脑联动：真感官")
+        let hub = app.linkHub!
+        let expected: Set<PetLink> = [.heat, .apps, .copy, .screenshot]
+        check("不要权限的几项都接上了", expected.isSubset(of: hub.ready), "\(hub.ready.map(\.rawValue))")
+        let hasBattery = hub.ready.contains(.battery)
+        print("这台 Mac \(hasBattery ? "有" : "没有")电池")
+        // 读数看一眼是不是正常（不判断，只打印）
+        let t0 = SystemReadings.cpuTicks()
+        await wait(1000)
+        if let t0, let t1 = SystemReadings.cpuTicks(), t1.total > t0.total {
+            print("CPU 占用（这一秒）：\(Int(Double(t1.busy - t0.busy) / Double(t1.total - t0.total) * 100))%")
+        }
+        print("电量：\(SystemReadings.battery().map { "\($0.percent)%\($0.onAC ? " 插着电" : "")" } ?? "没有电池")，麦克风在用：\(SystemReadings.micInUse())")
+        check("能读到 CPU 占用", t0 != nil)
+        check("默认开着的都在跑", hub.ready.allSatisfy { hub.isEnabled($0) == app.settings.isOn($0) })
+        app.performSetting(.setLink("copy", false))
+        check("关掉「复制」：感官停了、记下来了", !hub.isEnabled(.copy) && app.settings.linkSwitches["copy"] == false)
+        app.performSetting(.setLink("copy", true))
+        check("再打开", hub.isEnabled(.copy) && app.settings.isOn(.copy))
+        check("设置页里这几项的开关能用了", app.linkInfos().filter { expected.contains(PetLink(rawValue: $0.id)!) }.allSatisfy(\.ready))
+
+        // 真截图：要 Spotlight 收录的文件夹（/tmp 不收录），由跑自测的人给（DESKPET_INDEXED_DIR）
+        guard let dir = ProcessInfo.processInfo.environment["DESKPET_INDEXED_DIR"] else {
+            print("（没给 DESKPET_INDEXED_DIR，跳过真截图）"); return
+        }
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        let file = dir + "/自测截图-\(Int(Date().timeIntervalSince1970)).png"
+        stage.resetLinkCooldowns()
+        for p in [a, b] { here(p); p.noteInteraction(); p.force(.idle, duration: 30) }
+        await wait(300)
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        p.arguments = ["-x", "-R0,0,24,24", file]      // 屏幕左上角 24×24 一小块
+        try? p.run(); p.waitUntilExit()
+        let lines = ["咔嚓! 拍到我了吗", "茄子~", "要把我拍好看点!"]
+        let posed = await waitUntil(8) { [a, b].contains { lines.contains($0.lastSaid) } }
+        check("真截一张图：有一只比耶", posed, "a：\(a.lastSaid) b：\(b.lastSaid)")
+        if let who = [a, b].first(where: { lines.contains($0.lastSaid) }) { await shotMany("真截图-比耶", [who]) }
+        try? FileManager.default.removeItem(atPath: file)
     }
 }

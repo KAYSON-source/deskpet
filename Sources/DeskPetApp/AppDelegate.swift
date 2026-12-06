@@ -30,8 +30,10 @@ import PetRender
     private var faceCache: [UUID: (FaceFrames?, FaceFrames?)] = [:]
     let store = PetStore(root: PetStore.defaultRoot())
     var settings = AppSettings()
-    private let bus = EventBus()
+    let bus = EventBus()
     var sensors: SensorHub!
+    /// 电脑联动的感官（电脑热、电量、开会、复制、截图……）
+    var linkHub: LinkHub!
     var stage: Stage!
     private var autosave: Timer?
     /// 隐藏 / 显示全部桌宠的全局快捷键（没开、注册失败、测试副本时是 nil）
