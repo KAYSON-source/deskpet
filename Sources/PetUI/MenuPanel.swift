@@ -30,6 +30,8 @@ package enum DPPetAction: Equatable {
     case setOutfit(UUID, Outfit)
     /// 齿轮：打开设置页
     case settings
+    /// 番茄钟：开始 / 暂停 / 继续 / 跳过 / 结束
+    case pomodoro(DPPomodoroCommand)
 }
 
 /// 菜单栏面板的状态。App 打开面板时、面板开着时定时把最新的桌宠信息填进来
@@ -37,6 +39,8 @@ package enum DPPetAction: Equatable {
     @Published package private(set) var pets: [DPPetInfo] = []
     @Published package private(set) var concealed = false
     @Published package private(set) var selectedID: UUID?
+    /// 番茄钟（联动里关掉了就是 nil，面板上不显示）
+    @Published package var pomodoro: DPPomodoroInfo?
     /// 隐藏的快捷键（注册失败就是 nil，面板上不显示）
     package var hideKeys: [String]?
     /// 用户点了什么
@@ -113,6 +117,10 @@ package struct DPMenuPanel: View {
                 }
             }
             content(pet)
+            if let p = model.pomodoro {
+                DPDivider()
+                DPPomodoroCard(info: p) { model.perform(.pomodoro($0)) }
+            }
             DPDivider()
             footer
         }
@@ -253,6 +261,8 @@ package struct DPMenuPanel: View {
     private var monitors: [Any] = []
     private var watch: AnyCancellable?
     package var isShown: Bool { panel.isVisible }
+    /// 自测只截这个窗口用
+    package var windowNumber: Int { panel.windowNumber }
     private var autoClosedAt = Date.distantPast
     /// 刚因为「点了别处」收起来（不到 0.4 秒）。点菜单栏图标时会先触发这个，
     /// 图标自己的点击紧跟着到：这时应该保持收起，而不是又打开

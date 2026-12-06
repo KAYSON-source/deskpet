@@ -392,7 +392,11 @@ import PetRender
         for p in plan {
             let a = live[p.id]
             if p.delay <= 0 { a.perform(h, cue: p.cue) } else {
-                DispatchQueue.main.asyncAfter(deadline: .now() + p.delay) { [weak a] in a?.perform(h, cue: p.cue) }
+                // 晚到的那几只：这段时间里这项联动被关掉了就不去了
+                DispatchQueue.main.asyncAfter(deadline: .now() + p.delay) { [weak self, weak a] in
+                    guard let self, force || self.linkEnabled(h.link) else { return }
+                    a?.perform(h, cue: p.cue)
+                }
             }
         }
         lastDispatch = plan.map { (live[$0.id], $0.cue) }

@@ -15,11 +15,16 @@ extension AppDelegate {
         for l in linkHub.ready where settings.isOn(l) { linkHub.setEnabled(l, true) }
     }
 
+    /// 能开关的联动：有感官的 + 番茄钟（App 自己的计时器，不是感官）
+    var readyLinks: Set<PetLink> { (linkHub?.ready ?? []).union([.pomodoro]) }
+
     func setLink(_ id: String, _ on: Bool) {
-        guard let l = PetLink(rawValue: id), linkHub.ready.contains(l) else { return }
+        guard let l = PetLink(rawValue: id), readyLinks.contains(l) else { return }
         settings.linkSwitches[id] = on
         linkHub.setEnabled(l, on)
         if !on { stage.forget(l) }
+        if l == .pomodoro && !on { pomodoroTurnedOff() }
+        if l == .pomodoro && on { pomodoroChanged() }
         saveSettings()
     }
 
@@ -41,7 +46,7 @@ extension AppDelegate {
 
     /// 设置页里的联动列表
     func linkInfos() -> [DPLinkInfo] {
-        let ready = linkHub?.ready ?? [], missing = linkHub?.unavailable ?? []
+        let ready = readyLinks, missing = linkHub?.unavailable ?? []
         return PetLink.allCases.filter { !missing.contains($0) }.map { l in
             DPLinkInfo(l, isOn: ready.contains(l) && settings.isOn(l), ready: ready.contains(l))
         }
