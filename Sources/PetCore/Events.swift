@@ -16,7 +16,7 @@ package final class EventBus {
 
     private var handlers: [(id: Int, fn: (PetEvent) -> Void)] = []
     private var nextID = 0
-    /// 最近发生过的事件（调试、以后的"桌宠日记"用），最多保留 100 条
+    /// 最近发生过的事件（调试用），最多保留 100 条
     package private(set) var history: [(event: PetEvent, at: Date)] = []
 
     package init() {}
