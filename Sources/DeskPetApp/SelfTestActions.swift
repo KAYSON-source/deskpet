@@ -550,6 +550,75 @@ import PetStage
         await realSensors(a, b)
         await pomodoroRun(a, b)
         await downloadsRun(a, b)
+        await calendarRun(a, b)
+    }
+
+    /// 3.5 会议提醒：数据副本里的假日程（不碰你真的日历、不弹权限框）。会在 5 分钟 + 几秒后开始，看它到点举牌
+    private func calendarRun(_ a: PetController, _ b: PetController) async {
+        section("会议提醒：假日程")
+        guard let cal = app.linkHub.calendar, let fake = cal.source as? FakeCalendarSource else {
+            check("用的是假日程（不是你的日历）", false); return
+        }
+        check("用的是假日程（不是你的日历）", fake.url.path.hasPrefix(ProcessInfo.processInfo.environment["DESKPET_DATA_DIR"] ?? "/nowhere"))
+        let vf = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
+        func reset() async {
+            a.recall(to: CGPoint(x: vf.midX - 420, y: vf.minY + 200))
+            b.recall(to: CGPoint(x: vf.midX + 420, y: vf.minY + 200))
+            _ = await waitUntil(5) { onFloor(a) && onFloor(b) && a.mode != .falling && b.mode != .falling }
+            for p in [a, b] { here(p); p.noteInteraction(); p.force(.idle, duration: 60) }
+            stage.forget(.calendar)
+            stage.resetLinkCooldowns()
+            stage.forgetMeetings()
+        }
+        func event(_ id: String, _ title: String, in seconds: Double, cal: String = "work", allDay: Bool = false) -> CalendarEvent {
+            let s = Date().addingTimeInterval(seconds)
+            return CalendarEvent(id: id, title: title, start: s, end: s.addingTimeInterval(1800), allDay: allDay, calendarID: cal)
+        }
+        let cals = [CalendarInfo(id: "work", name: "工作", color: 0x3478F6), CalendarInfo(id: "life", name: "生活", color: 0x34C759)]
+        let signOf = { (p: PetController) -> String? in if case .sign(let t)? = p.propShown { return t } else { return nil } }
+
+        await reset()
+        app.setCalendarOn("life", false)
+        app.setLink("calendar", true)
+        let on = await waitUntil(5) { self.app.linkHub.isEnabled(.calendar) }
+        check("打开「会议前举牌提醒」（假日程，不弹系统框）", on)
+        // 1. 5 分钟 + 3 秒后开始的「产品评审」（工作）和同一时间的「健身」（生活，不看）
+        let lead = Double(app.settings.calendarLead) * 60
+        fake.write(.init(calendars: cals, events: [event("e1", "产品评审", in: lead + 3), event("e2", "健身", in: lead + 3, cal: "life"),
+                                                   event("e3", "团建", in: lead + 2, allDay: true)]))
+        await wait(1000)
+        check("还没到提前 5 分钟：不举牌", [a, b].allSatisfy { signOf($0) == nil })
+        let raised = await waitUntil(8) { [a, b].contains { signOf($0) != nil } }
+        let holder = [a, b].first { signOf($0) != nil }
+        let text = holder.flatMap(signOf) ?? ""
+        check("到了提前 5 分钟：举牌写着时间和标题", raised && text.hasSuffix("\n产品评审"), text)
+        check("只派一只", [a, b].filter { signOf($0) != nil }.count == 1)
+        check("不看的日历（生活）、全天的（团建）不提醒", !text.contains("健身") && !text.contains("等"))
+        if let h = holder {
+            let center = await waitUntil(30) { abs(h.feet.x - vf.midX) < 40 && h.mode != .walking }
+            check("走到屏幕中间举牌", center, "x=\(Int(h.feet.x)) 中间=\(Int(vf.midX))")
+            await shotMany("真会议-举牌", [h])
+            h.testPoke()
+            check("点一下知道了，放下牌子", h.prop == nil)
+        }
+        await wait(2500)
+        check("同一个会不再提醒", [a, b].allSatisfy { signOf($0) == nil })
+
+        // 2. 改成提前 10 分钟：9 分 58 秒后的会马上提醒
+        await reset()
+        app.setCalendarLead(10)
+        fake.write(.init(calendars: cals, events: [event("e4", "面试", in: 598)]))
+        let ten = await waitUntil(5) { [a, b].contains { signOf($0)?.hasSuffix("\n面试") == true } }
+        check("提前 10 分钟也行", ten)
+        app.setCalendarLead(5)
+
+        // 3. 关掉：到点也不举牌
+        await reset()
+        app.setLink("calendar", false)
+        fake.write(.init(calendars: cals, events: [event("e5", "关掉以后的会", in: lead + 1)]))
+        await wait(3500)
+        check("关掉以后不提醒", [a, b].allSatisfy { signOf($0) == nil } && !app.linkHub.isEnabled(.calendar))
+        app.setCalendarOn("life", true)
     }
 
     /// 3.4 下载完成：真的看文件夹——数据副本里的假「下载」文件夹，不碰你真的。

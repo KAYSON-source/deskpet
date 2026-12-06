@@ -39,10 +39,14 @@ package extension LinkSensor {
     }
 
     /// - downloads: 看哪个文件夹（默认是你的「下载」；自测、数据副本用临时文件夹）
-    package static func standard(bus: EventBus, downloads: URL) -> LinkHub {
+    /// - calendar: 日程从哪来（系统日历；自测、数据副本用假日程）
+    package static func standard(bus: EventBus, downloads: URL, calendar: CalendarSource) -> LinkHub {
         LinkHub(bus: bus, sensors: [HeatSensor(), BatterySensor(), AppsSensor(), CopySensor(), ScreenshotSensor(),
-                                    DownloadsSensor(folder: downloads)])
+                                    DownloadsSensor(folder: downloads), CalendarSensor(source: calendar)])
     }
+
+    /// 会议提醒的感官（设置里改提前几分钟、看哪些日历用）
+    package var calendar: CalendarSensor? { sensor(.calendar) as? CalendarSensor }
 
     package func sensor(_ l: PetLink) -> LinkSensor? { sensors.first { $0.link == l } }
 
@@ -53,7 +57,7 @@ package extension LinkSensor {
     package func requestAndEnable(_ l: PetLink, _ done: @escaping @MainActor (Bool) -> Void) {
         guard let p = sensor(l) as? PermissionedSensor else { setEnabled(l, true); done(true); return }
         p.requestAccess { [weak self] ok in
-            if ok { self?.setEnabled(l, true) }
+            self?.setEnabled(l, ok)        // 被拒了：正在跑的也停下
             done(ok)
         }
     }

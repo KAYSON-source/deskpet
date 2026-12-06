@@ -29,7 +29,9 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
     <key>NSHighResolutionCapable</key><true/>
     <key>NSDesktopFolderUsageDescription</key><string>桌宠需要把你喂给它的文件移到废纸篓。</string>
     <key>NSDocumentsFolderUsageDescription</key><string>桌宠需要把你喂给它的文件移到废纸篓。</string>
-    <key>NSDownloadsFolderUsageDescription</key><string>桌宠需要把你喂给它的文件移到废纸篓。</string>
+    <key>NSDownloadsFolderUsageDescription</key><string>「下载完叼文件」要看「下载」文件夹里有没有新下好的文件（只看文件名，不打开文件）；你喂给桌宠的文件也会从这里移到废纸篓。</string>
+    <key>NSCalendarsFullAccessUsageDescription</key><string>「会议前举牌提醒」要读你日历里日程的标题和时间，在开始前几分钟提醒你。只在这台 Mac 上读，不修改、不往外发。</string>
+    <key>NSCalendarsUsageDescription</key><string>「会议前举牌提醒」要读你日历里日程的标题和时间，在开始前几分钟提醒你。只在这台 Mac 上读，不修改、不往外发。</string>
 </dict>
 </plist>
 EOF

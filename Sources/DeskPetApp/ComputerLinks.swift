@@ -11,7 +11,8 @@ extension AppDelegate {
         stage.linkEnabled = { [weak self] l in self?.settings.isOn(l) ?? false }
         stage.quietInFullscreen = settings.quietInFullscreen
         stage.onQuietChange = { [weak self] _ in self?.refreshSettings() }
-        linkHub = LinkHub.standard(bus: bus, downloads: downloadsFolder())
+        linkHub = LinkHub.standard(bus: bus, downloads: downloadsFolder(), calendar: calendarSource())
+        applyCalendarSettings()
         for l in linkHub.ready where settings.isOn(l) { linkHub.setEnabled(l, true) }
     }
 
@@ -29,6 +30,41 @@ extension AppDelegate {
         }
         return FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
             ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads")
+    }
+
+    /// 日程从哪来：系统日历；数据副本（自测、调试）绝不碰真的日历，用副本里的假日程（也不会弹权限框）
+    func calendarSource() -> CalendarSource {
+        guard isTestCopy, let data = ProcessInfo.processInfo.environment["DESKPET_DATA_DIR"] else { return EventKitSource() }
+        let dir = URL(fileURLWithPath: data, isDirectory: true).appendingPathComponent("假日历", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return FakeCalendarSource(url: dir.appendingPathComponent("日程.json"))
+    }
+
+    func applyCalendarSettings() {
+        guard let c = linkHub?.calendar else { return }
+        c.leadMinutes = settings.calendarLead
+        c.calendarsOff = Set(settings.calendarsOff)
+    }
+
+    func setCalendarLead(_ m: Int) {
+        settings.calendarLead = max(1, min(60, m))
+        applyCalendarSettings()
+        saveSettings()
+    }
+
+    func setCalendarOn(_ id: String, _ on: Bool) {
+        var off = Set(settings.calendarsOff)
+        if on { off.remove(id) } else { off.insert(id) }
+        settings.calendarsOff = off.sorted()
+        applyCalendarSettings()
+        saveSettings()
+    }
+
+    /// 设置页里的日历清单（拿到权限之后才有）
+    func calendarInfos() -> [DPCalendarInfo] {
+        guard let c = linkHub?.calendar, settings.isOn(.calendar), c.source.authorized else { return [] }
+        let off = Set(settings.calendarsOff)
+        return c.source.calendars().map { DPCalendarInfo(id: $0.id, name: $0.name, color: $0.color, isOn: !off.contains($0.id)) }
     }
 
     func setLink(_ id: String, _ on: Bool) {
