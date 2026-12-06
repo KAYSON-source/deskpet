@@ -127,7 +127,7 @@ package final class PetBody {
         case .walking, .rolling:
             let target: CGFloat?
             switch goal {
-            case .wander(let x): target = x
+            case .wander(let x), .snuggle(let x): target = x
             case .food: target = foodX
             case .dock: target = dockSide > 0 ? vf.maxX - 50 * scale : vf.minX + 50 * scale
             }
@@ -212,6 +212,11 @@ package final class PetBody {
     static let gravity: CGFloat = 2400
 
     /// 脚踩在地上或者窗口顶边上（不在空中）
+    /// 转过去朝着某个 x（打招呼时面对面）
+    package func face(toward x: CGFloat) {
+        if abs(x - feet.x) > 1 { facing = x > feet.x ? 1 : -1 }
+    }
+
     package func onSurface(area vf: CGRect) -> Bool { perch != nil || feet.y - vf.minY < 3 }
 
     /// 站在地上时，附近有没有跳得上去的窗口顶边：返回落脚点（离得最近的那个）

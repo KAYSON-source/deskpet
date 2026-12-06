@@ -76,6 +76,7 @@ MVP 的代码能跑，但有三个问题，会让后面越写越难：
 - `PetWindow`：透明窗口、点击穿透、文件拖放
 - `PetController` = 一只桌宠在桌面上的组装件 = Brain + Body + Rig + Window（原计划叫 PetActor）
 - `Stage`：管理屏幕上的**所有**桌宠和食物（多只同时在桌面上）
+- `Social.swift`：几只之间的规则，全是纯函数。`Stage` 每帧把每只的样子（`SocialPet`：位置、身宽、站在哪个地面、状态）交给它：`assignFood` 分食物（各吃各的、不够就抢，`racing` 标出谁在抢）、`sleepSpot` 找挨着睡的位置、`waitsForBuddy` 你离开时谁先睡；一秒五次 `meetings` 看谁碰到谁，调两只的 `meet`（先打招呼的 / 晚 0.7 秒回应的）。大脑那边只是 `BrainInput` 多了 `sleepSpot` / `racing` / `waitForBuddy`，`WalkGoal` 多了 `.snuggle(x)`，加上 `meet` / `lostFood` 两个方法
   - 帧率：每帧回调最多 60 帧（120Hz 屏上也不跑满）；每帧结束看一眼是不是全部「安静」（`PetController.isCalm`：站着 / 睡着 / 躲边、身子不在动、鼠标不在 120pt 以内；且地上没有食物），安静就降到 30 帧，否则回到 60。窗口位置没变就不 `setFrameOrigin`
   - 每帧回调挂在一块屏幕上：接 / 拔显示器、改分辨率时重新挂，跑到已经不存在的屏幕上的桌宠叫回主屏幕
   - Mac 睡眠：停每帧回调，属性冻住；醒来按离线补算（和 App 关着时一样）

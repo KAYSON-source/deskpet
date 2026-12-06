@@ -42,6 +42,18 @@ import PetRender
     /// 后台正在从头图生成表情
     private var faceTask: Task<Void, Never>?
 
+    // 舞台每帧按几只之间的规则填（见 Social）
+    /// 分给它的那份食物（两只各吃各的；不够分时去抢最近的）
+    weak var targetFood: FoodItem?
+    /// 有同伴和它抢同一份
+    var racing = false
+    /// 附近有同伴在睡觉：挨着睡的位置
+    var sleepSpot: CGFloat?
+    /// 你离开了：先等同伴睡下
+    var waitForBuddy = false
+    /// 最后说的一句话（自测用）
+    package private(set) var lastSaid = ""
+
     package var mode: PetMode { brain.mode }
     package var hunger: Double { brain.hunger }
     /// 属性（读出来存盘 / 启动时写回去）
@@ -141,6 +153,8 @@ import PetRender
 
     // MARK: 自测用（DeskPetApp 的 --self-test-actions）
     package var feet: CGPoint { body.feet }
+    /// 朝哪边（1 = 右）
+    package var facing: CGFloat { body.facing }
     /// 站在哪个窗口上（nil = 地上或空中）
     package var perchWindow: Int? { body.standingOn }
     package func force(_ m: PetMode, duration: Double = 30, walkTo x: CGFloat? = nil) {
@@ -233,6 +247,7 @@ import PetRender
     }
 
     package func say(_ s: String, duration: Double = 2.8) {
+        lastSaid = s
         // 气泡只放在屏幕内可见的那部分窗口里（躲边时窗口有一半在屏幕外）
         let vf = currentScreen().visibleFrame
         let w = winSize.width
@@ -269,18 +284,19 @@ import PetRender
 
         let vf = currentScreen().visibleFrame
         brain.tick(BrainInput(dt: dt, feetX: body.feet.x,
-                              area: vf, foodAvailable: nearestFood() != nil,
+                              area: vf, foodAvailable: food() != nil,
                               mouseOverPet: over, mouseNearPet: brain.mode == .docked && mouseNearDocked(mouse),
                               span: body.perch.map { $0.minX...$0.maxX },
-                              jumpTarget: brain.mode == .idle ? body.jumpTarget(platforms, area: vf) : nil))
+                              jumpTarget: brain.mode == .idle ? body.jumpTarget(platforms, area: vf) : nil,
+                              sleepSpot: sleepSpot, racing: racing, waitForBuddy: waitForBuddy))
         flush()
 
         let area = currentScreen().visibleFrame
         let events = body.step(dt: dt, now: now, mode: brain.mode, goal: brain.goal, walkSpeed: brain.walkSpeed,
-                               foodX: nearestFood()?.pos.x, wantsReveal: brain.wantsReveal,
+                               foodX: food()?.pos.x, wantsReveal: brain.wantsReveal,
                                area: area, shape: shape, platforms: platforms)
         for e in events {
-            if e == .reachedFood, let f = nearestFood() { eat(f) } else { brain.handle(e) }
+            if e == .reachedFood, let f = food() { eat(f) } else { brain.handle(e) }
         }
         flush()
 
@@ -384,6 +400,12 @@ import PetRender
         return stage?.edibleFoods.min { abs($0.pos.x - x) < abs($1.pos.x - x) }
     }
 
+    /// 要去吃的那份：舞台分给它的（还在地上的话），否则最近的
+    private func food() -> FoodItem? {
+        if let f = targetFood, f.onGround, !f.held, stage?.edibleFoods.contains(where: { $0 === f }) == true { return f }
+        return nearestFood()
+    }
+
     /// 食物被拖到它身上松手 = 亲手喂。返回是否吃了
     func tryHandFeed(_ f: FoodItem) -> Bool {
         let r = shape.offsetBy(dx: body.feet.x, dy: body.feet.y).insetBy(dx: -12, dy: -12)
@@ -394,10 +416,41 @@ import PetRender
     }
 
     private func eat(_ f: FoodItem, handFed: Bool = false) {
-        stage?.removeFood(f)
-        brain.ate(handFed: handFed)
+        let rival = stage?.rival(for: f, except: self)
+        stage?.foodEaten(f, by: self, handFed: handFed)
+        brain.ate(handFed: handFed, beat: rival?.name)
         flush()
     }
+
+    // MARK: - 和同伴
+
+    /// 舞台上给几只之间的规则用的样子
+    func social(id: Int) -> SocialPet {
+        let area = currentScreen().visibleFrame
+        let bounds = body.perch.map { ($0.minX + 24)...max($0.minX + 24, $0.maxX - 24) } ?? (area.minX + 60)...(area.maxX - 60)
+        let m = brain.mode
+        return SocialPet(id: id, x: body.feet.x, y: body.feet.y, width: shape.width, surface: body.standingOn,
+                         grounded: !isConcealed && !brain.isHidden && m != .falling && m != .dragging && body.onSurface(area: area),
+                         mode: m, goal: brain.goal, bounds: bounds)
+    }
+
+    /// 碰到同伴：转过去对着它，delay 秒后挥手。返回是否理它了
+    @discardableResult
+    func meet(_ other: PetController, delay: Double, reply: Bool) -> Bool {
+        guard brain.meet(other.name, delay: delay, reply: reply) else { return false }
+        body.face(toward: other.feet.x)
+        flush()
+        return true
+    }
+
+    /// 它要去吃的那份被同伴吃了
+    func lostFood(to eater: PetController, handFed: Bool) {
+        brain.lostFood(to: eater.name, handFed: handFed, feetX: body.feet.x, eaterX: eater.feet.x)
+        flush()
+    }
+
+    /// 挨着同伴睡着的（自测用）
+    package var isSnuggling: Bool { brain.snuggling }
 
     // MARK: - 屏幕
 

@@ -7,6 +7,7 @@ package enum WalkGoal: Equatable {
     case wander(CGFloat)   // 随便走走，走到这个 x
     case food              // 去吃最近的食物
     case dock              // 走到侧边躲起来
+    case snuggle(CGFloat)  // 走到睡着的同伴旁边这个 x，挨着它睡
 }
 
 /// 大脑想让身体 / 界面做的事
@@ -49,14 +50,19 @@ package struct BrainInput {
     package var mouseNearPet: Bool        // 躲边时鼠标靠近露出来的那部分
     package var span: ClosedRange<CGFloat>?   // 站在窗口顶上时，这条顶边能走的范围（站在地上是 nil）
     package var jumpTarget: CGPoint?      // 附近有个跳得上去的窗口顶边：落脚点
+    package var sleepSpot: CGFloat?       // 附近有同伴在睡觉：挨着它睡的位置（同一个地面上、旁边空着）
+    package var racing = false            // 有同伴和它抢同一份食物
+    package var waitForBuddy = false      // 你离开了：先等同伴睡下，再去挨着它睡（不各睡各的）
 
     package init(dt: Double, feetX: CGFloat = 700,
                  area: CGRect = CGRect(x: 0, y: 0, width: 1440, height: 875),
                  foodAvailable: Bool = false, mouseOverPet: Bool = false, mouseNearPet: Bool = false,
-                 span: ClosedRange<CGFloat>? = nil, jumpTarget: CGPoint? = nil) {
+                 span: ClosedRange<CGFloat>? = nil, jumpTarget: CGPoint? = nil,
+                sleepSpot: CGFloat? = nil, racing: Bool = false, waitForBuddy: Bool = false) {
         self.dt = dt; self.feetX = feetX; self.area = area
         self.foodAvailable = foodAvailable; self.mouseOverPet = mouseOverPet; self.mouseNearPet = mouseNearPet
         self.span = span; self.jumpTarget = jumpTarget
+        self.sleepSpot = sleepSpot; self.racing = racing; self.waitForBuddy = waitForBuddy
     }
 }
 
@@ -117,6 +123,17 @@ package final class PetBrain {
     package private(set) var napUntil: Double?
     package private(set) var wantsReveal = false // 躲边时要不要多探出来一点
     package private(set) var userAway = false    // 用户离开了电脑（由 .userAway / .userBack 事件更新）
+    /// 正在和同伴抢食物（跑得更快）
+    package private(set) var racing = false
+    /// 挨着同伴睡的（自测、界面用）
+    package private(set) var snuggling = false
+    /// 等着跟同伴打招呼：到这个时间挥手（先停下来转过去）
+    private var greetAt: Double?, greetName = "", greetReply = false
+    /// 过一会儿再说的一句（抢输了先退开再嘟囔，不和抢赢的那句叠在一起）
+    private var pendingSay: (at: Double, text: String)?
+    /// 你什么时候离开的（等同伴先睡最多等一会儿）
+    private var awaySince = 0.0
+    package static let waitForBuddyLimit = 8.0
 
     private var lastInteract = 0.0
     private var wasSleeping = false, wasDocked = false
@@ -133,7 +150,8 @@ package final class PetBrain {
     package var isHidden: Bool { mode == .docked || (mode == .walking && goal == .dock) }
     package var walkSpeed: CGFloat {
         if mode == .rolling { return Self.rollSpeed }
-        return (mode == .walking && goal == .food ? 95 : (hunger < 20 ? 35 : 58)) * CGFloat(personality.walkScale)
+        let food = mode == .walking && goal == .food
+        return (food ? (racing ? 125 : 95) : (hunger < 20 ? 35 : 58)) * CGFloat(personality.walkScale)
     }
     /// 多久不理它就去躲边（按性格）
     package var autoHideAfter: Double { Self.autoHideDelay * personality.autoHideScale }
@@ -153,18 +171,41 @@ package final class PetBrain {
         hunger = max(0, hunger - i.dt / 36)
         if i.mouseOverPet && mode != .docked { lastInteract = t }   // 鼠标停在它身上也算在陪它玩
 
+        // 抢食物：刚发现有同伴和它抢同一份，喊一声
+        let wasRacing = racing
+        racing = i.racing && mode == .walking && goal == .food
+        if racing && !wasRacing && rand() < 0.5 { say(pick(personality.raceLines), 1.4) }
+
+        if let p = pendingSay, t >= p.at || mode != .walking {
+            pendingSay = nil
+            if mode != .sleeping && mode != .dragging { say(p.text) }
+        }
+
+        // 和同伴打招呼（停下来转过去之后）
+        if let g = greetAt, t >= g {
+            greetAt = nil
+            if mode == .idle { wave() }
+        }
+
         switch mode {
         case .walking:
             if goal == .food {
                 if !i.foodAvailable { setMode(.idle, duration: 1) }   // 食物被拿走了
             } else if i.foodAvailable {
                 goToFood()
+            } else if case .snuggle = goal {
+                // 同伴醒了（或者旁边被占了）就不去了；还睡着就跟着它的位置走
+                if let s = i.sleepSpot { goal = .snuggle(s) } else { setMode(.idle, duration: 1) }
             }
 
         case .idle, .sitting, .lying:
             if i.foodAvailable { goToFood() }
+            else if greetAt != nil { break }
             else if autoHide && t - lastInteract > autoHideAfter { goDock() }
-            else if userAway { sleep(manual: false) }
+            else if userAway {
+                if let s = i.sleepSpot { goSnuggle(s) }
+                else if !(i.waitForBuddy && t - awaySince < Self.waitForBuddyLimit) { sleep(manual: false) }
+            }
             else if modeTime > modeDuration { mode == .idle ? decideNext(i) : getUp() }
 
         case .stretching:
@@ -211,6 +252,7 @@ package final class PetBrain {
     package func react(to e: PetEvent) {
         switch e {
         case .userAway:
+            if !userAway { awaySince = t }
             userAway = true          // 下次闲着的时候就去睡觉
         case .userBack:
             userAway = false
@@ -277,8 +319,9 @@ package final class PetBrain {
     }
 
     /// 吃到一份食物（自己走过去吃的，或者被直接喂到嘴边）
-    package func ate(handFed: Bool) {
+    package func ate(handFed: Bool, beat rival: String? = nil) {
         if handFed { manualSleep = false }
+        racing = false
         let wasHungry = hunger < 25
         hunger = min(100, hunger + 35)
         stats.foodsEaten += 1
@@ -286,7 +329,8 @@ package final class PetBrain {
         setMode(.eating, duration: 1.8)
         emit(.squash(-1.5))
         emit(.burst("✨", count: 3, size: 16, rise: 40))
-        if wasHungry { say("终于有饭吃了 T_T") }
+        if let rival, !handFed { say(pick(personality.winLines(rival)), 1.5) }
+        else if wasHungry { say("终于有饭吃了 T_T") }
         else if hunger >= 99 { say("撑…撑不下了") }
         else { say(pick((handFed ? ["啊~ 张嘴", "你喂的最好吃!"] : []) + personality.eatLines)) }
     }
@@ -318,6 +362,60 @@ package final class PetBrain {
             setMode(.idle, duration: 1.5)
             say("这个…咬不动")
         }
+    }
+
+    // MARK: 同伴
+
+    /// 碰到同伴：先停下来，delay 秒后挥手打招呼（reply = 回应对方的招呼）。
+    /// 正忙着（吃、睡、被拎着、躲着、去吃东西、去挨着睡……）就不理。返回是否会打招呼
+    @discardableResult
+    package func meet(_ name: String, delay: Double = 0, reply: Bool = false) -> Bool {
+        guard Self.canMeet(mode: mode, goal: goal), greetAt == nil else { return false }
+        greetName = name; greetReply = reply
+        greetAt = t + delay
+        setMode(.idle, duration: delay + 1.8)
+        return true
+    }
+
+    /// 什么状态下有空和同伴打招呼：站着、坐着、随便走走
+    package static func canMeet(mode: PetMode, goal: WalkGoal) -> Bool {
+        switch mode {
+        case .idle, .sitting: return true
+        case .walking: if case .wander = goal { return true } else { return false }
+        default: return false
+        }
+    }
+
+    /// 它要去吃的那份被同伴吃掉了（handFed = 是你喂给同伴的）。
+    /// 挤在吃的那只身上（eaterX 离 feetX 很近）就先退开一步，退到了再嘟囔
+    package func lostFood(to name: String, handFed: Bool, feetX: CGFloat = 0, eaterX: CGFloat? = nil) {
+        guard mode == .walking && goal == .food else { return }
+        racing = false
+        emit(.squash(-1.2))
+        emit(.burst(handFed ? "😤" : "💢", count: 1, size: 20, rise: 40))
+        let line = handFed ? pick(["偏心!", "我也要!", "怎么只喂\(name)…"]) : pick(personality.lostFoodLines(name))
+        if let ex = eaterX, abs(ex - feetX) < 90 {
+            goal = .wander(feetX + (feetX < ex ? -1 : 1) * Self.backOff)
+            setMode(.walking)
+            pendingSay = (t + 2.5, line)       // 退开了就说（最多等 2.5 秒）
+        } else {
+            setMode(.idle, duration: 1.5)
+            say(line)
+        }
+    }
+
+    /// 抢输了退开多远
+    package static let backOff: CGFloat = 110
+
+    private func wave() {
+        setMode(.happy, duration: 1.6)
+        emit(.burst("👋", count: 1, size: 22, rise: 40))
+        say(greetReply ? pick(personality.replyLines) : pick(personality.greetLines(greetName)), 2.2)
+    }
+
+    private func goSnuggle(_ x: CGFloat) {
+        goal = .snuggle(x)
+        setMode(.walking)
     }
 
     // MARK: 拖拽
@@ -370,7 +468,15 @@ package final class PetBrain {
                 else { setMode(.idle, duration: rand(1...2.5)) }
             }
         case .arrived:
-            setMode(.idle, duration: rand(1.5...4))
+            if mode == .walking, case .snuggle = goal {
+                // 走到同伴旁边了：挨着睡。你在的时候只是打个盹
+                sleep(manual: false, line: pick(personality.snuggleLines))
+                snuggling = true
+                emit(.burst("💞", count: 2, size: 18, rise: 45))
+                if !userAway { napUntil = t + rand(20...40) }
+            } else {
+                setMode(.idle, duration: rand(1.5...4))
+            }
         case .reachedFood:
             break   // 由外面把食物拿走后调用 ate(handFed:)
         case .docked:
@@ -393,11 +499,18 @@ package final class PetBrain {
 
     private func setMode(_ m: PetMode, duration: Double = 0) {
         if m != mode { variant = Int(variantRng.next() % 2) }   // 单独的随机数，不打乱主随机序列（测试结果不变）
+        if m != .sleeping { snuggling = false }
         mode = m; modeTime = 0; modeDuration = duration
     }
 
     private func decideNext(_ i: BrainInput) {
         let p = personality
+        // 旁边有同伴在睡觉：按性格去挨着它睡
+        if let s = i.sleepSpot, rand() < p.snuggleChance {
+            goSnuggle(s)
+            if rand() < 0.4 { say(pick(["我也困了…", "等等我~", "一起睡嘛"]), 1.6) }
+            return
+        }
         let r = rand()
         if r < p.wanderChance {
             if i.span == nil, let target = i.jumpTarget, rand() < p.climbChance {
