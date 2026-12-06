@@ -49,6 +49,8 @@ import PetRender
     // MARK: 电脑联动的状态
     /// 派谁去（冷却、只派一只还是大家）
     private var dispatcher = Dispatcher()
+    /// 每项联动被关掉过几次：排队晚到的那几只发现关过（哪怕又打开了）就不去了
+    private var linkGeneration: [PetLink: Int] = [:]
     /// 免打扰：全屏、开会、专注时自己不出声
     package private(set) var quiet = QuietState() {
         didSet { if quiet != oldValue { applyQuiet() } }
@@ -375,6 +377,8 @@ import PetRender
     package func dispatch(_ h: Happening, force: Bool = false) {
         lastDispatch = []
         guard force || linkEnabled(h.link) else { return }
+        // 开视频会议时不陪你打字（大家都躲在边上，会议里打字不该把谁叫出来）
+        if h == .typingStarted && quiet.reasons.contains(.meeting) { return }
         // 结束免打扰的事（开完会、休息时间到）先解除再派，好让它说出来；开始的派完再进入
         let ends: Bool
         switch h { case .meetingEnded, .breakStarted, .focusEnded: ends = true; default: ends = false }
@@ -383,18 +387,24 @@ import PetRender
         let live = actors.filter { !$0.isConcealed }
         if live.isEmpty {
             // 都藏起来了：状态类的悄悄记下（显示出来时照样热、照样没电），一次性的就算了
-            if h.isState { for a in actors { a.perform(h, cue: Cue(quiet: true)) } }
+            // 「在打字」不记：不然放出来时每只都坐着敲键盘
+            if h.isState && h != .typingStarted { for a in actors { a.perform(h, cue: Cue(quiet: true)) } }
             return
         }
         let pets = live.enumerated().map { i, a in Dispatcher.Pet(id: i, x: a.feet.x, free: a.canReact, awake: a.isAwake) }
-        let plan = dispatcher.plan(h, pets: pets, mouseX: NSEvent.mouseLocation.x, now: CACurrentMediaTime(),
+        var plan = dispatcher.plan(h, pets: pets, mouseX: NSEvent.mouseLocation.x, now: CACurrentMediaTime(),
                                    quiet: quiet.isQuiet, frequency: reminders, seed: Int.random(in: 0..<60))
+        // 「歇会儿手吧」让正在敲键盘的那只说（不一定是离鼠标最近的）
+        if h == .typedLong, let first = plan.first, let i = live.firstIndex(where: { $0.activity == .typing }) {
+            plan = [(i, 0, first.cue)]
+        }
+        let gen = linkGeneration[h.link, default: 0]
         for p in plan {
             let a = live[p.id]
             if p.delay <= 0 { a.perform(h, cue: p.cue) } else {
-                // 晚到的那几只：这段时间里这项联动被关掉了就不去了
+                // 晚到的那几只：这段时间里这项联动被关掉过（哪怕马上又打开了）就不去了
                 DispatchQueue.main.asyncAfter(deadline: .now() + p.delay) { [weak self, weak a] in
-                    guard let self, force || self.linkEnabled(h.link) else { return }
+                    guard let self, self.linkGeneration[h.link, default: 0] == gen, force || self.linkEnabled(h.link) else { return }
                     a?.perform(h, cue: p.cue)
                 }
             }
@@ -407,6 +417,7 @@ import PetRender
 
     /// 某项联动在设置里关掉了：大家把它带来的道具、状态收起来
     package func forget(_ l: PetLink) {
+        linkGeneration[l, default: 0] += 1
         for a in actors { a.forget(l) }
         switch l {
         case .apps: quiet.set(.meeting, false)
