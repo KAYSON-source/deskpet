@@ -306,6 +306,10 @@ import PetVoice
         if args.contains("--self-test-share") {
             ShareSelfTest(app: self, shotsDir: value("--shots")).start()
         }
+        // 开发用：DeskPet --self-test-tagalong [--shots <目录>]：鼠标跟班（假指针路线，不动真鼠标）
+        if args.contains("--self-test-tagalong") {
+            TagalongSelfTest(app: self, shotsDir: value("--shots")).start()
+        }
         // 双击桌宠包启动的：现在打开
         launched = true
         if let u = pendingOpen {

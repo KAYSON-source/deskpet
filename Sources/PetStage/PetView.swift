@@ -2,8 +2,8 @@ import AppKit
 import PetCore
 import PetRender
 
-/// 透明、无边框、置顶、不抢焦点的小窗口
-final class PetPanel: NSPanel {
+/// 透明、无边框、置顶、不抢焦点的小窗口（跟班的窗口在它基础上改成点不到）
+class PetPanel: NSPanel {
     init(size: NSSize) {
         super.init(contentRect: NSRect(origin: .zero, size: size),
                    styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
