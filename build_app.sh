@@ -33,6 +33,27 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
     <key>NSDownloadsFolderUsageDescription</key><string>「下载完叼文件」要看「下载」文件夹里有没有新下好的文件（只看文件名，不打开文件）；你喂给桌宠的文件也会从这里移到废纸篓。</string>
     <key>NSCalendarsFullAccessUsageDescription</key><string>「会议前举牌提醒」要读你日历里日程的标题和时间，在开始前几分钟提醒你。只在这台 Mac 上读，不修改、不往外发。</string>
     <key>NSCalendarsUsageDescription</key><string>「会议前举牌提醒」要读你日历里日程的标题和时间，在开始前几分钟提醒你。只在这台 Mac 上读，不修改、不往外发。</string>
+    <!-- 桌宠包（第 5 阶段「分享」）：.deskpet 文件，双击用桌宠打开 -->
+    <key>UTExportedTypeDeclarations</key>
+    <array>
+        <dict>
+            <key>UTTypeIdentifier</key><string>local.deskpet.pet</string>
+            <key>UTTypeDescription</key><string>桌宠包</string>
+            <key>UTTypeConformsTo</key><array><string>public.data</string><string>public.content</string></array>
+            <key>UTTypeIconFile</key><string>AppIcon</string>
+            <key>UTTypeTagSpecification</key>
+            <dict><key>public.filename-extension</key><array><string>deskpet</string></array></dict>
+        </dict>
+    </array>
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key><string>桌宠包</string>
+            <key>CFBundleTypeRole</key><string>Viewer</string>
+            <key>LSHandlerRank</key><string>Owner</string>
+            <key>LSItemContentTypes</key><array><string>local.deskpet.pet</string></array>
+        </dict>
+    </array>
 </dict>
 </plist>
 EOF
