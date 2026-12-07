@@ -281,9 +281,11 @@ package struct DPChip: View {
 package enum DPPetStatus: Sendable {
     /// 在桌面上 / 睡觉中 / 躲在屏幕边上 / 隐藏中（「隐藏全部桌宠」）/ 收起来了（不在桌面上）
     case onDesk, sleeping, docked, hidden, stored
+    /// 在当鼠标跟班（缩小了跟着指针跑）
+    case following
 
-    /// 在桌面上（睡觉、躲边都算）
-    package var isOnDesk: Bool { self == .onDesk || self == .sleeping || self == .docked }
+    /// 在桌面上（睡觉、躲边、当跟班都算）
+    package var isOnDesk: Bool { self == .onDesk || self == .sleeping || self == .docked || self == .following }
 
     var chip: (String, String, DPChipTone) {
         switch self {
@@ -292,12 +294,13 @@ package enum DPPetStatus: Sendable {
         case .docked: return ("躲在边上", "rectangle.righthalf.inset.filled", .neutral)
         case .hidden: return ("隐藏中", "eye.slash.fill", .neutral)
         case .stored: return ("收起来了", "archivebox.fill", .neutral)
+        case .following: return ("当跟班中", "cursorarrow.motionlines", .good)
         }
     }
 
     var dot: DPColor? {
         switch self {
-        case .onDesk, .docked: return DP.sage
+        case .onDesk, .docked, .following: return DP.sage
         case .sleeping: return DP.ink3
         case .hidden, .stored: return nil
         }
@@ -543,6 +546,60 @@ package struct DPPressStyle: ButtonStyle {
 }
 
 // MARK: - 显示 / 隐藏全部桌宠
+
+/// 一只桌宠「在桌面 | 跟鼠标」：两个都摆出来，现在是哪个就高亮，点另一个切换。菜单栏面板和详情页共用
+package struct DPFollowSwitch: View {
+    let following: Bool
+    let toggle: () -> Void
+
+    package init(following: Bool, toggle: @escaping () -> Void) {
+        self.following = following
+        self.toggle = toggle
+    }
+
+    private enum Choice: String, CaseIterable, Hashable {
+        case desk = "在桌面", follow = "跟鼠标"
+        var title: String { rawValue }
+    }
+
+    package var body: some View {
+        DPSegmented(Choice.allCases, selection: following ? .follow : .desk, title: \.title) { c in
+            if (c == .follow) != following { toggle() }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("鼠标跟班")
+        .accessibilityValue(following ? "跟着鼠标" : "在桌面上")
+    }
+}
+
+/// 「鼠标跟班」那一行：说明 + 开关。follower = 现在是谁在当跟班（不是这只的话提一句；切过来原来那只回桌面）
+package struct DPFollowRow: View {
+    let pet: DPPetInfo
+    let follower: String?
+    let disabled: Bool
+    let perform: (DPPetAction) -> Void
+
+    package init(pet: DPPetInfo, follower: String?, disabled: Bool, perform: @escaping (DPPetAction) -> Void) {
+        self.pet = pet; self.follower = follower; self.disabled = disabled; self.perform = perform
+    }
+
+    package var body: some View {
+        let on = pet.status == .following
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("鼠标跟班").font(DP.text(12, .medium)).foregroundStyle(DP.ink)
+                Text(on ? "缩小了跟着鼠标跑，点不到、不挡东西"
+                        : follower.map { "现在是「\($0)」在跟" } ?? "缩小了跟着鼠标跑")
+                    .font(DP.caption).foregroundStyle(DP.ink3).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 4)
+            DPFollowSwitch(following: on) { perform(.setFollower(on ? nil : pet.id)) }
+                .fixedSize()
+        }
+        .disabled(disabled)
+        .opacity(disabled ? 0.45 : 1)
+    }
+}
 
 /// 全部桌宠「显示 | 隐藏」：两个都摆出来，现在是哪个就高亮（不靠换字表示状态），点另一个切换。
 /// 菜单栏面板、我的桌宠、详情页都用这一个，位置固定，不会隐藏了就不见

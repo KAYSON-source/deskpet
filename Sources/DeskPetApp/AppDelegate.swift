@@ -104,6 +104,7 @@ import PetVoice
         stage.autoHide = settings.autoHide
         stage.windowPlay = settings.windowPlay
         stage.petScale = settings.petScale
+        stage.tagalongSize = settings.tagalongSize
         stage.reminders = settings.reminders
         stage.menuProvider = { [weak self] a in self?.petMenu(for: a) ?? NSMenu() }
         stage.chatOpener = { [weak self] a in self?.openChat(a) }
@@ -120,6 +121,14 @@ import PetVoice
         if onDesk.isEmpty, let first = pets.first { onDesk = [first] }
         for p in onDesk { put(p) }
         if stage.actors.isEmpty { putDefault() }
+        // 自测：跟班用编好的指针路线（从一开始就换，重启后恢复的那只也不会跟着你的真鼠标跑）
+        if CommandLine.arguments.contains("--self-test-follow") {
+            let vf = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
+            let p = ScriptedPointer(at: CGPoint(x: vf.midX, y: vf.midY + 100))
+            stage.tagalongPointer = { p }
+        }
+        // 上次的鼠标跟班：还是它（它不在桌面上了就算了）
+        if settings.tagalongOn, let a = stage.actor(id: settings.tagalongID) { stage.setFollower(a) }
         saveDesk()
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -308,6 +317,10 @@ import PetVoice
         if args.contains("--self-test-share") {
             ShareSelfTest(app: self, shotsDir: value("--shots")).start()
         }
+        // 开发用：DeskPet --self-test-follow [--phase 2] [--shots <目录>]：鼠标跟班的开关和入口（第 2 步是重启以后）
+        if args.contains("--self-test-follow") {
+            FollowSelfTest(app: self, phase: value("--phase") == "2" ? 2 : 1, shotsDir: value("--shots")).start()
+        }
         // 开发用：DeskPet --self-test-tagalong [--shots <目录>]：鼠标跟班（假指针路线，不动真鼠标）
         if args.contains("--self-test-tagalong") {
             TagalongSelfTest(app: self, shotsDir: value("--shots")).start()
@@ -365,7 +378,57 @@ import PetVoice
 
     private func saveDesk() {
         settings.activePetIDs = stage.actors.compactMap(\.petID)
+        // 跟班的那只被收起、删掉、团子让位了：跟班也就没了
+        settings.tagalongOn = stage.follower != nil
+        settings.tagalongID = stage.follower?.petID
         saveSettings()
+    }
+
+    /// 让某只当鼠标跟班（nil = 不要跟班，原来那只掉回桌面）。全部隐藏着的时候先显示出来，不然看不见跟班
+    func setFollower(_ a: PetController?) {
+        guard a !== stage.follower else { return }
+        if a != nil { setPetsHidden(false) }
+        stage.setFollower(a)
+        a?.say(["我跟着你!", "出发~", "带上我!", "跟紧啦~"].randomElement()!)
+        saveDesk()
+        refreshUI()
+    }
+
+    @objc private func pickFollower(_ sender: NSMenuItem) { setFollower(sender.representedObject as? PetController) }
+    @objc private func stopFollowing() { setFollower(nil) }
+
+    @objc private func pickTagalongSize(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let s = TagalongSize(rawValue: raw), s != settings.tagalongSize else { return }
+        settings.tagalongSize = s
+        stage.tagalongSize = s
+        saveSettings()
+        refreshUI()
+    }
+
+    /// 菜单栏的「鼠标跟班」子菜单：不要跟班 / 桌面上的每一只（现在是谁就打勾），再加大小三档
+    private func followerItem() -> NSMenuItem {
+        let sub = NSMenu()
+        sub.autoenablesItems = false
+        sub.addItem(item("不要跟班", #selector(pickFollower(_:)), on: stage.follower == nil))
+        sub.addItem(.separator())
+        for a in stage.actors {
+            let i = item(a.name, #selector(pickFollower(_:)), on: a === stage.follower)
+            i.representedObject = a
+            sub.addItem(i)
+        }
+        sub.addItem(.separator())
+        let head = NSMenuItem(title: "大小", action: nil, keyEquivalent: "")
+        head.isEnabled = false
+        sub.addItem(head)
+        for s in TagalongSize.allCases {
+            let i = item(s.title + (s == .medium ? "（桌宠的一半）" : ""), #selector(pickTagalongSize(_:)), on: settings.tagalongSize == s)
+            i.representedObject = s.rawValue
+            sub.addItem(i)
+        }
+        let top = NSMenuItem(title: "鼠标跟班：\(stage.follower?.name ?? "不要")", action: nil, keyEquivalent: "")
+        top.submenu = sub
+        top.toolTip = "挑一只缩小了跟着鼠标跑；它点不到，不挡东西"
+        return top
     }
 
     /// 桌面空了：放剩下的第一只，或者默认团子
@@ -407,6 +470,7 @@ import PetVoice
             desk.submenu = sub
             menu.addItem(desk)
         }
+        menu.addItem(followerItem())
         menu.addItem(.separator())
 
         let many = stage.actors.count > 1
@@ -498,6 +562,15 @@ import PetVoice
         mine("躲到边上", a.isHidden ? #selector(noop) : #selector(toggleHide(_:)), on: a.isHidden)
         mine("叫回来（回到屏幕中间）", #selector(recallOne(_:)))
         m.addItem(.separator())
+        // 跟班自己点不到（右键菜单只会出现在桌面上的这些身上），所以这里顺便能让现在的跟班回来
+        let follow = mine("当鼠标跟班", #selector(followItem(_:)))
+        follow.toolTip = "缩小了跟着鼠标跑。它点不到；要它回来，右键别的桌宠或者用菜单栏的爪印"
+        if let f = stage.follower {
+            let back = item("让「\(f.name)」回到桌面", #selector(stopFollowing))
+            back.toolTip = "现在是「\(f.name)」在当鼠标跟班"
+            m.addItem(back)
+        }
+        m.addItem(.separator())
         for i in hideItems() { m.addItem(i) }
         if a.petID != nil {
             m.addItem(.separator())
@@ -554,7 +627,7 @@ import PetVoice
     }
 
     private func infoItem(_ a: PetController) -> NSMenuItem {
-        let mood = a.isConcealed ? "隐藏中" : a.isHidden ? "躲在边上" : (a.mode == .sleeping ? "睡觉中" : (a.hunger < 25 ? "饿了" : "开心"))
+        let mood = a.isConcealed ? "隐藏中" : a.isFollowing ? "当跟班中" : a.isHidden ? "躲在边上" : (a.mode == .sleeping ? "睡觉中" : (a.hunger < 25 ? "饿了" : "开心"))
         let love = a.petID == nil ? "" : " · 亲密度 \(Int(a.stats.affection))"
         let i = NSMenuItem(title: "\(a.name) · 饱食度 \(Int(a.hunger))%\(love) · \(mood)", action: nil, keyEquivalent: "")
         i.isEnabled = false
@@ -854,6 +927,7 @@ import PetVoice
         refreshUI()
     }
     @objc private func feedOne(_ sender: NSMenuItem) { stage.spawnFood(near: actor(sender)) }
+    @objc private func followItem(_ sender: NSMenuItem) { setFollower(actor(sender)) }
     @objc private func toggleSleep(_ sender: NSMenuItem) { actor(sender)?.toggleSleep() }
     @objc private func toggleHide(_ sender: NSMenuItem) { actor(sender)?.toggleHide() }
     @objc private func recallOne(_ sender: NSMenuItem) {
@@ -1011,7 +1085,7 @@ import PetVoice
     /// 默认团子（没上传照片时那只）在界面里的 id：固定的，面板刷新时选中状态不会丢
     static let defaultPetID = UUID(uuidString: "00000000-0000-0000-0000-00000000D0D0")!
 
-    private func actor(for id: UUID) -> PetController? {
+    func actor(for id: UUID) -> PetController? {
         stage.actor(id: id == Self.defaultPetID ? nil : id)
     }
 
@@ -1022,7 +1096,7 @@ import PetVoice
             let s = a.stats
             return DPPetInfo(id: a.petID ?? Self.defaultPetID, name: a.name, head: a.headImage, hunger: a.hunger,
                              affection: s.affection,
-                             status: stage.isConcealed ? .hidden : a.mode == .sleeping ? .sleeping : a.isHidden ? .docked : .onDesk,
+                             status: stage.isConcealed ? .hidden : a.isFollowing ? .following : a.mode == .sleeping ? .sleeping : a.isHidden ? .docked : .onDesk,
                              isDefault: a.petID == nil, style: a.style,
                              timesPetted: s.timesPetted, foodsEaten: s.foodsEaten, filesEaten: s.filesEaten,
                              createdAt: profiles.first { $0.id == a.petID }?.createdAt,
@@ -1137,6 +1211,9 @@ import PetVoice
             if let p = store.profile(id) { putOnDesk(p) }
         case .putAway(let id):
             if let a = actor(for: id), stage.actors.count > 1 { takeOff(a); saveDesk() }
+        case .setFollower(let id):
+            panelWindow.close()          // 收起面板，看它跑过来 / 掉回桌面
+            setFollower(id.flatMap { actor(for: $0) })
         case .setStyle(let id, let s):
             setStyle(id, s)
         case .rename(let id, let name):

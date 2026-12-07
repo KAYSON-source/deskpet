@@ -23,7 +23,10 @@ import PetRender
     }
     /// 桌宠大小（设置页），所有桌宠一起变
     package var petScale = PetSize.standard {
-        didSet { for a in actors { a.setScale(petScale) } }
+        didSet {
+            for a in actors { a.setScale(petScale) }
+            tagalong?.setScale(tagScale)
+        }
     }
     /// 提醒频率（设置页）：饿了多久念叨一次
     package var reminders = ReminderFrequency.normal {
@@ -64,6 +67,10 @@ import PetRender
     /// 「全屏时安静」开着吗（设置里的开关）
     package var quietInFullscreen = true {
         didSet { if !quietInFullscreen { quiet.set(.fullscreen, false) } }
+    }
+    /// 最前面的 App 正全屏着（跟班先不跟；不管「全屏时安静」开没开）
+    package private(set) var fullscreenNow = false {
+        didSet { if fullscreenNow != oldValue { syncTagalong() } }
     }
     /// 点了叼来的文件：在访达里显示。自测换成只记下来
     package var revealFile: (String) -> Void = { path in
@@ -113,6 +120,7 @@ import PetRender
     }
 
     package func remove(_ a: PetController) {
+        if a === follower { setFollower(nil) }
         a.stop()
         actors.removeAll { $0 === a }
     }
@@ -126,13 +134,50 @@ import PetRender
     private var screenAreas: [CGRect] = []
     private var lastScreenRead: CFTimeInterval = 0
 
-    /// 换上 / 拿掉跟班。全部藏起来的时候先不露面
+    /// 当跟班的那只（它桌面上的窗口收起来了）
+    package private(set) var follower: PetController?
+    /// 跟班多大（设置页）
+    package var tagalongSize = TagalongSize.medium {
+        didSet { tagalong?.setScale(tagScale) }
+    }
+    private var tagScale: CGFloat { CGFloat(petScale * tagalongSize.factor) }
+    /// 自测：换成编好的指针路线（nil = 真鼠标）
+    package var tagalongPointer: (@MainActor () -> PointerSource)?
+
+    /// 让某只去当跟班（nil = 不要跟班）。换人时原来那只从跟班的位置掉回桌面；
+    /// 新的那只从它在桌面上的位置出发，跑到指针旁边
+    package func setFollower(_ a: PetController?) {
+        guard a !== follower else { return }
+        if let old = follower {
+            let p = tagalong?.feet ?? old.feet
+            setTagalong(nil)
+            follower = nil
+            old.stopFollowing(dropAt: p)
+        }
+        guard let a, actors.contains(where: { $0 === a }) else { return }
+        let t = TagalongActor(petID: a.petID, assets: a.currentAssets, style: a.style, outfit: a.outfit,
+                              scale: tagScale, pointer: tagalongPointer?())
+        t.place(at: a.feet)
+        follower = a
+        a.startFollowing(t)
+        setTagalong(t)
+    }
+
+    /// 换上 / 拿掉跟班。全部藏起来、全屏、开会的时候先不露面
     package func setTagalong(_ t: TagalongActor?) {
         guard t !== tagalong else { return }
         tagalong?.close()
         tagalong = t
-        if let t, !isConcealed { t.show() }
+        syncTagalong()
         setCalm(false)
+    }
+
+    /// 跟班现在该不该露面：全部藏起来、全屏、开视频会议（可能在共享屏幕）时都先不跟
+    package var tagalongPaused: Bool { isConcealed || fullscreenNow || quiet.reasons.contains(.meeting) }
+
+    private func syncTagalong() {
+        guard let t = tagalong else { return }
+        if tagalongPaused { t.hide() } else if !t.shown { t.show() }
     }
 
     /// n 只桌宠在屏幕上排开的位置：以中间为中心，间隔 180，超出屏幕就挤一挤
@@ -175,14 +220,13 @@ import PetRender
             for f in foods { f.remove() }
             foods.removeAll()
             for a in actors { a.conceal() }
-            tagalong?.hide()
         } else {
             lastTS = 0
             for a in actors { a.unconceal() }
-            tagalong?.show()
             if let e = missedPresence { for a in actors { a.handle(e) } }
         }
         missedPresence = nil
+        syncTagalong()
         link?.isPaused = on || systemAsleep
     }
 
@@ -194,7 +238,7 @@ import PetRender
         screenAreas = []
         let screens = NSScreen.screens.map(\.visibleFrame)
         let vf = mainArea()
-        for a in actors {
+        for a in actors where !a.isFollowing {
             a.screensChanged(stillVisible: Self.isVisible(a.windowFrame, on: screens),
                              home: CGPoint(x: vf.midX, y: vf.maxY - 220))
         }
@@ -224,31 +268,37 @@ import PetRender
         }
     }
 
+    /// 桌面上的（不算当跟班的那只）
+    package var deskActors: [PetController] { actors.filter { !$0.isFollowing } }
+
     package func recallAll() {
         let vf = mainArea()
-        for (a, x) in zip(actors, Self.spread(count: actors.count, in: vf)) {
+        let desk = deskActors
+        for (a, x) in zip(desk, Self.spread(count: desk.count, in: vf)) {
             a.recall(to: CGPoint(x: x, y: vf.maxY - 220))
         }
     }
 
-    package var allHidden: Bool { !actors.isEmpty && actors.allSatisfy(\.isHidden) }
+    package var allHidden: Bool { !deskActors.isEmpty && deskActors.allSatisfy(\.isHidden) }
 
     /// 全部躲起来；如果已经全躲着了，就全部出来
     package func toggleHideAll() {
         let hide = !allHidden
-        for a in actors where a.isHidden != hide { a.toggleHide() }
+        for a in deskActors where a.isHidden != hide { a.toggleHide() }
     }
 
     /// 全部躲到边上 / 全部出来玩（已经是这样的不动）
     package func setAllDocked(_ hide: Bool) {
-        for a in actors where a.isHidden != hide { a.toggleHide() }
+        for a in deskActors where a.isHidden != hide { a.toggleHide() }
     }
 
     // MARK: 食物
 
     /// 在某只桌宠旁边掉一份食物；nil = 随便挑一只
+    /// 跟班（或者只剩跟班）：直接喂，不掉食物
     package func spawnFood(near a: PetController? = nil) {
-        guard !isConcealed, let a = a ?? actors.randomElement() else { return }
+        guard !isConcealed, let a = a ?? deskActors.randomElement() ?? follower else { return }
+        if a.isFollowing { a.feedDirectly(); return }
         let p = a.foodDropPoint()
         let e = ["🍙", "🍰", "🍓", "🍗", "🍩", "🧋", "🍜"].randomElement()!
         foods.append(FoodItem(image: emoji(e), at: p, stage: self))
@@ -300,7 +350,8 @@ import PetRender
         pollPlatforms(now)
         updateSocial(now)
         // 只有跟班在跑、桌面上的都安静着：桌面上的照旧一秒 30 帧（隔一帧更新一次），不被跟班拉到 60
-        let halfRate = calmBeforeTag && tagalong?.isCalm == false
+        let tag = tagalong.flatMap { $0.shown ? $0 : nil }      // 藏着的跟班不算、也不更新
+        let halfRate = calmBeforeTag && tag?.isCalm == false
         skipParity = halfRate && !skipParity
         if skipParity {
             skippedDT += dt
@@ -309,7 +360,7 @@ import PetRender
             skippedDT = 0
             for a in actors { a.update(adt, now: now, platforms: platforms) }
         }
-        if let t = tagalong {
+        if let t = tag {
             // 屏幕的可用区域一秒读一次（Dock 显示 / 隐藏会变；每帧都读不值得）
             if now - lastScreenRead > 1 || screenAreas.isEmpty {
                 screenAreas = NSScreen.screens.map(\.visibleFrame)
@@ -318,7 +369,7 @@ import PetRender
             t.update(dt, now: now, screens: screenAreas)
         }
         calmBeforeTag = foods.isEmpty && actors.allSatisfy(\.isCalm)
-        setCalm(calmBeforeTag && tagalong?.isCalm != false)
+        setCalm(calmBeforeTag && tag?.isCalm != false)
         if Self.logFPS { logFrame(now) }
     }
     /// 不算跟班的话，桌面上是不是都安静着
@@ -377,7 +428,7 @@ import PetRender
 
     /// 每帧：分食物、找挨着睡的地方；一秒五次看看有没有碰到的
     private func updateSocial(_ now: CFTimeInterval) {
-        let live = actors.filter { !$0.isConcealed }
+        let live = actors.filter { !$0.isConcealed && !$0.isFollowing }
         guard !live.isEmpty else { return }
         let ids = live.map { ObjectIdentifier($0).hashValue }
         let pets = zip(live, ids).map { $0.social(id: $1) }
@@ -441,7 +492,20 @@ import PetRender
         switch h { case .meetingEnded, .breakStarted, .focusEnded: ends = true; default: ends = false }
         if ends { quiet.apply(h) }
         defer { if !ends { quiet.apply(h) } }
-        let live = actors.filter { !$0.isConcealed }
+        // 跟班不派：它专心跟着指针。状态类的（电脑热、没电）悄悄告诉它，不跟班了照样知道
+        let live = actors.filter { !$0.isConcealed && !$0.isFollowing }
+        if let f = follower, !f.isConcealed {
+            if live.isEmpty {
+                // 桌面上没别的了：在跟班旁边冒个气泡
+                let plan = dispatcher.plan(h, pets: [Dispatcher.Pet(id: 0, x: tagalong?.feet.x ?? f.feet.x, free: true, awake: true)],
+                                           mouseX: NSEvent.mouseLocation.x, now: CACurrentMediaTime(),
+                                           quiet: quiet.isQuiet, frequency: reminders, seed: Int.random(in: 0..<60))
+                if let p = plan.first { f.notice(h, cue: p.cue) }
+                lastDispatch = plan.prefix(1).map { (f, $0.cue) }
+                return
+            }
+            if h.isState && h != .typingStarted { f.perform(h, cue: Cue(quiet: true)) }
+        }
         if live.isEmpty {
             // 都藏起来了：状态类的悄悄记下（显示出来时照样热、照样没电），一次性的就算了
             // 「在打字」不记：不然放出来时每只都坐着敲键盘
@@ -488,23 +552,28 @@ import PetRender
 
     private func applyQuiet() {
         for a in actors { a.quiet = quiet.isQuiet }
+        syncTagalong()
         onQuietChange?(quiet.reason)
     }
 
     /// 一秒看一次：最前面的 App 有没有盖满整块屏幕的窗口（全屏看视频、演示、全屏游戏）
     private func checkFullscreen() {
-        guard quietInFullscreen, !isConcealed, !systemAsleep else { return }
+        guard quietInFullscreen || tagalong != nil, !isConcealed, !systemAsleep else { return }
         let on: Bool
         if let t = testFullscreen { on = t } else {
             guard let front = NSWorkspace.shared.frontmostApplication,
                   front.processIdentifier != ProcessInfo.processInfo.processIdentifier else {
-                quiet.set(.fullscreen, false); return
+                quiet.set(.fullscreen, false); fullscreenNow = false; return
             }
             on = QuietState.isFullscreen(frontWindows: Self.windows(of: front.processIdentifier),
                                          screens: NSScreen.screens.map(\.frame))
         }
-        quiet.set(.fullscreen, on)
+        quiet.set(.fullscreen, on && quietInFullscreen)
+        fullscreenNow = on
     }
+
+    /// 自测：马上看一次全屏（不用等一秒一次的定时器）
+    package func checkFullscreenNow() { checkFullscreen() }
 
     /// 某个 App 在屏幕上的普通窗口（屏幕坐标，左下角原点）。只读位置大小，不读内容
     private static func windows(of pid: pid_t) -> [CGRect] {

@@ -548,6 +548,9 @@ private struct DPPetDetail: View {
             VStack(alignment: .leading, spacing: 10) {
                 DPPetActionGrid(pet: pet, pets: model.pets, disabled: model.concealed, perform: model.perform)
                     .frame(maxWidth: 360)
+                DPFollowRow(pet: pet, follower: model.pets.first { $0.status == .following }?.name,
+                            disabled: model.concealed, perform: model.perform)
+                    .frame(maxWidth: 360)
                 if model.concealed {
                     HStack(spacing: 10) {
                         Text("全部桌宠隐藏中，切回「显示」才能投喂、哄睡").font(DP.caption).foregroundStyle(DP.ink3)

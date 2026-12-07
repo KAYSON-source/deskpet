@@ -139,12 +139,23 @@ package struct DPVoiceTry: Equatable, Sendable {
     package init(ok: Bool, text: String, detail: String = "") { self.ok = ok; self.text = text; self.detail = detail }
 }
 
+/// 设置页「鼠标跟班」里能选的一只（桌面上的）
+package struct DPTagalongOption: Identifiable, Equatable, Sendable {
+    package let id: UUID
+    package let name: String
+    package init(id: UUID, name: String) { self.id = id; self.name = name }
+}
+
 package struct DPSettingsState: Equatable, Sendable {
     package var themeID: String
     package var petScale: Double
     package var autoHide: Bool
     package var windowPlay: Bool
     package var reminders: ReminderFrequency
+    /// 鼠标跟班：谁在当（nil = 不要跟班）、能选谁、多大
+    package var tagalongID: UUID?
+    package var tagalongOptions: [DPTagalongOption] = []
+    package var tagalongSize = TagalongSize.medium
     package var sensors: [DPSensorInfo]
     /// 电脑联动（电脑热、下载、会议……）
     package var links: [DPLinkInfo] = []
@@ -204,6 +215,9 @@ package enum DPSettingsAction: Equatable, Sendable {
     case setAutoHide(Bool)
     case setWindowPlay(Bool)
     case setReminders(ReminderFrequency)
+    /// 让哪只当鼠标跟班（nil = 不要跟班）
+    case setTagalong(UUID?)
+    case setTagalongSize(TagalongSize)
     case setSensor(String, Bool)
     case setLink(String, Bool)
     /// 让桌宠演示一下这项联动的反应（不用真的等电脑发热）
@@ -279,6 +293,8 @@ package enum DPSettingsAction: Equatable, Sendable {
         case .setAutoHide(let on): state.autoHide = on
         case .setWindowPlay(let on): state.windowPlay = on
         case .setReminders(let f): state.reminders = f
+        case .setTagalong(let id): state.tagalongID = id
+        case .setTagalongSize(let s): state.tagalongSize = s
         case .setSensor(let id, let on):
             if let i = state.sensors.firstIndex(where: { $0.id == id }) { state.sensors[i].isOn = on }
         case .setLink(let id, let on):

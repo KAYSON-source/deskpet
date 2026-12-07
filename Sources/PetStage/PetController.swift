@@ -66,6 +66,10 @@ import PetRender
     package var isHidden: Bool { brain.isHidden }
     /// 整个从桌面上隐藏了（菜单栏「隐藏桌宠」）。和「躲到边上」不同：一点都不露，也不动、不说话
     package private(set) var isConcealed = false
+    /// 正在当鼠标跟班：桌面上的窗口收起来，大脑照常走（会饿、会念叨），说的话冒在跟班旁边
+    package private(set) var isFollowing = false
+    /// 跟班（当跟班时舞台给的）
+    private weak var tagalong: TagalongActor?
     package var autoHide: Bool {
         get { brain.autoHide }
         set { brain.autoHide = newValue }
@@ -116,12 +120,37 @@ import PetRender
             self.assets.face = face
             self.assets.bodyFace = bodyFace
             self.rig.setAssets(self.assets)
+            if self.isFollowing { self.tagalong?.setLook(assets: self.assets, style: self.style, outfit: self.outfit) }
         }
     }
 
     func start(at p: CGPoint) {
         body.place(at: p)
         brain.start()
+        applyWindowPosition()
+        if !isConcealed && !isFollowing { panel.orderFrontRegardless() }
+    }
+
+    /// 去当跟班：拿走桌面上的窗口。拖着的时候先松手
+    func startFollowing(_ t: TagalongActor) {
+        if brain.mode == .dragging { endDrag() }
+        tagalong = t
+        isFollowing = true
+        view.bubble.hide()
+        panel.orderOut(nil)
+        lastOrigin = nil
+    }
+
+    /// 不当跟班了：从 p（跟班所在的地方）掉回桌面
+    func stopFollowing(dropAt p: CGPoint) {
+        guard isFollowing else { return }
+        tagalong?.hush()
+        tagalong = nil
+        isFollowing = false
+        dockScreen = nil
+        body.place(at: p)
+        brain.recall()
+        flush()
         applyWindowPosition()
         if !isConcealed { panel.orderFrontRegardless() }
     }
@@ -145,7 +174,7 @@ import PetRender
         brain.interacted()
         flush()
         applyWindowPosition()
-        panel.orderFrontRegardless()
+        if !isFollowing { panel.orderFrontRegardless() }
     }
 
     func stop() {
@@ -207,11 +236,13 @@ import PetRender
         assets = a
         rig.setAssets(a)
         makeFace()
+        if isFollowing { tagalong?.setLook(assets: assets, style: style, outfit: outfit) }
     }
 
     package func setOutfit(_ o: Outfit) {
         outfit = o
         rig.setOutfit(o)
+        if isFollowing { tagalong?.setLook(assets: assets, style: style, outfit: outfit) }
     }
 
     package func setStyle(_ s: PetStyle) {
@@ -223,6 +254,7 @@ import PetRender
         props.attach(to: rig, host: view.rigHost)
         style = s
         body.impulse(-3)
+        if isFollowing { tagalong?.setLook(assets: assets, style: style, outfit: outfit) }
     }
 
     /// 设置页拖「桌宠大小」：马上变，脚底位置不动
@@ -240,8 +272,9 @@ import PetRender
     }
 
     package func celebrate() { brain.celebrate(); flush() }
-    package func toggleSleep() { brain.toggleSleep(); flush() }
-    package func toggleHide() { brain.toggleHide(); flush() }
+    /// 当跟班时这几样不做（桌面上看不见它；鼠标停久了跟班自己会睡）
+    package func toggleSleep() { guard !isFollowing else { return }; brain.toggleSleep(); flush() }
+    package func toggleHide() { guard !isFollowing else { return }; brain.toggleHide(); flush() }
     package func noteInteraction() { brain.interacted(); flush() }
 
     /// 电脑上发生了什么（来自 EventBus）
@@ -251,6 +284,12 @@ import PetRender
 
     /// 舞台派给它的一件事
     package func perform(_ h: Happening, cue: Cue) { brain.perform(h, cue: cue); flush() }
+    /// 当跟班、桌面上又没别的桌宠时：状态悄悄记下，再在指针旁边说一声
+    func notice(_ h: Happening, cue: Cue) {
+        if h.isState { brain.perform(h, cue: Cue(index: cue.index, seed: cue.seed, quiet: true)); flush() }
+        guard !cue.quiet, let s = h.tagalongLine else { return }
+        say(s, duration: 3.2, flavored: false)
+    }
     /// 某项联动关掉了：收起它带来的道具和状态
     func forget(_ l: PetLink) { brain.forget(l) }
     /// 免打扰：自己不主动说话
@@ -259,7 +298,7 @@ import PetRender
         set { brain.quiet = newValue }
     }
     /// 能被派去做反应：在桌面上、没被你拎着
-    var canReact: Bool { !isConcealed && brain.mode != .dragging }
+    var canReact: Bool { !isConcealed && !isFollowing && brain.mode != .dragging }
     var isAwake: Bool { brain.mode != .sleeping }
     /// 大脑想拿的道具 / 实际画出来的（自测用）
     package var prop: Prop? { brain.prop }
@@ -273,6 +312,7 @@ import PetRender
     package func testPoke() { brain.beginDrag(); brain.released(.poke); flush() }
 
     package func recall(to p: CGPoint) {
+        guard !isFollowing else { return }
         body.place(at: p)
         brain.recall()
         flush()
@@ -282,6 +322,7 @@ import PetRender
     package func say(_ s: String, duration: Double = 2.8, flavored: Bool = true) {
         let s = flavored ? PersonaFlavor.apply(s, persona, using: &voiceRng) : s
         lastSaid = s
+        if isFollowing { tagalong?.say(s, duration: duration); return }
         // 气泡只放在屏幕内可见的那部分窗口里（躲边时窗口有一半在屏幕外）
         let vf = currentScreen().visibleFrame
         let w = winSize.width
@@ -304,7 +345,7 @@ import PetRender
     }
 
     /// 收起气泡（比如「…」等到一半出错了）
-    package func hush() { view.bubble.hide() }
+    package func hush() { view.bubble.hide(); if isFollowing { tagalong?.hush() } }
 
     // MARK: - 聊天
 
@@ -320,7 +361,8 @@ import PetRender
 
     /// 身体在屏幕上占的地方（头 + 身子），聊天框摆在它旁边
     package var bodyFrame: CGRect {
-        headRect.union(hitRect).offsetBy(dx: body.feet.x, dy: body.feet.y)
+        if isFollowing, let t = tagalong { return t.bodyRect }
+        return headRect.union(hitRect).offsetBy(dx: body.feet.x, dy: body.feet.y)
     }
 
     /// 双击：打开聊天框（舞台没接就当没双击）
@@ -350,6 +392,7 @@ import PetRender
 
     /// - platforms: 能站的窗口顶边（「在窗口上玩」关掉时为空）
     func update(_ dt: Double, now: Double, platforms: [Platform] = []) {
+        if isFollowing { followTick(dt, now: now); return }
         let mouse = NSEvent.mouseLocation
         let over = updateMouse(mouse, dt: dt)
 
@@ -383,18 +426,43 @@ import PetRender
         applyWindowPosition()
     }
 
+    /// 当跟班时的一帧：大脑照常走（饿、念叨、困了），身子在看不见的地方照常走（大脑想去哪儿都走得到，不会卡住），
+    /// 不读鼠标（窗口收起来了，不能摸），不画，不挪窗口
+    private func followTick(_ dt: Double, now: Double) {
+        let vf = currentScreen().visibleFrame
+        // 跟着你就算在陪它玩（不会自己跑去躲边，饿了照样念叨）
+        brain.tick(BrainInput(dt: dt, feetX: body.feet.x, area: vf, foodAvailable: false,
+                              mouseOverPet: true, mouseNearPet: false, span: nil, jumpTarget: nil,
+                              sleepSpot: nil, racing: false, waitForBuddy: false))
+        flush()
+        let events = body.step(dt: dt, now: now, mode: brain.mode, goal: brain.goal, walkSpeed: brain.walkSpeed,
+                               foodX: nil, wantsReveal: brain.wantsReveal, area: vf, shape: shape, platforms: [])
+        for e in events where e != .reachedFood { brain.handle(e) }
+        flush()
+    }
+
+    /// 跟班期间直接喂（跟班摸不到、食物也掉不到它旁边）：算亲手喂
+    package func feedDirectly() {
+        brain.interacted()
+        brain.ate(handFed: true)
+        flush()
+    }
+
     /// 执行大脑攒下的效果
     private func flush() {
         for e in brain.drain() {
             switch e {
             case .say(let s, let d): if !chatting { say(s, duration: d) }
             case .sayAsIs(let s, let d): if !chatting { say(s, duration: d, flavored: false) }
-            case .burst(let s, let n, let size, let rise): burst(s, count: n, size: size, rise: rise)
+            case .burst(let s, let n, let size, let rise):
+                // 跟班睡不睡看指针停了多久，大脑那边的 Zzz 不搬过去
+                if isFollowing { if s != "💤" { tagalong?.puff(s, count: n, size: CGFloat(size), rise: CGFloat(rise)) } }
+                else { burst(s, count: n, size: size, rise: rise) }
             case .squash(let v): body.impulse(v)
             case .hop(let vy): body.hop(vy)
             case .jump(let target): body.jump(to: target)
             case .undock: body.undock()
-            case .hideBubble: if !chatting { view.bubble.hide() }
+            case .hideBubble: if !chatting { view.bubble.hide(); if isFollowing { tagalong?.hush() } }
             case .revealFile(let path): stage?.revealFile(path)
             case .chooseDockSide:
                 let scr = screen(containing: body.feet)
@@ -480,12 +548,14 @@ import PetRender
 
     /// 要去吃的那份：舞台分给它的（还在地上的话），否则最近的
     private func food() -> FoodItem? {
+        if isFollowing { return nil }
         if let f = targetFood, f.onGround, !f.held, stage?.edibleFoods.contains(where: { $0 === f }) == true { return f }
         return nearestFood()
     }
 
     /// 食物被拖到它身上松手 = 亲手喂。返回是否吃了
     func tryHandFeed(_ f: FoodItem) -> Bool {
+        guard !isFollowing else { return false }
         let r = shape.offsetBy(dx: body.feet.x, dy: body.feet.y).insetBy(dx: -12, dy: -12)
         guard brain.mode != .dragging, r.contains(CGPoint(x: f.pos.x, y: f.pos.y + 24)) else { return false }
         brain.interacted()
@@ -508,7 +578,7 @@ import PetRender
         let bounds = body.perch.map { ($0.minX + 24)...max($0.minX + 24, $0.maxX - 24) } ?? (area.minX + 60)...(area.maxX - 60)
         let m = brain.mode
         return SocialPet(id: id, x: body.feet.x, y: body.feet.y, width: shape.width, surface: body.standingOn,
-                         grounded: !isConcealed && !brain.isHidden && m != .falling && m != .dragging && body.onSurface(area: area),
+                         grounded: !isConcealed && !isFollowing && !brain.isHidden && m != .falling && m != .dragging && body.onSurface(area: area),
                          mode: m, goal: brain.goal, bounds: bounds)
     }
 
@@ -597,6 +667,7 @@ import PetRender
     /// 安静：站着 / 睡着 / 躲在边上，身子不在动，鼠标也不在旁边。全部安静时舞台降到 30 帧，省电
 
     var isCalm: Bool {
+        if isFollowing { return true }      // 桌面上看不见它，跟班自己另算
         switch brain.mode {
         case .idle, .sleeping, .docked, .lying: break
         case .sitting where body.perch == nil: break     // 坐在窗口边上腿在晃，不算安静

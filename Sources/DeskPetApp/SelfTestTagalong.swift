@@ -109,6 +109,8 @@ import PetStage
             check("数据副本里有一只在桌面上的桌宠", false)
             return
         }
+        app.setPetsHidden(false)          // 数据副本可能是隐藏着退出的
+        await wait(800)
         let vf = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
         let c = CGPoint(x: vf.midX - 200, y: vf.midY)
         let ptr = ScriptedPointer(at: c)

@@ -91,3 +91,14 @@ import PetCore
     s.hotKeyState = .unavailable("被占用了")
     #expect(s.hotKeyDetail == "被占用了")
 }
+
+@MainActor @Test func tagalongChoicesUpdateRightAway() {
+    let (m, box) = model()
+    let id = UUID()
+    m.send(.setTagalong(id))
+    m.send(.setTagalongSize(.small))
+    #expect(m.state.tagalongID == id && m.state.tagalongSize == .small)
+    m.send(.setTagalong(nil))
+    #expect(m.state.tagalongID == nil)
+    #expect(box.sent == [.setTagalong(id), .setTagalongSize(.small), .setTagalong(nil)])
+}

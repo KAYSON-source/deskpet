@@ -40,6 +40,7 @@ App 图标是 `Sources/DeskPetApp/AppIconArt.swift` 里用代码画的，改了�
 | 25 秒不理它 | 躲到屏幕侧边只露半个头，鼠标靠近会探头 |
 | 闲着的时候 | 自己坐下、趴着、打滚、伸懒腰（看性格：慵懒的爱趴，活泼的爱滚）；睡醒先伸个懒腰 |
 | 别的窗口顶上 | 会跳上去走走、坐在边上晃腿，走过头就掉下来；拖着它放到窗口顶上也行；窗口挪了它跟着走。设置 → 桌宠行为「在窗口上玩」可以关（只读窗口位置，不需要权限） |
+| 右键某一只 → 当鼠标跟班（或菜单栏爪印 → 鼠标跟班、面板「在桌面 \| 跟鼠标」、设置 → 鼠标跟班） | 它缩小一半跟着鼠标跑：停下坐在指针旁边，停久了趴下、睡着；单击蹦、双击转圈、右键歪头，拖东西时帮忙搬，晃指针会晕。点不到、不挡箭头；全屏、开视频会议、隐藏全部时先不跟。右键别的桌宠「让「某某」回到桌面」或菜单栏「不要跟班」就掉回桌面。重启后还记得 |
 
 ## 造型
 
@@ -93,6 +94,8 @@ DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --self-test-pets [--shots <目录
 DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --self-test-create --photo <照片> [--shots <目录>]   # 自测：新建向导、重新修图、取消、换性格
 DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --self-test-settings [--shots <目录>]   # 自测：设置页每一项都改一遍
 DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --self-test-actions [--shots <目录>]   # 自测：开一个不抢焦点的假窗口，掉上去、坐着晃腿、跟着窗口挪、走下去、跳回去、窗口关掉、设置关掉
+DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --self-test-tagalong [--shots <目录>]   # 自测：鼠标跟班的各种姿势（编好的指针路线，不动真鼠标）、CPU
+DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --self-test-follow [--shots <目录>]，再跑一次加 --phase 2   # 自测：鼠标跟班的开关和入口；第 2 次是重启以后
 DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --open-settings [light|dark] [主题] [appearance|behavior|links|hotKey|general] [record]   # 打开设置页滚到某一块，准备好后打印 READY <窗口号>
 DESKPET_DATA_DIR=<空目录> .build/debug/DeskPet --self-test-onboarding --photo <照片> [--shots <目录>]   # 自测：第一次打开的介绍、跳过、再打开、选照片做出第一只
 DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --open-onboarding [light|dark] [主题] [page=1|2|3]   # 打开新手介绍某一页，准备好后打印 READY <窗口号>

@@ -12,6 +12,8 @@ package enum DPPetAction: Equatable {
     case recall(UUID)
     case putOnDesk(UUID)
     case putAway(UUID)
+    /// 让这只当鼠标跟班（nil = 不要跟班，原来那只回桌面）
+    case setFollower(UUID?)
     /// 换造型（身体模板）
     case setStyle(UUID, PetStyle)
     case delete(UUID)
@@ -82,6 +84,8 @@ package enum DPPetAction: Equatable {
 
     /// 桌面上有几只（最后一只不能收起）
     package var onDeskCount: Int { pets.filter { $0.status.isOnDesk || $0.status == .hidden }.count }
+    /// 现在当跟班的那只的名字（没有就是 nil）
+    package var followerName: String? { pets.first { $0.status == .following }?.name }
 
     /// 样板页、风格预览用：放几只示例桌宠，按钮点了什么都不做
     package static func preview(_ pets: [DPPetInfo]) -> DPMenuModel {
@@ -191,6 +195,7 @@ package struct DPMenuPanel: View {
             // 全部隐藏时按钮照样摆着，只是灰掉（不整块换掉）；显示 / 隐藏在下面那一行
             if let pet {
                 DPPetActionGrid(pet: pet, pets: model.pets, disabled: model.concealed, perform: model.perform)
+                DPFollowRow(pet: pet, follower: model.followerName, disabled: model.concealed, perform: model.perform)
             }
         }
         if !model.pets.isEmpty {
@@ -274,14 +279,19 @@ package struct DPPetActionGrid: View {
 
     package var body: some View {
         let sleeping = pet.status == .sleeping
+        let following = pet.status == .following
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
             DPActionTile("投喂", symbol: "fork.knife", tint: DP.amber) { perform(.feed(pet.id)) }
             DPActionTile(sleeping ? "叫醒" : "哄睡", symbol: sleeping ? "sun.max.fill" : "moon.fill", tint: DP.ink2) {
                 perform(.toggleSleep(pet.id))
             }
-            .help(sleeping ? "它在睡觉，点一下叫醒" : "哄它睡一会儿")
+            .disabled(following)
+            .opacity(following && !disabled ? 0.45 : 1)
+            .help(following ? "它在跟着鼠标，鼠标停久了自己会睡" : sleeping ? "它在睡觉，点一下叫醒" : "哄它睡一会儿")
             DPActionTile("叫回来", symbol: "arrow.down.to.line", tint: DP.accentText) { perform(.recall(pet.id)) }
-                .help("回到屏幕中间（找不到它的时候用）")
+                .disabled(following)
+                .opacity(following && !disabled ? 0.45 : 1)
+                .help(following ? "它在跟着鼠标；下面切回「在桌面」就回来了" : "回到屏幕中间（找不到它的时候用）")
             if pet.isDefault {
                 DPActionTile("换成朋友", symbol: "photo.badge.plus", tint: DP.sage) { perform(.newPet) }
                     .help("上传一张朋友的照片，团子把位置让给新朋友")

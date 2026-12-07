@@ -139,6 +139,14 @@ package final class Tagalong {
     /// 自测：假装指针已经停了这么久（不用真等 2 分钟）
     package func pretendIdle(for seconds: Double, now: Double) { lastActive = min(lastActive, now - seconds) }
 
+    /// 从这儿出发（桌面上那只的位置）：下一帧开始跑向指针，不是直接出现在指针旁边。
+    /// 离得太远（换屏幕 500 点以上、同一块屏幕 1800 点以上）还是直接出现
+    package func place(at p: CGPoint, now: Double) {
+        feet = p; vel = .zero; placed = true
+        pose = .stand; standSince = now; lastActive = now
+        action = nil; lift = 0
+    }
+
     /// 身体占的那块（不算 lift）
     package var box: CGRect { CGRect(x: feet.x - size.width / 2, y: feet.y, width: size.width, height: size.height) }
 

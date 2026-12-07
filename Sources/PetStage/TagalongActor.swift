@@ -88,6 +88,13 @@ final class TagalongPanel: PetPanel {
     /// 晕了：绕着头转的星星
     private let halo = CALayer()
     private var haloOn = false
+    /// 说话的气泡：跟着跟班走，摆在离指针远的那一侧（不挡箭头）
+    private let bubbleHost = CALayer()
+    private let bubble = Bubble()
+    private var bubbleOn = false
+    private var talkUntil = -1.0
+    /// 最后说的一句话（自测用）
+    package private(set) var lastSaid = ""
     private var pointer: PointerSource
     /// 缩小到多少（相对骨骼的原大小）
     package private(set) var scale: CGFloat
@@ -148,6 +155,10 @@ final class TagalongPanel: PetPanel {
         halo.isHidden = true
         spinHost.addSublayer(halo)
         world.addSublayer(fx)
+        bubbleHost.bounds = .zero
+        bubbleHost.anchorPoint = .zero
+        world.addSublayer(bubbleHost)
+        bubbleHost.addSublayer(bubble.container)
         layout()
         pollSettings(now: 0)
     }
@@ -188,6 +199,23 @@ final class TagalongPanel: PetPanel {
         origin = nil
     }
 
+    /// 换了造型、装扮、照片：换一副骨骼（位置不变）
+    package func setLook(assets: PetAssets, style: PetStyle, outfit: Outfit) {
+        rig.root.removeFromSuperlayer()
+        rig = RigFactory.make(style, assets)
+        rig.setOutfit(outfit)
+        rigHost.addSublayer(rig.root)
+        layout()
+    }
+
+    /// 从这儿出发跑向指针（打开跟班时从桌面上那只的位置出发）
+    package func place(at feet: CGPoint) { motion.place(at: feet, now: CACurrentMediaTime()) }
+
+    /// 脚底在哪（屏幕坐标）
+    package var feet: CGPoint { motion.feet }
+    /// 身子占的那块（屏幕坐标，算上蹦起来的高度）
+    package var bodyRect: CGRect { motion.box.offsetBy(dx: 0, dy: motion.lift) }
+
     // MARK: 出现 / 收起
 
     package func show() {
@@ -199,6 +227,7 @@ final class TagalongPanel: PetPanel {
     package func hide() {
         guard shown else { return }
         shown = false
+        hush()
         panel.orderOut(nil)
     }
 
@@ -233,7 +262,60 @@ final class TagalongPanel: PetPanel {
         let events = motion.step(dt: dt, now: now, pointer: input, screens: screens)
         for e in events { react(e, now: now) }
         render(now: now)
+        placeBubble(now: now, screens: screens)
         applyWindowPosition()
+    }
+
+    // MARK: 说话
+
+    /// 冒个气泡。字号和桌面上的一样（跟班缩小了，字不缩）
+    package func say(_ s: String, duration: Double = 2.8) {
+        lastSaid = s
+        let now = CACurrentMediaTime()
+        talkUntil = now + min(duration * 0.6, 0.4 + 0.11 * Double(s.count))
+        // 气泡摆在头顶，靠离指针远的那边对齐：箭头在左上，气泡的左边不越过跟班身子的左边
+        let half = motion.size.width / 2
+        let far: CGFloat = 1e4
+        let (lo, hi) = motion.side.x > 0 ? (-min(half, 22), far) : (-far, min(half, 22))
+        bubble.show(s, anchorX: 0, bottomY: motion.size.height * 0.9, until: now + duration,
+                    visMin: lo, visMax: hi, maxY: far)
+        bubbleOn = true
+        if shown { placeBubble(now: now, screens: NSScreen.screens.map(\.visibleFrame)) }
+    }
+
+    /// 收起气泡
+    package func hush() {
+        bubble.hide()
+        bubbleOn = false
+    }
+
+    /// 气泡在屏幕上的位置；没在说话时 nil（自测用）
+    package var bubbleFrame: CGRect? { bubbleRect }
+
+    /// 气泡在世界里的位置（屏幕坐标）；没在说话时 nil
+    private var bubbleRect: CGRect? {
+        bubbleOn ? bubble.container.frame.offsetBy(dx: bubbleHost.position.x, dy: bubbleHost.position.y) : nil
+    }
+
+    /// 气泡跟着跟班走，出不了屏幕
+    private func placeBubble(now: Double, screens: [CGRect]) {
+        guard bubbleOn else { return }
+        bubble.tick(now)
+        if bubble.container.opacity == 0 { bubbleOn = false; return }
+        let f = bubble.container.frame
+        var p = CGPoint(x: motion.feet.x, y: motion.feet.y + motion.lift * 0.5)
+        if let area = screens.first(where: { $0.contains(motion.feet) }) ?? screens.first {
+            p.x = min(max(p.x, area.minX + 2 - f.minX), area.maxX - 2 - f.maxX)
+            p.y = min(p.y, area.maxY - 2 - f.maxY)
+        }
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        bubbleHost.position = p
+        CATransaction.commit()
+    }
+
+    /// 头顶冒几个小 emoji（桌面上那只的「爱心」「汗」这些，跟班期间冒在跟班头上）
+    package func puff(_ s: String, count: Int, size: CGFloat, rise: CGFloat) {
+        burst(s, count: count, size: size, rise: rise * 0.6)
     }
 
     /// 减弱动态效果、指针大小：两秒看一次（很少改，没必要每帧读）
@@ -280,7 +362,7 @@ final class TagalongPanel: PetPanel {
 
         let carry = m.pose == .carry
         rig.update(RigState(mode: mode, t: t, modeTime: now - modeStart, facing: m.facing, walkPhase: m.runPhase,
-                            squash: 1, swing: 0, blinkSeed: blinkSeed))
+                            squash: 1, swing: 0, talking: now < talkUntil, blinkSeed: blinkSeed))
         setHalo(m.pose == .dizzy)
 
         CATransaction.begin(); CATransaction.setDisableActions(true)
@@ -417,12 +499,15 @@ final class TagalongPanel: PetPanel {
     /// 跟班自己占的那块在窗口里的位置（自测截图时裁出来）
     package var contentRectInWindow: CGRect {
         guard let o = origin else { return .zero }
-        return contentRect.offsetBy(dx: -o.x, dy: -o.y)
+        var c = contentRect
+        if let b = bubbleRect { c = c.union(b) }
+        return c.offsetBy(dx: -o.x, dy: -o.y)
     }
 
     /// 快走出窗口了才挪窗口（挪到跟班在正中间）；world 反着挪，屏幕上看不出来
     private func applyWindowPosition() {
-        let c = contentRect
+        var c = contentRect
+        if let b = bubbleRect { c = c.union(b) }
         if let o = origin, CGRect(origin: o, size: winSize).insetBy(dx: 4, dy: 4).contains(c) { return }
         let o = NSPoint(x: (c.midX - winSize.width / 2).rounded(), y: (c.midY - winSize.height / 2).rounded())
         CATransaction.begin(); CATransaction.setDisableActions(true)

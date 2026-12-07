@@ -379,3 +379,15 @@ private func tick(_ b: PetBrain, _ seconds: Double, _ input: BrainInput = BrainI
     c.perform(.meetingEnded, cue: Cue())
     #expect(c.activity == nil)                    // 开会前没在做事：开完会也不凭空打字
 }
+
+// MARK: - 只有跟班一只时说的那句
+
+@Test func tagalongLines() {
+    #expect(Happening.downloaded(name: "报告.pdf", path: "/tmp/x").tagalongLine == "「报告.pdf」下载好了")
+    #expect(Happening.meetingSoon(title: "周会", time: "10:30").tagalongLine == "10:30 要开会：周会")
+    #expect(Happening.batteryLow(10).tagalongLine == "电量只剩 10% 了")
+    // 打字、复制这些不说（跟班就在指针旁边，太吵）
+    #expect(Happening.typingStarted.tagalongLine == nil)
+    #expect(Happening.copied(burst: true).tagalongLine == nil)
+    #expect(Happening.busy.tagalongLine == nil)
+}

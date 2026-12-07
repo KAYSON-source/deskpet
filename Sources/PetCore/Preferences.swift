@@ -108,3 +108,25 @@ package enum PetSize {
         return "\(word) · \(pct)%"
     }
 }
+
+/// 鼠标跟班多大（相对桌宠大小）
+package enum TagalongSize: String, Codable, CaseIterable, Sendable {
+    case small, medium, large
+
+    package var title: String {
+        switch self {
+        case .small: return "小"
+        case .medium: return "中"
+        case .large: return "大"
+        }
+    }
+
+    /// 桌宠大小乘以这个（中 = 桌宠的一半）
+    package var factor: Double {
+        switch self {
+        case .small: return 0.35
+        case .medium: return 0.5
+        case .large: return 0.7
+        }
+    }
+}

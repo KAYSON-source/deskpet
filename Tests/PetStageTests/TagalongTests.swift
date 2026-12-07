@@ -340,3 +340,29 @@ private struct SeededRandom: RandomNumberGenerator {
         return state
     }
 }
+
+// MARK: - 从桌面上出发（6.3：打开跟班时）
+
+/// 从桌面上那只的位置出发：跑过去，不是直接出现；路上不挡箭头尖，到了站一下再坐下
+@Test func tagalongRunsFromDeskSpot() {
+    let t = Tagalong(size: size)
+    let desk = CGPoint(x: 300, y: 80)                 // 桌面上那只站在屏幕底下
+    let tip = CGPoint(x: 1000, y: 600)
+    t.place(at: desk, now: 0)
+    #expect(t.placed && t.feet == desk && t.pose == .stand)
+    var evs = run(t, seconds: 0.1, still(tip))
+    #expect(t.pose == .run || t.pose == .dash)
+    #expect(hypot(t.feet.x - desk.x, t.feet.y - desk.y) > 1)
+    evs += run(t, from: 0.1, seconds: 2.5, still(tip))
+    #expect(!events(evs).contains { if case .teleported = $0 { true } else { false } })
+    #expect(t.feet == t.spot(for: tip))
+    #expect(t.pose == .sit)
+}
+
+/// 桌面上那只在另一块屏幕上、离得很远：直接出现在指针旁边（「噗」）
+@Test func tagalongFromOtherScreenTeleports() {
+    let t = Tagalong(size: size)
+    t.place(at: CGPoint(x: 2400, y: 40), now: 0)
+    let evs = run(t, seconds: 0.2, screens: [screen, right], still(CGPoint(x: 300, y: 500)))
+    #expect(events(evs).contains { if case .teleported = $0 { true } else { false } })
+}

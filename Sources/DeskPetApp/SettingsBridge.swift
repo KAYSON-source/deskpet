@@ -51,6 +51,9 @@ extension AppDelegate {
             loginItem: login, dataPath: path,
             version: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
         state.voice = voiceInfo()
+        state.tagalongID = stage.follower.map { $0.petID ?? Self.defaultPetID }
+        state.tagalongOptions = stage.actors.map { DPTagalongOption(id: $0.petID ?? Self.defaultPetID, name: $0.name) }
+        state.tagalongSize = settings.tagalongSize
         return state
     }
 
@@ -68,6 +71,13 @@ extension AppDelegate {
                     p.say(s > 1.05 ? "长高啦~" : s < 0.95 ? "变得小小的~" : "这样刚刚好~")
                 }
             }
+        case .setTagalong(let id):
+            setFollower(id.flatMap(actor(for:)))
+        case .setTagalongSize(let s):
+            guard s != settings.tagalongSize else { break }
+            settings.tagalongSize = s
+            stage.tagalongSize = s
+            saveSettings()
         case .setAutoHide(let on):
             setAutoHide(on)
         case .setWindowPlay(let on):
