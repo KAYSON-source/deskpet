@@ -136,6 +136,9 @@ package final class Tagalong {
 
     package init(size: CGSize) { self.size = size }
 
+    /// 自测：假装指针已经停了这么久（不用真等 2 分钟）
+    package func pretendIdle(for seconds: Double, now: Double) { lastActive = min(lastActive, now - seconds) }
+
     /// 身体占的那块（不算 lift）
     package var box: CGRect { CGRect(x: feet.x - size.width / 2, y: feet.y, width: size.width, height: size.height) }
 
@@ -272,7 +275,7 @@ package final class Tagalong {
         let speed = hypot(vel.dx, vel.dy)
         pose = pointer.buttonDown ? .carry : (dash || speed > 1000 ? .dash : .run)
         if abs(vel.dx) > 30 { facing = vel.dx > 0 ? 1 : -1 }
-        runPhase += Double(fdt * speed / 22)
+        runPhase += Double(fdt * min(speed, 600) / 30)       // 跑得再快腿也最多一秒三步多（太快看着像抽筋）
     }
 
     /// 停着：站一下 → 坐 → 30 秒趴下 → 2 分钟睡着

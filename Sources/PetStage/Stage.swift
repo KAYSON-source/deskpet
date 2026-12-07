@@ -119,6 +119,22 @@ import PetRender
 
     package func actor(id: UUID?) -> PetController? { actors.first { $0.petID == id } }
 
+    // MARK: 鼠标跟班（第 6 阶段）
+
+    /// 跟着指针跑的那只（最多一只）
+    package private(set) var tagalong: TagalongActor?
+    private var screenAreas: [CGRect] = []
+    private var lastScreenRead: CFTimeInterval = 0
+
+    /// 换上 / 拿掉跟班。全部藏起来的时候先不露面
+    package func setTagalong(_ t: TagalongActor?) {
+        guard t !== tagalong else { return }
+        tagalong?.close()
+        tagalong = t
+        if let t, !isConcealed { t.show() }
+        setCalm(false)
+    }
+
     /// n 只桌宠在屏幕上排开的位置：以中间为中心，间隔 180，超出屏幕就挤一挤
     nonisolated package static func spread(count n: Int, in area: CGRect) -> [CGFloat] {
         guard n > 0 else { return [] }
@@ -159,9 +175,11 @@ import PetRender
             for f in foods { f.remove() }
             foods.removeAll()
             for a in actors { a.conceal() }
+            tagalong?.hide()
         } else {
             lastTS = 0
             for a in actors { a.unconceal() }
+            tagalong?.show()
             if let e = missedPresence { for a in actors { a.handle(e) } }
         }
         missedPresence = nil
@@ -173,6 +191,7 @@ import PetRender
     /// 接上 / 拔掉显示器、改分辨率：重新挂每帧回调；跑到已经不存在的屏幕上的桌宠叫回主屏幕
     @objc package func screensDidChange() {
         if link != nil { makeLink() }
+        screenAreas = []
         let screens = NSScreen.screens.map(\.visibleFrame)
         let vf = mainArea()
         for a in actors {
@@ -275,10 +294,32 @@ import PetRender
         updateFoods(dt)
         pollPlatforms(now)
         updateSocial(now)
-        for a in actors { a.update(dt, now: now, platforms: platforms) }
-        setCalm(foods.isEmpty && actors.allSatisfy(\.isCalm))
+        // 只有跟班在跑、桌面上的都安静着：桌面上的照旧一秒 30 帧（隔一帧更新一次），不被跟班拉到 60
+        let halfRate = calmBeforeTag && tagalong?.isCalm == false
+        skipParity = halfRate && !skipParity
+        if skipParity {
+            skippedDT += dt
+        } else {
+            let adt = min(0.1, dt + skippedDT)
+            skippedDT = 0
+            for a in actors { a.update(adt, now: now, platforms: platforms) }
+        }
+        if let t = tagalong {
+            // 屏幕的可用区域一秒读一次（Dock 显示 / 隐藏会变；每帧都读不值得）
+            if now - lastScreenRead > 1 || screenAreas.isEmpty {
+                screenAreas = NSScreen.screens.map(\.visibleFrame)
+                lastScreenRead = now
+            }
+            t.update(dt, now: now, screens: screenAreas)
+        }
+        calmBeforeTag = foods.isEmpty && actors.allSatisfy(\.isCalm)
+        setCalm(calmBeforeTag && tagalong?.isCalm != false)
         if Self.logFPS { logFrame(now) }
     }
+    /// 不算跟班的话，桌面上是不是都安静着
+    private var calmBeforeTag = false
+    private var skipParity = false
+    private var skippedDT = 0.0
 
     // 开发用：DESKPET_LOG_FPS=1 时每 5 秒打印一次实际帧率、安静帧的比例和各只的状态。
     // 用独立的计时器打印，每帧回调停了也看得出来
