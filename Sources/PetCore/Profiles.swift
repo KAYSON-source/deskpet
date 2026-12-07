@@ -17,6 +17,8 @@ package struct PetProfile: Codable, Identifiable, Equatable {
     package var outfit: Outfit?
     /// 人设（口头禅、称呼……）；旧档案没有这一项 = 空的
     package var persona: PetPersona?
+    /// 从桌宠包导入的：最早那只的 id（查重用；自己做的是 nil）
+    package var origin: UUID?
 
     package init(id: UUID = UUID(), name: String, style: PetStyle = .hoodie, shirt: RGB = PetDefaults.shirt,
                  skin: RGB = PetDefaults.skin, hasFace: Bool = false, algo: Int? = nil, createdAt: Date = Date(),
