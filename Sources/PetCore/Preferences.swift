@@ -121,12 +121,12 @@ package enum TagalongSize: String, Codable, CaseIterable, Sendable {
         }
     }
 
-    /// 桌宠大小乘以这个（中 = 桌宠的一半）
+    /// 桌宠大小乘以这个（中 = 桌宠的三分之一左右；一开始是一半，用下来嫌大，2026-12-08 整体调小）
     package var factor: Double {
         switch self {
-        case .small: return 0.35
-        case .medium: return 0.5
-        case .large: return 0.7
+        case .small: return 0.25
+        case .medium: return 0.35
+        case .large: return 0.5
         }
     }
 }

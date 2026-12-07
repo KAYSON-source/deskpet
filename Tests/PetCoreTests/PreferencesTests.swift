@@ -173,6 +173,7 @@ private func write(_ json: String, _ store: PetStore) throws {
 
 @Test func tagalongSizes() {
     #expect(TagalongSize.allCases.map(\.title) == ["小", "中", "大"])
-    #expect(TagalongSize.medium.factor == 0.5)
+    #expect(TagalongSize.medium.factor == 0.35)
+    #expect(TagalongSize.large.factor == 0.5)
     #expect(TagalongSize.small.factor < TagalongSize.medium.factor && TagalongSize.medium.factor < TagalongSize.large.factor)
 }

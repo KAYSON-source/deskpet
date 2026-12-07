@@ -96,6 +96,8 @@ final class TagalongPanel: PetPanel {
     /// 最后说的一句话（自测用）
     package private(set) var lastSaid = ""
     private var pointer: PointerSource
+    /// 这一帧指针尖在哪（气泡要让开箭头）
+    private var tip: CGPoint?
     /// 缩小到多少（相对骨骼的原大小）
     package private(set) var scale: CGFloat
     private var winSize = CGSize.zero
@@ -124,7 +126,7 @@ final class TagalongPanel: PetPanel {
     package var onEvent: ((TagEvent) -> Void)?
     package private(set) var shown = false
 
-    /// - scale: 缩小到多少（相对骨骼原大小；桌宠大小 × 0.5 = 桌宠的一半）
+    /// - scale: 缩小到多少（相对骨骼原大小 = 桌宠大小 × TagalongSize.factor）
     package init(petID: UUID?, assets: PetAssets, style: PetStyle, outfit: Outfit, scale: CGFloat,
                  pointer: PointerSource? = nil) {
         self.petID = petID
@@ -259,6 +261,7 @@ final class TagalongPanel: PetPanel {
     func update(_ dt: Double, now: Double, screens: [CGRect]) {
         pollSettings(now: now)
         let input = pointer.read(now: now)
+        tip = input.location
         let events = motion.step(dt: dt, now: now, pointer: input, screens: screens)
         for e in events { react(e, now: now) }
         render(now: now)
@@ -304,9 +307,24 @@ final class TagalongPanel: PetPanel {
         if bubble.container.opacity == 0 { bubbleOn = false; return }
         let f = bubble.container.frame
         var p = CGPoint(x: motion.feet.x, y: motion.feet.y + motion.lift * 0.5)
-        if let area = screens.first(where: { $0.contains(motion.feet) }) ?? screens.first {
+        let area = screens.first(where: { $0.contains(motion.feet) }) ?? screens.first
+        func clamp() {
+            guard let area else { return }
             p.x = min(max(p.x, area.minX + 2 - f.minX), area.maxX - 2 - f.maxX)
             p.y = min(p.y, area.maxY - 2 - f.maxY)
+        }
+        clamp()
+        // 别压着箭头：先往离指针远的那边让，让不开（贴着屏幕边）再往上挪
+        if let tip {
+            let c = motion.cursorSize
+            let arrow = CGRect(x: tip.x, y: tip.y - c.height, width: c.width, height: c.height).insetBy(dx: -6, dy: -6)
+            var b = f.offsetBy(dx: p.x, dy: p.y)
+            if b.intersects(arrow) {
+                p.x += motion.side.x > 0 ? arrow.maxX - b.minX : arrow.minX - b.maxX
+                clamp()
+                b = f.offsetBy(dx: p.x, dy: p.y)
+                if b.intersects(arrow) { p.y += arrow.maxY - b.minY; clamp() }
+            }
         }
         CATransaction.begin(); CATransaction.setDisableActions(true)
         bubbleHost.position = p

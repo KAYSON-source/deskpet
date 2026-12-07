@@ -421,7 +421,7 @@ import PetVoice
         head.isEnabled = false
         sub.addItem(head)
         for s in TagalongSize.allCases {
-            let i = item(s.title + (s == .medium ? "（桌宠的一半）" : ""), #selector(pickTagalongSize(_:)), on: settings.tagalongSize == s)
+            let i = item(s.title + (s == .medium ? "（桌宠的三分之一）" : ""), #selector(pickTagalongSize(_:)), on: settings.tagalongSize == s)
             i.representedObject = s.rawValue
             sub.addItem(i)
         }
