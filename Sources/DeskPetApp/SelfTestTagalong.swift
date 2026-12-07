@@ -114,7 +114,7 @@ import PetStage
         let vf = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
         let c = CGPoint(x: vf.midX - 200, y: vf.midY)
         let ptr = ScriptedPointer(at: c)
-        let scale = CGFloat(stage.petScale) * 0.5
+        let scale = CGFloat(stage.petScale * TagalongSize.medium.factor)
         let t = TagalongActor(petID: pet.petID, assets: pet.currentAssets, style: pet.style, outfit: pet.outfit,
                               scale: scale, pointer: ptr)
         t.reduceMotionOverride = false
@@ -128,7 +128,7 @@ import PetStage
         check("比桌宠窗口高一层", (NSApp.windows.first { $0.windowNumber == t.windowNumber }?.level.rawValue ?? 0)
               > NSWindow.Level.floating.rawValue)
         check("坐在指针右下", t.motion.pose == .sit && t.motion.side == (1, -1) && t.motion.box.minX > c.x && t.motion.box.maxY < c.y)
-        check("大小是桌宠的一半", abs(t.scale - CGFloat(stage.petScale) * 0.5) < 0.001 && t.motion.size.height > 40 && t.motion.size.height < 140,
+        check("大小：设置里的「中」", abs(t.scale - scale) < 0.001 && t.motion.size.height > 25 && t.motion.size.height < 140,
               "\(t.motion.size)")
         tipFree(t, c, "坐着")
         notStealing(t, "出现")

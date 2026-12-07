@@ -273,7 +273,7 @@ private struct TagalongRow: View {
                     model.send(.setTagalongSize($0))
                 }
                 .accessibilityLabel("跟班大小")
-                Text("中 = 桌宠的一半").font(DP.caption).foregroundStyle(DP.ink3)
+                Text("中 = 桌宠的三分之一左右").font(DP.caption).foregroundStyle(DP.ink3)
             }
             .padding(.leading, 40)
         }
