@@ -72,7 +72,7 @@ import PetCore
     nonisolated package static func summary(_ pets: [DPPetInfo], concealed: Bool) -> String {
         let n = pets.count
         guard n > 0 else { return "还没有桌宠" }
-        if concealed { return "\(n) 只 · 都藏起来了" }
+        if concealed { return "\(n) 只 · 全部隐藏中" }
         let desk = onDeskCount(pets)
         if desk == n { return n == 1 ? "1 只，在桌面上" : "\(n) 只，都在桌面上" }
         return "\(n) 只 · \(desk) 只在桌面上"
@@ -170,7 +170,7 @@ private struct DPPetsGrid: View {
                     Button { model.perform(.newPet) } label: { Label("新建一只", systemImage: "plus") }
                         .dpButton(.primary)
                 }
-                if model.concealed { concealedBanner }
+                showHideBar
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 200, maximum: 280), spacing: DP.Space.l)],
                           alignment: .leading, spacing: DP.Space.l) {
                     ForEach(model.pets) { p in DPPetCard(model: model, pet: p) }
@@ -183,24 +183,21 @@ private struct DPPetsGrid: View {
         }
     }
 
-    private var concealedBanner: some View {
+    /// 「全部桌宠 显示 | 隐藏」：一直在这里（隐藏了才冒出个「显示」按钮的话，平时就找不到隐藏在哪）
+    private var showHideBar: some View {
         HStack(spacing: 10) {
-            Image(systemName: "eye.slash.fill").foregroundStyle(DP.ink2).accessibilityHidden(true)
+            Image(systemName: model.concealed ? "eye.slash.fill" : "eye.fill").foregroundStyle(DP.ink2).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text("桌宠都藏起来了").font(DP.headline).foregroundStyle(DP.ink)
-                Text("藏着的时候它们不动、不说话，也饿得很慢").font(DP.caption).foregroundStyle(DP.ink3)
+                Text(model.concealed ? "全部桌宠隐藏中" : "全部桌宠显示中").font(DP.headline).foregroundStyle(DP.ink)
+                Text(model.concealed ? "隐藏的时候它们不动、不说话，也饿得很慢"
+                                     : "隐藏后桌面上一只都不露，只剩菜单栏的 🐾；开会、录屏时用")
+                    .font(DP.caption).foregroundStyle(DP.ink3)
             }
             Spacer()
-            Button { model.perform(.toggleConcealed) } label: {
-                HStack(spacing: 6) {
-                    Text("显示桌宠")
-                    if let k = model.hideKeys { Text(k.joined()).opacity(0.7) }
-                }
-            }
-            .dpButton(.secondary, size: .small)
+            DPShowHideSwitch(concealed: model.concealed, keys: model.hideKeys) { model.perform(.toggleConcealed) }
         }
         .padding(DP.Space.m)
-        .background(DP.ink.opacity(0.05), in: RoundedRectangle(cornerRadius: DP.Radius.m, style: .continuous))
+        .background(DP.ink.opacity(model.concealed ? 0.07 : 0.035), in: RoundedRectangle(cornerRadius: DP.Radius.m, style: .continuous))
     }
 }
 
@@ -540,42 +537,24 @@ private struct DPPetDetail: View {
 
     @ViewBuilder private var actions: some View {
         switch DPMenuModel.body(for: pet, concealed: model.concealed) {
-        case .concealed:
-            HStack(spacing: 10) {
-                Button { model.perform(.toggleConcealed) } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "eye").accessibilityHidden(true)
-                        Text("显示桌宠")
-                        if let k = model.hideKeys { Text(k.joined()).opacity(0.7) }
-                    }
-                }
-                .dpButton(.primary)
-                Text("现在全部藏起来了").font(DP.caption).foregroundStyle(DP.ink3)
-            }
         case .stored:
             HStack(spacing: 10) {
                 Button { model.perform(.putOnDesk(pet.id)) } label: { Label("放到桌面上", systemImage: "arrow.down.to.line") }
                     .dpButton(.primary)
                 Text("它会从屏幕上方掉下来").font(DP.caption).foregroundStyle(DP.ink3)
             }
-        case .actions(let sleeping):
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-                DPActionTile("投喂", symbol: "fork.knife", tint: DP.amber) { model.perform(.feed(pet.id)) }
-                DPActionTile(sleeping ? "叫醒" : "哄睡", symbol: sleeping ? "sun.max.fill" : "moon.fill", tint: DP.ink2) {
-                    model.perform(.toggleSleep(pet.id))
-                }
-                DPActionTile("叫回来", symbol: "arrow.down.to.line", tint: DP.accentText) { model.perform(.recall(pet.id)) }
-                if pet.isDefault {
-                    DPActionTile("换成朋友", symbol: "photo.badge.plus", tint: DP.sage) { model.perform(.newPet) }
-                } else {
-                    let can = DPPetsModel.canPutAway(pet, in: model.pets)
-                    DPActionTile("收起", symbol: "archivebox", tint: DP.ink2) { model.perform(.putAway(pet.id)) }
-                        .disabled(!can)
-                        .opacity(can ? 1 : 0.45)
-                        .help(can ? "从桌面上拿走，在这里还能找到它" : "桌面上至少要留一只")
+        case .concealed, .actions:
+            // 和菜单栏面板同一组按钮；全部隐藏时灰掉，旁边就是「显示 | 隐藏」
+            VStack(alignment: .leading, spacing: 10) {
+                DPPetActionGrid(pet: pet, pets: model.pets, disabled: model.concealed, perform: model.perform)
+                    .frame(maxWidth: 360)
+                if model.concealed {
+                    HStack(spacing: 10) {
+                        Text("全部桌宠隐藏中，切回「显示」才能投喂、哄睡").font(DP.caption).foregroundStyle(DP.ink3)
+                        DPShowHideSwitch(concealed: true, keys: model.hideKeys) { model.perform(.toggleConcealed) }
+                    }
                 }
             }
-            .frame(maxWidth: 360)
         }
     }
 

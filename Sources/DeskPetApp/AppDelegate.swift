@@ -12,7 +12,8 @@ import PetVoice
     /// 番茄钟每秒走一下（没在走时是 nil）
     var pomodoroTimer: Timer?
     /// 右键菜单栏图标弹出的完整菜单（老样子，什么都能找到）
-    private let classicMenu = NSMenu()
+    /// 右键菜单栏 🐾 弹出来的菜单（自测直接读里面的项）
+    let classicMenu = NSMenu()
     /// 左键弹出的玻璃面板
     var panelModel: DPMenuModel!
     var panelWindow: DPMenuPanelWindow!
@@ -124,6 +125,7 @@ import PetVoice
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem.button?.image = Self.statusImage()
         classicMenu.delegate = self
+        classicMenu.autoenablesItems = false     // 做不了的项自己灰掉（不让它消失），见 menuNeedsUpdate
         statusItem.button?.target = self
         statusItem.button?.action = #selector(statusClicked)
         statusItem.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
@@ -374,11 +376,15 @@ import PetVoice
 
     // MARK: 菜单栏 🐾（管全部）
 
+    //
+    // 成对的状态（显示 / 隐藏、出来玩 / 躲到边上）两项都摆出来，现在是哪个就打勾——不靠换字表示状态；
+    // 隐藏着的时候做不了的项灰掉，不消失（菜单不会一会儿长一会儿短）
+
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         for a in stage.actors { menu.addItem(infoItem(a)) }
         menu.addItem(.separator())
-        menu.addItem(hideItem())
+        for i in hideItems() { menu.addItem(i) }
         menu.addItem(.separator())
 
         menu.addItem(item("我的桌宠…", #selector(showPetsItem)))
@@ -391,7 +397,10 @@ import PetVoice
                 let onDesk = stage.actor(id: p.id) != nil
                 let i = item(p.name, #selector(toggleOnDesk(_:)), on: onDesk)
                 i.representedObject = p.id
-                i.isEnabled = !(onDesk && stage.actors.count == 1)   // 至少留一只在桌面上
+                if onDesk && stage.actors.count == 1 {      // 至少留一只在桌面上
+                    i.isEnabled = false
+                    i.toolTip = "桌面上至少要留一只"
+                }
                 sub.addItem(i)
             }
             let desk = NSMenuItem(title: "桌面上的桌宠", action: nil, keyEquivalent: "")
@@ -401,17 +410,32 @@ import PetVoice
         menu.addItem(.separator())
 
         let many = stage.actors.count > 1
-        if !stage.isConcealed {   // 隐藏着的时候这几项没意义
-            menu.addItem(item("投喂 🍙", #selector(feedAny)))
-            menu.addItem(item(stage.allHidden ? (many ? "全部出来玩" : "出来玩") : (many ? "全部躲到边上" : "躲到边上"),
-                              #selector(toggleHideAll)))
+        let shown = !stage.isConcealed
+        let feed = item("投喂 🍙", #selector(feedAny))
+        feed.isEnabled = shown
+        menu.addItem(feed)
+        // 出来玩 / 躲到边上：两项都在，全部一样时打勾（有的躲着有的没躲：都不打勾，两项都能点）
+        let docked = stage.actors.filter(\.isHidden).count
+        let out = item(many ? "全部出来玩" : "出来玩", #selector(undockAll), on: docked == 0)
+        let side = item(many ? "全部躲到边上" : "躲到边上", #selector(dockAll), on: docked == stage.actors.count && docked > 0)
+        out.isEnabled = shown
+        side.isEnabled = shown
+        menu.addItem(out)
+        menu.addItem(side)
+        let recall = item(many ? "全部叫回来（回到屏幕中间）" : "叫回来（回到屏幕中间）", #selector(recallAll))
+        recall.isEnabled = shown
+        menu.addItem(recall)
+        if !shown {
+            let why = NSMenuItem(title: "桌宠隐藏中，先「显示全部桌宠」才能投喂、叫回来", action: nil, keyEquivalent: "")
+            why.isEnabled = false
+            menu.addItem(why)
         }
+        menu.addItem(.separator())
         menu.addItem(item("不用时自动躲到侧边", #selector(toggleAutoHide), on: stage.autoHide))
         menu.addItem(item("在窗口上玩", #selector(toggleWindowPlay), on: stage.windowPlay))
         let login = item(LoginItem.needsApproval ? "开机自动启动（需要在系统设置里允许）" : "开机自动启动",
                          #selector(toggleLoginItem), on: LoginItem.isOn)
         menu.addItem(login)
-        if !stage.isConcealed { menu.addItem(item(many ? "全部回到屏幕中间" : "回到屏幕中间", #selector(recallAll))) }
         menu.addItem(.separator())
 
         if let p = pomodoroMenuItem() { menu.addItem(p) }
@@ -427,7 +451,7 @@ import PetVoice
 
     // MARK: 右键某一只（管它自己）
 
-    private func petMenu(for a: PetController) -> NSMenu {
+    func petMenu(for a: PetController) -> NSMenu {
         let m = NSMenu()
         m.autoenablesItems = false
         @discardableResult
@@ -466,14 +490,21 @@ import PetVoice
         m.addItem(.separator())
         if let p = pomodoroMenuItem() { m.addItem(p) }
         mine("投喂 🍙", #selector(feedOne(_:)))
-        mine(a.mode == .sleeping ? "叫醒它" : "哄它睡觉", #selector(toggleSleep(_:)))
-        mine(a.isHidden ? "出来玩" : "躲到边上", #selector(toggleHide(_:)))
-        mine("回到屏幕中间", #selector(recallOne(_:)))
-        m.addItem(hideItem())
+        // 醒着 / 睡觉、出来玩 / 躲到边上：两项都在，现在是哪个就打勾（点打勾的那项什么都不做）
+        let sleeping = a.mode == .sleeping
+        mine("醒着", sleeping ? #selector(toggleSleep(_:)) : #selector(noop), on: !sleeping)
+        mine("睡觉", sleeping ? #selector(noop) : #selector(toggleSleep(_:)), on: sleeping)
+        mine("出来玩", a.isHidden ? #selector(toggleHide(_:)) : #selector(noop), on: !a.isHidden)
+        mine("躲到边上", a.isHidden ? #selector(noop) : #selector(toggleHide(_:)), on: a.isHidden)
+        mine("叫回来（回到屏幕中间）", #selector(recallOne(_:)))
+        m.addItem(.separator())
+        for i in hideItems() { m.addItem(i) }
         if a.petID != nil {
             m.addItem(.separator())
             mine("分享…", #selector(shareItem(_:)))
-            mine("收起（从桌面拿走）", #selector(putAway(_:))).isEnabled = stage.actors.count > 1
+            let away = mine("收起（从桌面拿走）", #selector(putAway(_:)))
+            away.isEnabled = stage.actors.count > 1
+            if !away.isEnabled { away.toolTip = "桌面上至少要留一只" }
             mine("删除「\(a.name)」…", #selector(deletePetItem(_:)))
         }
         m.addItem(.separator())
@@ -523,7 +554,7 @@ import PetVoice
     }
 
     private func infoItem(_ a: PetController) -> NSMenuItem {
-        let mood = a.isConcealed ? "藏起来了" : a.isHidden ? "躲在边上" : (a.mode == .sleeping ? "睡觉中" : (a.hunger < 25 ? "饿了" : "开心"))
+        let mood = a.isConcealed ? "隐藏中" : a.isHidden ? "躲在边上" : (a.mode == .sleeping ? "睡觉中" : (a.hunger < 25 ? "饿了" : "开心"))
         let love = a.petID == nil ? "" : " · 亲密度 \(Int(a.stats.affection))"
         let i = NSMenuItem(title: "\(a.name) · 饱食度 \(Int(a.hunger))%\(love) · \(mood)", action: nil, keyEquivalent: "")
         i.isEnabled = false
@@ -833,22 +864,31 @@ import PetVoice
     // MARK: 全体的操作
 
     @objc private func feedAny() { stage.spawnFood() }
-    @objc private func toggleHideAll() { stage.toggleHideAll() }
+    @objc private func dockAll() { stage.setAllDocked(true) }
+    @objc private func undockAll() { stage.setAllDocked(false) }
     @objc private func recallAll() { stage.recallAll() }
 
     // MARK: 隐藏（整个从桌面上消失，只剩菜单栏图标）
 
-    /// 「隐藏桌宠 / 显示桌宠」菜单项，带上全局快捷键的提示
-    private func hideItem() -> NSMenuItem {
+    /// 「显示全部桌宠」「隐藏全部桌宠」两项都在，现在是哪个就打勾；快捷键标在能切过去的那一项上
+    private func hideItems() -> [NSMenuItem] {
         let many = stage.actors.count > 1
-        let title = stage.isConcealed ? (many ? "显示全部桌宠" : "显示桌宠") : (many ? "隐藏全部桌宠" : "隐藏桌宠")
-        let i = item(title, #selector(togglePetsHidden))
+        let hidden = stage.isConcealed
+        let show = item(many ? "显示全部桌宠" : "显示桌宠", hidden ? #selector(revealPets) : #selector(noop), on: !hidden)
+        let hide = item(many ? "隐藏全部桌宠" : "隐藏桌宠", hidden ? #selector(noop) : #selector(concealPets), on: hidden)
         if let k = hideKey {
-            i.keyEquivalent = k.keyEquivalent
-            i.keyEquivalentModifierMask = k.modifierMask
+            let target = hidden ? show : hide
+            target.keyEquivalent = k.keyEquivalent
+            target.keyEquivalentModifierMask = k.modifierMask
         }
-        return i
+        hide.toolTip = "桌面上一只都不露，只剩菜单栏的 🐾；它们不动、不说话，也饿得很慢"
+        return [show, hide]
     }
+
+    @objc private func revealPets() { setPetsHidden(false) }
+    @objc private func concealPets() { setPetsHidden(true) }
+    /// 菜单里打勾的那一项（已经是这个状态了）：点了什么都不做
+    @objc private func noop() {}
 
     @objc func togglePetsHidden() { setPetsHidden(!stage.isConcealed) }
 
@@ -879,7 +919,7 @@ import PetVoice
         guard let b = statusItem?.button else { return }
         b.appearsDisabled = stage.isConcealed
         let k = hideKey?.spec.display
-        b.toolTip = stage.isConcealed ? "桌宠藏起来了，点这里可以叫出来\(k.map { "（\($0)）" } ?? "")"
+        b.toolTip = stage.isConcealed ? "桌宠隐藏中，点这里可以显示出来\(k.map { "（\($0)）" } ?? "")"
                                       : "DeskPet\(k.map { " · \($0) 隐藏桌宠" } ?? "")"
     }
 
