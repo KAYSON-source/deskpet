@@ -57,6 +57,17 @@ import PetUI
         p.waitUntilExit()
     }
 
+    /// 菜单栏面板让它自己画一张（不抢焦点；锁屏时也能画）
+    private func panelShot(_ name: String) async {
+        app.showPanel()
+        await wait(700)
+        defer { app.panelWindow.close() }
+        guard let dir = shotsDir else { return }     // 面板被别处的点击收起了也照样画（画的是它的内容）
+        shotIndex += 1
+        try? app.panelWindow.render()?.representation(using: .png, properties: [:])?
+            .write(to: URL(fileURLWithPath: "\(dir)/\(String(format: "%02d", shotIndex))-\(name).png"))
+    }
+
     /// 把窗口临时拉高再截（详情页下面的人设也截进来），截完放回原来的大小
     private func tallShot(_ name: String, height: CGFloat = 1500) async {
         guard let dir = shotsDir, app.petsWindow.isShown else { return }
@@ -226,14 +237,63 @@ import PetUI
         section("全部隐藏")
         app.perform(.toggleConcealed)
         await wait()
-        check("隐藏后界面知道「都藏起来了」", model.concealed)
+        check("隐藏后界面知道「全部隐藏中」", model.concealed)
         app.perform(.showPets(deskPet.id))
         await wait()
-        check("藏着时详情页只给「显示桌宠」", DPMenuModel.body(for: model.opened, concealed: model.concealed) == .concealed)
+        check("隐藏时详情页的按钮灰掉、旁边是「显示 | 隐藏」", DPMenuModel.body(for: model.opened, concealed: model.concealed) == .concealed)
         shot("全部隐藏")
         app.perform(.toggleConcealed)
         await wait()
         check("再按一次就都出来了", !model.concealed && !app.stage.isConcealed)
+
+        section("菜单：成对的项都在，现在是哪个就打勾")
+        func find(_ m: NSMenu, _ t: String) -> NSMenuItem? { m.items.first { $0.title == t } }
+        func click(_ m: NSMenu, _ i: NSMenuItem?) { if let i, let n = m.items.firstIndex(of: i) { m.performActionForItem(at: n) } }
+        let cm = app.classicMenu
+        let many = app.stage.actors.count > 1
+        let showT = many ? "显示全部桌宠" : "显示桌宠", hideT = many ? "隐藏全部桌宠" : "隐藏桌宠"
+        app.menuNeedsUpdate(cm)
+        check("菜单栏右键：「显示」「隐藏」两项都在，显示打勾", find(cm, showT)?.state == .on && find(cm, hideT)?.state == .off
+              && find(cm, hideT)?.isEnabled == true)
+        check("菜单栏右键：「出来玩」「躲到边上」两项都在",
+              find(cm, many ? "全部出来玩" : "出来玩") != nil && find(cm, many ? "全部躲到边上" : "躲到边上") != nil)
+        let shownCount = cm.items.count
+        click(cm, find(cm, hideT))
+        await wait()
+        check("点「\(hideT)」：隐藏了", app.stage.isConcealed && model.concealed)
+        app.menuNeedsUpdate(cm)
+        check("隐藏后：两项还在，「隐藏」打勾", find(cm, showT)?.state == .off && find(cm, hideT)?.state == .on)
+        check("隐藏后：投喂、叫回来、躲边还在，只是灰掉",
+              find(cm, "投喂 🍙")?.isEnabled == false && cm.items.first { $0.title.contains("叫回来") }?.isEnabled == false
+              && find(cm, many ? "全部躲到边上" : "躲到边上")?.isEnabled == false)
+        check("隐藏后：有一行说明为什么灰", cm.items.contains { $0.title.hasPrefix("桌宠隐藏中") && !$0.isEnabled })
+        check("隐藏前后菜单项一样多（只多一行说明）", cm.items.count == shownCount + 1, "\(shownCount) → \(cm.items.count)")
+        shot("全部隐藏-显示隐藏开关")
+        await panelShot("面板-隐藏中")
+        click(cm, find(cm, hideT))      // 点已经打勾的：什么都不做
+        await wait()
+        check("点已经打勾的「隐藏」：还是隐藏", app.stage.isConcealed)
+        click(cm, find(cm, showT))
+        await wait()
+        check("点「\(showT)」：显示出来", !app.stage.isConcealed && !model.concealed)
+        await panelShot("面板-显示中")
+        if let a = app.stage.actors.first {
+            let pm = app.petMenu(for: a)
+            let pairs = [("醒着", "睡觉"), ("出来玩", "躲到边上"), (showT, hideT)]
+            for (x, y) in pairs {
+                let ix = find(pm, x), iy = find(pm, y)
+                check("桌宠右键：「\(x)」「\(y)」两项都在，只有一个打勾",
+                      ix != nil && iy != nil && [ix?.state, iy?.state].filter { $0 == .on }.count == 1)
+            }
+            click(pm, find(pm, "睡觉"))
+            await wait()
+            check("点「睡觉」：睡了", a.mode == .sleeping)
+            let pm2 = app.petMenu(for: a)
+            check("再打开：「睡觉」打勾", find(pm2, "睡觉")?.state == .on && find(pm2, "醒着")?.state == .off)
+            click(pm2, find(pm2, "醒着"))
+            await wait()
+            check("点「醒着」：醒了", a.mode != .sleeping)
+        }
 
         section("键盘")
         app.perform(.showPets(stored.id))

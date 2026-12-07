@@ -239,6 +239,11 @@ import PetRender
         for a in actors where a.isHidden != hide { a.toggleHide() }
     }
 
+    /// 全部躲到边上 / 全部出来玩（已经是这样的不动）
+    package func setAllDocked(_ hide: Bool) {
+        for a in actors where a.isHidden != hide { a.toggleHide() }
+    }
+
     // MARK: 食物
 
     /// 在某只桌宠旁边掉一份食物；nil = 随便挑一只

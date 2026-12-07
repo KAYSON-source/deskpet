@@ -33,7 +33,7 @@ private func pet(_ name: String, _ s: DPPetStatus, affection: Double = 10, isDef
     #expect(DPPetsModel.summary([pet("a", .onDesk)], concealed: false) == "1 只，在桌面上")
     #expect(DPPetsModel.summary([pet("a", .onDesk), pet("b", .sleeping)], concealed: false) == "2 只，都在桌面上")
     #expect(DPPetsModel.summary([pet("a", .onDesk), pet("b", .stored), pet("c", .stored)], concealed: false) == "3 只 · 1 只在桌面上")
-    #expect(DPPetsModel.summary([pet("a", .hidden), pet("b", .stored)], concealed: true) == "2 只 · 都藏起来了")
+    #expect(DPPetsModel.summary([pet("a", .hidden), pet("b", .stored)], concealed: true) == "2 只 · 全部隐藏中")
 }
 
 /// 收起：默认团子不行、收起来的不用、桌面上（含藏起来的）最后一只不行

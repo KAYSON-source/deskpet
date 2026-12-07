@@ -279,7 +279,7 @@ package struct DPChip: View {
 
 /// 桌宠现在在哪 / 在干嘛（头像右下角的小圆点）
 package enum DPPetStatus: Sendable {
-    /// 在桌面上 / 睡觉中 / 躲在屏幕边上 / 全部藏起来了（菜单栏「隐藏桌宠」）/ 收起来了（不在桌面上）
+    /// 在桌面上 / 睡觉中 / 躲在屏幕边上 / 隐藏中（「隐藏全部桌宠」）/ 收起来了（不在桌面上）
     case onDesk, sleeping, docked, hidden, stored
 
     /// 在桌面上（睡觉、躲边都算）
@@ -290,7 +290,7 @@ package enum DPPetStatus: Sendable {
         case .onDesk: return ("在桌面上", "circle.fill", .good)
         case .sleeping: return ("睡觉中", "moon.fill", .neutral)
         case .docked: return ("躲在边上", "rectangle.righthalf.inset.filled", .neutral)
-        case .hidden: return ("藏起来了", "eye.slash.fill", .neutral)
+        case .hidden: return ("隐藏中", "eye.slash.fill", .neutral)
         case .stored: return ("收起来了", "archivebox.fill", .neutral)
         }
     }
@@ -539,5 +539,43 @@ package struct DPPressStyle: ButtonStyle {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
+    }
+}
+
+// MARK: - 显示 / 隐藏全部桌宠
+
+/// 全部桌宠「显示 | 隐藏」：两个都摆出来，现在是哪个就高亮（不靠换字表示状态），点另一个切换。
+/// 菜单栏面板、我的桌宠、详情页都用这一个，位置固定，不会隐藏了就不见
+package struct DPShowHideSwitch: View {
+    let concealed: Bool
+    let keys: [String]?
+    let toggle: () -> Void
+
+    package init(concealed: Bool, keys: [String]?, toggle: @escaping () -> Void) {
+        self.concealed = concealed
+        self.keys = keys
+        self.toggle = toggle
+    }
+
+    private enum Choice: String, CaseIterable, Hashable {
+        case show = "显示", hide = "隐藏"
+        var title: String { rawValue }
+    }
+
+    package var body: some View {
+        HStack(spacing: 8) {
+            DPSegmented(Choice.allCases, selection: concealed ? .hide : .show, title: \.title) { c in
+                if (c == .hide) != concealed { toggle() }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("全部桌宠")
+            .accessibilityValue(concealed ? "隐藏中" : "显示中")
+            if let keys {
+                Text(keys.joined()).font(DP.text(11, .medium)).foregroundStyle(DP.ink3)
+                    .help("快捷键：在哪个 App 里都能按，随时隐藏 / 显示全部桌宠")
+                    .accessibilityLabel("快捷键 \(keys.joined())")
+            }
+        }
+        .fixedSize()
     }
 }

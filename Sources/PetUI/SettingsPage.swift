@@ -236,21 +236,21 @@ private struct BehaviorSection: View {
 }
 
 /// 几个选项选一个（胶囊底 + 浮起来的选中项）
-struct DPSegmented<T: Hashable>: View {
+package struct DPSegmented<T: Hashable>: View {
     let options: [T]
     let selection: T
     let title: (T) -> String
     let pick: (T) -> Void
     @Environment(\.colorScheme) private var scheme
 
-    init(_ options: [T], selection: T, title: KeyPath<T, String>, pick: @escaping (T) -> Void) {
+    package init(_ options: [T], selection: T, title: KeyPath<T, String>, pick: @escaping (T) -> Void) {
         self.options = options
         self.selection = selection
         self.title = { $0[keyPath: title] }
         self.pick = pick
     }
 
-    var body: some View {
+    package var body: some View {
         HStack(spacing: 2) {
             ForEach(options, id: \.self) { o in
                 let on = o == selection
@@ -384,7 +384,7 @@ private struct HotKeySection: View {
     var body: some View {
         let st = model.state
         Section("快捷键") {
-            DPSettingRow("隐藏 / 显示全部桌宠", detail: st.hotKeyDetail, symbol: "eye.slash.fill",
+            DPSettingRow("隐藏 / 显示全部桌宠的快捷键", detail: st.hotKeyDetail, symbol: "eye.slash.fill",
                          tint: warn ? DP.brick : DP.accentText) {
                 HStack(spacing: DP.Space.m) {
                     DPKeyCaps(st.hotKey.caps).opacity(st.hotKeyOn && !model.recording ? 1 : 0.4)

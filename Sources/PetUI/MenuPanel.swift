@@ -97,7 +97,7 @@ package enum DPPetAction: Equatable {
 
     /// 选中的这只下面显示什么
     package enum Body: Equatable {
-        /// 全部藏起来了：一个「显示桌宠」
+        /// 全部隐藏了：按钮灰掉，切回「显示」才能用
         case concealed
         /// 收起来了：一个「放到桌面上」
         case stored
@@ -179,19 +179,6 @@ package struct DPMenuPanel: View {
 
     @ViewBuilder private func content(_ pet: DPPetInfo?) -> some View {
         switch DPMenuModel.body(for: pet, concealed: model.concealed) {
-        case .concealed:
-            VStack(alignment: .leading, spacing: 8) {
-                Button { model.perform(.toggleConcealed) } label: {
-                    HStack {
-                        Image(systemName: "eye")
-                        Text(model.pets.filter { $0.status == .hidden }.count > 1 ? "显示全部桌宠" : "显示桌宠")
-                        if let k = model.hideKeys { Text(k.joined()).opacity(0.7) }
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .dpButton(.primary)
-                Text("藏起来的时候它们不动、不说话，也饿得很慢").font(DP.caption).foregroundStyle(DP.ink3)
-            }
         case .stored:
             VStack(alignment: .leading, spacing: 8) {
                 Button { if let pet { model.perform(.putOnDesk(pet.id)) } } label: {
@@ -200,17 +187,21 @@ package struct DPMenuPanel: View {
                 .dpButton(.primary)
                 Text("它会从屏幕上方掉下来，和桌面上的一起玩").font(DP.caption).foregroundStyle(DP.ink3)
             }
-        case .actions(let sleeping):
+        case .concealed, .actions:
+            // 全部隐藏时按钮照样摆着，只是灰掉（不整块换掉）；显示 / 隐藏在下面那一行
             if let pet {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-                    DPActionTile("投喂", symbol: "fork.knife", tint: DP.amber) { model.perform(.feed(pet.id)) }
-                    DPActionTile(sleeping ? "叫醒" : "哄睡", symbol: sleeping ? "sun.max.fill" : "moon.fill", tint: DP.ink2) {
-                        model.perform(.toggleSleep(pet.id))
-                    }
-                    DPActionTile(model.onDeskCount > 1 ? "全部隐藏" : "隐藏", symbol: "eye.slash", tint: DP.sage,
-                                 keys: model.hideKeys) { model.perform(.toggleConcealed) }
-                    DPActionTile("叫回来", symbol: "arrow.down.to.line", tint: DP.accentText) { model.perform(.recall(pet.id)) }
+                DPPetActionGrid(pet: pet, pets: model.pets, disabled: model.concealed, perform: model.perform)
+            }
+        }
+        if !model.pets.isEmpty {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("全部桌宠").font(DP.text(12, .medium)).foregroundStyle(DP.ink)
+                    Text(model.concealed ? "隐藏中，不动也不说话" : "在桌面上陪着你")
+                        .font(DP.caption).foregroundStyle(DP.ink3).lineLimit(1)
                 }
+                Spacer(minLength: 4)
+                DPShowHideSwitch(concealed: model.concealed, keys: model.hideKeys) { model.perform(.toggleConcealed) }
             }
         }
     }
@@ -264,6 +255,47 @@ package struct DPMenuPanel: View {
             Divider()
             Button("删除「\(p.name)」…", role: .destructive) { model.perform(.delete(p.id)) }
         }
+    }
+}
+
+// MARK: - 一只的快捷按钮
+
+/// 一只桌宠的四个快捷按钮：投喂、哄睡 / 叫醒、叫回来、收起（默认团子是「换成朋友」）。
+/// 菜单栏面板和详情页共用，两边一样；全部隐藏时也摆着，只是灰掉
+package struct DPPetActionGrid: View {
+    let pet: DPPetInfo
+    let pets: [DPPetInfo]
+    let disabled: Bool
+    let perform: (DPPetAction) -> Void
+
+    package init(pet: DPPetInfo, pets: [DPPetInfo], disabled: Bool, perform: @escaping (DPPetAction) -> Void) {
+        self.pet = pet; self.pets = pets; self.disabled = disabled; self.perform = perform
+    }
+
+    package var body: some View {
+        let sleeping = pet.status == .sleeping
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+            DPActionTile("投喂", symbol: "fork.knife", tint: DP.amber) { perform(.feed(pet.id)) }
+            DPActionTile(sleeping ? "叫醒" : "哄睡", symbol: sleeping ? "sun.max.fill" : "moon.fill", tint: DP.ink2) {
+                perform(.toggleSleep(pet.id))
+            }
+            .help(sleeping ? "它在睡觉，点一下叫醒" : "哄它睡一会儿")
+            DPActionTile("叫回来", symbol: "arrow.down.to.line", tint: DP.accentText) { perform(.recall(pet.id)) }
+                .help("回到屏幕中间（找不到它的时候用）")
+            if pet.isDefault {
+                DPActionTile("换成朋友", symbol: "photo.badge.plus", tint: DP.sage) { perform(.newPet) }
+                    .help("上传一张朋友的照片，团子把位置让给新朋友")
+            } else {
+                let can = DPPetsModel.canPutAway(pet, in: pets)
+                DPActionTile("收起", symbol: "archivebox", tint: DP.ink2) { perform(.putAway(pet.id)) }
+                    .disabled(!can)
+                    .opacity(can || disabled ? 1 : 0.45)
+                    .help(can ? "从桌面上拿走，在「我的桌宠」里还能找到它" : "桌面上至少要留一只")
+            }
+        }
+        .disabled(disabled)
+        .opacity(disabled ? 0.45 : 1)
+        .help(disabled ? "全部桌宠隐藏中，切回「显示」才能用" : "")
     }
 }
 
