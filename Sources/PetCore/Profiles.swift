@@ -82,7 +82,7 @@ package struct AppSettings: Codable, Equatable {
     package func isOn(_ l: PetLink) -> Bool { linkSwitches[l.rawValue] ?? l.defaultOn }
 
     package init(autoHide: Bool = true, activePetIDs: [UUID] = [], disabledSensors: [String] = [], petsHidden: Bool = false,
-                 themeID: String = "clay", petScale: Double = PetSize.standard, reminders: ReminderFrequency = .normal,
+                 themeID: String = "mist", petScale: Double = PetSize.standard, reminders: ReminderFrequency = .normal,
                  hideHotKey: HotKeySpec = .hidePetsDefault, hideHotKeyOn: Bool = true, onboarded: Bool = false,
                  windowPlay: Bool = true) {
         self.autoHide = autoHide; self.windowPlay = windowPlay; self.activePetIDs = activePetIDs; self.disabledSensors = disabledSensors
@@ -113,7 +113,7 @@ package struct AppSettings: Codable, Equatable {
         }
         disabledSensors = try c.decodeIfPresent([String].self, forKey: .disabledSensors) ?? []
         petsHidden = try c.decodeIfPresent(Bool.self, forKey: .petsHidden) ?? false
-        themeID = try c.decodeIfPresent(String.self, forKey: .themeID) ?? "clay"
+        themeID = try c.decodeIfPresent(String.self, forKey: .themeID) ?? "mist"
         petScale = PetSize.clamp((try? c.decodeIfPresent(Double.self, forKey: .petScale)) ?? PetSize.standard)
         reminders = (try? c.decodeIfPresent(ReminderFrequency.self, forKey: .reminders)) ?? .normal
         // 存坏了的快捷键（缺字段、改了以后不合规）就用默认的，不让整个设置读不出来
