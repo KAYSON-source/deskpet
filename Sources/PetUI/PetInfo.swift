@@ -53,6 +53,7 @@ package struct DPPetInfo: Identifiable, Sendable {
         case .docked: return "在屏幕边上偷看你"
         case .hidden: return "躲在菜单栏里"
         case .stored: return "在小窝里休息"
+        case .following: return "跟着你的鼠标跑"
         case .onDesk: return hunger < 25 ? "肚子咕咕叫" : affection > 60 ? "黏着你不放" : "心情不错"
         }
     }

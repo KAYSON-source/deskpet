@@ -54,3 +54,17 @@ private func pet(_ name: String, _ s: DPPetStatus, id: UUID = UUID()) -> DPPetIn
     #expect(!DPPetStatus.stored.isOnDesk && !DPPetStatus.hidden.isOnDesk)
     #expect(pet("a", .docked).moodLine == "在屏幕边上偷看你")
 }
+
+// MARK: - 鼠标跟班
+
+@MainActor @Test func panelKnowsTheFollower() {
+    let m = DPMenuModel()
+    m.update(pets: [pet("a", .onDesk), pet("b", .stored)], concealed: false)
+    #expect(m.followerName == nil)
+    m.update(pets: [pet("a", .onDesk), pet("跟班", .following), pet("b", .stored)], concealed: false)
+    #expect(m.followerName == "跟班")
+    #expect(m.onDeskCount == 2)                       // 当跟班的也算在桌面上（收起最后一只的规则照旧）
+    #expect(DPMenuModel.body(for: pet("跟班", .following), concealed: false) == .actions(sleeping: false))
+    #expect(DPPetStatus.following.isOnDesk)
+    #expect(pet("跟班", .following).moodLine == "跟着你的鼠标跑")
+}

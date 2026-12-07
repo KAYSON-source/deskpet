@@ -58,6 +58,24 @@ package enum Happening: Equatable, Sendable {
         }
     }
 
+    /// 只有跟班一只的时候，在指针旁边冒的那句（跟班不跑去取快递、不举牌，只说一声）。nil = 不说
+    package var tagalongLine: String? {
+        switch self {
+        case .downloaded(let name, _): return "「\(name)」下载好了"
+        case .meetingSoon(let title, let time): return "\(time) 要开会：\(title)"
+        case .batteryLow(let p): return "电量只剩 \(p)% 了"
+        case .pluggedIn: return "充上电啦"
+        case .overheated: return "电脑好烫…"
+        case .screenshot: return "咔嚓!"
+        case .focusStarted: return "一起专注!"
+        case .breakStarted: return "休息一下!"
+        case .meetingEnded: return "开完会啦?"
+        case .typedLong: return "歇会儿手吧"
+        case .gameOpened(let name): return "玩\(name)呀"
+        case .busy, .cooled, .meetingStarted, .copied, .focusEnded, .typingStarted, .typingStopped: return nil
+        }
+    }
+
     /// 免打扰时也要提醒（会议马上开始）
     package var urgent: Bool {
         if case .meetingSoon = self { return true }

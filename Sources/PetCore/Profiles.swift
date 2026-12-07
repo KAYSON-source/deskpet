@@ -77,6 +77,12 @@ package struct AppSettings: Codable, Equatable {
     package var voiceSpend = VoiceLedger()
     /// 今天的几件小事各几次（聊天时告诉模型；只有次数）
     package var today = DayTally()
+    /// 鼠标跟班开着（第 6 阶段）。重启后还是它当跟班
+    package var tagalongOn = false
+    /// 哪一只当跟班；nil = 默认的团子（还没做桌宠时）
+    package var tagalongID: UUID?
+    /// 跟班多大
+    package var tagalongSize = TagalongSize.medium
 
     /// 这项联动开着吗
     package func isOn(_ l: PetLink) -> Bool { linkSwitches[l.rawValue] ?? l.defaultOn }
@@ -99,6 +105,7 @@ package struct AppSettings: Codable, Equatable {
         case autoHide, activePetIDs, disabledSensors, petsHidden, themeID
         case petScale, reminders, hideHotKey, hideHotKeyOn, onboarded, windowPlay, linkSwitches, quietInFullscreen, pomodoro, calendarLead, calendarsOff
         case voice, voiceSpend, today
+        case tagalongOn, tagalongID, tagalongSize
         case activePetID    // 旧版（只能放一只）的字段，只读不写
     }
 
@@ -130,6 +137,9 @@ package struct AppSettings: Codable, Equatable {
         voice = (try? c.decodeIfPresent(VoiceSettings.self, forKey: .voice)) ?? VoiceSettings()
         voiceSpend = (try? c.decodeIfPresent(VoiceLedger.self, forKey: .voiceSpend)) ?? VoiceLedger()
         today = (try? c.decodeIfPresent(DayTally.self, forKey: .today)) ?? DayTally()
+        tagalongOn = (try? c.decodeIfPresent(Bool.self, forKey: .tagalongOn)) ?? false
+        tagalongID = (try? c.decodeIfPresent(UUID.self, forKey: .tagalongID)) ?? nil
+        tagalongSize = (try? c.decodeIfPresent(TagalongSize.self, forKey: .tagalongSize)) ?? .medium
     }
 
     package func encode(to encoder: Encoder) throws {
@@ -153,5 +163,8 @@ package struct AppSettings: Codable, Equatable {
         try c.encode(voice, forKey: .voice)
         try c.encode(voiceSpend, forKey: .voiceSpend)
         try c.encode(today, forKey: .today)
+        try c.encode(tagalongOn, forKey: .tagalongOn)
+        try c.encodeIfPresent(tagalongID, forKey: .tagalongID)
+        try c.encode(tagalongSize, forKey: .tagalongSize)
     }
 }

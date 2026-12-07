@@ -143,3 +143,36 @@ private func write(_ json: String, _ store: PetStore) throws {
     try store.saveSettings(s)
     #expect(store.loadSettings().onboarded)
 }
+
+// MARK: - 鼠标跟班（第 6 阶段）
+
+@Test func tagalongSettingsDefaultsAndRoundTrip() throws {
+    let s = AppSettings()
+    #expect(!s.tagalongOn && s.tagalongID == nil && s.tagalongSize == .medium)
+    // 旧的设置文件没有这几项：不要跟班、中等大小
+    let store = makeStore()
+    try write(#"{"autoHide": true, "activePetIDs": []}"#, store)
+    let old = store.loadSettings()
+    #expect(!old.tagalongOn && old.tagalongID == nil && old.tagalongSize == .medium)
+    // 存了再读回来一样
+    var n = AppSettings()
+    n.tagalongOn = true
+    n.tagalongID = UUID()
+    n.tagalongSize = .large
+    try store.saveSettings(n)
+    #expect(store.loadSettings() == n)
+    // 默认团子当跟班：开着，但没有 id
+    n.tagalongID = nil
+    try store.saveSettings(n)
+    let back = store.loadSettings()
+    #expect(back.tagalongOn && back.tagalongID == nil)
+    // 认不出的大小：按中等
+    try write(#"{"tagalongOn": true, "tagalongSize": "huge"}"#, store)
+    #expect(store.loadSettings().tagalongSize == .medium && store.loadSettings().tagalongOn)
+}
+
+@Test func tagalongSizes() {
+    #expect(TagalongSize.allCases.map(\.title) == ["小", "中", "大"])
+    #expect(TagalongSize.medium.factor == 0.5)
+    #expect(TagalongSize.small.factor < TagalongSize.medium.factor && TagalongSize.medium.factor < TagalongSize.large.factor)
+}

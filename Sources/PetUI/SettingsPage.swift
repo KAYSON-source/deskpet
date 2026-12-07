@@ -226,11 +226,56 @@ private struct BehaviorSection: View {
                       symbol: "macwindow",
                       isOn: Binding(get: { model.state.windowPlay }, set: { model.send(.setWindowPlay($0)) }))
             DPDivider()
+            TagalongRow(model: model)
+            DPDivider()
             DPSettingRow("提醒频率", detail: model.state.reminders.detail, symbol: "bell.fill", tint: DP.amber) {
                 DPSegmented(ReminderFrequency.allCases, selection: model.state.reminders, title: \.title) {
                     model.send(.setReminders($0))
                 }
             }
+        }
+    }
+}
+
+/// 鼠标跟班：谁来当（下拉），多大（小 / 中 / 大）
+private struct TagalongRow: View {
+    @ObservedObject var model: DPSettingsModel
+
+    var body: some View {
+        let st = model.state
+        let who = st.tagalongOptions.first { $0.id == st.tagalongID }
+        VStack(alignment: .leading, spacing: DP.Space.s) {
+            DPSettingRow("鼠标跟班",
+                         detail: who.map { "「\($0.name)」缩小了跟着鼠标跑，点不到、不挡东西。全屏、开视频会议时先不跟" }
+                            ?? "挑一只缩小了跟着鼠标跑：鼠标停下它就坐在旁边，停久了会睡着",
+                         symbol: "cursorarrow.motionlines") {
+                Menu {
+                    Button { model.send(.setTagalong(nil)) } label: {
+                        if st.tagalongID == nil { Label("不要跟班", systemImage: "checkmark") } else { Text("不要跟班") }
+                    }
+                    if !st.tagalongOptions.isEmpty { Divider() }
+                    ForEach(st.tagalongOptions) { o in
+                        Button { model.send(.setTagalong(o.id)) } label: {
+                            if o.id == st.tagalongID { Label(o.name, systemImage: "checkmark") } else { Text(o.name) }
+                        }
+                    }
+                } label: {
+                    Text(who?.name ?? "不要跟班")
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .accessibilityLabel("鼠标跟班")
+                .accessibilityValue(who?.name ?? "不要跟班")
+            }
+            HStack(spacing: DP.Space.m) {
+                Text("跟班大小").font(DP.caption).foregroundStyle(DP.ink3)
+                DPSegmented(TagalongSize.allCases, selection: st.tagalongSize, title: \.title) {
+                    model.send(.setTagalongSize($0))
+                }
+                .accessibilityLabel("跟班大小")
+                Text("中 = 桌宠的一半").font(DP.caption).foregroundStyle(DP.ink3)
+            }
+            .padding(.leading, 40)
         }
     }
 }
