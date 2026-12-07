@@ -15,6 +15,14 @@ import PetCore
     package var perform: (DPPetAction) -> Void
     /// 全身照（id, 造型）。App 负责缓存，这里每次重建都会问
     package var portrait: (UUID, PetStyle) -> CGImage?
+    /// 分享卡片（nil = 没开）
+    @Published package var share: DPShareDraft?
+    /// 导入确认卡片（nil = 没开）
+    @Published package var importing: DPImportDraft?
+    /// 窗口底部的提示
+    @Published package var notice: DPNotice?
+    /// 「发送…」用的文件：App 把桌宠包写到临时文件夹（id, 留言, 带不带人设）
+    package var packFile: (UUID, String, Bool) -> URL? = { _, _, _ in nil }
 
     package init(hideKeys: [String]? = ["⌃", "⌥", "P"], perform: @escaping (DPPetAction) -> Void = { _ in },
                  portrait: @escaping (UUID, PetStyle) -> CGImage? = { _, _ in nil }) {
@@ -36,6 +44,17 @@ import PetCore
     }
 
     package var opened: DPPetInfo? { pets.first { $0.id == openID } }
+
+    /// 打开分享卡片（默认团子不能分享）
+    package func startShare(_ id: UUID) {
+        guard let p = pets.first(where: { $0.id == id }), !p.isDefault else { return }
+        importing = nil
+        share = DPShareDraft(petID: id, name: p.name, style: p.style,
+                             canShareVoice: PetPack.sharedPersona(p.persona) != nil)
+    }
+
+    /// 能不能分享（默认团子不行）
+    nonisolated package static func canShare(_ p: DPPetInfo) -> Bool { !p.isDefault }
 
     /// 桌面上有几只（藏起来的也算：它们只是暂时看不见）。最后一只不能收起
     package var onDeskCount: Int { Self.onDeskCount(pets) }
@@ -102,7 +121,32 @@ package struct DPPetsPage: View {
         .animation(.spring(response: 0.38, dampingFraction: 0.9), value: model.openID)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(DP.canvas)
+        .overlay { if dropping { DPDropHint() } }
+        .overlay {
+            if let d = model.importing {
+                DPImportCard(model: model, draft: d).id(d.id).transition(.opacity)
+            } else if let d = model.share {
+                DPShareCard(model: model, draft: d).id(d.petID).transition(.opacity)
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if let n = model.notice { DPNoticeBar(model: model, notice: n).id(n.id).transition(.move(edge: .bottom).combined(with: .opacity)) }
+        }
+        .animation(.easeOut(duration: 0.18), value: model.share)
+        .animation(.easeOut(duration: 0.18), value: model.importing?.id)
+        .animation(.easeOut(duration: 0.2), value: model.notice)
+        .onDrop(of: [.fileURL], isTargeted: $dropping) { providers in
+            // 拖进来的桌宠包：只认 .deskpet，别的不接
+            guard let item = providers.first else { return false }
+            _ = item.loadObject(ofClass: URL.self) { url, _ in
+                guard let url, DPShare.isPackFile(url) else { return }
+                DispatchQueue.main.async { model.perform(.importFile(url)) }
+            }
+            return true
+        }
     }
+
+    @ViewState private var dropping = false
 }
 
 // MARK: 卡片墙
@@ -120,6 +164,9 @@ private struct DPPetsGrid: View {
                             .font(DP.callout).foregroundStyle(DP.ink2)
                     }
                     Spacer()
+                    Button { model.perform(.importPack) } label: { Label("导入…", systemImage: "tray.and.arrow.down") }
+                        .dpButton(.secondary)
+                        .help("导入朋友发来的桌宠（.deskpet 文件），也可以直接拖进这个窗口")
                     Button { model.perform(.newPet) } label: { Label("新建一只", systemImage: "plus") }
                         .dpButton(.primary)
                 }
@@ -280,6 +327,8 @@ private struct DPPetMenuItems: View {
         if !pet.isDefault {
             DPOutfitMenu(pet: pet) { model.perform(.setOutfit(pet.id, $0)) }
             Divider()
+            Button("分享…") { model.startShare(pet.id) }
+            Divider()
             Button("删除「\(pet.name)」…", role: .destructive) { model.perform(.delete(pet.id)) }
         }
     }
@@ -305,8 +354,8 @@ private struct DPPetDetail: View {
                 .padding(.leading, -8)
                 .keyboardShortcut("[", modifiers: .command)
                 .background {
-                    // Esc 也是返回。正在改名时不挂：那时 Esc 只取消改名
-                    if !editing {
+                    // Esc 也是返回。正在改名、开着分享 / 导入卡片时不挂：那时 Esc 只关那个
+                    if !editing && model.share == nil && model.importing == nil {
                         Button("") { model.open(nil) }
                             .keyboardShortcut(.cancelAction)
                             .opacity(0)
@@ -443,6 +492,10 @@ private struct DPPetDetail: View {
                         .onTapGesture(count: 2) { startEditing() }
                     if !pet.isDefault {
                         DPIconButton("pencil", help: "改名", size: 26) { startEditing() }
+                        Spacer(minLength: 8)
+                        Button { model.startShare(pet.id) } label: { Label("分享…", systemImage: "square.and.arrow.up") }
+                            .dpButton(.secondary, size: .small)
+                            .help("存成 .deskpet 文件发给朋友")
                     }
                 }
             }
@@ -771,7 +824,10 @@ private struct OutfitTile: View {
         window.setFrameAutosaveName(Self.frameName)
         window.contentView = NSHostingView(rootView: DPPetsPage(model: model).ignoresSafeArea().dpThemedRoot())
         window.onEscape = { [weak model] in
-            guard let model, model.openID != nil else { return false }
+            guard let model else { return false }
+            if model.importing != nil { model.importing = nil; return true }
+            if model.share != nil { model.share = nil; return true }
+            guard model.openID != nil else { return false }
             model.open(nil)
             return true
         }

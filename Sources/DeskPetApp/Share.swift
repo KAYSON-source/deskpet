@@ -1,0 +1,169 @@
+import AppKit
+import PetCore
+import PetRender
+import PetStudio
+import PetUI
+import UniformTypeIdentifiers
+
+// 第 5 阶段「分享」：把一只存成桌宠包（存成文件 / 系统分享菜单），导入朋友发来的。
+// 界面在 PetUI/SharePage.swift；这里做文件读写、面板、导入后放上桌面
+
+extension AppDelegate {
+    /// 桌宠包的文件类型（装好的 App 里是声明过的类型；开发时没有 Info.plist 就按扩展名）
+    static var packType: UTType {
+        UTType(PetPack.typeIdentifier) ?? UTType(filenameExtension: PetPack.fileExtension) ?? .data
+    }
+
+    func performShare(_ action: DPPetAction) {
+        switch action {
+        case .share(let id):
+            guard store.profile(id) != nil else { return }
+            showPets(open: id)
+            petsModel.startShare(id)
+        case .savePack(let id, let note, let persona):
+            savePack(id, note: note, persona: persona)
+        case .importPack:
+            chooseImport()
+        case .importFile(let url):
+            openPack(url)
+        case .confirmImport(let draft, let consented):
+            confirmImport(draft, consented: consented)
+        case .revealFile(let url):
+            NSWorkspace.shared.activateFileViewerSelecting([url])
+        default:
+            break
+        }
+    }
+
+    // MARK: 发出去
+
+    /// 写一个桌宠包到 url
+    func writePack(_ id: UUID, note: String, persona: Bool, to url: URL) throws {
+        guard let pack = store.makePack(id, withPersona: persona, note: note) else { throw CocoaError(.fileReadNoSuchFile) }
+        try pack.encoded().write(to: url, options: .atomic)
+    }
+
+    /// 「发送…」用的文件：写到临时文件夹（每次一个新的子文件夹，文件名就是桌宠的名字），旧的清掉
+    func packFile(_ id: UUID, note: String, persona: Bool) -> URL? {
+        guard let p = store.profile(id) else { return nil }
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent("DeskPet-share", isDirectory: true)
+        try? FileManager.default.removeItem(at: base)
+        let dir = base.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let url = dir.appendingPathComponent(DPShare.fileName(p.name))
+            try writePack(id, note: note, persona: persona, to: url)
+            return url
+        } catch {
+            petsModel.notice = DPNotice("没能做好桌宠包：\(error.localizedDescription)", isError: true)
+            return nil
+        }
+    }
+
+    /// 存成文件：弹存盘面板（挂在「我的桌宠」窗口上）
+    private func savePack(_ id: UUID, note: String, persona: Bool) {
+        guard let p = store.profile(id) else { return }
+        let panel = NSSavePanel()
+        panel.title = "存成桌宠包"
+        panel.message = "存好后把这个文件发给朋友，对方双击就能导入"
+        panel.nameFieldStringValue = DPShare.fileName(p.name)
+        panel.allowedContentTypes = [Self.packType]
+        panel.canCreateDirectories = true
+        panel.isExtensionHidden = false
+        panel.beginSheetModal(for: petsWindow.nsWindow) { [weak self] r in
+            MainActor.assumeIsolated {
+                guard let self, r == .OK, let url = panel.url else { return }
+                do {
+                    try self.writePack(id, note: note, persona: persona, to: url)
+                    self.petsModel.share = nil
+                    self.petsModel.notice = DPNotice("存好了：\(url.lastPathComponent)", reveal: url)
+                } catch {
+                    self.petsModel.notice = DPNotice("没能存好：\(error.localizedDescription)", isError: true)
+                }
+            }
+        }
+    }
+
+    // MARK: 收进来
+
+    /// 「导入…」：选一个桌宠包
+    private func chooseImport() {
+        if !petsWindow.isShown { showPets(open: nil) }
+        let panel = NSOpenPanel()
+        panel.title = "导入桌宠"
+        panel.message = "选朋友发来的 .deskpet 文件"
+        panel.allowedContentTypes = [Self.packType]
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.beginSheetModal(for: petsWindow.nsWindow) { [weak self] r in
+            MainActor.assumeIsolated {
+                guard let self, r == .OK, let url = panel.url else { return }
+                self.openPack(url)
+            }
+        }
+    }
+
+    /// 打开一个桌宠包（双击、拖进来、选的）：读出来、检查，弹确认卡片。坏的说明原因，什么都不导入
+    func openPack(_ url: URL) {
+        if !petsWindow.isShown { showPets(open: nil) }
+        let pack: PetPack
+        do {
+            pack = try PetPack.read(contentsOf: url)
+        } catch {
+            petsModel.importing = nil
+            petsModel.notice = DPNotice("「\(url.lastPathComponent)」\(error.message)", isError: true)
+            return
+        }
+        let draftID = UUID()
+        pendingPacks = [draftID: pack]          // 只留最新的一个
+        let same = store.samePets(origin: pack.origin).map(\.name)
+        petsModel.share = nil
+        petsModel.importing = DPImportDraft(id: draftID, name: pack.name, summary: pack.summary, note: pack.note,
+                                            contents: pack.contents, portrait: packPortrait(pack), sameNames: same,
+                                            fileName: url.lastPathComponent)
+    }
+
+    /// 确认卡片上的全身照（还没导入，直接用包里的图画）
+    private func packPortrait(_ pack: PetPack) -> CGImage? {
+        guard var a = pack.assets() else { return nil }
+        let outfit = pack.outfit ?? Outfit()
+        if a.hasFace, !outfit.isEmpty {
+            a.face = FaceRig.frames(for: a.head)
+            a.bodyFace = FaceRig.frames(for: a.body)
+        }
+        return Portrait.render(a, style: pack.style, outfit: outfit)
+    }
+
+    /// 确认导入：要勾了「照片里的人同意」。导入后放上桌面、打开它的详情
+    @discardableResult
+    func confirmImport(_ draft: UUID, consented: Bool) -> PetProfile? {
+        guard consented, let pack = pendingPacks[draft] else { return nil }
+        let p: PetProfile
+        do {
+            p = try store.importPet(pack)
+        } catch {
+            petsModel.notice = DPNotice("没能导入：\(error.localizedDescription)", isError: true)
+            return nil
+        }
+        pendingPacks = [:]
+        petsModel.importing = nil
+        welcomeImported(p)
+        refreshUI()
+        petsModel.open(p.id)
+        petsModel.notice = DPNotice("「\(p.name)」来啦，在桌面上")
+        return p
+    }
+
+    /// 双击 .deskpet 文件、拖到 Dock 图标上：启动还没完成就先记下来
+    func application(_ sender: NSApplication, open urls: [URL]) {
+        let packs = urls.filter(DPShare.isPackFile)
+        guard let url = packs.first else { return }
+        if launched {
+            NSApp.activate()
+            showPets(open: nil)
+            openPack(url)
+        } else {
+            pendingOpen = url
+        }
+    }
+}

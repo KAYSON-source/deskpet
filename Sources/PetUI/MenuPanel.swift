@@ -36,6 +36,18 @@ package enum DPPetAction: Equatable {
     case settings
     /// 番茄钟：开始 / 暂停 / 继续 / 跳过 / 结束
     case pomodoro(DPPomodoroCommand)
+    /// 分享一只：打开「我的桌宠」里的分享卡片
+    case share(UUID)
+    /// 存成桌宠包（App 弹存盘面板）
+    case savePack(UUID, note: String, persona: Bool)
+    /// 导入：App 弹选文件面板
+    case importPack
+    /// 导入这个文件（拖进来的、双击打开的）：读出来，弹确认卡片
+    case importFile(URL)
+    /// 确认导入（consented = 勾了「照片里的人同意」；没勾 App 不导入）
+    case confirmImport(UUID, consented: Bool)
+    /// 在访达中显示
+    case revealFile(URL)
 }
 
 /// 菜单栏面板的状态。App 打开面板时、面板开着时定时把最新的桌宠信息填进来

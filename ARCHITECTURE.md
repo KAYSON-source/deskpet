@@ -49,6 +49,7 @@ MVP 的代码能跑，但有三个问题，会让后面越写越难：
 - **事件总线** `EventBus`：所有"发生了什么"统一成 `PetEvent`（被摸、被喂、吃了文件、用户回来了、深夜、下载完成、电量低……）
 - **台词**：按场景分组（闲着、被摸、被戳、吃东西、饿了……）；闲着、被摸、被戳、吃东西这几组按性格不同（`PetPersonality`），其余共用。以后挪到 JSON
 - **存储** `PetStore`：多桌宠目录结构 + 旧数据迁移
+- **桌宠包** `PetPack`（第 5 阶段）：`.deskpet` 文件就是一段 JSON（`format`、`version`、名字造型颜色性格装扮、只含口头禅 / 风格 / 例句的人设、留言、base64 的头和全身 PNG）。读的时候先看大小（≤ 8 MB），图片必须是真 PNG、每边 16…2048 像素，每一项重新整理（名字一行 12 个字、颜色夹到 0…1、不认识的造型性格装扮退回默认）；版本比自己新的提示先更新。不带原照片、属性、聊天、台词本、设置。`PetProfile.origin` 记最早那只的 id（转发不变），导入时据此查重
 
 ### PetStudio（造型师）
 - `Matting`：两步。`analyze` 读图、跑 Vision（前景实例挑人、人像分割精细档当粗蒙版、人脸关键点），再用 `MatteRefine` 精修，得到 `CutoutDraft`（原图、自动蒙版、人脸框和下巴轮廓）；`render(draft, edits)` 按手动修改出素材。`process` = 两步连起来、不修改
@@ -160,6 +161,8 @@ Sensors ──事件──▶ EventBus ──▶ PetBrain（决定意图）─�
         ├── head.png
         └── body.png
 ```
+
+`profile.json` 里的 `origin`：从桌宠包导入的才有（最早那只的 id）。导入的没有 `source.img`，所以不能「调整抠图」、算法升级也不重抠。
 
 第一次启动新版时，自动把旧的 `head.png / body.png / config.json` 迁移成第一只桌宠。
 

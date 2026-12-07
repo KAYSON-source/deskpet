@@ -29,6 +29,11 @@ import PetVoice
     private var headCache: [UUID: CGImage] = [:]
     /// 详情页的全身照，按「id + 造型」缓存
     private var portraitCache: [String: CGImage] = [:]
+    /// 导入确认卡片对应的桌宠包（第 5 阶段）
+    var pendingPacks: [UUID: PetPack] = [:]
+    /// 启动完了（之前双击打开的桌宠包先记在 pendingOpen）
+    var launched = false
+    var pendingOpen: URL?
     /// 收起来的桌宠现算的表情图（全身照戴眼镜要用眼睛位置）
     private var faceCache: [UUID: (FaceFrames?, FaceFrames?)] = [:]
     let store = PetStore(root: PetStore.defaultRoot())
@@ -127,6 +132,7 @@ import PetVoice
         panelWindow.onClose = { [weak self] in self?.panelRefresh?.invalidate(); self?.panelRefresh = nil }
         petsModel = DPPetsModel(hideKeys: panelModel.hideKeys, perform: { [weak self] in self?.perform($0) },
                                 portrait: { [weak self] id, style in self?.portrait(id, style: style) })
+        petsModel.packFile = { [weak self] id, note, persona in self?.packFile(id, note: note, persona: persona) }
         petsWindow = DPPetsWindow(model: petsModel)
         petsWindow.onClose = { [weak self] in self?.petsRefresh?.invalidate(); self?.petsRefresh = nil }
         settingsModel = DPSettingsModel { [weak self] in self?.performSetting($0) }
@@ -296,6 +302,17 @@ import PetVoice
                                     appearance: args.contains("light") ? .light : args.contains("dark") ? .dark : .system,
                                     frosted: args.contains("frosted"))
         }
+        // 开发用：DeskPet --self-test-share [--shots <目录>]：导出、导入桌宠包（坏文件、查重、要同意）
+        if args.contains("--self-test-share") {
+            ShareSelfTest(app: self, shotsDir: value("--shots")).start()
+        }
+        // 双击桌宠包启动的：现在打开
+        launched = true
+        if let u = pendingOpen {
+            pendingOpen = nil
+            NSApp.activate()
+            openPack(u)
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -451,6 +468,7 @@ import PetVoice
         m.addItem(hideItem())
         if a.petID != nil {
             m.addItem(.separator())
+            mine("分享…", #selector(shareItem(_:)))
             mine("收起（从桌面拿走）", #selector(putAway(_:))).isEnabled = stage.actors.count > 1
             mine("删除「\(a.name)」…", #selector(deletePetItem(_:)))
         }
@@ -581,6 +599,18 @@ import PetVoice
         refreshUI()
     }
 
+    /// 导入的那只到桌面上：和新建的一样，团子让位、从屏幕上方掉下来、打个招呼
+    @discardableResult
+    func welcomeImported(_ p: PetProfile) -> PetController {
+        setPetsHidden(false)
+        if let tuanzi = stage.actor(id: nil) { stage.remove(tuanzi) }
+        let new = put(p, dropIn: true)
+        saveDesk()
+        new.celebrate()
+        new.say("嗨! 我是\(p.name)~", duration: 4)
+        return new
+    }
+
     /// 修图保存：换素材、记下修改，桌面上那只马上换
     private func saveCutout(_ id: UUID, edits: CutoutEdits, assets: PetAssets) {
         do {
@@ -689,6 +719,11 @@ import PetVoice
         guard let a = actor(sender), stage.actors.count > 1 else { return }
         takeOff(a)
         saveDesk()
+    }
+
+    @objc private func shareItem(_ sender: NSMenuItem) {
+        guard let id = actor(sender)?.petID else { return }
+        performShare(.share(id))
     }
 
     @objc private func deletePetItem(_ sender: NSMenuItem) {
@@ -1090,6 +1125,9 @@ import PetVoice
         case .settings:
             panelWindow.close()
             showSettings()
+        case .share, .savePack, .importPack, .importFile, .confirmImport, .revealFile:
+            panelWindow.close()
+            performShare(action)
         }
         refreshUI()
     }
@@ -1102,7 +1140,7 @@ import PetVoice
         showPets(open: a.petID ?? Self.defaultPetID)
     }
 
-    private func showPets(open id: UUID?) {
+    func showPets(open id: UUID?) {
         refreshPets()
         petsWindow.show(open: id, focus: !isTestCopy)
         // 开着的时候每秒刷新一次（属性条、睡没睡）
