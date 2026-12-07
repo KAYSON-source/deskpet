@@ -73,6 +73,7 @@ MVP 的代码能跑，但有三个问题，会让后面越写越难：
 
 ### PetStage（身体 + 舞台）
 - `PetBody`：位置、速度、重力、走路（打滚也按走路移动）、躲边定位、拖拽和甩出去、站在别的窗口顶上（`standingOn` 记窗口号：窗口挪了跟着挪，走出顶边 / 窗口没了就 `lostGround`）、跳到某个落脚点（`jump(to:)` 算抛物线）
+- `Tagalong`（第 6 阶段「鼠标跟班」）：缩小的桌宠跟着指针怎么动。和 `PetBody` 一样是纯计算：每帧传进指针位置、按了什么（`PointerInput`）、各块屏幕的可用区域，算出位置、`TagPose`（跑 / 冲刺 / 帮忙搬 / 站 / 坐 / 趴 / 睡 / 晕）、一下子的动作（`TagAction`）、离地高度和事件。待在指针右下（靠边换边，回来有余量）；路线会挡住箭头尖就绕过去，指针撞上来就挤开，所以箭头尖永远露着；快到了匀减速刹住；跨屏幕离得远就直接出现
 - `Platforms.swift`：`PlatformFinder` 从 `CGWindowList` 读普通窗口的位置（不需要权限），纯函数 `platforms(from:areas:headroom:)` 算出能站的顶边（减去被前面窗口挡住的部分、太窄的、离菜单栏太近放不下桌宠的），可以单元测试。`Stage` 按「在窗口上玩」开关定时读，传给每只桌宠
 - `PetWindow`：透明窗口、点击穿透、文件拖放
 - `PetController` = 一只桌宠在桌面上的组装件 = Brain + Body + Rig + Window（原计划叫 PetActor）
