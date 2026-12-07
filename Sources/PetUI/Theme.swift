@@ -3,7 +3,7 @@ import SwiftUI
 
 /// DeskPet 的设计基础（颜色、字体、间距、圆角）。所有界面只用这里的值，不在页面里写死颜色和尺寸。
 ///
-/// 颜色、字体风格、圆角都来自当前主题（`DPTheme`，默认「陶土」：米色纸面 + 陶土橙 + 衬线标题）。
+/// 颜色、字体风格、圆角都来自当前主题（`DPTheme`，默认「雾蓝」：冷灰 + 雾蓝 + 系统字体）。
 package enum DP {}
 
 // MARK: - 颜色
@@ -139,7 +139,7 @@ package struct DPTheme: Sendable, Identifiable {
         amber: amber0, rose: DPColor(0xC9707F, 0xE8909E), sage: sage0, brick: brick0,
         titleDesign: .rounded, bodyDesign: .rounded, roundness: 1.25)
 
-    package static let all: [DPTheme] = [.clay, .candy, .matcha, .mist, .sakura]
+    package static let all: [DPTheme] = [.mist, .clay, .candy, .matcha, .sakura]   // 默认的排第一
 
     package static func named(_ id: String) -> DPTheme? { all.first { $0.id == id || $0.name == id } }
 
@@ -159,7 +159,7 @@ package struct DPTheme: Sendable, Identifiable {
 
 extension DP {
     /// 现在用的主题。启动时设一次；样板页里切换时整页重建
-    nonisolated(unsafe) package static var theme: DPTheme = .clay
+    nonisolated(unsafe) package static var theme: DPTheme = .mist
 }
 
 extension Color {

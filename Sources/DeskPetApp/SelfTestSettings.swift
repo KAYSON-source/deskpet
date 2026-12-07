@@ -143,7 +143,7 @@ import PetUI
         await shot("换风格-\(other.id)", at: .appearance)
         model.send(.setTheme(original.themeID))
         await wait(200)
-        check("换回来", DP.theme.id == (DPTheme.named(original.themeID) ?? .clay).id && saved.themeID == original.themeID)
+        check("换回来", DP.theme.id == (DPTheme.named(original.themeID) ?? .default).id && saved.themeID == original.themeID)
 
         section("外观：桌宠大小")
         let frames = actors.map(\.windowFrame)

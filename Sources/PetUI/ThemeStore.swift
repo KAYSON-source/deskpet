@@ -15,7 +15,7 @@ import SwiftUI
 
     /// 启动时读设置用：认不出的 id 用默认风格
     package func load(_ id: String) {
-        let t = DPTheme.named(id) ?? .clay
+        let t = DPTheme.named(id) ?? .default
         DP.theme = t
         theme = t
         fetchFonts(for: t)
@@ -43,7 +43,7 @@ import SwiftUI
 
 extension DPTheme {
     /// 默认风格
-    package static let `default`: DPTheme = .clay
+    package static let `default`: DPTheme = .mist
 
     /// 菜单里那个小圆点：主题的强调色（跟着菜单的浅色 / 深色变）
     package func swatch(diameter d: CGFloat = 12) -> NSImage {

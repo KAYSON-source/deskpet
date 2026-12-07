@@ -7,7 +7,7 @@ import Testing
     let store = DPThemeStore.shared
     var changed: [String] = []
     store.onChange = { changed.append($0.id) }
-    defer { store.onChange = nil; store.load("clay") }
+    defer { store.onChange = nil; store.load(DPTheme.default.id) }
 
     store.load("sakura")                     // 启动时读设置：不算用户换了
     #expect(DP.theme.id == "sakura" && store.theme.id == "sakura")
@@ -58,15 +58,15 @@ private final class MenuTarget: NSObject { @objc func pick(_ sender: NSMenuItem)
 /// 「风格」子菜单：5 种都在，默认的那个标着（默认），当前的打勾，每项有小圆点和简介
 @MainActor @Test func themeMenuListsAllThemesAndChecksCurrent() throws {
     let store = DPThemeStore.shared
-    store.load("mist")
-    defer { store.load("clay") }
+    store.load("sakura")
+    defer { store.load(DPTheme.default.id) }
     let target = MenuTarget()
     let top = store.menuItem(target: target, action: #selector(MenuTarget.pick(_:)))
     #expect(top.title == "风格")
     let items = try #require(top.submenu?.items)
     #expect(items.map { $0.representedObject as? String } == DPTheme.all.map(\.id))
-    #expect(items[0].title == "陶土（默认）")
-    #expect(items.filter { $0.state == .on }.map(\.title) == ["雾蓝"])
+    #expect(items[0].title == "雾蓝（默认）")
+    #expect(items.filter { $0.state == .on }.map(\.title) == ["樱花"])
     for i in items {
         #expect(i.image != nil)
         #expect(i.target === target && i.action == #selector(MenuTarget.pick(_:)))
