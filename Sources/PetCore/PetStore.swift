@@ -143,6 +143,36 @@ package final class PetStore {
         return p
     }
 
+    // MARK: 桌宠包
+
+    /// 把一只做成桌宠包（第 5 阶段「分享」）。素材读不到就是 nil
+    package func makePack(_ id: UUID, withPersona: Bool, note: String, now: Date = Date()) -> PetPack? {
+        guard let p = profile(id), let h = try? Data(contentsOf: file(id, "head.png")),
+              let b = try? Data(contentsOf: file(id, "body.png")) else { return nil }
+        return PetPack.make(profile: p, head: h, body: b, withPersona: withPersona, note: note, now: now)
+    }
+
+    /// 导入桌宠包：新建一只（新的 id，记下最早那只的 id）。图片解出来重新存一遍（只留像素）。
+    /// 不放到桌面上，由 App 决定
+    @discardableResult
+    package func importPet(_ pack: PetPack, now: Date = Date()) throws -> PetProfile {
+        guard let a = pack.assets() else { throw CocoaError(.fileReadCorruptFile) }
+        let p = pack.profile(now: now)
+        try fm.createDirectory(at: dir(p.id), withIntermediateDirectories: true)
+        writeImages(a, for: p.id)
+        guard loadAssets(p) != nil else {
+            try? fm.removeItem(at: dir(p.id))
+            throw CocoaError(.fileWriteUnknown)
+        }
+        try saveProfile(p)
+        return p
+    }
+
+    /// 已经有的同一只（自己做的那只，或者以前从同一只导入的）
+    package func samePets(origin: UUID) -> [PetProfile] {
+        listPets().filter { $0.id == origin || $0.origin == origin }
+    }
+
     /// 重新抠图后替换素材
     @discardableResult
     package func updateAssets(_ id: UUID, assets: PetAssets, algo: Int?) throws -> PetProfile {
