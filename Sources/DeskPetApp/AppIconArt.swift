@@ -16,7 +16,7 @@ enum AppIconArt {
         case peek        // 团子从屏幕边探头
     }
 
-    /// 现在用的是哪个（其余留着做比较）
+    /// 以前用的是哪个（2026-12-08 起 App 图标换成平面风格的「探头」，见 `AppIconFlat.chosen`；这几版留着做比较）
     static let chosen: Concept = .head
 
     static let tile = CGRect(x: 100, y: 100, width: 824, height: 824)
@@ -263,15 +263,12 @@ enum AppIconArt {
         print("已输出到 \(dir.path)：\(list.map(\.rawValue).joined(separator: ", "))")
     }
 
-    /// `DeskPet --render-iconset <X.iconset>`：按 iconutil 要的文件名出全套尺寸（每个尺寸都按像素数重画）
+    /// `DeskPet --render-iconset <X.iconset>`：按 iconutil 要的文件名出全套尺寸（每个尺寸都按像素数重画）。
+    /// 现在出的是 `AppIconFlat.chosen`（平面风格「探头」）
     static func iconsetCommand(outDir: String) {
-        let dir = URL(fileURLWithPath: outDir)
-        try? FileManager.default.removeItem(at: dir)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        for pt in [16, 32, 128, 256, 512] {
-            Bitmap.writePNG(render(chosen, px: pt), to: dir.appendingPathComponent("icon_\(pt)x\(pt).png"))
-            Bitmap.writePNG(render(chosen, px: pt * 2), to: dir.appendingPathComponent("icon_\(pt)x\(pt)@2x.png"))
-        }
-        print("已输出 \(dir.path)（\(chosen.rawValue)）")
+        try? FileManager.default.removeItem(at: URL(fileURLWithPath: outDir))
+        let k = AppIconFlat.chosen
+        AppIconFlat.iconsetCommand(id: k.id, scheme: k.scheme.rawValue, outDir: outDir)
+        print("已输出 \(outDir)（探头 \(k.id)，\(k.scheme.title)）")
     }
 }

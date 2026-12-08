@@ -13,7 +13,7 @@ open /Applications/DeskPet.app
 
 需要 macOS 14+。菜单栏出现爪印图标即运行成功。
 
-App 图标是 `Sources/DeskPetApp/AppIconArt.swift` 里用代码画的，改了画法后运行 `./make_icon.sh` 重新生成 `Resources/AppIcon.icns`（打包时会带上）。
+App 图标是用代码画的（现在用的是 `Sources/DeskPetApp/AppIconFlat.swift` 里平面风格的「探头」D 白底黑标，`AppIconFlat.chosen`），改了画法后运行 `./make_icon.sh` 重新生成 `Resources/AppIcon.icns`（打包时会带上）。
 
 ## 玩法
 
@@ -82,7 +82,8 @@ App 图标是 `Sources/DeskPetApp/AppIconArt.swift` 里用代码画的，改了�
 .build/debug/DeskPet --snapshot <目录> [--photo <照片>]   # 不开窗口，把每种造型的各个动作渲染成 sheet.png（一行一种），actions.png 是坐 / 坐在窗口边上 / 两种趴 / 打滚 / 伸懒腰，palettes.png 是颜色取自照片的造型在 8 种衣服颜色下的样子
 .build/debug/DeskPet --list-platforms                   # 列出现在屏幕上的普通窗口和能站的顶边
 .build/debug/DeskPet --matting-lab <照片> <目录>          # 同一张照片：旧抠图、几种候选和现在用的并排比较（头部放大贴在深色 / 洋红 / 青色底上），外加整张粗蒙版
-.build/debug/DeskPet --render-icon <目录> [head|headCream|photo|paw|peek]   # 画 App 图标的几种方案（1024 + 各尺寸），用来比较
+.build/debug/DeskPet --render-icon <目录> [head|headCream|photo|paw|peek]   # 画以前那几种 App 图标方案（1024 + 各尺寸），用来比较
+.build/debug/DeskPet --render-peek-sheet <目录>   # 平面风格「探头」的几版变化对比图 + 深色程序坞效果
 DESKPET_DATA_DIR=<目录> .build/debug/DeskPet --list-pets  # 在指定数据目录上迁移并列出所有桌宠
 .build/debug/DeskPet --ui-sample <目录>                 # 不开窗口，把界面样板页渲染成 ui-light.png / ui-dark.png（玻璃换成纸面）
 .build/debug/DeskPet --open-ui-sample [light|dark] [frosted]   # 启动并直接打开界面样板窗口（真玻璃效果）

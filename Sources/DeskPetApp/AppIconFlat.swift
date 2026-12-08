@@ -65,6 +65,9 @@ enum AppIconFlat {
         Peek(id: "h", title: "H 往旁边看 + 呆毛", headW: 0.60, rise: 0.5, bar: 0.075, barW: 0.80, eye: 0.065, eyeY: 0.38, eyeGap: 0.36, look: 0.07, hands: false, tuft: true),
     ]
 
+    /// 现在的 App 图标：D（呆毛）白底黑标（2026-12-08 你选的）。make_icon.sh 打包的就是它
+    static let chosen = (id: "d", scheme: Scheme.white)
+
     static let tile = CGRect(x: 100, y: 100, width: 824, height: 824)
     nonisolated(unsafe) private static var outScale: CGFloat = 1
 
