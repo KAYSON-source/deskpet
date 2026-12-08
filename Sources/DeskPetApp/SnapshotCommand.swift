@@ -5,7 +5,7 @@ import PetStudio
 import PetRender
 import PetUI
 
-/// 调试命令：DeskPet --snapshot <输出目录> [--photo <照片路径> | --pet <桌宠名字或 id>]
+/// 调试命令：Tufty --snapshot <输出目录> [--photo <照片路径> | --pet <桌宠名字或 id>]
 @MainActor enum SnapshotCommand {
     static func run(outDir: String, photo: String?, pet: String? = nil) {
         let dir = URL(fileURLWithPath: outDir)

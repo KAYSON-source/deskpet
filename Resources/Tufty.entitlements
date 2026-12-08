@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  加固运行时（公证必须开）下要额外声明的权限。没在这里声明的，开了加固运行时系统直接拒绝、连弹框都不弹。
+  - 日历：「会议前举牌提醒」读日程标题和时间
+  其它联动用的都不需要声明：「下载」「桌面」「文稿」文件夹走系统的文件权限弹框（Info.plist 里写了说明），
+  麦克风只看「有没有 App 在用」（判断是不是在开会），不打开、不录音；没有用 Apple 事件（不控制别的 App）。
+-->
+<plist version="1.0">
+<dict>
+    <key>com.apple.security.personal-information.calendars</key><true/>
+</dict>
+</plist>

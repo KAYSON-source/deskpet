@@ -21,7 +21,7 @@ import PetStage
     func stop() {}
 }
 
-/// `DeskPet --self-test-tagalong [--shots <目录>]`：鼠标跟班（6.2：画出来）。
+/// `Tufty --self-test-tagalong [--shots <目录>]`：鼠标跟班（6.2：画出来）。
 ///
 /// 用编好的指针路线驱动（不动你的鼠标、不模拟点击、不抢焦点），逐个摆出姿势，只截跟班那一个小窗口；
 /// 最后量一下 CPU。只能在数据副本上跑
@@ -39,7 +39,7 @@ import PetStage
 
     func start() {
         guard app.isTestCopy else {
-            print("自测会修改数据，只能在数据副本上跑：DESKPET_DATA_DIR=<副本目录> DeskPet --self-test-tagalong")
+            print("自测会修改数据，只能在数据副本上跑：DESKPET_DATA_DIR=<副本目录> Tufty --self-test-tagalong")
             exit(2)
         }
         SelfTestWatchdog.arm("tagalong", seconds: 220)

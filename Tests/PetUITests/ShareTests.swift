@@ -3,12 +3,14 @@ import Testing
 @testable import PetCore
 @testable import PetUI
 
-/// 存文件的默认名字：不能放进文件名的字符换掉；只认 .deskpet
+/// 存文件的默认名字：不能放进文件名的字符换掉；存成 .tufty，改名前的 .deskpet 也认
 @Test func shareFileName() {
-    #expect(DPShare.fileName("阿呆") == "阿呆.deskpet")
-    #expect(DPShare.fileName("a/b:c") == "a-b-c.deskpet")
-    #expect(DPShare.fileName("..隐藏") == "隐藏.deskpet")
-    #expect(DPShare.fileName("  ") == "桌宠.deskpet")
+    #expect(DPShare.fileName("阿呆") == "阿呆.tufty")
+    #expect(DPShare.fileName("a/b:c") == "a-b-c.tufty")
+    #expect(DPShare.fileName("..隐藏") == "隐藏.tufty")
+    #expect(DPShare.fileName("  ") == "桌宠.tufty")
+    #expect(DPShare.isPackFile(URL(fileURLWithPath: "/x/阿呆.tufty")))
+    #expect(DPShare.isPackFile(URL(fileURLWithPath: "/x/阿呆.Tufty")))
     #expect(DPShare.isPackFile(URL(fileURLWithPath: "/x/阿呆.DeskPet")))
     #expect(!DPShare.isPackFile(URL(fileURLWithPath: "/x/阿呆.json")))
 }

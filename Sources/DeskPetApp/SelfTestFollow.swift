@@ -4,7 +4,7 @@ import PetCore
 import PetStage
 import PetUI
 
-/// `DeskPet --self-test-follow [--phase 2] [--shots <目录>]`：鼠标跟班的开关和入口（6.3）。
+/// `Tufty --self-test-follow [--phase 2] [--shots <目录>]`：鼠标跟班的开关和入口（6.3）。
 ///
 /// 第 1 步：右键「当鼠标跟班」打开 → 从桌面上的位置跑到指针旁 → 气泡、投喂、联动、全屏、开会、隐藏全部、
 /// 换造型、大小、面板和详情页 → 右键别的桌宠换人 → 面板上换回来，开着跟班退出。
@@ -27,7 +27,7 @@ import PetUI
 
     func start() {
         guard app.isTestCopy else {
-            print("自测会修改数据，只能在数据副本上跑：DESKPET_DATA_DIR=<副本目录> DeskPet --self-test-follow")
+            print("自测会修改数据，只能在数据副本上跑：DESKPET_DATA_DIR=<副本目录> Tufty --self-test-follow")
             exit(2)
         }
         SelfTestWatchdog.arm("follow", seconds: 200)

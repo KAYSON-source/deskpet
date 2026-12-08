@@ -1,4 +1,4 @@
-# DeskPet 架构设计
+# Tufty 架构设计（以前叫 DeskPet）
 
 第 0 阶段打地基时定下的结构，之后的阶段都沿用。「现在的问题」一节记的是 MVP 当时的情况。
 
@@ -153,7 +153,7 @@ Sensors ──事件──▶ EventBus ──▶ PetBrain（决定意图）─�
 ## 存储结构（迁移后）
 
 ```
-~/Library/Application Support/DeskPet/
+~/Library/Application Support/Tufty/（改名前是 DeskPet/，第一次打开时整个复制过来）
 ├── settings.json             # 全局设置
 └── pets/
     └── <uuid>/

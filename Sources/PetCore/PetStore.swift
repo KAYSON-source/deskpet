@@ -18,13 +18,67 @@ package final class PetStore {
         try? fm.createDirectory(at: petsDir, withIntermediateDirectories: true)
     }
 
-    /// 默认位置 ~/Library/Application Support/DeskPet；环境变量 DESKPET_DATA_DIR 可以覆盖（开发调试用）
+    /// 文件夹名字：现在叫 Tufty；改名前（1.0 之前）叫 DeskPet
+    package static let folderName = "Tufty"
+    package static let oldFolderName = "DeskPet"
+
+    /// 默认位置 ~/Library/Application Support/Tufty。开发调试用的两个环境变量：
+    /// - DESKPET_DATA_DIR：直接指定数据文件夹（不搬家）
+    /// - DESKPET_SUPPORT_DIR：代替「应用支持」文件夹（里面放一份旧的 DeskPet 文件夹，就能试搬家）
+    /// 第一次用到时，新文件夹还没有、旧的 DeskPet 文件夹在：先整个复制过去（见 moveFromOldName）
     package static func defaultRoot() -> URL {
-        if let custom = ProcessInfo.processInfo.environment["DESKPET_DATA_DIR"], !custom.isEmpty {
+        let env = ProcessInfo.processInfo.environment
+        if let custom = env["DESKPET_DATA_DIR"], !custom.isEmpty {
             return URL(fileURLWithPath: custom, isDirectory: true)
         }
-        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("DeskPet", isDirectory: true)
+        let base = env["DESKPET_SUPPORT_DIR"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true) }
+            ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let root = base.appendingPathComponent(folderName, isDirectory: true)
+        if !checkedOldName {
+            checkedOldName = true
+            do {
+                movedFromOldName = try moveFromOldName(old: base.appendingPathComponent(oldFolderName, isDirectory: true), new: root)
+            } catch {
+                moveError = "\(error)"
+                NSLog("Tufty: 从 DeskPet 文件夹搬数据没成功（继续用旧文件夹，旧数据一点没动）: \(error)")
+            }
+        }
+        // 搬失败了：继续读写旧文件夹，桌宠一只都不丢；下次打开再试
+        if moveError != nil { return base.appendingPathComponent(oldFolderName, isDirectory: true) }
+        return root
+    }
+
+    /// 用的是测试副本（不碰真的数据、钥匙串、全局快捷键）
+    package static var isTestCopy: Bool {
+        let env = ProcessInfo.processInfo.environment
+        return env["DESKPET_DATA_DIR"] != nil || env["DESKPET_SUPPORT_DIR"] != nil
+    }
+
+    nonisolated(unsafe) private static var checkedOldName = false
+    /// 这次打开时刚从 DeskPet 文件夹搬过来（桌宠说一句「搬家啦」）
+    nonisolated(unsafe) package private(set) static var movedFromOldName = false
+    /// 搬家失败的原因（nil = 没失败）
+    nonisolated(unsafe) package private(set) static var moveError: String?
+
+    /// 改名搬家：新文件夹还没有、旧文件夹在 → 先复制到旁边的临时文件夹，复制完整了再改成新名字
+    /// （中途断电、磁盘满，新文件夹都不会只有一半）。旧文件夹原样留着当备份，不删不改。
+    /// 返回 true = 这次搬了
+    @discardableResult
+    package static func moveFromOldName(old: URL, new: URL) throws -> Bool {
+        let fm = FileManager.default
+        var isDir: ObjCBool = false
+        guard !fm.fileExists(atPath: new.path),
+              fm.fileExists(atPath: old.path, isDirectory: &isDir), isDir.boolValue else { return false }
+        let temp = new.deletingLastPathComponent()
+            .appendingPathComponent(".\(new.lastPathComponent)-moving-\(UUID().uuidString)", isDirectory: true)
+        do {
+            try fm.copyItem(at: old, to: temp)
+            try fm.moveItem(at: temp, to: new)
+        } catch {
+            try? fm.removeItem(at: temp)
+            throw error
+        }
+        return true
     }
 
     private var petsDir: URL { root.appendingPathComponent("pets", isDirectory: true) }

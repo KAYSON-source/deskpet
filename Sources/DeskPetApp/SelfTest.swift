@@ -2,7 +2,7 @@ import AppKit
 import PetCore
 import PetUI
 
-/// `DeskPet --self-test-pets [--shots <目录>]`：自动走一遍「我的桌宠」和菜单栏面板的操作，逐项检查，打印结果后退出。
+/// `Tufty --self-test-pets [--shots <目录>]`：自动走一遍「我的桌宠」和菜单栏面板的操作，逐项检查，打印结果后退出。
 ///
 /// 为什么要有它：界面上的按钮最终都是发一个 `DPPetAction` 给 `AppDelegate.perform`，
 /// 这里直接发同样的动作，再去查存档、桌面上的桌宠、界面状态是不是都对。
@@ -21,7 +21,7 @@ import PetUI
 
     func start() {
         guard app.isTestCopy else {
-            print("自测会修改数据，只能在数据副本上跑：DESKPET_DATA_DIR=<副本目录> DeskPet --self-test-pets")
+            print("自测会修改数据，只能在数据副本上跑：DESKPET_DATA_DIR=<副本目录> Tufty --self-test-pets")
             exit(2)
         }
         SelfTestWatchdog.arm("pets")

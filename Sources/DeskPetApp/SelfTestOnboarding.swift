@@ -2,7 +2,7 @@ import AppKit
 import PetCore
 import PetUI
 
-/// `DESKPET_DATA_DIR=<空目录> DeskPet --self-test-onboarding --photo <照片> [--shots <目录>]`：
+/// `DESKPET_DATA_DIR=<空目录> Tufty --self-test-onboarding --photo <照片> [--shots <目录>]`：
 /// 模拟第一次打开 DeskPet：介绍自己弹出来、翻页、跳过、再打开、选照片接着做出第一只。
 ///
 /// 按钮最后都是调 `DPOnboardingModel` 的方法，这里直接调；不模拟鼠标键盘、不抢焦点
@@ -22,7 +22,7 @@ import PetUI
 
     func start() {
         guard app.isTestCopy else {
-            print("自测会修改数据，只能在数据副本上跑：DESKPET_DATA_DIR=<空目录> DeskPet --self-test-onboarding --photo <照片>")
+            print("自测会修改数据，只能在数据副本上跑：DESKPET_DATA_DIR=<空目录> Tufty --self-test-onboarding --photo <照片>")
             exit(2)
         }
         SelfTestWatchdog.arm("onboarding")

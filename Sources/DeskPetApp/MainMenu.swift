@@ -6,10 +6,10 @@ import AppKit
     static func make() -> NSMenu {
         let main = NSMenu()
 
-        let app = NSMenu(title: "DeskPet")
+        let app = NSMenu(title: "Tufty")
         app.addItem(withTitle: "设置…", action: #selector(AppDelegate.showSettingsItem), keyEquivalent: ",")
         app.addItem(.separator())
-        app.addItem(withTitle: "退出 DeskPet", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        app.addItem(withTitle: "退出 Tufty", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         main.addItem(sub(app))
 
         let edit = NSMenu(title: "编辑")

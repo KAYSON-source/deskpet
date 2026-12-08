@@ -1,7 +1,7 @@
 import Foundation
 import Security
 
-// API Key 存在哪：系统钥匙串（只有 DeskPet 自己读得到，不写进设置文件）。
+// API Key 存在哪：系统钥匙串（只有 Tufty 自己读得到，不写进设置文件）。
 // 自测、数据副本用内存里的（不碰你的钥匙串）
 
 package protocol KeyStore: AnyObject {
@@ -77,7 +77,7 @@ package final class KeychainKeyStore: KeyStore {
         add[kSecValueData as String] = data
         add[kSecAttrComment as String] = mask
         add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        add[kSecAttrLabel as String] = "DeskPet：Claude API Key"
+        add[kSecAttrLabel as String] = "Tufty：Claude API Key"
         return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
     }
 

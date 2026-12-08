@@ -155,7 +155,7 @@ private struct WelcomePage: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("插图：一张朋友的照片，变成了会打招呼的小团子")
             Heading(title: "把朋友变成桌宠",
-                    text: "选一张朋友的照片，DeskPet 会自动把人抠出来，\n做成一个在你桌面上走来走去、会说话、会撒娇的小家伙。")
+                    text: "选一张朋友的照片，Tufty 会自动把人抠出来，\n做成一个在你桌面上走来走去、会说话、会撒娇的小家伙。")
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 40)
@@ -406,7 +406,7 @@ private struct TipRow: View {
                         styleMask: [.titled, .closable, .fullSizeContentView],
                         backing: .buffered, defer: true)
         super.init()
-        window.title = "欢迎来到 DeskPet"
+        window.title = "欢迎来到 Tufty"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.isReleasedWhenClosed = false

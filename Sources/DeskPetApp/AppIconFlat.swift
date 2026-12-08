@@ -6,7 +6,7 @@ import PetCore
 ///
 /// 和 `AppIconArt` 一样按 macOS 模板画（1024 画布、824 的连续圆角方块、底下投影），但底板几乎是纯色、
 /// 符号是一整块单色（眼睛是镂空的，透出底色），没有高光和细节，缩到 16 像素也认得出。
-/// 比例、粗细、眼睛都是参数，`DeskPet --render-peek-sheet <目录>` 把几版变化排成一张对比图
+/// 比例、粗细、眼睛都是参数，`Tufty --render-peek-sheet <目录>` 把几版变化排成一张对比图
 enum AppIconFlat {
     /// 一版「探头」的参数（长度都按方块边长 824 的比例给）
     struct Peek {
@@ -183,7 +183,7 @@ enum AppIconFlat {
 
     // MARK: 对比图
 
-    /// `DeskPet --render-peek-sheet <目录>`：每一版出 1024 大图，再拼两张对比图——
+    /// `Tufty --render-peek-sheet <目录>`：每一版出 1024 大图，再拼两张对比图——
     /// sheet.png（每版：三种配色的大图 + 64 / 32 / 16 的真实小尺寸），dock.png（深色程序坞里排一排，像真的那样）
     @MainActor static func sheetCommand(outDir: String) {
         let dir = URL(fileURLWithPath: outDir)
@@ -198,7 +198,7 @@ enum AppIconFlat {
         print("✅ 已画到 \(dir.path)")
     }
 
-    /// `DeskPet --render-peek-iconset <版本 id> <配色> <X.iconset>`：按 iconutil 要的文件名出全套尺寸（每个尺寸按像素数重画）
+    /// `Tufty --render-peek-iconset <版本 id> <配色> <X.iconset>`：按 iconutil 要的文件名出全套尺寸（每个尺寸按像素数重画）
     static func iconsetCommand(id: String, scheme: String, outDir: String) {
         guard let v = variants.first(where: { $0.id == id }), let s = Scheme(rawValue: scheme) else { print("没有这一版"); return }
         let dir = URL(fileURLWithPath: outDir)

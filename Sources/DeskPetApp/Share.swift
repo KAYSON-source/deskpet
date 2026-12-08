@@ -13,6 +13,10 @@ extension AppDelegate {
     static var packType: UTType {
         UTType(PetPack.typeIdentifier) ?? UTType(filenameExtension: PetPack.fileExtension) ?? .data
     }
+    /// 改名前的 .deskpet（还能导入）
+    static var oldPackType: UTType? {
+        UTType(PetPack.oldTypeIdentifier) ?? UTType(filenameExtension: PetPack.oldFileExtension)
+    }
 
     func performShare(_ action: DPPetAction) {
         switch action {
@@ -91,8 +95,8 @@ extension AppDelegate {
         if !petsWindow.isShown { showPets(open: nil) }
         let panel = NSOpenPanel()
         panel.title = "导入桌宠"
-        panel.message = "选朋友发来的 .deskpet 文件"
-        panel.allowedContentTypes = [Self.packType]
+        panel.message = "选朋友发来的 .tufty 文件（以前的 .deskpet 也行）"
+        panel.allowedContentTypes = [Self.packType] + (Self.oldPackType.map { [$0] } ?? [])
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
         panel.beginSheetModal(for: petsWindow.nsWindow) { [weak self] r in
@@ -154,7 +158,7 @@ extension AppDelegate {
         return p
     }
 
-    /// 双击 .deskpet 文件、拖到 Dock 图标上：启动还没完成就先记下来
+    /// 双击 .tufty（或以前的 .deskpet）文件、拖到 Dock 图标上：启动还没完成就先记下来
     func application(_ sender: NSApplication, open urls: [URL]) {
         let packs = urls.filter(DPShare.isPackFile)
         guard let url = packs.first else { return }

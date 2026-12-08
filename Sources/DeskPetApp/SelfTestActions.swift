@@ -4,7 +4,7 @@ import PetRender
 import PetSensors
 import PetStage
 
-/// `DeskPet --self-test-actions [--shots <目录>]`：2.2 的新动作和「在窗口上玩」。
+/// `Tufty --self-test-actions [--shots <目录>]`：2.2 的新动作和「在窗口上玩」。
 ///
 /// 自己开一个假窗口（不抢焦点、点不到，只当一块能站的地方），让第一只桌宠掉上去、坐着晃腿、
 /// 跟着窗口挪、走出边掉下来、跳回去、窗口关掉掉下来、关掉设置掉下来。不模拟鼠标键盘，只能在数据副本上跑
@@ -22,7 +22,7 @@ import PetStage
 
     func start() {
         guard app.isTestCopy else {
-            print("自测会修改数据，只能在数据副本上跑：DESKPET_DATA_DIR=<副本目录> DeskPet --self-test-actions")
+            print("自测会修改数据，只能在数据副本上跑：DESKPET_DATA_DIR=<副本目录> Tufty --self-test-actions")
             exit(2)
         }
         SelfTestWatchdog.arm("actions", seconds: 300)

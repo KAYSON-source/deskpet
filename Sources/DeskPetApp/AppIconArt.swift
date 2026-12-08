@@ -3,7 +3,7 @@ import SwiftUI
 import PetCore
 import PetStudio
 
-/// App 图标：全部用代码画（矢量），`DeskPet --render-icon <目录>` 出图，`make_icon.sh` 打包成 AppIcon.icns。
+/// App 图标：全部用代码画（矢量），`Tufty --render-icon <目录>` 出图，`make_icon.sh` 打包成 AppIcon.icns。
 ///
 /// 按 macOS 图标模板：1024 画布里一块 824×824 的连续圆角方块（圆角 185.4），四周留白给阴影。
 /// 不用 SF Symbols（Apple 不许用在 App 图标里），爪印、团子都是自己画的
@@ -247,7 +247,7 @@ enum AppIconArt {
 
     // MARK: - 命令行
 
-    /// `DeskPet --render-icon <目录> [概念]`：出 1024 大图和各尺寸小图（不给概念就全部出，用来比较）
+    /// `Tufty --render-icon <目录> [概念]`：出 1024 大图和各尺寸小图（不给概念就全部出，用来比较）
     static func renderCommand(outDir: String, only: String?) {
         let dir = URL(fileURLWithPath: outDir)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -263,7 +263,7 @@ enum AppIconArt {
         print("已输出到 \(dir.path)：\(list.map(\.rawValue).joined(separator: ", "))")
     }
 
-    /// `DeskPet --render-iconset <X.iconset>`：按 iconutil 要的文件名出全套尺寸（每个尺寸都按像素数重画）。
+    /// `Tufty --render-iconset <X.iconset>`：按 iconutil 要的文件名出全套尺寸（每个尺寸都按像素数重画）。
     /// 现在出的是 `AppIconFlat.chosen`（平面风格「探头」）
     static func iconsetCommand(outDir: String) {
         try? FileManager.default.removeItem(at: URL(fileURLWithPath: outDir))

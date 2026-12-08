@@ -5,7 +5,7 @@ import PetStage
 import PetUI
 import PetVoice
 
-/// `DeskPet --self-test-chat [--shots <目录>]`：跟桌宠聊一遍（4.3）。
+/// `Tufty --self-test-chat [--shots <目录>]`：跟桌宠聊一遍（4.3）。
 ///
 /// 全程假模型（测试副本里 `voiceEngine()` 只给假的）、内存里的假 Key，不联网、不花钱。
 /// 输入框直接调 `DPChatModel`，不模拟键盘、不抢焦点。只能在数据副本上跑
@@ -23,7 +23,7 @@ import PetVoice
 
     func start() {
         guard app.isTestCopy else {
-            print("自测会修改数据，只能在数据副本上跑：DESKPET_DATA_DIR=<副本目录> DeskPet --self-test-chat")
+            print("自测会修改数据，只能在数据副本上跑：DESKPET_DATA_DIR=<副本目录> Tufty --self-test-chat")
             exit(2)
         }
         SelfTestWatchdog.arm("chat", seconds: 180)
