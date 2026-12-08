@@ -28,6 +28,8 @@ cleanup() {
 trap cleanup EXIT
 
 # 背景图：1 倍 + 2 倍合成一个 TIFF（Retina 屏上也清楚）
+# 调打包命令时也指一个空的数据副本：万一参数没认出来、App 整个跑起来，也碰不到真的数据
+export DESKPET_DATA_DIR="$WORK/data"
 ".build/release/$NAME" --render-dmg-background "$WORK/bg" >/dev/null
 tiffutil -cathidpicheck "$WORK/bg/background.png" "$WORK/bg/background@2x.png" -out "$WORK/background.tiff" >/dev/null 2>&1
 
