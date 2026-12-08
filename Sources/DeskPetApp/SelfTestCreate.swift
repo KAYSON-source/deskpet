@@ -3,7 +3,7 @@ import PetCore
 import PetStudio
 import PetUI
 
-/// `DeskPet --self-test-create --photo <照片> [--shots <目录>]`：自动走一遍新建向导、重新修图、取消、换性格，逐项检查。
+/// `Tufty --self-test-create --photo <照片> [--shots <目录>]`：自动走一遍新建向导、重新修图、取消、换性格，逐项检查。
 ///
 /// 和「我的桌宠」的自测一样：界面上的按钮、笔刷、拖框最后都是调 `DPCreateModel` 的方法，这里直接调，
 /// 不模拟鼠标键盘、不抢焦点。只能在数据副本上跑
@@ -22,7 +22,7 @@ import PetUI
 
     func start() {
         guard app.isTestCopy else {
-            print("自测会修改数据，只能在数据副本上跑：DESKPET_DATA_DIR=<副本目录> DeskPet --self-test-create --photo <照片>")
+            print("自测会修改数据，只能在数据副本上跑：DESKPET_DATA_DIR=<副本目录> Tufty --self-test-create --photo <照片>")
             exit(2)
         }
         SelfTestWatchdog.arm("create")

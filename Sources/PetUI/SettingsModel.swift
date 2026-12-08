@@ -184,7 +184,7 @@ package struct DPSettingsState: Equatable, Sendable {
                  calendarLead: Int = 5, calendars: [DPCalendarInfo] = [],
                  hotKey: HotKeySpec = .hidePetsDefault, hotKeyOn: Bool = true, hotKeyState: DPHotKeyState = .active,
                  hotKeyNote: String? = nil, loginItem: DPLoginItemState = .off,
-                 dataPath: String = "~/Library/Application Support/DeskPet", version: String = "") {
+                 dataPath: String = "~/Library/Application Support/Tufty", version: String = "") {
         self.themeID = themeID; self.petScale = petScale; self.autoHide = autoHide; self.windowPlay = windowPlay; self.reminders = reminders
         self.sensors = sensors; self.links = links; self.quietInFullscreen = quietInFullscreen; self.quietNow = quietNow
         self.calendarLead = calendarLead; self.calendars = calendars

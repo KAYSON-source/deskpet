@@ -3,7 +3,8 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-// 第 5 阶段「分享」：把一只桌宠存成一个 .deskpet 文件（桌宠包），朋友双击就能导入。
+// 第 5 阶段「分享」：把一只桌宠存成一个 .tufty 文件（桌宠包），朋友双击就能导入。
+// 改名前（1.0 之前）叫 .deskpet：照样能打开，内容格式一样。
 // 文件就是一段 JSON：版本号、名字造型这些、抠好的头和身子（PNG 转成 base64）。不是压缩包，
 // 没有路径、没有能运行的东西；读的时候每一项都重新检查、整理，认不出的退回默认。
 // 永远不带：原照片、属性、聊天记录、台词本、设置、API Key
@@ -11,12 +12,15 @@ import UniformTypeIdentifiers
 package struct PetPack: Equatable, Sendable {
     // MARK: 格式
 
-    package static let fileExtension = "deskpet"
-    /// App 声明的文件类型（Info.plist 里的 UTExportedTypeDeclarations）
-    package static let typeIdentifier = "local.deskpet.pet"
-    /// 文件开头的「这是桌宠包」
+    package static let fileExtension = "tufty"
+    /// 改名前的扩展名，还能打开
+    package static let oldFileExtension = "deskpet"
+    /// App 声明的文件类型（Info.plist 里的 UTExportedTypeDeclarations）；旧的那个在 UTImportedTypeDeclarations
+    package static let typeIdentifier = "io.github.kayson-source.tufty.pet"
+    package static let oldTypeIdentifier = "local.deskpet.pet"
+    /// 文件开头的「这是桌宠包」（改名后不变，旧文件新文件都认）
     package static let magic = "deskpet"
-    /// 现在的版本。读到比这个新的：说明要先更新 DeskPet
+    /// 现在的版本。读到比这个新的：说明要先更新 Tufty
     package static let version = 1
 
     /// 文件最大多少（两张 PNG 一般几百 KB）
@@ -103,7 +107,7 @@ package struct PetPack: Equatable, Sendable {
             switch self {
             case .tooBig: return "这个文件太大了，不像是桌宠包"
             case .notAPack: return "这不是桌宠包，或者文件坏了"
-            case .tooNew: return "这是新版 DeskPet 做的桌宠包，先更新 DeskPet 再导入"
+            case .tooNew: return "这是新版 Tufty 做的桌宠包，先更新 Tufty 再导入"
             case .badImage: return "桌宠包里的图片坏了，导入不了"
             }
         }

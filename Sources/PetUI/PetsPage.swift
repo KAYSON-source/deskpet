@@ -136,7 +136,7 @@ package struct DPPetsPage: View {
         .animation(.easeOut(duration: 0.18), value: model.importing?.id)
         .animation(.easeOut(duration: 0.2), value: model.notice)
         .onDrop(of: [.fileURL], isTargeted: $dropping) { providers in
-            // 拖进来的桌宠包：只认 .deskpet，别的不接
+            // 拖进来的桌宠包：只认 .tufty（和以前的 .deskpet），别的不接
             guard let item = providers.first else { return false }
             _ = item.loadObject(ofClass: URL.self) { url, _ in
                 guard let url, DPShare.isPackFile(url) else { return }
@@ -166,7 +166,7 @@ private struct DPPetsGrid: View {
                     Spacer()
                     Button { model.perform(.importPack) } label: { Label("导入…", systemImage: "tray.and.arrow.down") }
                         .dpButton(.secondary)
-                        .help("导入朋友发来的桌宠（.deskpet 文件），也可以直接拖进这个窗口")
+                        .help("导入朋友发来的桌宠（.tufty 文件），也可以直接拖进这个窗口")
                     Button { model.perform(.newPet) } label: { Label("新建一只", systemImage: "plus") }
                         .dpButton(.primary)
                 }
@@ -492,7 +492,7 @@ private struct DPPetDetail: View {
                         Spacer(minLength: 8)
                         Button { model.startShare(pet.id) } label: { Label("分享…", systemImage: "square.and.arrow.up") }
                             .dpButton(.secondary, size: .small)
-                            .help("存成 .deskpet 文件发给朋友")
+                            .help("存成 .tufty 文件发给朋友")
                     }
                 }
             }

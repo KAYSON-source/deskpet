@@ -225,3 +225,69 @@ private func writeLegacy(in root: URL, config: String?, images: Bool, source: Bo
     #expect(store.profile(p.id)?.temper == .easygoing)
     #expect(store.listPets().count == 1)
 }
+
+// MARK: - 改名搬家（DeskPet → Tufty）
+
+private func listing(_ root: URL) -> [String: Data] {
+    var out: [String: Data] = [:]
+    for sub in FileManager.default.subpaths(atPath: root.path) ?? [] {
+        let u = root.appendingPathComponent(sub)
+        var d: ObjCBool = false
+        FileManager.default.fileExists(atPath: u.path, isDirectory: &d)
+        if !d.boolValue { out[sub] = try? Data(contentsOf: u) }
+    }
+    return out
+}
+
+/// 旧文件夹整个复制到新名字：一个字节不差，旧的原样留着；新的已经有了就不再搬
+@Test func moveFromOldNameCopiesEverything() throws {
+    let base = FileManager.default.temporaryDirectory.appendingPathComponent("DeskPetTests-\(UUID().uuidString)")
+    let old = base.appendingPathComponent(PetStore.oldFolderName), new = base.appendingPathComponent(PetStore.folderName)
+    let store = PetStore(root: old)
+    let p = try store.createPet(name: "阿呆", style: .hoodie, assets: assets(), algo: 3, sourcePhoto: nil)
+    var s = store.loadSettings(); s.activePetIDs = [p.id]; s.tagalongOn = true
+    try store.saveSettings(s)
+    let before = listing(old)
+
+    #expect(try PetStore.moveFromOldName(old: old, new: new))
+    #expect(listing(new) == before)
+    #expect(listing(old) == before)                         // 旧的没动
+    let moved = PetStore(root: new)
+    #expect(moved.listPets().map(\.name) == ["阿呆"])
+    #expect(moved.loadSettings() == s)
+    #expect(moved.loadAssets(p) != nil)
+    // 临时文件夹没留下
+    let leftovers = try FileManager.default.contentsOfDirectory(atPath: base.path).filter { $0.contains("moving") }
+    #expect(leftovers.isEmpty)
+
+    // 第二次：新的已经在了，不再覆盖（之后在新文件夹里的改动不会被旧的冲掉）
+    try moved.saveProfile({ var q = p; q.name = "改了"; return q }())
+    #expect(try !PetStore.moveFromOldName(old: old, new: new))
+    #expect(moved.listPets().map(\.name) == ["改了"])
+}
+
+/// 没有旧文件夹（新用户）：什么都不做
+@Test func moveFromOldNameNothingToMove() throws {
+    let base = FileManager.default.temporaryDirectory.appendingPathComponent("DeskPetTests-\(UUID().uuidString)")
+    let old = base.appendingPathComponent(PetStore.oldFolderName), new = base.appendingPathComponent(PetStore.folderName)
+    #expect(try !PetStore.moveFromOldName(old: old, new: new))
+    #expect(!exists(new))
+}
+
+/// 复制到一半失败（这里用一个读不了的文件模拟）：新文件夹不出现、临时的清掉、旧的还在
+@Test func moveFromOldNameFailureLeavesNothingHalfDone() throws {
+    let base = FileManager.default.temporaryDirectory.appendingPathComponent("DeskPetTests-\(UUID().uuidString)")
+    let old = base.appendingPathComponent(PetStore.oldFolderName), new = base.appendingPathComponent(PetStore.folderName)
+    let store = PetStore(root: old)
+    _ = try store.createPet(name: "阿呆", style: .hoodie, assets: assets(), algo: 3, sourcePhoto: nil)
+    let locked = old.appendingPathComponent("locked.json")
+    try Data("{}".utf8).write(to: locked)
+    try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
+    defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: locked.path) }
+
+    #expect(throws: (any Error).self) { try PetStore.moveFromOldName(old: old, new: new) }
+    #expect(!exists(new))
+    let leftovers = try FileManager.default.contentsOfDirectory(atPath: base.path).filter { $0.contains("moving") }
+    #expect(leftovers.isEmpty)
+    #expect(PetStore(root: old).listPets().map(\.name) == ["阿呆"])
+}

@@ -73,7 +73,7 @@ package enum DPShare {
 
     /// 是不是桌宠包（按扩展名，拖进来的、选的文件先过一遍）
     nonisolated package static func isPackFile(_ url: URL) -> Bool {
-        url.pathExtension.lowercased() == PetPack.fileExtension
+        [PetPack.fileExtension, PetPack.oldFileExtension].contains(url.pathExtension.lowercased())
     }
 }
 
@@ -161,7 +161,7 @@ struct DPShareCard: View {
                     MiniStage(image: model.portrait(draft.petID, draft.style), head: pet?.head)
                     VStack(alignment: .leading, spacing: 6) {
                         Text("分享「\(draft.name)」").font(DP.title).foregroundStyle(DP.ink)
-                        Text("存成一个 .deskpet 文件发给朋友，对方双击就能把它放到自己的桌面上。")
+                        Text("存成一个 .tufty 文件发给朋友，对方双击就能把它放到自己的桌面上。")
                             .font(DP.callout).foregroundStyle(DP.ink2).fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -357,7 +357,7 @@ struct DPDropHint: View {
                 Image(systemName: "tray.and.arrow.down.fill").font(.system(size: 34, weight: .semibold))
                     .foregroundStyle(DP.accentText).accessibilityHidden(true)
                 Text("松手导入桌宠").font(DP.title).foregroundStyle(DP.ink)
-                Text(".deskpet 文件").font(DP.callout).foregroundStyle(DP.ink3)
+                Text(".tufty 文件").font(DP.callout).foregroundStyle(DP.ink3)
             }
         }
         .overlay { shape.strokeBorder(DP.accent.color(scheme), style: StrokeStyle(lineWidth: 2, dash: [8, 6])).padding(12) }

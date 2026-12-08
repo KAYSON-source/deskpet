@@ -318,6 +318,15 @@ import PetRender
         flush()
     }
 
+    /// 要紧的一句（改名搬家的通知、当跟班时的招呼）：这段时间里大脑自己的闲话不盖掉它。
+    /// 按真实时间算（不按大脑的时钟：屏幕睡着、藏起来时大脑不走，会一直挡着）
+    private var heldUntil: TimeInterval = 0
+    private var holding: Bool { ProcessInfo.processInfo.systemUptime < heldUntil }
+    package func sayImportant(_ s: String, duration: Double, flavored: Bool = false) {
+        say(s, duration: duration, flavored: flavored)
+        heldUntil = ProcessInfo.processInfo.systemUptime + duration
+    }
+
     /// - flavored: 混进口头禅、称呼（模型写好的话、你自己打的字不混）
     package func say(_ s: String, duration: Double = 2.8, flavored: Bool = true) {
         let s = flavored ? PersonaFlavor.apply(s, persona, using: &voiceRng) : s
@@ -452,8 +461,8 @@ import PetRender
     private func flush() {
         for e in brain.drain() {
             switch e {
-            case .say(let s, let d): if !chatting { say(s, duration: d) }
-            case .sayAsIs(let s, let d): if !chatting { say(s, duration: d, flavored: false) }
+            case .say(let s, let d): if !chatting && !holding { say(s, duration: d) }
+            case .sayAsIs(let s, let d): if !chatting && !holding { say(s, duration: d, flavored: false) }
             case .burst(let s, let n, let size, let rise):
                 // 跟班睡不睡看指针停了多久，大脑那边的 Zzz 不搬过去
                 if isFollowing { if s != "💤" { tagalong?.puff(s, count: n, size: CGFloat(size), rise: CGFloat(rise)) } }

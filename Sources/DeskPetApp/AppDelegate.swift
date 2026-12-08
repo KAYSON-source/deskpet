@@ -58,8 +58,8 @@ import PetVoice
     var hotKeyPaused = false
     /// 刚才换快捷键的结果（设置页里显示）
     var hotKeyNote: String?
-    /// 用数据副本跑（DESKPET_DATA_DIR）：开窗口不抢焦点、不注册全局快捷键，删除不进废纸篓
-    let isTestCopy = ProcessInfo.processInfo.environment["DESKPET_DATA_DIR"] != nil
+    /// 用数据副本跑（DESKPET_DATA_DIR 或 DESKPET_SUPPORT_DIR）：开窗口不抢焦点、不注册全局快捷键，删除不进废纸篓
+    let isTestCopy = PetStore.isTestCopy
     /// 会说话：Claude 的 Key 存在哪（测试副本放内存里，不碰你的钥匙串）
     lazy var voiceKeys: KeyStore = isTestCopy ? MemoryKeyStore() : KeychainKeyStore()
     /// 「试一试」正在等回答 / 结果 / 「看看会发什么」开着 / 刚才存 Key 的结果
@@ -94,7 +94,7 @@ import PetVoice
     var booksAuto = true
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        do { try store.migrateLegacyIfNeeded() } catch { NSLog("DeskPet 迁移旧数据失败: \(error)") }
+        do { try store.migrateLegacyIfNeeded() } catch { NSLog("Tufty 迁移旧数据失败: \(error)") }
         settings = store.loadSettings()
         DPThemeStore.shared.load(settings.themeID)
         Bubble.style = ThemeBubble.style(DP.theme)
@@ -148,7 +148,7 @@ import PetVoice
         petsWindow.onClose = { [weak self] in self?.petsRefresh?.invalidate(); self?.petsRefresh = nil }
         settingsModel = DPSettingsModel { [weak self] in self?.performSetting($0) }
         settingsWindow = DPSettingsWindow(model: settingsModel)
-        // 用数据副本调试时（DESKPET_DATA_DIR）不注册全局快捷键，免得抢走正在用的那个 DeskPet 的快捷键
+        // 用数据副本调试时（DESKPET_DATA_DIR / DESKPET_SUPPORT_DIR）不注册全局快捷键，免得抢走正在用的那个 Tufty 的快捷键
         applyHotKey()
         NSApp.mainMenu = MainMenu.make()
 
@@ -175,9 +175,14 @@ import PetVoice
             settings.onboarded = true
             saveSettings()
         }
+        // 刚从 DeskPet 改名搬家过来：第一只说一句（只说这一次：下次打开新文件夹已经在了）
+        var moveNews = PetStore.movedFromOldName
         for a in stage.actors {
             if let id = a.petID, let p = store.profile(id) {
-                if !rematchIfOutdated(p) && !stage.isConcealed { a.say("我回来啦~") }
+                if !rematchIfOutdated(p) && !stage.isConcealed {
+                    if moveNews { a.sayImportant("我搬家啦!\n现在 App 叫 Tufty~", duration: 6) } else { a.say("我回来啦~") }
+                    moveNews = false
+                }
             } else if firstRun {
                 a.say("嗨! 我是团子~", duration: 4)
             } else {
@@ -185,27 +190,27 @@ import PetVoice
             }
         }
         if firstRun { showOnboarding() }
-        // 开发用：启动时直接打开界面样板（DeskPet --open-ui-sample [light|dark] [frosted]）
+        // 开发用：启动时直接打开界面样板（Tufty --open-ui-sample [light|dark] [frosted]）
         let args = CommandLine.arguments
-        // 开发用：DeskPet --style-preview <主题> [light|dark]：只开一张风格卡片
+        // 开发用：Tufty --style-preview <主题> [light|dark]：只开一张风格卡片
         if let i = args.firstIndex(of: "--style-preview"), i + 1 < args.count {
             DPThemeStore.shared.load(args[i + 1])   // 只是预览，不保存
             DesignSampleWindow.showStylePreview(pets: petInfos(),
                                                 appearance: args.contains("dark") ? .dark : args.contains("light") ? .light : .system)
         }
-        // 开发用：DeskPet --switch-theme <主题>：3 秒后换风格（和在菜单里选一样，会保存）
+        // 开发用：Tufty --switch-theme <主题>：3 秒后换风格（和在菜单里选一样，会保存）
         if let i = args.firstIndex(of: "--switch-theme"), i + 1 < args.count {
             let id = args[i + 1]
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { DPThemeStore.shared.select(id) }
         }
-        // 开发用：DeskPet --open-menu-panel [light|dark] [主题]：1 秒后弹出菜单栏面板（截图检查用，不保存）
+        // 开发用：Tufty --open-menu-panel [light|dark] [主题]：1 秒后弹出菜单栏面板（截图检查用，不保存）
         if let i = args.firstIndex(of: "--open-menu-panel") {
             if args.contains("light") { NSApp.appearance = NSAppearance(named: .aqua) }
             if args.contains("dark") { NSApp.appearance = NSAppearance(named: .darkAqua) }
             if let t = args[(i + 1)...].first(where: { DPTheme.named($0) != nil }) { DPThemeStore.shared.load(t) }
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.showPanel() }
         }
-        // 开发用：DeskPet --open-pets [light|dark] [主题] [detail|stored]：1 秒后打开「我的桌宠」（detail = 第一只的详情，stored = 第一只收起来的），
+        // 开发用：Tufty --open-pets [light|dark] [主题] [detail|stored]：1 秒后打开「我的桌宠」（detail = 第一只的详情，stored = 第一只收起来的），
         // 准备好后打印 READY <窗口号>
         if let i = args.firstIndex(of: "--open-pets") {
             if args.contains("light") { NSApp.appearance = NSAppearance(named: .aqua) }
@@ -221,11 +226,11 @@ import PetVoice
                 }
             }
         }
-        // 开发用：DeskPet --self-test-pets：在数据副本上自动走一遍「我的桌宠」的各种操作，打印结果后退出
+        // 开发用：Tufty --self-test-pets：在数据副本上自动走一遍「我的桌宠」的各种操作，打印结果后退出
         if args.contains("--self-test-pets") {
             PetsSelfTest(app: self, shotsDir: args.firstIndex(of: "--shots").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }).start()
         }
-        // 开发用：DeskPet --self-test-create --photo <照片> [--shots <目录>]：在数据副本上走一遍新建向导、修图、取消、换性格
+        // 开发用：Tufty --self-test-create --photo <照片> [--shots <目录>]：在数据副本上走一遍新建向导、修图、取消、换性格
         func value(_ flag: String) -> String? { args.firstIndex(of: flag).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } }
         if args.contains("--self-test-create") {
             guard let photo = value("--photo") else {
@@ -233,7 +238,7 @@ import PetVoice
             }
             CreateSelfTest(app: self, photo: URL(fileURLWithPath: photo), shotsDir: value("--shots")).start()
         }
-        // 开发用：DeskPet --open-create <照片> [light|dark] [主题] [photo|touchUp|head|outfit|identity] [min]：打开向导走到某一步（截图检查用）。
+        // 开发用：Tufty --open-create <照片> [light|dark] [主题] [photo|touchUp|head|outfit|identity] [min]：打开向导走到某一步（截图检查用）。
         // min = 窗口缩到最小尺寸（不记住）
         if let photo = value("--open-create") {
             if args.contains("light") { NSApp.appearance = NSAppearance(named: .aqua) }
@@ -254,7 +259,7 @@ import PetVoice
                 }
             }
         }
-        // 开发用：DeskPet --open-settings [light|dark] [主题] [appearance|behavior|links|hotKey|general] [record] [scale=1.3]：
+        // 开发用：Tufty --open-settings [light|dark] [主题] [appearance|behavior|links|hotKey|general] [record] [scale=1.3]：
         // 打开设置页滚到某一块（截图检查用，不保存）。record = 停在「录新快捷键」的状态
         if args.contains("--open-settings") {
             if args.contains("light") { NSApp.appearance = NSAppearance(named: .aqua) }
@@ -273,7 +278,7 @@ import PetVoice
                 }
             }
         }
-        // 开发用：DeskPet --open-onboarding [light|dark] [主题] [page=1|2|3]：打开新手介绍翻到某一页（截图检查用，不保存）
+        // 开发用：Tufty --open-onboarding [light|dark] [主题] [page=1|2|3]：打开新手介绍翻到某一页（截图检查用，不保存）
         if args.contains("--open-onboarding") {
             if args.contains("light") { NSApp.appearance = NSAppearance(named: .aqua) }
             if args.contains("dark") { NSApp.appearance = NSAppearance(named: .darkAqua) }
@@ -288,23 +293,23 @@ import PetVoice
                 }
             }
         }
-        // 开发用：DeskPet --self-test-onboarding [--shots <目录>]：在空的数据副本上走一遍新手介绍
+        // 开发用：Tufty --self-test-onboarding [--shots <目录>]：在空的数据副本上走一遍新手介绍
         if args.contains("--self-test-onboarding") {
             OnboardingSelfTest(app: self, shotsDir: value("--shots")).start()
         }
-        // 开发用：DeskPet --self-test-settings [--shots <目录>]：在数据副本上把设置页的每一项都改一遍，逐项检查
+        // 开发用：Tufty --self-test-settings [--shots <目录>]：在数据副本上把设置页的每一项都改一遍，逐项检查
         if args.contains("--self-test-settings") {
             SettingsSelfTest(app: self, shotsDir: value("--shots")).start()
         }
-        // 开发用：DeskPet --self-test-actions [--shots <目录>]：开一个假窗口，检查站上去、跟着走、走下去、跳上去、窗口关掉
+        // 开发用：Tufty --self-test-actions [--shots <目录>]：开一个假窗口，检查站上去、跟着走、走下去、跳上去、窗口关掉
         if args.contains("--self-test-actions") {
             ActionsSelfTest(app: self, shotsDir: value("--shots")).start()
         }
-        // 开发用：DeskPet --self-test-lines [--shots <目录>]：用假模型写台词本、事件时用上（不联网、不花钱）
+        // 开发用：Tufty --self-test-lines [--shots <目录>]：用假模型写台词本、事件时用上（不联网、不花钱）
         if args.contains("--self-test-lines") {
             LinesSelfTest(app: self, shotsDir: value("--shots")).start()
         }
-        // 开发用：DeskPet --self-test-chat [--shots <目录>]：用假模型跟桌宠聊一遍（不联网、不花钱）
+        // 开发用：Tufty --self-test-chat [--shots <目录>]：用假模型跟桌宠聊一遍（不联网、不花钱）
         if args.contains("--self-test-chat") {
             ChatSelfTest(app: self, shotsDir: value("--shots")).start()
         }
@@ -313,17 +318,21 @@ import PetVoice
                                     appearance: args.contains("light") ? .light : args.contains("dark") ? .dark : .system,
                                     frosted: args.contains("frosted"))
         }
-        // 开发用：DeskPet --self-test-share [--shots <目录>]：导出、导入桌宠包（坏文件、查重、要同意）
+        // 开发用：Tufty --self-test-share [--shots <目录>]：导出、导入桌宠包（坏文件、查重、要同意）
         if args.contains("--self-test-share") {
             ShareSelfTest(app: self, shotsDir: value("--shots")).start()
         }
-        // 开发用：DeskPet --self-test-follow [--phase 2] [--shots <目录>]：鼠标跟班的开关和入口（第 2 步是重启以后）
+        // 开发用：Tufty --self-test-follow [--phase 2] [--shots <目录>]：鼠标跟班的开关和入口（第 2 步是重启以后）
         if args.contains("--self-test-follow") {
             FollowSelfTest(app: self, phase: value("--phase") == "2" ? 2 : 1, shotsDir: value("--shots")).start()
         }
-        // 开发用：DeskPet --self-test-tagalong [--shots <目录>]：鼠标跟班（假指针路线，不动真鼠标）
+        // 开发用：Tufty --self-test-tagalong [--shots <目录>]：鼠标跟班（假指针路线，不动真鼠标）
         if args.contains("--self-test-tagalong") {
             TagalongSelfTest(app: self, shotsDir: value("--shots")).start()
+        }
+        // 开发用：Tufty --self-test-release [--phase 2] [--shots <目录>]：发布前整理（App 包、加固运行时、改名搬家、关于、桌宠包）
+        if args.contains("--self-test-release") {
+            ReleaseSelfTest(app: self, phase: value("--phase") == "2" ? 2 : 1, shotsDir: value("--shots")).start()
         }
         // 双击桌宠包启动的：现在打开
         launched = true
@@ -364,7 +373,7 @@ import PetVoice
         var s = a.stats
         // 隐藏着的时候属性是冻住的：按离线补算到现在再存，下次启动接着算
         if a.isConcealed { s = s.caughtUp(to: Date()) } else { s.updatedAt = Date() }
-        do { try store.saveStats(id, s) } catch { NSLog("DeskPet 保存属性失败: \(error)") }
+        do { try store.saveStats(id, s) } catch { NSLog("Tufty 保存属性失败: \(error)") }
     }
 
     private func saveAllStats() {
@@ -389,7 +398,7 @@ import PetVoice
         guard a !== stage.follower else { return }
         if a != nil { setPetsHidden(false) }
         stage.setFollower(a)
-        a?.say(["我跟着你!", "出发~", "带上我!", "跟紧啦~"].randomElement()!)
+        a?.sayImportant(["我跟着你!", "出发~", "带上我!", "跟紧啦~"].randomElement()!, duration: 3.5, flavored: true)
         saveDesk()
         refreshUI()
     }
@@ -506,6 +515,7 @@ import PetVoice
         menu.addItem(linksItem())
         menu.addItem(DPThemeStore.shared.menuItem(target: self, action: #selector(pickTheme(_:))))
         menu.addItem(item("新手介绍…", #selector(showOnboardingItem)))
+        menu.addItem(item("关于 Tufty", #selector(showAboutItem)))
         menu.addItem(.separator())
         let prefs = item("设置…", #selector(showSettingsItem))
         prefs.keyEquivalent = ","
@@ -982,7 +992,7 @@ import PetVoice
 
     /// 菜单栏图标：系统的爪印符号，做成模板图，深色 / 浅色菜单栏都由系统上色（🐾 表情是深色的，深色菜单栏上看不清）
     static func statusImage() -> NSImage? {
-        let img = NSImage(systemSymbolName: "pawprint.fill", accessibilityDescription: "DeskPet")?
+        let img = NSImage(systemSymbolName: "pawprint.fill", accessibilityDescription: "Tufty")?
             .withSymbolConfiguration(.init(pointSize: 14, weight: .semibold))
         img?.isTemplate = true
         return img
@@ -994,7 +1004,7 @@ import PetVoice
         b.appearsDisabled = stage.isConcealed
         let k = hideKey?.spec.display
         b.toolTip = stage.isConcealed ? "桌宠隐藏中，点这里可以显示出来\(k.map { "（\($0)）" } ?? "")"
-                                      : "DeskPet\(k.map { " · \($0) 隐藏桌宠" } ?? "")"
+                                      : "Tufty\(k.map { " · \($0) 隐藏桌宠" } ?? "")"
     }
 
     @objc private func toggleAutoHide() { setAutoHide(!stage.autoHide) }
@@ -1025,7 +1035,7 @@ import PetVoice
     func setLoginItem(_ on: Bool) {
         defer { refreshSettings() }
         guard LoginItem.available else {
-            alert("现在不是从 DeskPet.app 启动的", "请先运行 ./build_app.sh，再打开 build/DeskPet.app，然后再开这个选项。")
+            alert("现在不是从 Tufty.app 启动的", "请先运行 ./build_app.sh，再打开 build/Tufty.app，然后再开这个选项。")
             return
         }
         if on && LoginItem.needsApproval { LoginItem.openSystemSettings(); return }
@@ -1059,7 +1069,7 @@ import PetVoice
     }
 
     func saveSettings() {
-        do { try store.saveSettings(settings) } catch { NSLog("DeskPet 保存设置失败: \(error)") }
+        do { try store.saveSettings(settings) } catch { NSLog("Tufty 保存设置失败: \(error)") }
         refreshSettings()
     }
 

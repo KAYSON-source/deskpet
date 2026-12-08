@@ -4,7 +4,7 @@ import PetRender
 import PetSensors
 import PetUI
 
-/// `DeskPet --self-test-settings [--shots <目录>]`：把设置页的每一项都改一遍，检查桌宠、存档、菜单是不是都跟着变了。
+/// `Tufty --self-test-settings [--shots <目录>]`：把设置页的每一项都改一遍，检查桌宠、存档、菜单是不是都跟着变了。
 ///
 /// 和别的自测一样：设置页上的开关、滑块、按键录制最后都是调 `DPSettingsModel` 的方法，这里直接调，
 /// 不模拟鼠标键盘、不抢焦点。只能在数据副本上跑（不会注册真正的 ⌃⌥P，也不会碰开机启动）
@@ -21,7 +21,7 @@ import PetUI
 
     func start() {
         guard app.isTestCopy else {
-            print("自测会修改数据，只能在数据副本上跑：DESKPET_DATA_DIR=<副本目录> DeskPet --self-test-settings")
+            print("自测会修改数据，只能在数据副本上跑：DESKPET_DATA_DIR=<副本目录> Tufty --self-test-settings")
             exit(2)
         }
         SelfTestWatchdog.arm("settings")

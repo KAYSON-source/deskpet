@@ -403,7 +403,7 @@ private struct LinkRow: View {
         if let p = link.permission { detail += "\n需要权限：\(p)" }
         if !link.ready { detail += "\n还在做，现在可以先点「演示」看看" }
         if link.asking { detail += "\n请在系统弹出的框里点「允许」" }
-        if link.blocked { detail += "\n没拿到权限：在「系统设置 → 隐私与安全性 → 文件和文件夹」里给 DeskPet 打开，再回来打开这个开关" }
+        if link.blocked { detail += "\n没拿到权限：在「系统设置 → 隐私与安全性 → 文件和文件夹」里给 Tufty 打开，再回来打开这个开关" }
         return DPSettingRow(link.name, detail: detail, symbol: link.symbol, tint: link.blocked ? DP.brick : DP.sage) {
             HStack(spacing: DP.Space.s) {
                 if link.blocked {
@@ -532,19 +532,19 @@ private struct GeneralSection: View {
                 Button("再看一遍") { model.send(.showOnboarding) }.dpButton(.secondary, size: .small)
             }
             DPDivider()
-            DPSettingRow("DeskPet", detail: st.version.isEmpty ? "朋友照片做成的桌宠" : "版本 \(st.version) · 朋友照片做成的桌宠",
+            DPSettingRow("Tufty", detail: st.version.isEmpty ? "朋友照片做成的桌宠" : "版本 \(st.version) · 朋友照片做成的桌宠",
                          image: st.version.isEmpty ? nil : NSApplication.shared.applicationIconImage, fallbackSymbol: "pawprint.fill") {
-                Button("退出 DeskPet") { model.send(.quit) }.dpButton(.ghost, size: .small)
+                Button("退出 Tufty") { model.send(.quit) }.dpButton(.ghost, size: .small)
             }
         }
     }
 
     private var loginDetail: String {
         switch model.state.loginItem {
-        case .unavailable: return "要从 DeskPet.app 打开才能设置"
+        case .unavailable: return "要从 Tufty.app 打开才能设置"
         case .off: return "登录 Mac 后桌宠自己出来"
         case .on: return "登录 Mac 后桌宠自己出来"
-        case .needsApproval: return "还差一步：在系统设置的「登录项」里允许 DeskPet"
+        case .needsApproval: return "还差一步：在系统设置的「登录项」里允许 Tufty"
         }
     }
 }

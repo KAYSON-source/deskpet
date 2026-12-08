@@ -1,17 +1,20 @@
-# DeskPet 桌宠（macOS MVP）
+# Tufty（macOS 桌宠）
 
 把朋友的照片变成桌面宠物。抠图全部在本机用 Apple Vision 完成，照片不会上传。
 
 ## 运行
 
 ```bash
-./build_app.sh          # 生成 build/DeskPet.app，并装一份到 /Applications/DeskPet.app
-open /Applications/DeskPet.app
+./build_app.sh          # 生成 build/Tufty.app，并装一份到 /Applications/Tufty.app（改名前装的 DeskPet.app 挪到废纸篓）
+open /Applications/Tufty.app
+./make_dmg.sh           # 出安装包 build/Tufty-1.0.dmg（拖到「应用程序」的那种）
 ```
 
 只要 build/ 里那份、不装到「应用程序」：`DESKPET_NO_INSTALL=1 ./build_app.sh`。
 
 需要 macOS 14+。菜单栏出现爪印图标即运行成功。
+
+App 叫 Tufty（2026-12-08 定名；之前临时叫 DeskPet / 桌宠），标识 `io.github.kayson-source.tufty`，版本号在 `build_app.sh` 里（内部版本号 = 提交次数）。打包时打开「加固运行时」（公证必须开），要额外声明的权限在 `Resources/Tufty.entitlements`（只有日历）。现在用本机证书「DeskPet Local Signing」签名，别人下载后打开会被系统拦，等开发者账号（7.3）。
 
 App 图标是用代码画的（现在用的是 `Sources/DeskPetApp/AppIconFlat.swift` 里平面风格的「探头」D 白底黑标，`AppIconFlat.chosen`），改了画法后运行 `./make_icon.sh` 重新生成 `Resources/AppIcon.icns`（打包时会带上）。
 
@@ -69,40 +72,43 @@ App 图标是用代码画的（现在用的是 `Sources/DeskPetApp/AppIconFlat.s
 | `PetStage` | **舞台** `Stage`（桌面上所有桌宠和食物）、**身体** `PetBody`（重力、走路、躲边定位、拖拽和甩）、`PetController`（把大脑、身体、外表、窗口连起来）、`Social`（几只之间：碰到打招呼、分食物 / 抢食物、挨着睡）、透明窗口、食物 |
 | `PetSensors` | 感官：`IdleSensor`（你离开 / 回来）、`LateNightSensor`（深夜），通过 `EventBus` 把事件发给桌宠 |
 | `PetUI` | 界面（SwiftUI）：设计基础（颜色、字体、间距）、5 套界面风格、液态玻璃 / 磨砂玻璃、组件库、菜单栏面板、「我的桌宠」、新建向导、设置、新手介绍、界面样板页（开发用） |
-| `DeskPetApp` | 菜单栏、全局快捷键、组装、调试命令 |
+| `DeskPetApp` | 可执行程序 Tufty：菜单栏、全局快捷键、组装、「关于 Tufty」、安装包窗口布局、调试命令 |
 
 ## 数据
 
-存在 `~/Library/Application Support/DeskPet/`：`settings.json` + 每只桌宠一个文件夹 `pets/<id>/`（档案、属性 `stats.json`、图片、原图）。属性每 30 秒、退出时、Mac 睡眠前保存；App 关着、隐藏着或者 Mac 睡着的时候它也会慢慢饿（每小时 25），但最多饿到 20。旧版数据会在第一次启动时自动迁移，旧文件备份在 `legacy-backup/`。
+存在 `~/Library/Application Support/Tufty/`：`settings.json` + 每只桌宠一个文件夹 `pets/<id>/`（档案、属性 `stats.json`、图片、原图）。属性每 30 秒、退出时、Mac 睡眠前保存；App 关着、隐藏着或者 Mac 睡着的时候它也会慢慢饿（每小时 25），但最多饿到 20。旧版数据会在第一次启动时自动迁移，旧文件备份在 `legacy-backup/`。
+
+改名搬家：第一次以 Tufty 打开时，`Tufty/` 还没有、`DeskPet/` 在，就把 `DeskPet/` 整个复制成 `Tufty/`（先复制到临时文件夹，完整了再改名）；`DeskPet/` 原样留着当备份。复制失败就继续用 `DeskPet/`，下次再试。桌宠包也改成 `.tufty`，以前的 `.deskpet` 照样能打开。
 
 ## 开发
 
 ```bash
 ./test.sh                                              # 单元测试（存储、大脑、身体物理、窗口顶边、舞台、联动、各造型的动作、气泡、抠图、界面风格和对比度）
-.build/debug/DeskPet --snapshot <目录> [--photo <照片>]   # 不开窗口，把每种造型的各个动作渲染成 sheet.png（一行一种），actions.png 是坐 / 坐在窗口边上 / 两种趴 / 打滚 / 伸懒腰，palettes.png 是颜色取自照片的造型在 8 种衣服颜色下的样子
-.build/debug/DeskPet --list-platforms                   # 列出现在屏幕上的普通窗口和能站的顶边
-.build/debug/DeskPet --matting-lab <照片> <目录>          # 同一张照片：旧抠图、几种候选和现在用的并排比较（头部放大贴在深色 / 洋红 / 青色底上），外加整张粗蒙版
-.build/debug/DeskPet --render-icon <目录> [head|headCream|photo|paw|peek]   # 画以前那几种 App 图标方案（1024 + 各尺寸），用来比较
-.build/debug/DeskPet --render-peek-sheet <目录>   # 平面风格「探头」的几版变化对比图 + 深色程序坞效果
-DESKPET_DATA_DIR=<目录> .build/debug/DeskPet --list-pets  # 在指定数据目录上迁移并列出所有桌宠
-.build/debug/DeskPet --ui-sample <目录>                 # 不开窗口，把界面样板页渲染成 ui-light.png / ui-dark.png（玻璃换成纸面）
-.build/debug/DeskPet --open-ui-sample [light|dark] [frosted]   # 启动并直接打开界面样板窗口（真玻璃效果）
-.build/debug/DeskPet --style-preview <主题> [light|dark]        # 只开一张某个风格的预览卡片（不保存）
-.build/debug/DeskPet --switch-theme <主题>                       # 3 秒后换风格（和菜单里选一样，会保存）
-.build/debug/DeskPet --open-menu-panel [light|dark] [主题]      # 1 秒后弹出菜单栏面板（截图检查用，风格不保存）
-.build/debug/DeskPet --open-pets [light|dark] [主题] [detail|stored]   # 1 秒后打开「我的桌宠」（detail / stored：直接进第一只 / 第一只收起来的详情），准备好后打印 READY <窗口号>
-DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --self-test-pets [--shots <目录>]   # 自测：自动走一遍「我的桌宠」的操作，逐项打印 ✅ / ❌（会改数据，只能用副本）
-DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --self-test-create --photo <照片> [--shots <目录>]   # 自测：新建向导、重新修图、取消、换性格
-DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --self-test-settings [--shots <目录>]   # 自测：设置页每一项都改一遍
-DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --self-test-actions [--shots <目录>]   # 自测：开一个不抢焦点的假窗口，掉上去、坐着晃腿、跟着窗口挪、走下去、跳回去、窗口关掉、设置关掉
-DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --self-test-tagalong [--shots <目录>]   # 自测：鼠标跟班的各种姿势（编好的指针路线，不动真鼠标）、CPU
-DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --self-test-follow [--shots <目录>]，再跑一次加 --phase 2   # 自测：鼠标跟班的开关和入口；第 2 次是重启以后
-DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --open-settings [light|dark] [主题] [appearance|behavior|links|hotKey|general] [record]   # 打开设置页滚到某一块，准备好后打印 READY <窗口号>
-DESKPET_DATA_DIR=<空目录> .build/debug/DeskPet --self-test-onboarding --photo <照片> [--shots <目录>]   # 自测：第一次打开的介绍、跳过、再打开、选照片做出第一只
-DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --open-onboarding [light|dark] [主题] [page=1|2|3]   # 打开新手介绍某一页，准备好后打印 READY <窗口号>
+.build/debug/Tufty --snapshot <目录> [--photo <照片>]   # 不开窗口，把每种造型的各个动作渲染成 sheet.png（一行一种），actions.png 是坐 / 坐在窗口边上 / 两种趴 / 打滚 / 伸懒腰，palettes.png 是颜色取自照片的造型在 8 种衣服颜色下的样子
+.build/debug/Tufty --list-platforms                   # 列出现在屏幕上的普通窗口和能站的顶边
+.build/debug/Tufty --matting-lab <照片> <目录>          # 同一张照片：旧抠图、几种候选和现在用的并排比较（头部放大贴在深色 / 洋红 / 青色底上），外加整张粗蒙版
+.build/debug/Tufty --render-icon <目录> [head|headCream|photo|paw|peek]   # 画以前那几种 App 图标方案（1024 + 各尺寸），用来比较
+.build/debug/Tufty --render-peek-sheet <目录>   # 平面风格「探头」的几版变化对比图 + 深色程序坞效果
+DESKPET_DATA_DIR=<目录> .build/debug/Tufty --list-pets  # 在指定数据目录上迁移并列出所有桌宠
+.build/debug/Tufty --ui-sample <目录>                 # 不开窗口，把界面样板页渲染成 ui-light.png / ui-dark.png（玻璃换成纸面）
+.build/debug/Tufty --open-ui-sample [light|dark] [frosted]   # 启动并直接打开界面样板窗口（真玻璃效果）
+.build/debug/Tufty --style-preview <主题> [light|dark]        # 只开一张某个风格的预览卡片（不保存）
+.build/debug/Tufty --switch-theme <主题>                       # 3 秒后换风格（和菜单里选一样，会保存）
+.build/debug/Tufty --open-menu-panel [light|dark] [主题]      # 1 秒后弹出菜单栏面板（截图检查用，风格不保存）
+.build/debug/Tufty --open-pets [light|dark] [主题] [detail|stored]   # 1 秒后打开「我的桌宠」（detail / stored：直接进第一只 / 第一只收起来的详情），准备好后打印 READY <窗口号>
+DESKPET_DATA_DIR=<副本> .build/debug/Tufty --self-test-pets [--shots <目录>]   # 自测：自动走一遍「我的桌宠」的操作，逐项打印 ✅ / ❌（会改数据，只能用副本）
+DESKPET_DATA_DIR=<副本> .build/debug/Tufty --self-test-create --photo <照片> [--shots <目录>]   # 自测：新建向导、重新修图、取消、换性格
+DESKPET_DATA_DIR=<副本> .build/debug/Tufty --self-test-settings [--shots <目录>]   # 自测：设置页每一项都改一遍
+DESKPET_DATA_DIR=<副本> .build/debug/Tufty --self-test-actions [--shots <目录>]   # 自测：开一个不抢焦点的假窗口，掉上去、坐着晃腿、跟着窗口挪、走下去、跳回去、窗口关掉、设置关掉
+DESKPET_DATA_DIR=<副本> .build/debug/Tufty --self-test-tagalong [--shots <目录>]   # 自测：鼠标跟班的各种姿势（编好的指针路线，不动真鼠标）、CPU
+DESKPET_DATA_DIR=<副本> .build/debug/Tufty --self-test-follow [--shots <目录>]，再跑一次加 --phase 2   # 自测：鼠标跟班的开关和入口；第 2 次是重启以后
+DESKPET_SUPPORT_DIR=<假的应用支持文件夹> build/Tufty.app/Contents/MacOS/Tufty --self-test-release [--shots <目录>]，再跑一次加 --phase 2   # 自测：发布前整理（App 包、加固运行时、日历权限声明、改名搬家、关于、桌宠包）。假文件夹里放一份旧的 DeskPet/ 数据
+DESKPET_DATA_DIR=<副本> .build/debug/Tufty --open-settings [light|dark] [主题] [appearance|behavior|links|hotKey|general] [record]   # 打开设置页滚到某一块，准备好后打印 READY <窗口号>
+DESKPET_DATA_DIR=<空目录> .build/debug/Tufty --self-test-onboarding --photo <照片> [--shots <目录>]   # 自测：第一次打开的介绍、跳过、再打开、选照片做出第一只
+DESKPET_DATA_DIR=<副本> .build/debug/Tufty --open-onboarding [light|dark] [主题] [page=1|2|3]   # 打开新手介绍某一页，准备好后打印 READY <窗口号>
 # 自测超过 120 秒没结束会存下调用栈并以退出码 3 退出；DESKPET_SELFTEST_TIMEOUT=<秒> 可改。参数要分开传（zsh 里别用没加引号的 $变量 拼参数）
 # DESKPET_LOG_FPS=1：每 5 秒打印实际帧率、安静帧比例和各只的状态（查耗电用）
-DESKPET_DATA_DIR=<副本> .build/debug/DeskPet --open-create <照片> [light|dark] [主题] [photo|touchUp|head|outfit|identity] [min]   # 打开向导走到某一步（截图检查用；min = 最小窗口），准备好后打印 READY <窗口号>
+DESKPET_DATA_DIR=<副本> .build/debug/Tufty --open-create <照片> [light|dark] [主题] [photo|touchUp|head|outfit|identity] [min]   # 打开向导走到某一步（截图检查用；min = 最小窗口），准备好后打印 READY <窗口号>
 ```
 
 用 `DESKPET_DATA_DIR` 调试时不会注册全局快捷键 ⌃⌥P，免得和正在用的 DeskPet 抢；打开的窗口和面板也不抢焦点（只放到最前面，键盘还在你正在用的 App 里），删除的桌宠直接删、不进废纸篓。

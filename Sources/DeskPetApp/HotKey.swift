@@ -33,7 +33,7 @@ import PetCore
         let id = EventHotKeyID(signature: OSType(0x4450_4554), id: 1)   // 'DPET'
         let st = RegisterEventHotKey(UInt32(spec.keyCode), carbonMods, id, GetApplicationEventTarget(), 0, &hotKey)
         guard st == noErr else {
-            NSLog("DeskPet: 全局快捷键 \(spec.display) 注册失败（\(st)），可能被别的 App 占用了；菜单里依然可以隐藏 / 显示")
+            NSLog("Tufty: 全局快捷键 \(spec.display) 注册失败（\(st)），可能被别的 App 占用了；菜单里依然可以隐藏 / 显示")
             RemoveEventHandler(handler)
             handler = nil
             return nil

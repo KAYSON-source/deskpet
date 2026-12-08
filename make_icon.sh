@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 swift build -c release
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-.build/release/DeskPet --render-iconset "$TMP/AppIcon.iconset"
+.build/release/Tufty --render-iconset "$TMP/AppIcon.iconset"
 mkdir -p Resources
 iconutil -c icns "$TMP/AppIcon.iconset" -o Resources/AppIcon.icns
 echo "✅ 已生成 Resources/AppIcon.icns"

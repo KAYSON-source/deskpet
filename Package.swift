@@ -9,9 +9,9 @@ import PackageDescription
 //   PetSensors —— 感官：感知电脑上发生的事，变成事件
 //   PetUI      —— 界面：视觉风格、组件库（SwiftUI）、各个页面
 //   PetVoice   —— 会说话：调模型（Claude / Apple 本机 / 假模型）、API Key 存钥匙串
-//   DeskPet    —— App：菜单栏、组装（源码在 Sources/DeskPetApp）
+//   Tufty      —— App：菜单栏、组装（源码在 Sources/DeskPetApp）
 let package = Package(
-    name: "DeskPet",
+    name: "Tufty",
     platforms: [.macOS(.v14)],
     targets: [
         .target(name: "PetCore"),
@@ -21,7 +21,7 @@ let package = Package(
         .target(name: "PetSensors", dependencies: ["PetCore"]),
         .target(name: "PetUI", dependencies: ["PetCore"]),
         .target(name: "PetVoice", dependencies: ["PetCore"]),
-        .executableTarget(name: "DeskPet",
+        .executableTarget(name: "Tufty",
                           dependencies: ["PetCore", "PetStudio", "PetRender", "PetStage", "PetSensors", "PetUI", "PetVoice"],
                           path: "Sources/DeskPetApp"),
         .testTarget(name: "PetCoreTests", dependencies: ["PetCore"]),

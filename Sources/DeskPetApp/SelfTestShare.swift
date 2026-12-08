@@ -3,7 +3,7 @@ import PetCore
 import PetStage
 import PetUI
 
-/// `DeskPet --self-test-share [--shots <目录>]`：分享（第 5 阶段）。
+/// `Tufty --self-test-share [--shots <目录>]`：分享（第 5 阶段）。
 ///
 /// 导出写到数据副本里的 share-test/（不碰下载、桌面），导入直接调 App 的入口（和双击、拖进来走同一条路），
 /// 不弹存盘面板、不模拟鼠标键盘、不抢焦点。只能在数据副本上跑
@@ -21,7 +21,7 @@ import PetUI
 
     func start() {
         guard app.isTestCopy else {
-            print("自测会修改数据，只能在数据副本上跑：DESKPET_DATA_DIR=<副本目录> DeskPet --self-test-share")
+            print("自测会修改数据，只能在数据副本上跑：DESKPET_DATA_DIR=<副本目录> Tufty --self-test-share")
             exit(2)
         }
         SelfTestWatchdog.arm("share", seconds: 150)
