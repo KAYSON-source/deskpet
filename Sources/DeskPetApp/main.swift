@@ -30,6 +30,17 @@ if let i = args.firstIndex(of: "--render-icon") {
     exit(0)
 }
 
+// 设计用：DeskPet --render-peek-sheet <目录>：平面风格「探头」图标的几版变化 + 对比图
+if let i = args.firstIndex(of: "--render-peek-sheet"), i + 1 < args.count {
+    MainActor.assumeIsolated { AppIconFlat.sheetCommand(outDir: args[i + 1]) }
+    exit(0)
+}
+
+if let i = args.firstIndex(of: "--render-peek-iconset"), i + 3 < args.count {
+    AppIconFlat.iconsetCommand(id: args[i + 1], scheme: args[i + 2], outDir: args[i + 3])
+    exit(0)
+}
+
 // 打包用：DeskPet --render-iconset <AppIcon.iconset>（make_icon.sh 调用）
 if let i = args.firstIndex(of: "--render-iconset"), i + 1 < args.count {
     MainActor.assumeIsolated { AppIconArt.iconsetCommand(outDir: args[i + 1]) }
