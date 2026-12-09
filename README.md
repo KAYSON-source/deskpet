@@ -7,7 +7,7 @@
 ```bash
 ./build_app.sh          # 生成 build/Tufty.app，并装一份到 /Applications/Tufty.app（改名前装的 DeskPet.app 挪到废纸篓）
 open /Applications/Tufty.app
-./make_dmg.sh           # 出安装包 build/Tufty-1.0.dmg（拖到「应用程序」的那种）
+./make_dmg.sh           # 出安装包 build/Tufty-1.0.dmg（拖到「应用程序」的那种；通用版，Apple 芯片和 Intel 都能跑）
 ```
 
 只要 build/ 里那份、不装到「应用程序」：`DESKPET_NO_INSTALL=1 ./build_app.sh`。
@@ -78,6 +78,8 @@ App 图标是用代码画的（现在用的是 `Sources/DeskPetApp/AppIconFlat.s
 
 存在 `~/Library/Application Support/Tufty/`：`settings.json` + 每只桌宠一个文件夹 `pets/<id>/`（档案、属性 `stats.json`、图片、原图）。属性每 30 秒、退出时、Mac 睡眠前保存；App 关着、隐藏着或者 Mac 睡着的时候它也会慢慢饿（每小时 25），但最多饿到 20。旧版数据会在第一次启动时自动迁移，旧文件备份在 `legacy-backup/`。
 
+出问题时：运行记录在 `Tufty/logs/tufty.log`；崩溃用系统自己写的记录；菜单「导出诊断报告…」存成文本文件（名字、用户名都换掉）。下载页在 `site/`。
+
 改名搬家：第一次以 Tufty 打开时，`Tufty/` 还没有、`DeskPet/` 在，就把 `DeskPet/` 整个复制成 `Tufty/`（先复制到临时文件夹，完整了再改名）；`DeskPet/` 原样留着当备份。复制失败就继续用 `DeskPet/`，下次再试。桌宠包也改成 `.tufty`，以前的 `.deskpet` 照样能打开。
 
 ## 开发
@@ -102,6 +104,8 @@ DESKPET_DATA_DIR=<副本> .build/debug/Tufty --self-test-settings [--shots <目�
 DESKPET_DATA_DIR=<副本> .build/debug/Tufty --self-test-actions [--shots <目录>]   # 自测：开一个不抢焦点的假窗口，掉上去、坐着晃腿、跟着窗口挪、走下去、跳回去、窗口关掉、设置关掉
 DESKPET_DATA_DIR=<副本> .build/debug/Tufty --self-test-tagalong [--shots <目录>]   # 自测：鼠标跟班的各种姿势（编好的指针路线，不动真鼠标）、CPU
 DESKPET_DATA_DIR=<副本> .build/debug/Tufty --self-test-follow [--shots <目录>]，再跑一次加 --phase 2   # 自测：鼠标跟班的开关和入口；第 2 次是重启以后
+DESKPET_DATA_DIR=<副本> .build/debug/Tufty --self-test-diagnostics --phase 1，然后 --crash-for-test，再 --phase 2、--phase 3   # 自测：出问题时（真的崩一次、发现、提醒、导出诊断报告、名字都换掉）
+.build/debug/Tufty --render-site-art <目录>   # 下载页（site/）用的团子姿势图，透明底
 DESKPET_SUPPORT_DIR=<假的应用支持文件夹> build/Tufty.app/Contents/MacOS/Tufty --self-test-release [--shots <目录>]，再跑一次加 --phase 2   # 自测：发布前整理（App 包、加固运行时、日历权限声明、改名搬家、关于、桌宠包）。假文件夹里放一份旧的 DeskPet/ 数据
 DESKPET_DATA_DIR=<副本> .build/debug/Tufty --open-settings [light|dark] [主题] [appearance|behavior|links|hotKey|general] [record]   # 打开设置页滚到某一块，准备好后打印 READY <窗口号>
 DESKPET_DATA_DIR=<空目录> .build/debug/Tufty --self-test-onboarding --photo <照片> [--shots <目录>]   # 自测：第一次打开的介绍、跳过、再打开、选照片做出第一只

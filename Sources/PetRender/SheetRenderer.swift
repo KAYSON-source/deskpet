@@ -64,6 +64,29 @@ import PetCore
         return sheet.makeImage()!
     }
 
+    /// 单独一个姿势，透明底（下载页的配图用）。scale = 放大几倍
+    package static func single(_ assets: PetAssets, style: PetStyle, mode: PetMode, prop: Prop? = nil,
+                               perched: Bool = false, modeTime: Double = 2, t: Double = 0.45, variant: Int = 0,
+                               facing: CGFloat = 1, scale: Int = 4) -> CGImage {
+        let cw = Int(K.winW), ch = Int(K.winH)
+        let ctx = Bitmap.context(cw * scale, ch * scale)
+        let rig = RigFactory.make(style, assets)
+        let host = CALayer()
+        host.bounds = CGRect(x: 0, y: 0, width: cw, height: ch)
+        let feet = CALayer()
+        feet.position = CGPoint(x: K.winW / 2, y: K.feetY)
+        host.addSublayer(feet)
+        feet.addSublayer(rig.root)
+        let layers = PropLayers()
+        layers.attach(to: rig, host: feet)
+        rig.update(RigState(mode: mode, t: t, modeTime: modeTime, facing: facing, walkPhase: 1.3, squash: 1, swing: 0,
+                            perched: perched, variant: variant, holding: prop?.kind))
+        if let prop { layers.update(prop, mode: mode, t: t) }
+        ctx.scaleBy(x: CGFloat(scale), y: CGFloat(scale))
+        host.render(in: ctx)
+        return ctx.makeImage()!
+    }
+
     /// 颜色取自照片的造型（卫衣、西装的领带、团子）在各种衣服颜色下的样子（照片里取的颜色可能是黑、白、红、蓝……），
     /// 检查配色是否都好看。第一行是卫衣（和以前的 palettes.png 一样）
     package static func paletteSheet(_ assets: PetAssets, styles: [PetStyle] = [.hoodie, .suit, .mochi]) -> CGImage {

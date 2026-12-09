@@ -10,12 +10,16 @@ VERSION="1.0"
 # 内部版本号：每次提交加一（自动更新靠它比新旧）
 BUILD="$(git rev-list --count HEAD 2>/dev/null || echo 1)"
 
-swift build -c release
+# 通用版：Apple 芯片和 Intel 的 Mac 都能跑（只装了命令行工具也行）
+ARCHS=(--arch arm64 --arch x86_64)
+swift build -c release "${ARCHS[@]}"
+BIN_DIR="$(swift build -c release "${ARCHS[@]}" --show-bin-path)"
 
 APP="build/$NAME.app"
 rm -rf "$APP" "build/DeskPet.app"     # build/DeskPet.app：改名前的旧包
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp ".build/release/$NAME" "$APP/Contents/MacOS/$NAME"
+cp "$BIN_DIR/$NAME" "$APP/Contents/MacOS/$NAME"
+[ "$(lipo -archs "$APP/Contents/MacOS/$NAME")" = "x86_64 arm64" ] || { echo "❌ 不是通用版：$(lipo -archs "$APP/Contents/MacOS/$NAME")"; exit 1; }
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
 cat > "$APP/Contents/Info.plist" <<EOF

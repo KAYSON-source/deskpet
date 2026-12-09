@@ -30,7 +30,8 @@ trap cleanup EXIT
 # 背景图：1 倍 + 2 倍合成一个 TIFF（Retina 屏上也清楚）
 # 调打包命令时也指一个空的数据副本：万一参数没认出来、App 整个跑起来，也碰不到真的数据
 export DESKPET_DATA_DIR="$WORK/data"
-".build/release/$NAME" --render-dmg-background "$WORK/bg" >/dev/null
+BIN="$APP/Contents/MacOS/$NAME"      # 刚打好的那份（和装进去的一样）
+"$BIN" --render-dmg-background "$WORK/bg" >/dev/null
 tiffutil -cathidpicheck "$WORK/bg/background.png" "$WORK/bg/background@2x.png" -out "$WORK/background.tiff" >/dev/null 2>&1
 
 # 可写镜像：App 大小再留 20 MB
@@ -46,7 +47,7 @@ cp "$WORK/background.tiff" "$MNT/.background/background.tiff"
 cp Resources/AppIcon.icns "$MNT/.VolumeIcon.icns"
 # 卷图标：根目录的访达信息里打开「有自定义图标」
 xattr -wx com.apple.FinderInfo "0000000000000000040000000000000000000000000000000000000000000000" "$MNT"
-".build/release/$NAME" --dmg-layout "$MNT" "$NAME.app"
+"$BIN" --dmg-layout "$MNT" "$NAME.app"
 rm -rf "$MNT/.fseventsd" "$MNT/.Trashes" 2>/dev/null || true
 
 hdiutil detach "$MNT" -quiet

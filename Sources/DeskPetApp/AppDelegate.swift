@@ -343,7 +343,7 @@ import PetVoice
         }
         // 开发用：Tufty --self-test-diagnostics --phase 1|2|3：出问题时（7.5），中间由脚本跑一次 --crash-for-test
         if args.contains("--self-test-diagnostics") {
-            DiagnosticsSelfTest(app: self, phase: Int(value("--phase") ?? "1") ?? 1).start()
+            DiagnosticsSelfTest(app: self, phase: Int(value("--phase") ?? "1") ?? 1, shotsDir: value("--shots")).start()
         }
         // 双击桌宠包启动的：现在打开
         launched = true
