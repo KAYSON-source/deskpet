@@ -2,14 +2,14 @@ import CoreGraphics
 import PetCore
 
 /// 图片处理小工具：裁透明边、缩放、贴纸描边、取色、emoji 转图片
-enum ImageKit {
+package enum ImageKit {
     /// RGBA 像素，第 0 行是图片顶部
-    struct Pixels {
+    package struct Pixels {
         let w: Int, h: Int
         var data: [UInt8]
     }
 
-    static func pixels(_ img: CGImage) -> Pixels {
+    package static func pixels(_ img: CGImage) -> Pixels {
         let w = img.width, h = img.height
         var data = [UInt8](repeating: 0, count: w * h * 4)
         data.withUnsafeMutableBytes { p in
@@ -30,7 +30,7 @@ enum ImageKit {
     }
 
     /// 不透明像素的包围盒（左上角为原点的像素坐标）
-    static func alphaBounds(_ px: Pixels, threshold: UInt8 = 12) -> CGRect? {
+    package static func alphaBounds(_ px: Pixels, threshold: UInt8 = 12) -> CGRect? {
         var minX = px.w, minY = px.h, maxX = -1, maxY = -1
         px.data.withUnsafeBufferPointer { d in
             for y in 0..<px.h {
@@ -51,7 +51,7 @@ enum ImageKit {
         return CGRect(x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1)
     }
 
-    static func trim(_ img: CGImage) -> CGImage? {
+    package static func trim(_ img: CGImage) -> CGImage? {
         guard let r = alphaBounds(pixels(img)) else { return nil }
         return img.cropping(to: r)
     }

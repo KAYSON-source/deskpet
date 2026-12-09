@@ -41,6 +41,12 @@ if let i = args.firstIndex(of: "--render-peek-iconset"), i + 3 < args.count {
     exit(0)
 }
 
+// 下载页用：Tufty --render-site-art <目录>：团子的几个姿势（透明底）
+if let i = args.firstIndex(of: "--render-site-art"), i + 1 < args.count {
+    MainActor.assumeIsolated { SiteArt.renderCommand(outDir: args[i + 1]) }
+    exit(0)
+}
+
 // 打包用（make_dmg.sh）：Tufty --render-dmg-background <目录>：安装包窗口的背景图
 if let i = args.firstIndex(of: "--render-dmg-background"), i + 1 < args.count {
     MainActor.assumeIsolated { DMGArt.renderCommand(outDir: args[i + 1]) }

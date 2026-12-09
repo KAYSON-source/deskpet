@@ -13,9 +13,12 @@ import PetCore
     private var passed = 0, failed = 0
     static let nickname = "小明同学"
 
-    init(app: AppDelegate, phase: Int) {
+    private let shotsDir: String?
+
+    init(app: AppDelegate, phase: Int, shotsDir: String? = nil) {
         self.app = app
         self.phase = phase
+        self.shotsDir = shotsDir
     }
 
     func start() {
@@ -27,6 +30,7 @@ import PetCore
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(1200))
             run()
+            await settingsShot()
             print("\n自测结束（第 \(phase) 步）：\(passed) 项通过，\(failed) 项失败")
             exit(failed == 0 ? 0 : 1)
         }
@@ -77,6 +81,30 @@ import PetCore
         section("入口")
         app.menuNeedsUpdate(app.classicMenu)
         check("菜单栏菜单里有「导出诊断报告…」", app.classicMenu.items.contains { $0.title == "导出诊断报告…" })
+    }
+
+    /// 设置页最底下「通用」里的那一行：打开设置、在代码里滚到底（不模拟鼠标），只截设置窗口
+    private func settingsShot() async {
+        guard let dir = shotsDir else { return }
+        section("设置页")
+        app.showSettings()
+        try? await Task.sleep(for: .milliseconds(900))
+        let w = app.settingsWindow.nsWindow
+        func scrolls(_ v: NSView) -> [NSScrollView] { (v as? NSScrollView).map { [$0] } ?? v.subviews.flatMap(scrolls) }
+        for sv in scrolls(w.contentView ?? NSView()) {
+            if let doc = sv.documentView {
+                sv.contentView.scroll(to: NSPoint(x: 0, y: doc.isFlipped ? max(0, doc.frame.height - sv.contentView.bounds.height) : 0))
+                sv.reflectScrolledClipView(sv.contentView)
+            }
+        }
+        try? await Task.sleep(for: .milliseconds(700))
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        p.arguments = ["-x", "-o", "-l", "\(w.windowNumber)", "\(dir)/settings-bottom.png"]
+        try? p.run()
+        p.waitUntilExit()
+        check("截了设置页底部", FileManager.default.fileExists(atPath: "\(dir)/settings-bottom.png"))
+        check("没抢焦点", !w.isKeyWindow && !NSApp.isActive)
     }
 
     private func report(expectCrash: Bool) {
