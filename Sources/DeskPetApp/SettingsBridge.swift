@@ -124,6 +124,8 @@ extension AppDelegate {
             applyHotKey()
         case .showOnboarding:
             showOnboarding()
+        case .exportDiagnostics:
+            exportDiagnostics()
         case .revealData:
             NSWorkspace.shared.activateFileViewerSelecting([store.root])
         case .quit:
@@ -156,6 +158,7 @@ extension AppDelegate {
             hideKey = GlobalHotKey(settings.hideHotKey) { [weak self] in self?.togglePetsHidden() }
         }
         hotKeyTaken = settings.hideHotKeyOn && !hotKeyPaused && !isTestCopy && hideKey == nil
+        if hotKeyTaken { logDiag("隐藏快捷键 \(settings.hideHotKey.display) 注册不上（被别的 App 占用了？）") }
         let caps = hideKey?.spec.caps
         panelModel?.hideKeys = caps
         petsModel?.hideKeys = caps

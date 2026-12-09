@@ -92,9 +92,13 @@ import PetVoice
     var bookPending = false
     /// 自己去写台词本（自测关掉，免得后台记账打乱别的检查）
     var booksAuto = true
+    /// 7.5：运行记录（数据文件夹里的 logs/tufty.log）、这次打开时发现的上次崩溃、刚才导出的诊断报告（自测用）
+    lazy var diagLog = DiagLog(dir: store.root.appendingPathComponent("logs", isDirectory: true))
+    var lastCrashNotice: CrashReport?
+    var lastDiagnosticsExport: URL?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        do { try store.migrateLegacyIfNeeded() } catch { NSLog("Tufty 迁移旧数据失败: \(error)") }
+        do { try store.migrateLegacyIfNeeded() } catch { logDiag("迁移旧数据失败：\(error)") }
         settings = store.loadSettings()
         DPThemeStore.shared.load(settings.themeID)
         Bubble.style = ThemeBubble.style(DP.theme)
@@ -190,6 +194,9 @@ import PetVoice
             }
         }
         if firstRun { showOnboarding() }
+        checkDiagnosticsAtLaunch()
+        // 自测用：Tufty --crash-for-test（只在测试副本里）：1 秒后故意崩一次，看下次打开能不能发现、导出
+        if CommandLine.arguments.contains("--crash-for-test") { crashForTest() }
         // 开发用：启动时直接打开界面样板（Tufty --open-ui-sample [light|dark] [frosted]）
         let args = CommandLine.arguments
         // 开发用：Tufty --style-preview <主题> [light|dark]：只开一张风格卡片
@@ -334,6 +341,10 @@ import PetVoice
         if args.contains("--self-test-release") {
             ReleaseSelfTest(app: self, phase: value("--phase") == "2" ? 2 : 1, shotsDir: value("--shots")).start()
         }
+        // 开发用：Tufty --self-test-diagnostics --phase 1|2|3：出问题时（7.5），中间由脚本跑一次 --crash-for-test
+        if args.contains("--self-test-diagnostics") {
+            DiagnosticsSelfTest(app: self, phase: Int(value("--phase") ?? "1") ?? 1).start()
+        }
         // 双击桌宠包启动的：现在打开
         launched = true
         if let u = pendingOpen {
@@ -345,6 +356,7 @@ import PetVoice
 
     func applicationWillTerminate(_ notification: Notification) {
         saveAllStats()
+        logDiag("退出")
     }
 
     // MARK: 桌面上有哪几只
@@ -373,7 +385,7 @@ import PetVoice
         var s = a.stats
         // 隐藏着的时候属性是冻住的：按离线补算到现在再存，下次启动接着算
         if a.isConcealed { s = s.caughtUp(to: Date()) } else { s.updatedAt = Date() }
-        do { try store.saveStats(id, s) } catch { NSLog("Tufty 保存属性失败: \(error)") }
+        do { try store.saveStats(id, s) } catch { logDiag("保存属性失败：\(error)") }
     }
 
     private func saveAllStats() {
@@ -516,6 +528,7 @@ import PetVoice
         menu.addItem(DPThemeStore.shared.menuItem(target: self, action: #selector(pickTheme(_:))))
         menu.addItem(item("新手介绍…", #selector(showOnboardingItem)))
         menu.addItem(item("关于 Tufty", #selector(showAboutItem)))
+        menu.addItem(item("导出诊断报告…", #selector(exportDiagnosticsItem)))
         menu.addItem(.separator())
         let prefs = item("设置…", #selector(showSettingsItem))
         prefs.keyEquivalent = ","
@@ -1069,7 +1082,7 @@ import PetVoice
     }
 
     func saveSettings() {
-        do { try store.saveSettings(settings) } catch { NSLog("Tufty 保存设置失败: \(error)") }
+        do { try store.saveSettings(settings) } catch { logDiag("保存设置失败：\(error)") }
         refreshSettings()
     }
 

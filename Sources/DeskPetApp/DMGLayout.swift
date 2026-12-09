@@ -121,8 +121,10 @@ enum DMGLayout {
     /// 窗口内容区大小（点）= 背景图大小
     static let size = CGSize(width: 640, height: 400)
     /// 两个图标的中心（从内容区左上角算）
-    static let appAt = CGPoint(x: 170, y: 190)
-    static let applicationsAt = CGPoint(x: 470, y: 190)
+    static let appAt = CGPoint(x: 170, y: 172)
+    static let applicationsAt = CGPoint(x: 470, y: 172)
+    /// 标题栏高度：窗口大小要算上它，内容区才正好是背景图那么大
+    static let titleBar: CGFloat = 32
     static let iconSize: Double = 112
 
     /// `Tufty --dmg-layout <挂着的卷> <App 名.app>`：写 .DS_Store（背景图要已经在 .background/background.tiff）
@@ -142,11 +144,12 @@ enum DMGLayout {
     }
 
     static func records(volume: URL, background: URL, appName: String) throws -> [DSStore.Record] {
-        // 窗口：位置随便（访达会放到屏幕上能看到的地方），大小 = 背景图；标题栏另算
+        // 窗口：位置随便（访达会放到屏幕上能看到的地方），大小 = 背景图 + 标题栏。
+        // 路径栏、状态栏是访达的全局设置（这里关不掉），开着的人窗口底下会被盖住一条，所以背景图的字都放在上面 330 点以内
         let bwsp: [String: Any] = [
             "ContainerShowSidebar": false, "ShowPathbar": false, "ShowSidebar": false,
             "ShowStatusBar": false, "ShowTabView": false, "ShowToolbar": false, "SidebarWidth": 0,
-            "WindowBounds": "{{200, 160}, {\(Int(size.width)), \(Int(size.height))}}",
+            "WindowBounds": "{{200, 160}, {\(Int(size.width)), \(Int(size.height + titleBar))}}",
         ]
         var icvp: [String: Any] = [
             "arrangeBy": "none", "backgroundType": 2,
@@ -301,8 +304,8 @@ enum DMGArt {
         c.addLine(to: CGPoint(x: to.x - len * cos(dir + spread), y: to.y - len * sin(dir + spread)))
         c.strokePath()
 
-        text(c, "把 Tufty 拖进「应用程序」", y: 62, size: 21, weight: .semibold, alpha: 0.92)
-        text(c, "拖过去就装好了，然后在「应用程序」文件夹里双击打开它", y: 344, size: 12.5, weight: .regular, alpha: 0.55)
+        text(c, "把 Tufty 拖进「应用程序」", y: 56, size: 21, weight: .semibold, alpha: 0.92)
+        text(c, "拖过去就装好了，然后在「应用程序」文件夹里双击打开它", y: 318, size: 12.5, weight: .regular, alpha: 0.55)
     }
 
     /// 一行居中的字；y 是从上面算的基线位置
