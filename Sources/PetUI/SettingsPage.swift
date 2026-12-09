@@ -528,6 +528,11 @@ private struct GeneralSection: View {
                 Button("在访达中显示") { model.send(.revealData) }.dpButton(.secondary, size: .small)
             }
             DPDivider()
+            DPSettingRow("出问题时", detail: "导出一份诊断报告（版本、设置开关、运行记录、崩溃摘要），打开看过再决定发不发给开发者。里面没有照片、名字、聊天",
+                         symbol: "stethoscope", tint: DP.ink2) {
+                Button("导出…") { model.send(.exportDiagnostics) }.dpButton(.secondary, size: .small)
+            }
+            DPDivider()
             DPSettingRow("新手介绍", detail: "第一次打开时的那几页：能做什么、去哪找它", symbol: "sparkles", tint: DP.amber) {
                 Button("再看一遍") { model.send(.showOnboarding) }.dpButton(.secondary, size: .small)
             }
