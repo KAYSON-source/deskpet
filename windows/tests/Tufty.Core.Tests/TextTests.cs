@@ -1,0 +1,94 @@
+using System.Text.RegularExpressions;
+using static Tufty.Core.Tests.SourceStrings;
+
+namespace Tufty.Core.Tests;
+
+/// 共用文字 text.json 本身：代码要的键都有、没有用不上的、占位符没写错
+public class TextTests
+{
+    static readonly string Src = Path.Combine(RepoRoot(), "windows", "src", "Tufty.Core");
+
+    static IEnumerable<string> SourceFiles() =>
+        Directory.GetFiles(Src, "*.cs", SearchOption.AllDirectories)
+            .Where(p => !p.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"));
+
+    /// 把按枚举拼键的地方（性格、联动项、设置项……）每个值都问一遍
+    static void AskEverything()
+    {
+        foreach (var p in Enum.GetValues<PetPersonality>())
+        {
+            _ = p.Title(); _ = p.Blurb(); _ = p.Sample(); _ = p.IdleLines(); _ = p.PetLines(); _ = p.PokeLines(); _ = p.EatLines();
+            _ = p.GreetLines("x"); _ = p.ReplyLines(); _ = p.RaceLines(); _ = p.LostFoodLines("x"); _ = p.WinLines("x");
+            _ = p.SnuggleLines(); _ = p.ChatLines();
+        }
+        foreach (var l in Enum.GetValues<PetLink>()) { _ = l.Name(); _ = l.Detail(); _ = l.Permission(); }
+        foreach (var r in Enum.GetValues<QuietReason>()) _ = r.Title();
+        foreach (var f in Enum.GetValues<ReminderFrequency>()) { _ = f.Title(); _ = f.Detail(); }
+        foreach (var ph in Enum.GetValues<Pomodoro.Phase>()) _ = Pomodoro.Title(ph);
+        foreach (var s in Enum.GetValues<TagalongSize>()) _ = s.Title();
+        foreach (var h in Enum.GetValues<HatKind>()) _ = h.Name();
+        foreach (var g in Enum.GetValues<GlassesKind>()) _ = g.Name();
+        foreach (var n in Enum.GetValues<NeckKind>()) _ = n.Name();
+        foreach (var e in Enum.GetValues<PetPack.ReadError>()) _ = PetPack.MessageFor(e);
+        foreach (var m in Enum.GetValues<ClaudeModel>()) _ = m.Blurb();
+        foreach (var (id, _) in BodyCatalog.All) _ = BodyCatalog.Blurb(id);
+        var d = new DayTally();
+        foreach (var k in Enum.GetValues<DayTally.Kind>()) d.Bump(k, B.T0, zone: B.Utc);
+        Assert.Equal(Enum.GetValues<DayTally.Kind>().Length + 1, d.Lines(B.T0, pomodoros: 1, B.Utc).Count);
+        foreach (var l in Enum.GetValues<PetLink>()) foreach (var h in Happening.Demo(l)) _ = h.TagalongLine;
+        _ = new Happening.BatteryLow(10).TagalongLine; _ = new Happening.PluggedIn().TagalongLine; _ = new Happening.Overheated().TagalongLine;
+        _ = new Happening.BreakStarted().TagalongLine; _ = new Happening.MeetingEnded().TagalongLine; _ = new Happening.TypedLong().TagalongLine;
+    }
+
+    /// 代码里写的键 text.json 里都有；text.json 里的每个键都有地方用
+    [Fact]
+    public void KeysMatchCode()
+    {
+        AskEverything();
+        var literals = SourceFiles().SelectMany(CSharp).Select(f => f.Text).ToHashSet();
+        var keys = Text.Keys.ToHashSet();
+        // 代码里直接写的键：Text.One("…") / Text.Lines("…")，还有 a ? "pet.x" : "pet.y" 这样的
+        var written = SourceFiles().SelectMany(p => Regex.Matches(File.ReadAllText(p), "\"([a-z][A-Za-z]*(?:\\.[A-Za-z]+)+)\"").Select(m => m.Groups[1].Value))
+            .Where(k => !k.EndsWith(".png") && !k.EndsWith(".json"))   // 文件名不是键
+            .Where(k => k.Split('.')[0] is "pet" or "link" or "tagalong" or "chat" or "today" or "personality" or "body" or "pack"
+                        or "outfit" or "voice" or "quiet" or "frequency" or "pomodoro" or "model").ToHashSet();
+        var wrong = written.Where(k => !keys.Contains(k)).ToList();
+        Assert.True(wrong.Count == 0, "代码里写了、text.json 里没有：" + string.Join("、", wrong));
+        var unused = keys.Where(k => !literals.Contains(k) && !Text.Asked.ContainsKey(k)).ToList();
+        Assert.True(unused.Count == 0, "text.json 里没用到的：" + string.Join("、", unused));
+    }
+
+    /// 占位符只用这几个；一句话和一组不混用
+    [Fact]
+    public void PlaceholdersAreKnown()
+    {
+        string[] known = ["名字", "个数", "百分比", "App", "文件名", "时间", "会议"];
+        foreach (var k in Text.Keys)
+            foreach (var line in Text.Lines(k))
+            {
+                Assert.False(string.IsNullOrWhiteSpace(line), k);
+                foreach (Match m in Regex.Matches(line, "\\{([^}]*)\\}")) Assert.Contains(m.Groups[1].Value, known);
+                Assert.Equal(line.Count(c => c == '{'), line.Count(c => c == '}'));
+            }
+        Assert.Throws<InvalidOperationException>(() => Text.One("pet.hungry"));
+        Assert.Throws<KeyNotFoundException>(() => Text.Lines("没有这个"));
+        Assert.Equal(["嗨，阿呆!", "你好呀~", "又见面啦"], Text.Lines("personality.easygoing.greet", ("名字", "阿呆")));
+        Assert.Equal("shortBreak", Text.KeyOf(Pomodoro.Phase.ShortBreak));
+    }
+
+    /// 填好的句子和原来写在代码里的一样（抽查几处带数字、带名字的）
+    [Fact]
+    public void FilledLinesReadRight()
+    {
+        Assert.Equal("电量只剩 15% 了", new Happening.BatteryLow(15).TagalongLine);
+        Assert.Equal("10:30 要开会：周会", new Happening.MeetingSoon("周会", "10:30").TagalongLine);
+        Assert.Equal("嗝~ 吃掉了 3 个文件\n(回收站里还能找回)", Text.One("pet.ateFiles", ("个数", "3")));
+        Assert.Equal("桌宠 2", PetStore.NextDefaultName(["桌宠 1"]));
+        Assert.Equal("猫猫", BodyCatalog.Name(PetStyle.Cat));
+        Assert.Equal("软乎乎的团子身\n没有手脚，一蹦一蹦", BodyCatalog.Blurb(PetStyle.Mochi));
+        Assert.Equal("毛线帽、墨镜", new Outfit(HatKind.Beanie, GlassesKind.Shades).Summary);
+        var b = B.Standing();
+        b.Perform(new Happening.BatteryLow(12), new Cue());
+        Assert.Contains(B.Lines(b.Drain()).Single(), new[] { "快没电了…(12%)", "好困… 电量只有 12%", "给电脑充充电吧" });
+    }
+}

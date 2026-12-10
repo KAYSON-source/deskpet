@@ -163,13 +163,13 @@ public sealed class PetBrain
     /// 打滚往前滚的速度
     public const double RollSpeed = 140;
 
-    public static readonly string[] IdleLinesDefault = ["今天也要加油鸭", "你在干嘛呀", "陪我玩~", "(发呆)", "好无聊…", "摸摸我的头嘛"];
-    public static readonly string[] PetLinesDefault = ["嘿嘿~", "好舒服", "再摸摸!", "(蹭蹭)", "喜欢你~"];
-    public static readonly string[] PokeLinesDefault = ["干嘛~", "嗯?", "戳我做什么", "哼!", "别闹~"];
-    public static readonly string[] EatLinesDefault = ["好吃!", "嗷呜~", "还有吗?", "幸福~"];
-    public static readonly string[] HungryLines = ["好饿…", "肚子咕咕叫", "想吃饭团…", "喂我嘛"];
-    public static readonly string[] OuchLines = ["哎哟!", "好痛…", "摔死我了"];
-    public static readonly string[] NagLines = ["都几点了，快去睡觉!", "熬夜会变秃哦…", "我都困了你还不睡"];
+    public static string[] IdleLinesDefault => Text.Lines("personality.easygoing.idle");
+    public static string[] PetLinesDefault => Text.Lines("personality.easygoing.pet");
+    public static string[] PokeLinesDefault => Text.Lines("personality.easygoing.poke");
+    public static string[] EatLinesDefault => Text.Lines("personality.easygoing.eat");
+    public static string[] HungryLines => Text.Lines("pet.hungry");
+    public static string[] OuchLines => Text.Lines("pet.ouch");
+    public static string[] NagLines => Text.Lines("pet.lateNight");
 
     public PetMode Mode { get; private set; } = PetMode.Idle;
     public double ModeTime { get; private set; }
@@ -389,7 +389,7 @@ public sealed class PetBrain
 
             case PetMode.Docked:
                 if (i.MouseNearPet && !mouseWasNear && Rand() < 0.35)
-                    Say(Pick(["叫我吗?", "嘿嘿", "被你发现了", "(偷看)"]), 1.8);
+                    Say(Pick(Text.Lines("pet.dockedMouseNear")), 1.8);
                 mouseWasNear = i.MouseNearPet;
                 if (T > nextPeek) { peekUntil = T + 1.6; nextPeek = T + Rand(35, 70); }   // 偶尔自己偷看一眼
                 WantsReveal = i.MouseNearPet || T < peekUntil;
@@ -398,7 +398,7 @@ public sealed class PetBrain
 
             case PetMode.Sleeping:
                 if (T > nextZ) { nextZ = T + 1.4; Emit(new PetEffect.Burst("💤", 1, 18, 50)); }
-                if (NapUntil is { } n && T > n) { NapUntil = null; Wake("睡饱啦~"); }
+                if (NapUntil is { } n && T > n) { NapUntil = null; Wake(Text.One("pet.napOver")); }
                 break;
 
             case PetMode.Eating or PetMode.Happy:
@@ -434,7 +434,7 @@ public sealed class PetBrain
                 break;
             case PetEvent.UserBack:
                 UserAway = false;
-                if (Mode == PetMode.Sleeping && !ManualSleep) Wake("你回来啦!");
+                if (Mode == PetMode.Sleeping && !ManualSleep) Wake(Text.One("pet.userBack"));
                 break;
             case PetEvent.LateNight:
                 pendingNag = true;        // 等它闲下来再说，不打断正在做的事
@@ -465,7 +465,7 @@ public sealed class PetBrain
             case Happening.Busy:
                 if (!Hot) nextSweat = T + 0.4 + cue.Index * 0.7;
                 Hot = true;
-                if (Awake) Line(LineKey.Busy, ["电脑好热…", "好烫好烫", "要被烤熟了…", "呼——好热"]);
+                if (Awake) Line(LineKey.Busy, Text.Lines("link.busy.say"));
                 break;
             case Happening.Overheated:
                 Hot = true;
@@ -473,13 +473,13 @@ public sealed class PetBrain
                 {
                     SetMode(PetMode.Lying, 8);
                     Emit(new PetEffect.Burst("🥵", 1, 22, 45));
-                    Line(LineKey.Overheated, ["热化了…", "不行了 要融化了", "(吐舌头)"]);
+                    Line(LineKey.Overheated, Text.Lines("link.overheated.say"));
                 }
                 break;
             case Happening.Cooled:
                 if (!Hot) return;
                 Hot = false;
-                if (Awake) Line(LineKey.Cooled, ["凉快了~", "呼 舒服多了", "活过来了!"]);
+                if (Awake) Line(LineKey.Cooled, Text.Lines("link.cooled.say"));
                 break;
             case Happening.BatteryLow b:
                 LowPower = true;
@@ -487,7 +487,7 @@ public sealed class PetBrain
                 {
                     if (Mode is PetMode.Idle or PetMode.Sitting) SetMode(PetMode.Stretching, StretchLength);
                     int p = b.Percent;
-                    Line(LineKey.BatteryLow, [$"快没电了…({p}%)", $"好困… 电量只有 {p}%", "给电脑充充电吧"], 2.8,
+                    Line(LineKey.BatteryLow, Text.Lines("link.batteryLow.say", ("百分比", $"{p}")), 2.8,
                          new() { [LinePlaceholder.Battery] = $"{p}%" });
                 }
                 break;
@@ -498,7 +498,7 @@ public sealed class PetBrain
                 {
                     Emit(new PetEffect.Hop(380)); SetMode(PetMode.Falling);
                     Emit(new PetEffect.Burst("⚡️", 2, 20, 50));
-                    Line(LineKey.PluggedIn, ["充上电啦!", "满血复活~", "有电了!"]);
+                    Line(LineKey.PluggedIn, Text.Lines("link.pluggedIn.say"));
                 }
                 break;
             case Happening.GameOpened g:
@@ -506,7 +506,7 @@ public sealed class PetBrain
                 if (Mode == PetMode.Docked) Undock();
                 SetMode(PetMode.Happy, 1.8);
                 Emit(new PetEffect.Burst("🎮", 1, 22, 50));
-                Line(LineKey.GameOpened, ["玩什么呢?", "带我一个!", $"{g.App}! 我也要玩"], 2.8, new() { [LinePlaceholder.App] = g.App });
+                Line(LineKey.GameOpened, Text.Lines("link.gameOpened.say", ("App", g.App)), 2.8, new() { [LinePlaceholder.App] = g.App });
                 break;
             case Happening.MeetingStarted:
                 // 开会：自己躲到边上不出声（在看书、打字的先放下，开完会接着）
@@ -516,18 +516,18 @@ public sealed class PetBrain
             case Happening.MeetingEnded:
                 if (Mode == PetMode.Docked) { Undock(); SetMode(PetMode.Idle, 1.5); }
                 ResumeActivity();
-                if (Awake) Line(LineKey.MeetingEnded, ["开完会啦?", "辛苦啦~", "会开完了吗"]);
+                if (Awake) Line(LineKey.MeetingEnded, Text.Lines("link.meetingEnded.say"));
                 break;
             case Happening.Copied c:
                 if (!Awake) return;
                 Emit(new PetEffect.Burst("📝", 1, 20, 55));
-                if (c.Burst) Line(LineKey.CopiedBurst, ["你在搬运什么呀", "复制这么多…", "抄作业呢?"]);
+                if (c.Burst) Line(LineKey.CopiedBurst, Text.Lines("link.copiedBurst.say"));
                 break;
             case Happening.Screenshot:
                 if (!Awake || IsHidden) return;
                 SetMode(PetMode.Happy, 1.8);
                 Emit(new PetEffect.Burst("✌️", 1, 24, 45));
-                Line(LineKey.Screenshot, ["咔嚓! 拍到我了吗", "茄子~", "要把我拍好看点!"]);
+                Line(LineKey.Screenshot, Text.Lines("link.screenshot.say"));
                 break;
             case Happening.FocusStarted:
                 CurrentActivity = Activity.Reading;
@@ -535,10 +535,10 @@ public sealed class PetBrain
                 focusX = FocusSpot(cue.Index);
                 returnTo = null;
                 if (Mode == PetMode.Docked) Undock();
-                if (Mode == PetMode.Sleeping && !ManualSleep) Wake("一起专注吧");
+                if (Mode == PetMode.Sleeping && !ManualSleep) Wake(Text.One("link.focusStarted.wake"));
                 if (Awake)
                 {
-                    Line(LineKey.FocusStarted, ["一起加油!", "我也看会儿书", "专心专心"]);
+                    Line(LineKey.FocusStarted, Text.Lines("link.focusStarted.say"));
                     // 走到近的那个屏幕下角坐下看书（几只的话排开），不挡着你干活
                     if (Mode != PetMode.Dragging && Mode != PetMode.Falling)
                     {
@@ -551,13 +551,13 @@ public sealed class PetBrain
                 CurrentActivity = null;
                 if (pausedActivity == Activity.Reading) pausedActivity = null;
                 returnTo = null;
-                if (Mode == PetMode.Sleeping) Wake("休息时间到!");
+                if (Mode == PetMode.Sleeping) Wake(Text.One("link.breakStarted.wake"));
                 else if (Awake)
                 {
                     StretchNow();
                     Emit(new PetEffect.Burst("🍅", 1, 22, 50));
                 }
-                if (Awake) Line(LineKey.BreakStarted, ["休息一下!", "起来动一动~", "休息时间到!"]);
+                if (Awake) Line(LineKey.BreakStarted, Text.Lines("link.breakStarted.say"));
                 break;
             case Happening.FocusEnded:
                 if (pausedActivity == Activity.Reading) pausedActivity = null;
@@ -568,7 +568,7 @@ public sealed class PetBrain
             {
                 var file = new Prop.File(dl.Name, dl.Path);
                 Spoken? arrive = cue.Quiet ? null
-                    : Choose(LineKey.Downloaded, ["你的文件到啦", "下载好了!", $"「{dl.Name}」到啦"], cue, new() { [LinePlaceholder.File] = dl.Name });
+                    : Choose(LineKey.Downloaded, Text.Lines("link.downloaded.say", ("文件名", dl.Name)), cue, new() { [LinePlaceholder.File] = dl.Name });
                 bool free = Mode switch
                 {
                     PetMode.Idle or PetMode.Sitting or PetMode.Lying or PetMode.Happy => true,
@@ -584,12 +584,12 @@ public sealed class PetBrain
                     Goal = new WalkGoal.Wander(edge);
                     SetMode(PetMode.Walking);
                     Emit(new PetEffect.Burst("📦", 1, 20, 45));
-                    if (!cue.Quiet) Say("有快递!", 1.4);
+                    if (!cue.Quiet) Say(Text.One("link.downloaded.go"), 1.4);
                 }
                 else
                 {
                     if (Mode == PetMode.Docked) Undock();
-                    if (Mode == PetMode.Sleeping) Wake("嗯? 有快递");
+                    if (Mode == PetMode.Sleeping) Wake(Text.One("link.downloaded.wake"));
                     held = (file, T + FileHoldTime);
                     if (Awake) SetMode(PetMode.Happy, 1.6);
                     if (arrive is { } a) Emit(a, 3.2);
@@ -598,7 +598,7 @@ public sealed class PetBrain
             }
             case Happening.MeetingSoon ms:
                 if (Mode == PetMode.Docked) Undock();
-                if (Mode == PetMode.Sleeping) Wake("要开会了!");
+                if (Mode == PetMode.Sleeping) Wake(Text.One("link.meetingSoon.wake"));
                 SetAsideActivity();                 // 在看书、打字的先放下，放下牌子接着做
                 held = (new Prop.Sign($"{ms.Time}\n{ms.Title}"), T + SignHoldTime);
                 if (Awake)
@@ -607,7 +607,7 @@ public sealed class PetBrain
                     Goal = new WalkGoal.Wander(lastArea.MidX + cue.Index * 120);
                     SetMode(PetMode.Walking);
                 }
-                Line(LineKey.MeetingSoon, ["要开会啦!", $"{ms.Time} 有会哦", "别忘了开会~"], 4,
+                Line(LineKey.MeetingSoon, Text.Lines("link.meetingSoon.say", ("时间", ms.Time)), 4,
                      new() { [LinePlaceholder.Time] = ms.Time, [LinePlaceholder.Meeting] = ms.Title });
                 break;
             case Happening.TypingStarted:
@@ -621,7 +621,7 @@ public sealed class PetBrain
                 if (CurrentActivity == Activity.Typing) { CurrentActivity = null; if (Mode == PetMode.Sitting) SetMode(PetMode.Idle, 1); }
                 break;
             case Happening.TypedLong:
-                if (Awake) Line(LineKey.TypedLong, ["歇会儿手吧", "手酸不酸呀", "打了好久了~"]);
+                if (Awake) Line(LineKey.TypedLong, Text.Lines("link.typedLong.say"));
                 break;
         }
     }
@@ -752,7 +752,7 @@ public sealed class PetBrain
     {
         Listening = true;
         Interacted();
-        if (Mode == PetMode.Sleeping) Wake("嗯？你叫我？");
+        if (Mode == PetMode.Sleeping) Wake(Text.One("pet.listening"));
         else if (Mode is PetMode.Walking or PetMode.Rolling) SetMode(PetMode.Idle, 3);
     });
 
@@ -785,15 +785,15 @@ public sealed class PetBrain
         if (Mode is PetMode.Falling or PetMode.Dragging)
         {
             SleepAfterLanding = !SleepAfterLanding;
-            if (SleepAfterLanding) Say("等我落地就睡…", 1.6);
+            if (SleepAfterLanding) Say(Text.One("pet.sleepAfterLanding"), 1.6);
             return;
         }
-        if (Mode == PetMode.Sleeping) Wake("醒啦!"); else Sleep(manual: true);
+        if (Mode == PetMode.Sleeping) Wake(Text.One("pet.wokenByMenu")); else Sleep(manual: true);
     });
 
     public void ToggleHide() => Replying(() =>
     {
-        if (IsHidden) { Interacted(); Say("出来玩啦!"); } else GoDock();
+        if (IsHidden) { Interacted(); Say(Text.One("pet.comeOut")); } else GoDock();
     });
 
     /// 召回到屏幕中间（身体由外面直接放过去，这里只管状态）
@@ -802,7 +802,7 @@ public sealed class PetBrain
         lastInteract = T;
         ManualSleep = false;
         SetMode(PetMode.Falling);
-        Say("我回来啦!");
+        Say(Text.One("pet.recalled"));
     });
 
     public void Petted() => Replying(() =>
@@ -812,14 +812,14 @@ public sealed class PetBrain
         Stats.Affection = Math.Min(100, Stats.Affection + 2 * Personality.AffectionScale());
         if (Mode == PetMode.Sleeping)
         {
-            if (ManualSleep) { Say("唔…再睡五分钟"); return; }
-            Wake("嘿嘿 被摸醒了");
+            if (ManualSleep) { Say(Text.One("pet.pettedManualSleep")); return; }
+            Wake(Text.One("pet.pettedAwake"));
         }
         if (fetch != null && Mode == PetMode.Walking)
         {
             // 正在取快递：开心一下，脚不停
             Emit(new PetEffect.Burst("💗", 2, 20, 55));
-            Say(fetch.Returning ? "马上就到~" : "等我去拿快递!", 1.4);
+            Say(Text.One(fetch.Returning ? "pet.fetchReturning" : "pet.fetchGoing"), 1.4);
             return;
         }
         SetMode(PetMode.Happy, 2.2);
@@ -830,7 +830,7 @@ public sealed class PetBrain
     public void FoodSpawned() => Replying(() =>
     {
         Interacted();
-        if (Mode == PetMode.Sleeping) Wake("闻到香味了!"); else Say("哇! 有吃的!");
+        if (Mode == PetMode.Sleeping) Wake(Text.One("pet.foodWakes")); else Say(Text.One("pet.foodSpotted"));
     });
 
     /// 吃到一份食物（自己走过去吃的，或者被直接喂到嘴边）
@@ -846,9 +846,9 @@ public sealed class PetBrain
         Emit(new PetEffect.Squash(-1.5));
         Emit(new PetEffect.Burst("✨", 3, 16, 40));
         if (beat is { } rival && !handFed) Say(Pick(Personality.WinLines(rival)), 1.5);
-        else if (wasHungry) Say("终于有饭吃了 T_T");
-        else if (Hunger >= 99) Say("撑…撑不下了");
-        else Say(Pick((handFed ? new[] { "啊~ 张嘴", "你喂的最好吃!" } : []).Concat(Personality.EatLines()).ToArray()));
+        else if (wasHungry) Say(Text.One("pet.ateStarving"));
+        else if (Hunger >= 99) Say(Text.One("pet.ateFull"));
+        else Say(Pick((handFed ? Text.Lines("pet.handFed") : []).Concat(Personality.EatLines()).ToArray()));
     });
 
     /// 有文件拖到它身上（on）/ 拖走了（off）
@@ -860,7 +860,7 @@ public sealed class PetBrain
             if (Mode != PetMode.Dragging && Mode != PetMode.Excited)
             {
                 SetMode(PetMode.Excited);
-                Say("这是给我吃的吗?", 5);
+                Say(Text.One("pet.fileHover"), 5);
             }
         }
         else if (Mode == PetMode.Excited)
@@ -880,12 +880,12 @@ public sealed class PetBrain
             Hunger = Math.Min(100, Hunger + 5.0 * n);
             Stats.FilesEaten += n;
             Emit(new PetEffect.Burst("📄", Math.Min(n, 4), 18, 40));
-            Say($"嗝~ 吃掉了 {n} 个文件\n(回收站里还能找回)", 4);
+            Say(Text.One("pet.ateFiles", ("个数", $"{n}")), 4);
         }
         else
         {
             SetMode(PetMode.Idle, 1.5);
-            Say("这个…咬不动");
+            Say(Text.One("pet.cannotEat"));
         }
     });
 
@@ -919,7 +919,7 @@ public sealed class PetBrain
         Racing = false;
         Emit(new PetEffect.Squash(-1.2));
         Emit(new PetEffect.Burst(handFed ? "😤" : "💢", 1, 20, 40));
-        string line = handFed ? Pick(["偏心!", "我也要!", $"怎么只喂{to}…"]) : Pick(Personality.LostFoodLines(to));
+        string line = handFed ? Pick(Text.Lines("pet.unfair", ("名字", to))) : Pick(Personality.LostFoodLines(to));
         if (eaterX is { } ex && Math.Abs(ex - feetX) < 90)
         {
             Goal = new WalkGoal.Wander(feetX + (feetX < ex ? -1 : 1) * BackOff);
@@ -968,8 +968,8 @@ public sealed class PetBrain
                 {
                     // 点一下：文件 → 在文件夹里显示；牌子 → 知道啦
                     held = null;
-                    if (h.Prop is Prop.File f) { Emit(new PetEffect.RevealFile(f.Path)); Say("在这儿~", 1.6); }
-                    else { Say("好哒 别迟到哦", 1.8); ResumeActivity(); }
+                    if (h.Prop is Prop.File f) { Emit(new PetEffect.RevealFile(f.Path)); Say(Text.One("pet.revealFile"), 1.6); }
+                    else { Say(Text.One("pet.signSeen"), 1.8); ResumeActivity(); }
                     Emit(new PetEffect.Hop(300)); SetMode(PetMode.Falling);
                 }
                 else if (wasDocked)
@@ -977,11 +977,11 @@ public sealed class PetBrain
                     // 点一下躲着的它：自己从边上滑出来
                     Undock();
                     SetMode(PetMode.Idle, 2);
-                    Say(Pick(["被发现了!", "嘿嘿 出来啦", "找我玩吗?"]));
+                    Say(Pick(Text.Lines("pet.pokedDocked")));
                 }
                 else if (wasSleeping)
                 {
-                    Wake("被你吵醒了…");
+                    Wake(Text.One("pet.pokedAsleep"));
                     Emit(new PetEffect.Hop(300));
                     SetMode(PetMode.Falling);
                 }
@@ -995,15 +995,15 @@ public sealed class PetBrain
                 break;
             case ReleaseOutcome.DockedAtEdge:
                 SetMode(PetMode.Docked);
-                Say(Pick(["藏好啦", "贴住了!", "我在这儿~"]), 1.8);
+                Say(Pick(Text.Lines("pet.docked")), 1.8);
                 break;
             case ReleaseOutcome.Flung:
                 SetMode(PetMode.Falling);
-                Say(Pick(["咻——", "飞喽~", "去墙上待着!"]), 1.5);
+                Say(Pick(Text.Lines("pet.flung")), 1.5);
                 break;
             case ReleaseOutcome.Thrown t:
                 SetMode(PetMode.Falling);
-                if (t.Speed > 1400) Say(Pick(["哇啊啊——", "救命!", "飞起来啦!"]));
+                if (t.Speed > 1400) Say(Pick(Text.Lines("pet.thrown")));
                 break;
         }
     });
@@ -1072,7 +1072,7 @@ public sealed class PetBrain
         if (i.SleepSpot is { } s && Rand() < p.SnuggleChance())
         {
             GoSnuggle(s);
-            if (Rand() < 0.4) Say(Pick(["我也困了…", "等等我~", "一起睡嘛"]), 1.6);
+            if (Rand() < 0.4) Say(Pick(Text.Lines("pet.snuggleGo")), 1.6);
             return;
         }
         double r = Rand();
@@ -1083,7 +1083,7 @@ public sealed class PetBrain
                 // 旁边有个窗口，跳上去玩
                 Emit(new PetEffect.Jump(target));
                 SetMode(PetMode.Falling);
-                if (Rand() < 0.4) Say(Pick(["嘿咻!", "上去看看~", "跳!"]), 1.4);
+                if (Rand() < 0.4) Say(Pick(Text.Lines("pet.climb")), 1.4);
                 return;
             }
             bool rolling = Rand() < p.RollChance();
@@ -1093,7 +1093,7 @@ public sealed class PetBrain
         else if (r < p.WanderChance() + p.NapChance())
         {
             // 慵懒的：发着呆就睡着了，过一会儿自己醒
-            Sleep(manual: false, "打个盹…");
+            Sleep(manual: false, Text.One("pet.napStart"));
             NapUntil = T + Rand(15, 30);
         }
         else
@@ -1133,7 +1133,7 @@ public sealed class PetBrain
     void Stretch()
     {
         SetMode(PetMode.Stretching, StretchLength);
-        if (Rand() < 0.3) Say(Pick(["哈~欠", "伸个懒腰~", "嗯——"]), 1.6);
+        if (Rand() < 0.3) Say(Pick(Text.Lines("pet.stretch")), 1.6);
     }
 
     void GoToFood()
@@ -1157,13 +1157,13 @@ public sealed class PetBrain
         if (Mode == PetMode.Docked) SetMode(PetMode.Idle, 1.5);
     }
 
-    void Sleep(bool manual, string line = "晚安… zzZ")
+    void Sleep(bool manual, string? line = null)
     {
         ManualSleep = manual;
         NapUntil = null;
         SetMode(PetMode.Sleeping);
         nextZ = T + 0.5;
-        Say(line, 2);
+        Say(line ?? Text.One("pet.goodnight"), 2);
     }
 
     void Wake(string line)

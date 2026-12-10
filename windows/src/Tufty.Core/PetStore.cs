@@ -221,8 +221,9 @@ public sealed class PetStore
     public static string NextDefaultName(IReadOnlyCollection<string> taken)
     {
         int n = taken.Count + 1;
-        while (taken.Contains($"桌宠 {n}")) n++;
-        return $"桌宠 {n}";
+        static string Name(int n) => Text.One("pet.defaultName", ("个数", $"{n}"));
+        while (taken.Contains(Name(n))) n++;
+        return Name(n);
     }
 
     /// 删除一只（同时从桌面上拿走）。默认放进回收站（可以找回）

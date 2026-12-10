@@ -52,17 +52,17 @@ public abstract record Happening
     /// 只有跟班一只的时候，在指针旁边冒的那句。null = 不说
     public string? TagalongLine => this switch
     {
-        Downloaded d => $"「{d.Name}」下载好了",
-        MeetingSoon m => $"{m.Time} 要开会：{m.Title}",
-        BatteryLow b => $"电量只剩 {b.Percent}% 了",
-        PluggedIn => "充上电啦",
-        Overheated => "电脑好烫…",
-        Screenshot => "咔嚓!",
-        FocusStarted => "一起专注!",
-        BreakStarted => "休息一下!",
-        MeetingEnded => "开完会啦?",
-        TypedLong => "歇会儿手吧",
-        GameOpened g => $"玩{g.App}呀",
+        Downloaded d => Text.One("tagalong.downloaded", ("文件名", d.Name)),
+        MeetingSoon m => Text.One("tagalong.meetingSoon", ("时间", m.Time), ("会议", m.Title)),
+        BatteryLow b => Text.One("tagalong.batteryLow", ("百分比", $"{b.Percent}")),
+        PluggedIn => Text.One("tagalong.pluggedIn"),
+        Overheated => Text.One("tagalong.overheated"),
+        Screenshot => Text.One("tagalong.screenshot"),
+        FocusStarted => Text.One("tagalong.focusStarted"),
+        BreakStarted => Text.One("tagalong.breakStarted"),
+        MeetingEnded => Text.One("tagalong.meetingEnded"),
+        TypedLong => Text.One("tagalong.typedLong"),
+        GameOpened g => Text.One("tagalong.gameOpened", ("App", g.App)),
         _ => null,
     };
 
@@ -117,40 +117,14 @@ public enum PetLink { Heat, Battery, Apps, Copy, Screenshot, Pomodoro, Downloads
 
 public static class PetLinkInfo
 {
-    public static string Name(this PetLink l) => l switch
-    {
-        PetLink.Heat => "电脑热了会流汗",
-        PetLink.Battery => "快没电时犯困",
-        PetLink.Apps => "打开游戏、开会时",
-        PetLink.Copy => "复制时飘便签",
-        PetLink.Screenshot => "截图时比耶",
-        PetLink.Pomodoro => "番茄钟陪你专注",
-        PetLink.Downloads => "下载完叼文件来",
-        PetLink.Calendar => "会议前举牌提醒",
-        _ => "陪你一起打字",
-    };
+    public static string Name(this PetLink l) => Text.One($"link.{Text.KeyOf(l)}.name");
 
     /// 说明。Windows 上的说法（「访达」→「文件夹」，菜单栏 → 托盘）；意思和 Mac 版一样
-    public static string Detail(this PetLink l) => l switch
-    {
-        PetLink.Heat => "电脑一直很忙、发热时，它冒汗、扇扇子；凉下来了会告诉你",
-        PetLink.Battery => "电量低于 20% 又没在充电，它走得慢、打哈欠；插上电源会蹦一下",
-        PetLink.Apps => "打开游戏它凑过来看；开视频会议时自己躲到边上不出声",
-        PetLink.Copy => "复制一下头顶飘张小便签。只知道「复制了」，不看复制了什么",
-        PetLink.Screenshot => "截图时比个耶「拍到我了吗」",
-        PetLink.Pomodoro => "专注 25 分钟时它坐到屏幕下角安静看书，休息时间到了叫你起来动动。在托盘菜单或右键菜单里开始",
-        PetLink.Downloads => "下载好了，它跑到屏幕边把文件叼回来放在身边，点一下在文件夹里显示",
-        PetLink.Calendar => "会议快开始时（默认提前 5 分钟），它走到屏幕中间举牌写着几点、什么会；点它一下表示知道了",
-        _ => "你连续打字时它坐下跟着敲小键盘。只数按键次数，不知道按了什么",
-    };
+    public static string Detail(this PetLink l) => Text.One($"link.{Text.KeyOf(l)}.detail");
 
     /// 需要什么权限；null = 不需要
-    public static string? Permission(this PetLink l) => l switch
-    {
-        PetLink.Downloads => "「下载」文件夹（只看有没有新文件、叫什么，不打开文件）",
-        PetLink.Calendar => "日历（只读，只在本机看）",
-        _ => null,
-    };
+    public static string? Permission(this PetLink l) =>
+        l is PetLink.Downloads or PetLink.Calendar ? Text.One($"link.{Text.KeyOf(l)}.permission") : null;
 
     /// 默认开不开（要权限的、可能嫌吵的默认关）
     public static bool DefaultOn(this PetLink l) => l is not (PetLink.Downloads or PetLink.Calendar or PetLink.Typing);
@@ -255,10 +229,7 @@ public enum QuietReason { Fullscreen, Meeting, Focus }
 
 public static class QuietReasonInfo
 {
-    public static string Title(this QuietReason r) => r switch
-    {
-        QuietReason.Fullscreen => "全屏中", QuietReason.Meeting => "开会中", _ => "专注中",
-    };
+    public static string Title(this QuietReason r) => Text.One($"quiet.{Text.KeyOf(r)}");
 }
 
 /// 免打扰的判断（纯规则）：几种原因同时有的时候，按最先开始的显示

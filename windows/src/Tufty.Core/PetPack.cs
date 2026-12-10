@@ -119,13 +119,7 @@ public sealed class PetPack
     }
 
     /// 给人看的一句
-    public static string MessageFor(ReadError e) => e switch
-    {
-        ReadError.TooBig => "这个文件太大了，不像是桌宠包",
-        ReadError.NotAPack => "这不是桌宠包，或者文件坏了",
-        ReadError.TooNew => "这是新版 Tufty 做的桌宠包，先更新 Tufty 再导入",
-        _ => "桌宠包里的图片坏了，导入不了",
-    };
+    public static string MessageFor(ReadError e) => Text.One($"pack.error.{Text.KeyOf(e)}");
 
     /// 读一个桌宠包：检查、整理每一项。坏的、不是桌宠包的直接报错，什么都不导入
     public static PetPack Read(byte[] data)
@@ -229,10 +223,10 @@ public sealed class PetPack
     {
         get
         {
-            var output = new List<string> { "长相（抠好的头和身子）", "名字、造型、衣服颜色" };
-            if (Personality != null) output.Add("性格");
-            if (Outfit != null) output.Add("装扮");
-            if (Persona != null) output.Add("人设（口头禅、说话风格）");
+            var output = new List<string> { Text.One("pack.contents.looks"), Text.One("pack.contents.basics") };
+            if (Personality != null) output.Add(Text.One("pack.contents.personality"));
+            if (Outfit != null) output.Add(Text.One("pack.contents.outfit"));
+            if (Persona != null) output.Add(Text.One("pack.contents.persona"));
             return output;
         }
     }
@@ -255,7 +249,7 @@ public sealed class PetPack
     public static string CleanName(string s)
     {
         string t = SwiftText.Prefix(OneLine(s), MaxName);
-        return t.Length == 0 ? "朋友的桌宠" : t;
+        return t.Length == 0 ? Text.One("pack.defaultName") : t;
     }
 
     /// 留言：一行、最多 40 个字
@@ -328,14 +322,20 @@ public sealed class PetPack
 /// 有哪些造型（W1 只用到名字；身体长什么样 W2 再翻）。和 Mac 版 BodyCatalog 的顺序、名字一样
 public static class BodyCatalog
 {
-    public static readonly (PetStyle Id, string Name)[] All =
+    /// 造型和它在 text.json 里的键（body.键 = 名字，body.键.blurb = 一句话介绍）
+    static readonly (PetStyle Id, string Key)[] Keys =
     [
-        (PetStyle.Hoodie, "卫衣"), (PetStyle.Suit, "西装"), (PetStyle.Uniform, "校服"),
-        (PetStyle.Cat, "猫猫"), (PetStyle.Mochi, "团子"), (PetStyle.Paper, "纸片人"),
+        (PetStyle.Hoodie, "hoodie"), (PetStyle.Suit, "suit"), (PetStyle.Uniform, "uniform"),
+        (PetStyle.Cat, "cat"), (PetStyle.Mochi, "mochi"), (PetStyle.Paper, "paper"),
     ];
+
+    public static readonly (PetStyle Id, string Name)[] All = Keys.Select(k => (k.Id, Text.One($"body.{k.Key}"))).ToArray();
 
     /// 认得的造型原样；认不出的（以后的新造型）按卫衣
     public static PetStyle Known(PetStyle s) => All.Any(t => t.Id == s) ? s : PetStyle.Hoodie;
 
     public static string Name(PetStyle s) => All.First(t => t.Id == Known(s)).Name;
+
+    /// 一句话介绍（新建向导里显示）
+    public static string Blurb(PetStyle s) => Text.One($"body.{Keys.First(t => t.Id == Known(s)).Key}.blurb");
 }
