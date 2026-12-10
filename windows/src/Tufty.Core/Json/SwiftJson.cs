@@ -30,6 +30,11 @@ public static class SwiftJson
 
     public static byte[] WriteBytes(JsonNode node) => System.Text.Encoding.UTF8.GetBytes(Write(node));
 
+    static readonly JsonSerializerOptions CompactOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    /// 写成一行（桌宠包用：Mac 那边只按字母排、不缩进）
+    public static string WriteCompact(JsonNode node) => Sorted(node)!.ToJsonString(CompactOptions);
+
     static JsonNode? Sorted(JsonNode? n) => n switch
     {
         JsonObject o => new JsonObject(o.OrderBy(p => p.Key, StringComparer.Ordinal)
