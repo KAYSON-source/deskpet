@@ -30,4 +30,28 @@ public static class SwiftText
         var si = new System.Globalization.StringInfo(s);
         return si.LengthInTextElements <= n ? s : si.SubstringByTextElements(0, n);
     }
+
+    /// 只去掉首尾空格、制表符（Swift 的 trimmingCharacters(in: .whitespaces)：不去换行）
+    public static string TrimSpaces(string s)
+    {
+        static bool Space(char c) => c == '\t' || char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.SpaceSeparator;
+        int a = 0, b = s.Length;
+        while (a < b && Space(s[a])) a++;
+        while (b > a && Space(s[b - 1])) b--;
+        return s[a..b];
+    }
+
+    /// 去掉成对的引号（「」、“”、""），按这个顺序各试一次（和 Mac 版一样）。trimInside = 去掉后再去首尾空格
+    public static string StripQuotes(string s, bool trimInside)
+    {
+        foreach (var (a, b) in new[] { ("「", "」"), ("“", "”"), ("\"", "\"") })
+        {
+            if (s.StartsWith(a, StringComparison.Ordinal) && s.EndsWith(b, StringComparison.Ordinal) && Count(s) > 2)
+            {
+                s = s[a.Length..^b.Length];
+                if (trimInside) s = TrimSpaces(s);
+            }
+        }
+        return s;
+    }
 }

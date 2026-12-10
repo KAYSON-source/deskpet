@@ -144,6 +144,10 @@ public sealed class PetPersona : Stored
 
     public bool IsEmpty => Cleaned().Equals(new PetPersona());
 
+    /// 一行一句的文字 → 列表（编辑框用）：按换行分开，空行不要
+    public static List<string> Lines(string text) =>
+        text.Split(["\r\n", "\n", "\r", "\v", "\f", "\u0085", "\u2028", "\u2029"], StringSplitOptions.RemoveEmptyEntries).ToList();
+
     /// 去掉首尾空白、空的条目、重复的，截到上限（和 Mac 版 cleaned() 一样）
     public PetPersona Cleaned()
     {
