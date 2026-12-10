@@ -1,0 +1,71 @@
+{
+  "activePetIDs" : [
+    "3F2504E0-4F89-11D3-9A0C-0305E82C3301",
+    "B1E2D3C4-0000-4000-8000-00000000BEEF"
+  ],
+  "autoHide" : false,
+  "calendarLead" : 10,
+  "calendarsOff" : [
+    "工作"
+  ],
+  "disabledSensors" : [
+    "idle"
+  ],
+  "hideHotKey" : {
+    "command" : false,
+    "control" : true,
+    "key" : "D",
+    "keyCode" : 2,
+    "option" : false,
+    "shift" : true
+  },
+  "hideHotKeyOn" : false,
+  "linkSwitches" : {
+    "battery" : false,
+    "clipboard" : true
+  },
+  "onboarded" : true,
+  "petScale" : 1.25,
+  "petsHidden" : false,
+  "pomodoro" : {
+    "doneCount" : 3,
+    "doneDay" : "2026-12-9",
+    "endsAt" : 786960300.5,
+    "lengths" : {
+      "focus" : 1500,
+      "longBreak" : 900,
+      "shortBreak" : 300
+    },
+    "phase" : "focus",
+    "round" : 2
+  },
+  "quietInFullscreen" : false,
+  "reminders" : "fewer",
+  "seenCrashAt" : "2026-12-08T03:04:05Z",
+  "tagalongID" : "3F2504E0-4F89-11D3-9A0C-0305E82C3301",
+  "tagalongOn" : true,
+  "tagalongSize" : "large",
+  "themeID" : "sakura",
+  "today" : {
+    "counts" : {
+      "fed" : 2,
+      "petted" : 5
+    },
+    "day" : "2026-12-9"
+  },
+  "voice" : {
+    "dailyCap" : -1,
+    "engine" : "claude",
+    "model" : "claude-haiku-5-5",
+    "on" : true,
+    "shareDetails" : true
+  },
+  "voiceSpend" : {
+    "day" : "2026-12-9",
+    "dayRequests" : 4,
+    "dayUSD" : 0.012,
+    "month" : "2026-12",
+    "monthUSD" : 0.25
+  },
+  "windowPlay" : true
+}

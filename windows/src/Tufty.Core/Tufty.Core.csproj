@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 底层：数据、存档、规则（不碰窗口）。对应 Mac 版的 PetCore -->
+
+  <ItemGroup>
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Tufty.Core.Tests" />
+  </ItemGroup>
+
+</Project>
