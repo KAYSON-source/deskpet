@@ -139,17 +139,9 @@ public enum ReminderFrequency { Fewer, Normal, More }
 
 public static class ReminderFrequencyInfo
 {
-    public static string Title(this ReminderFrequency f) => f switch
-    {
-        ReminderFrequency.Fewer => "少一点", ReminderFrequency.Normal => "正常", _ => "多一点",
-    };
+    public static string Title(this ReminderFrequency f) => Text.One($"frequency.{Text.KeyOf(f)}.title");
 
-    public static string Detail(this ReminderFrequency f) => f switch
-    {
-        ReminderFrequency.Fewer => "深夜每 45 分钟催一次，饿了每 4 分钟念叨一次",
-        ReminderFrequency.Normal => "深夜每 15 分钟催一次，饿了每 90 秒念叨一次",
-        _ => "深夜每 8 分钟催一次，饿了每 45 秒念叨一次",
-    };
+    public static string Detail(this ReminderFrequency f) => Text.One($"frequency.{Text.KeyOf(f)}.detail");
 
     /// 深夜催睡觉的间隔（秒）
     public static double LateNightCooldown(this ReminderFrequency f) => f switch
@@ -246,7 +238,7 @@ public enum TagalongSize { Small, Medium, Large }
 
 public static class TagalongSizeInfo
 {
-    public static string Title(this TagalongSize s) => s switch { TagalongSize.Small => "小", TagalongSize.Medium => "中", _ => "大" };
+    public static string Title(this TagalongSize s) => Text.One($"tagalongSize.{Text.KeyOf(s)}");
     public static double Factor(this TagalongSize s) => s switch { TagalongSize.Small => 0.25, TagalongSize.Medium => 0.35, _ => 0.5 };
 }
 
@@ -428,10 +420,7 @@ public sealed class Pomodoro : Stored
         return $"{s / 60}:{s % 60:00}";
     }
 
-    public static string Title(Phase p) => p switch
-    {
-        Phase.Idle => "番茄钟", Phase.Focus => "专注中", Phase.ShortBreak => "休息中", _ => "长休息",
-    };
+    public static string Title(Phase p) => Text.One($"pomodoro.{Text.KeyOf(p)}");
 
     public static bool IsBreak(Phase p) => p is Phase.ShortBreak or Phase.LongBreak;
 
@@ -610,20 +599,12 @@ public sealed class DayTally : Stored
             int n = Count(k, now, zone);
             if (n > 0) output.Add(Line(k, n));
         }
-        if (pomodoros > 0) output.Add($"今天完成了 {pomodoros} 个番茄钟");
+        if (pomodoros > 0) output.Add(Text.One("today.pomodoros", ("个数", $"{pomodoros}")));
         return output;
     }
 
     /// 带给模型的一句（从桌宠的角度说）
-    static string Line(Kind k, int n) => k switch
-    {
-        Kind.Fed => $"用户今天喂了你 {n} 个文件",
-        Kind.Petted => $"用户今天摸了你 {n} 次头",
-        Kind.Downloaded => $"今天下载好了 {n} 个文件",
-        Kind.Screenshot => $"今天截了 {n} 次图",
-        Kind.Meeting => $"今天开了 {n} 次视频会议",
-        _ => $"今天有 {n} 次一口气打字很久",
-    };
+    static string Line(Kind k, int n) => Text.One($"today.{Text.KeyOf(k)}", ("个数", $"{n}"));
 
     public override JsonNode ToJson() => new JsonObject
     {

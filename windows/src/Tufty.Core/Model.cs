@@ -69,20 +69,11 @@ public enum NeckKind { Scarf, Bowtie, Bell }
 
 public static class OutfitNames
 {
-    public static string Name(this HatKind k) => k switch
-    {
-        HatKind.Beanie => "毛线帽", HatKind.Cap => "棒球帽", HatKind.Party => "派对帽", _ => "皇冠",
-    };
+    public static string Name(this HatKind k) => Text.One($"hat.{Text.KeyOf(k)}");
 
-    public static string Name(this GlassesKind k) => k switch
-    {
-        GlassesKind.Round => "圆框眼镜", GlassesKind.Shades => "墨镜", _ => "爱心眼镜",
-    };
+    public static string Name(this GlassesKind k) => Text.One($"glasses.{Text.KeyOf(k)}");
 
-    public static string Name(this NeckKind k) => k switch
-    {
-        NeckKind.Scarf => "围巾", NeckKind.Bowtie => "领结", _ => "铃铛项圈",
-    };
+    public static string Name(this NeckKind k) => Text.One($"neck.{Text.KeyOf(k)}");
 }
 
 /// 一只桌宠身上戴的东西：帽子、眼镜、脖子上的，各一样或不戴
@@ -102,7 +93,7 @@ public sealed class Outfit : Stored
         get
         {
             var parts = new[] { Hat?.Name(), Glasses?.Name(), Neck?.Name() }.Where(p => p != null).ToList();
-            return parts.Count == 0 ? "没戴东西" : string.Join("、", parts);
+            return parts.Count == 0 ? Text.One("outfit.none") : string.Join("、", parts);
         }
     }
 

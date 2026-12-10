@@ -10,4 +10,8 @@
     <InternalsVisibleTo Include="Tufty.Core.Tests" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Text\text.json" LogicalName="Tufty.text.json" />
+  </ItemGroup>
+
 </Project>

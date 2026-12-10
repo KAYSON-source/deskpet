@@ -28,7 +28,7 @@ public static class DayKey
 
 public static class VoiceEngineInfo
 {
-    public static string Title(this VoiceEngineKind k) => k == VoiceEngineKind.Apple ? "本机模型" : "Claude";
+    public static string Title(this VoiceEngineKind k) => k == VoiceEngineKind.Apple ? Text.One("voice.engine.local") : "Claude";
 }
 
 /// 一次请求用了多少 token
@@ -48,10 +48,7 @@ public readonly record struct VoicePrice(double Input, double Output, double Cac
 
 public static class ClaudeModelPricing
 {
-    public static string Blurb(this ClaudeModel m) => m switch
-    {
-        ClaudeModel.Opus => "效果最好", ClaudeModel.Sonnet => "居中", _ => "最便宜，语气平一些",
-    };
+    public static string Blurb(this ClaudeModel m) => Text.One($"model.{Text.KeyOf(m)}.blurb");
 
     /// 每百万 token 的美元价格（Anthropic 官方 API，2026-11）。缓存写入按 5 分钟那档
     public static VoicePrice Price(this ClaudeModel m) => m switch
@@ -152,25 +149,18 @@ public static class ChatFallback
     {
         string m = message;
         if (m.Contains("晚安") || m.Contains("睡了") || m.Contains("去睡") || m.Contains("早点睡") || m.Contains("睡觉"))
-            return Pick(["晚安~ 早点睡", "晚安，做个好梦", "嗯嗯 晚安"], rng);
+            return Pick(Text.Lines("chat.goodnight"), rng);
         if (m.Contains("早上好") || m.Contains("早安") || (m.StartsWith('早') && SwiftText.Count(m) <= 4 && !m.Contains("早点")))
-            return Pick(["早呀~", "早！今天也加油", "早上好~"], rng);
-        if (m.Contains('谢')) return Pick(["不客气~", "嘿嘿 小事", "应该的"], rng);
+            return Pick(Text.Lines("chat.morning"), rng);
+        if (m.Contains('谢')) return Pick(Text.Lines("chat.thanks"), rng);
         if (m.Contains('累') || m.Contains('烦') || m.Contains("难受"))
-            return Pick(["辛苦啦，歇会儿吧", "抱抱你", "我陪着你呢"], rng);
+            return Pick(Text.Lines("chat.tired"), rng);
         if (m.EndsWith('吗') || m.EndsWith("吗？") || m.EndsWith("吗?") || m.EndsWith('？') || m.EndsWith('?'))
-            return Pick(["嗯…让我想想", "这个我也不知道诶", "你猜~"], rng);
+            return Pick(Text.Lines("chat.question"), rng);
         return Pick(Lines(personality), rng);
     }
 
-    public static string[] Lines(PetPersonality p) => p switch
-    {
-        PetPersonality.Lively => ["哇真的吗！", "然后然后？", "哈哈哈哈", "好耶~"],
-        PetPersonality.Lazy => ["嗯…", "(打了个哈欠) 你说~", "好哒…", "听着呢…"],
-        PetPersonality.Clingy => ["我在呢~", "多跟我说说嘛", "嘿嘿 最喜欢听你说话", "然后呢然后呢"],
-        PetPersonality.Tsundere => ["哼，知道了", "才、才没有在听呢", "嗯…还行吧", "所以呢？"],
-        _ => ["嗯嗯，我在听", "这样啊~", "然后呢？", "(点点头)"],
-    };
+    public static string[] Lines(PetPersonality p) => p.ChatLines();
 
     static string Pick(string[] a, PetRandom rng) => a[(int)(rng.Next() % (ulong)a.Length)];
 }
