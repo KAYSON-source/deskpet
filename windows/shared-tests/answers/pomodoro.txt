@@ -1,0 +1,2500 @@
+== 一整轮（每段一分钟）
+> start @0
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=60 clock=1:00 done=0
+> tick @60
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=60 clock=1:00 done=1
+> tick @120
+  -> focusStarted
+  = phase=focus round=1 running=true paused=false left=60 clock=1:00 done=1
+> tick @180
+  -> breakStarted
+  = phase=shortBreak round=2 running=true paused=false left=60 clock=1:00 done=2
+> tick @240
+  -> focusStarted
+  = phase=focus round=2 running=true paused=false left=60 clock=1:00 done=2
+> tick @300
+  -> breakStarted
+  = phase=shortBreak round=3 running=true paused=false left=60 clock=1:00 done=3
+> tick @360
+  -> focusStarted
+  = phase=focus round=3 running=true paused=false left=60 clock=1:00 done=3
+> tick @420
+  -> breakStarted
+  = phase=longBreak round=4 running=true paused=false left=120 clock=2:00 done=4
+> tick @480
+  -> -
+  = phase=longBreak round=4 running=true paused=false left=60 clock=1:00 done=4
+> tick @540
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=4
+> tick @600
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=4
+> tick @660
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=4
+> tick @720
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=4
+== 电脑睡着太久就停
+> start @0
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=60 clock=1:00 done=0
+> tick @1000
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @1100
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+== 迟到刚好五分钟还接着、多半秒就停
+> start @0
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=60 clock=1:00 done=0
+> tick @360
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=60 clock=1:00 done=1
+> tick @720.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> start @800
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=60 clock=1:00 done=1
+> skip @801
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=60 clock=1:00 done=1
+> tick @1161
+  -> focusStarted
+  = phase=focus round=1 running=true paused=false left=60 clock=1:00 done=1
+> tick @1221
+  -> breakStarted
+  = phase=shortBreak round=2 running=true paused=false left=60 clock=1:00 done=2
+> tick @1581.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=2
+== 跨午夜算哪天
+> start @55000
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=1500 clock=25:00 done=0
+> tick @56500
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=300 clock=5:00 done=1
+> tick @60000
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+== 随机 1
+> start @10
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=0
+> start @20
+  -> -
+  = phase=focus round=0 running=true paused=false left=0 clock=0:00 done=0
+> resume @420
+  -> -
+  = phase=focus round=0 running=true paused=false left=0 clock=0:00 done=0
+> stop @421
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @424
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> resume @4024
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @44024
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> resume @44084
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> resume @47684
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> pause @47744
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> skip @47804
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @47834
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @47864
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @47865
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+== 随机 2
+> start @400
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=60 clock=1:00 done=0
+> tick @403
+  -> -
+  = phase=focus round=0 running=true paused=false left=57 clock=0:57 done=0
+> tick @433
+  -> -
+  = phase=focus round=0 running=true paused=false left=27 clock=0:27 done=0
+> skip @463
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=30 clock=0:30 done=0
+> tick @523
+  -> focusStarted
+  = phase=focus round=1 running=true paused=false left=60 clock=1:00 done=0
+> tick @40523
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @40526
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @80526
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @80526
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @84126
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=60 clock=1:00 done=0
+> tick @84526
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> pause @84527
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> skip @84927
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @84957
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> pause @85357
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @85367
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> resume @85368
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> start @125368
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=60 clock=1:00 done=1
+> tick @125368.5
+  -> -
+  = phase=focus round=0 running=true paused=false left=59.5 clock=1:00 done=1
+> tick @125428.5
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=30 clock=0:30 done=2
+> tick @125429.5
+  -> -
+  = phase=shortBreak round=1 running=true paused=false left=29 clock=0:29 done=2
+> tick @125489.5
+  -> focusStarted
+  = phase=focus round=1 running=true paused=false left=60 clock=1:00 done=2
+> pause @165489.5
+  -> focusEnded
+  = phase=focus round=1 running=false paused=true left=0 clock=0:00 done=0
+> tick @205489.5
+  -> -
+  = phase=focus round=1 running=false paused=true left=0 clock=0:00 done=0
+> tick @205490.5
+  -> -
+  = phase=focus round=1 running=false paused=true left=0 clock=0:00 done=0
+> pause @205500.5
+  -> -
+  = phase=focus round=1 running=false paused=true left=0 clock=0:00 done=0
+> start @205530.5
+  -> focusStarted
+  = phase=focus round=1 running=true paused=false left=0 clock=0:00 done=0
+> tick @209130.5
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> pause @209160.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> start @209160.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=60 clock=1:00 done=1
+> pause @249160.5
+  -> focusEnded
+  = phase=focus round=0 running=false paused=true left=0 clock=0:00 done=0
+> resume @249161
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=0 clock=0:00 done=0
+== 随机 3
+> start @60
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=1500 clock=25:00 done=0
+> tick @120
+  -> -
+  = phase=focus round=0 running=true paused=false left=1440 clock=24:00 done=0
+> tick @520
+  -> -
+  = phase=focus round=0 running=true paused=false left=1040 clock=17:20 done=0
+> start @520
+  -> -
+  = phase=focus round=0 running=true paused=false left=1040 clock=17:20 done=0
+> tick @520
+  -> -
+  = phase=focus round=0 running=true paused=false left=1040 clock=17:20 done=0
+> skip @550
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=300 clock=5:00 done=0
+> skip @4150
+  -> focusStarted
+  = phase=focus round=1 running=true paused=false left=1500 clock=25:00 done=0
+> tick @44150
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> start @44150.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=1500 clock=25:00 done=1
+> tick @44550.5
+  -> -
+  = phase=focus round=0 running=true paused=false left=1100 clock=18:20 done=1
+> tick @44580.5
+  -> -
+  = phase=focus round=0 running=true paused=false left=1070 clock=17:50 done=1
+> tick @48180.5
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=2
+> start @48180.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=1500 clock=25:00 done=2
+> tick @48183.5
+  -> -
+  = phase=focus round=0 running=true paused=false left=1497 clock=24:57 done=2
+> start @48186.5
+  -> -
+  = phase=focus round=0 running=true paused=false left=1494 clock=24:54 done=2
+> tick @48186.5
+  -> -
+  = phase=focus round=0 running=true paused=false left=1494 clock=24:54 done=2
+> start @48187
+  -> -
+  = phase=focus round=0 running=true paused=false left=1493.5 clock=24:54 done=2
+> tick @48187
+  -> -
+  = phase=focus round=0 running=true paused=false left=1493.5 clock=24:54 done=2
+> start @48188
+  -> -
+  = phase=focus round=0 running=true paused=false left=1492.5 clock=24:53 done=2
+> tick @48188.5
+  -> -
+  = phase=focus round=0 running=true paused=false left=1492 clock=24:52 done=2
+> tick @51788.5
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=3
+> tick @51818.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=3
+> tick @51848.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=3
+> start @91848.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=1500 clock=25:00 done=0
+> start @95448.5
+  -> -
+  = phase=focus round=0 running=true paused=false left=0 clock=0:00 done=0
+> start @95478.5
+  -> -
+  = phase=focus round=0 running=true paused=false left=0 clock=0:00 done=0
+> start @95479.5
+  -> -
+  = phase=focus round=0 running=true paused=false left=0 clock=0:00 done=0
+> tick @95482.5
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @95882.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> start @95942.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=1500 clock=25:00 done=1
+> pause @95943
+  -> focusEnded
+  = phase=focus round=0 running=false paused=true left=1499.5 clock=25:00 done=1
+> tick @95973
+  -> -
+  = phase=focus round=0 running=false paused=true left=1499.5 clock=25:00 done=1
+> resume @95976
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=1499.5 clock=25:00 done=1
+== 随机 4
+> tick @3
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @40003
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=0
+> resume @40003
+  -> -
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=0
+> start @40033
+  -> -
+  = phase=focus round=0 running=true paused=false left=0 clock=0:00 done=0
+> tick @40036
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=5 clock=0:05 done=1
+> start @40037
+  -> focusStarted
+  = phase=focus round=1 running=true paused=false left=10 clock=0:10 done=1
+> start @40038
+  -> -
+  = phase=focus round=1 running=true paused=false left=9 clock=0:09 done=1
+> resume @40038
+  -> -
+  = phase=focus round=1 running=true paused=false left=9 clock=0:09 done=1
+> tick @40438
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=2
+> start @80438
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=0
+> tick @80498
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=5 clock=0:05 done=1
+> start @80498
+  -> focusStarted
+  = phase=focus round=1 running=true paused=false left=10 clock=0:10 done=1
+> tick @80501
+  -> -
+  = phase=focus round=1 running=true paused=false left=7 clock=0:07 done=1
+> stop @84101
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> start @84111
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=1
+> skip @84114
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=5 clock=0:05 done=1
+> start @84117
+  -> focusStarted
+  = phase=focus round=1 running=true paused=false left=10 clock=0:10 done=1
+> tick @124117
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=2
+> start @124127
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=2
+> start @124127
+  -> -
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=2
+> tick @124127.5
+  -> -
+  = phase=focus round=0 running=true paused=false left=9.5 clock=0:10 done=2
+> tick @124527.5
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=3
+> resume @124927.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=3
+> start @124928.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=3
+== 随机 5
+> tick @3
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @3
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @3.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=60 clock=1:00 done=0
+> start @33.5
+  -> -
+  = phase=focus round=0 running=true paused=false left=30 clock=0:30 done=0
+> tick @34.5
+  -> -
+  = phase=focus round=0 running=true paused=false left=29 clock=0:29 done=0
+> tick @434.5
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> start @40434.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=60 clock=1:00 done=0
+> tick @40464.5
+  -> -
+  = phase=focus round=0 running=true paused=false left=30 clock=0:30 done=0
+> start @80464.5
+  -> -
+  = phase=focus round=0 running=true paused=false left=0 clock=0:00 done=0
+> start @80494.5
+  -> -
+  = phase=focus round=0 running=true paused=false left=0 clock=0:00 done=0
+> tick @80504.5
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @80534.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @80544.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> resume @80574.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @80574.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @80974.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @80975
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @120975
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @120975.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> resume @160975.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> resume @160978.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @164578.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @164978.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @164988.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @164989
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=60 clock=1:00 done=0
+== 随机 6
+> resume @60
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @63
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=0
+> tick @63
+  -> -
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=0
+> skip @93
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=5 clock=0:05 done=0
+> tick @93
+  -> -
+  = phase=shortBreak round=1 running=true paused=false left=5 clock=0:05 done=0
+> pause @493
+  -> -
+  = phase=shortBreak round=1 running=false paused=true left=0 clock=0:00 done=0
+> tick @4093
+  -> -
+  = phase=shortBreak round=1 running=false paused=true left=0 clock=0:00 done=0
+> start @7693
+  -> focusStarted
+  = phase=focus round=1 running=true paused=false left=10 clock=0:10 done=0
+> skip @7753
+  -> breakStarted
+  = phase=shortBreak round=2 running=true paused=false left=5 clock=0:05 done=0
+> pause @8153
+  -> -
+  = phase=shortBreak round=2 running=false paused=true left=0 clock=0:00 done=0
+> pause @8213
+  -> -
+  = phase=shortBreak round=2 running=false paused=true left=0 clock=0:00 done=0
+== 随机 7
+> tick @3600
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> resume @43600
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @43630
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @43633
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> stop @83633
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @84033
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @84063
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @84073
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @84103
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=0
+> resume @84163
+  -> -
+  = phase=focus round=0 running=true paused=false left=0 clock=0:00 done=0
+> tick @124163
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @124193
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @124194
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @124224
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=0
+> tick @124224
+  -> -
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=0
+> tick @124624
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> stop @124654
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> start @125054
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=1
+> tick @125057
+  -> -
+  = phase=focus round=0 running=true paused=false left=7 clock=0:07 done=1
+> tick @125057
+  -> -
+  = phase=focus round=0 running=true paused=false left=7 clock=0:07 done=1
+> pause @125457
+  -> focusEnded
+  = phase=focus round=0 running=false paused=true left=0 clock=0:00 done=1
+> pause @125517
+  -> -
+  = phase=focus round=0 running=false paused=true left=0 clock=0:00 done=1
+> tick @129117
+  -> -
+  = phase=focus round=0 running=false paused=true left=0 clock=0:00 done=1
+> skip @129127
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=5 clock=0:05 done=1
+> start @129128
+  -> focusStarted
+  = phase=focus round=1 running=true paused=false left=10 clock=0:10 done=1
+> tick @129138
+  -> breakStarted
+  = phase=shortBreak round=2 running=true paused=false left=5 clock=0:05 done=2
+> start @129139
+  -> focusStarted
+  = phase=focus round=2 running=true paused=false left=10 clock=0:10 done=2
+> tick @129140
+  -> -
+  = phase=focus round=2 running=true paused=false left=9 clock=0:09 done=2
+> resume @129140
+  -> -
+  = phase=focus round=2 running=true paused=false left=9 clock=0:09 done=2
+> tick @129200
+  -> breakStarted
+  = phase=shortBreak round=3 running=true paused=false left=5 clock=0:05 done=3
+> tick @129230
+  -> focusStarted
+  = phase=focus round=3 running=true paused=false left=10 clock=0:10 done=3
+> start @129260
+  -> -
+  = phase=focus round=3 running=true paused=false left=0 clock=0:00 done=3
+== 随机 8
+> stop @60
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> skip @460
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> resume @460.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> resume @860.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> skip @890.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @893.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=0
+> stop @923.5
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @924.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @927.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @937.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @4537.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=0
+> start @4937.5
+  -> -
+  = phase=focus round=0 running=true paused=false left=0 clock=0:00 done=0
+> stop @4938
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @4938
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=0
+> resume @44938
+  -> -
+  = phase=focus round=0 running=true paused=false left=0 clock=0:00 done=0
+> tick @44939
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> pause @48539
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @48539.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=0
+> resume @48540.5
+  -> -
+  = phase=focus round=0 running=true paused=false left=9 clock=0:09 done=0
+> tick @48541.5
+  -> -
+  = phase=focus round=0 running=true paused=false left=8 clock=0:08 done=0
+> tick @48541.5
+  -> -
+  = phase=focus round=0 running=true paused=false left=8 clock=0:08 done=0
+== 随机 9
+> start @0
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=60 clock=1:00 done=0
+> start @0.5
+  -> -
+  = phase=focus round=0 running=true paused=false left=59.5 clock=1:00 done=0
+> start @30.5
+  -> -
+  = phase=focus round=0 running=true paused=false left=29.5 clock=0:30 done=0
+> tick @60.5
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=30 clock=0:30 done=1
+> start @40060.5
+  -> focusStarted
+  = phase=focus round=1 running=true paused=false left=60 clock=1:00 done=0
+> skip @43660.5
+  -> breakStarted
+  = phase=shortBreak round=2 running=true paused=false left=30 clock=0:30 done=0
+> tick @43661
+  -> -
+  = phase=shortBreak round=2 running=true paused=false left=29.5 clock=0:30 done=0
+> tick @43661.5
+  -> -
+  = phase=shortBreak round=2 running=true paused=false left=29 clock=0:29 done=0
+> tick @83661.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @83661.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @83721.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @84121.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @87721.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @87751.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @127751.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=60 clock=1:00 done=0
+> start @127781.5
+  -> -
+  = phase=focus round=0 running=true paused=false left=30 clock=0:30 done=0
+> start @167781.5
+  -> -
+  = phase=focus round=0 running=true paused=false left=0 clock=0:00 done=0
+> pause @168181.5
+  -> focusEnded
+  = phase=focus round=0 running=false paused=true left=0 clock=0:00 done=0
+> resume @168211.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=0 clock=0:00 done=0
+> resume @168211.5
+  -> -
+  = phase=focus round=0 running=true paused=false left=0 clock=0:00 done=0
+> tick @168611.5
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> start @168614.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=60 clock=1:00 done=1
+> skip @172214.5
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=30 clock=0:30 done=1
+> tick @172244.5
+  -> focusStarted
+  = phase=focus round=1 running=true paused=false left=60 clock=1:00 done=1
+> tick @172247.5
+  -> -
+  = phase=focus round=1 running=true paused=false left=57 clock=0:57 done=1
+== 随机 10
+> tick @30
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @30.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @40.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> pause @40.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @50.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=60 clock=1:00 done=0
+> skip @50.5
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=30 clock=0:30 done=0
+> pause @53.5
+  -> -
+  = phase=shortBreak round=1 running=false paused=true left=27 clock=0:27 done=0
+> tick @53.5
+  -> -
+  = phase=shortBreak round=1 running=false paused=true left=27 clock=0:27 done=0
+> skip @40053.5
+  -> focusStarted
+  = phase=focus round=1 running=true paused=false left=60 clock=1:00 done=0
+> start @40113.5
+  -> -
+  = phase=focus round=1 running=true paused=false left=0 clock=0:00 done=0
+> resume @40173.5
+  -> -
+  = phase=focus round=1 running=true paused=false left=0 clock=0:00 done=0
+> start @40233.5
+  -> -
+  = phase=focus round=1 running=true paused=false left=0 clock=0:00 done=0
+> pause @40236.5
+  -> focusEnded
+  = phase=focus round=1 running=false paused=true left=0 clock=0:00 done=0
+> tick @40266.5
+  -> -
+  = phase=focus round=1 running=false paused=true left=0 clock=0:00 done=0
+> tick @40326.5
+  -> -
+  = phase=focus round=1 running=false paused=true left=0 clock=0:00 done=0
+> start @40336.5
+  -> focusStarted
+  = phase=focus round=1 running=true paused=false left=0 clock=0:00 done=0
+> start @40736.5
+  -> -
+  = phase=focus round=1 running=true paused=false left=0 clock=0:00 done=0
+> resume @80736.5
+  -> -
+  = phase=focus round=1 running=true paused=false left=0 clock=0:00 done=0
+> tick @80766.5
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @80776.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> stop @80777
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> skip @80777
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @120777
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=60 clock=1:00 done=0
+> stop @160777
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> pause @160778
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> resume @160778
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @160788
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> pause @164388
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+== 随机 11
+> tick @30
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @60
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @40060
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=0
+> skip @40120
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=5 clock=0:05 done=0
+> tick @40180
+  -> focusStarted
+  = phase=focus round=1 running=true paused=false left=10 clock=0:10 done=0
+> tick @40181
+  -> -
+  = phase=focus round=1 running=true paused=false left=9 clock=0:09 done=0
+> start @40184
+  -> -
+  = phase=focus round=1 running=true paused=false left=6 clock=0:06 done=0
+> pause @40244
+  -> focusEnded
+  = phase=focus round=1 running=false paused=true left=0 clock=0:00 done=0
+> stop @80244
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @80245
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=0
+> start @80245
+  -> -
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=0
+> pause @80245
+  -> focusEnded
+  = phase=focus round=0 running=false paused=true left=10 clock=0:10 done=0
+> tick @80246
+  -> -
+  = phase=focus round=0 running=false paused=true left=10 clock=0:10 done=0
+> tick @80247
+  -> -
+  = phase=focus round=0 running=false paused=true left=10 clock=0:10 done=0
+> tick @80307
+  -> -
+  = phase=focus round=0 running=false paused=true left=10 clock=0:10 done=0
+> resume @80307.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=0
+> start @80310.5
+  -> -
+  = phase=focus round=0 running=true paused=false left=7 clock=0:07 done=0
+> resume @80710.5
+  -> -
+  = phase=focus round=0 running=true paused=false left=0 clock=0:00 done=0
+> tick @80711
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @80771
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @81171
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> skip @121171
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> pause @124771
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> pause @128371
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @128771
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @128774
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @128784
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=0
+== 随机 12
+> pause @3600
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @43600
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=1500 clock=25:00 done=0
+> resume @43610
+  -> -
+  = phase=focus round=0 running=true paused=false left=1490 clock=24:50 done=0
+> resume @47210
+  -> -
+  = phase=focus round=0 running=true paused=false left=0 clock=0:00 done=0
+> tick @47210.5
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> pause @47220.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> pause @47620.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> stop @47621
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @51221
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @54821
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @54831
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @54891
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @54951
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @55351
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> pause @55351
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> pause @95351
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @98951
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> pause @98952
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @98953
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> start @99013
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=1500 clock=25:00 done=1
+> pause @99023
+  -> focusEnded
+  = phase=focus round=0 running=false paused=true left=1490 clock=24:50 done=1
+> tick @99026
+  -> -
+  = phase=focus round=0 running=false paused=true left=1490 clock=24:50 done=1
+> tick @99056
+  -> -
+  = phase=focus round=0 running=false paused=true left=1490 clock=24:50 done=1
+> resume @102656
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=1490 clock=24:50 done=1
+> start @106256
+  -> -
+  = phase=focus round=0 running=true paused=false left=0 clock=0:00 done=1
+> tick @146256
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @149856
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=1500 clock=25:00 done=0
+> pause @149916
+  -> focusEnded
+  = phase=focus round=0 running=false paused=true left=1440 clock=24:00 done=0
+> tick @149946
+  -> -
+  = phase=focus round=0 running=false paused=true left=1440 clock=24:00 done=0
+== 随机 13
+> pause @400
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @410
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=60 clock=1:00 done=0
+> tick @420
+  -> -
+  = phase=focus round=0 running=true paused=false left=50 clock=0:50 done=0
+> tick @423
+  -> -
+  = phase=focus round=0 running=true paused=false left=47 clock=0:47 done=0
+> tick @4023
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @4026
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @4036
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @4436
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @44436
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @44836
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> resume @45236
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @85236
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> skip @85636
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @85637
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=60 clock=1:00 done=0
+> tick @85647
+  -> -
+  = phase=focus round=0 running=true paused=false left=50 clock=0:50 done=0
+> resume @89247
+  -> -
+  = phase=focus round=0 running=true paused=false left=0 clock=0:00 done=0
+== 随机 14
+> tick @400
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @400
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=0
+> start @401
+  -> -
+  = phase=focus round=0 running=true paused=false left=9 clock=0:09 done=0
+> start @4001
+  -> -
+  = phase=focus round=0 running=true paused=false left=0 clock=0:00 done=0
+> tick @4061
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @4461
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @44461
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @44491
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @44551
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> start @44551
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=1
+> pause @44581
+  -> focusEnded
+  = phase=focus round=0 running=false paused=true left=0 clock=0:00 done=1
+> pause @44611
+  -> -
+  = phase=focus round=0 running=false paused=true left=0 clock=0:00 done=1
+> resume @44671
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=0 clock=0:00 done=1
+> tick @44681
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=5 clock=0:05 done=2
+> tick @45081
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=2
+> tick @45081.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=2
+> tick @45082.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=2
+> tick @45092.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=2
+> tick @45092.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=2
+> tick @45095.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=2
+> resume @45096.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=2
+> tick @45097
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=2
+> tick @45100
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=2
+> tick @45103
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=2
+> tick @45503
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=2
+> skip @45503
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=2
+> tick @45506
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=2
+> tick @45536
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=2
+> resume @45566
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=2
+> tick @45566
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=2
+> start @45566
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=2
+> start @45567
+  -> -
+  = phase=focus round=0 running=true paused=false left=9 clock=0:09 done=2
+> start @45627
+  -> -
+  = phase=focus round=0 running=true paused=false left=0 clock=0:00 done=2
+> start @45657
+  -> -
+  = phase=focus round=0 running=true paused=false left=0 clock=0:00 done=2
+> tick @45660
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=5 clock=0:05 done=3
+> start @45670
+  -> focusStarted
+  = phase=focus round=1 running=true paused=false left=10 clock=0:10 done=3
+> resume @45700
+  -> -
+  = phase=focus round=1 running=true paused=false left=0 clock=0:00 done=3
+== 随机 15
+> pause @3600
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> resume @3600.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> skip @3660.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> skip @3690.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @3700.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=1500 clock=25:00 done=0
+> tick @3710.5
+  -> -
+  = phase=focus round=0 running=true paused=false left=1490 clock=24:50 done=0
+> tick @3770.5
+  -> -
+  = phase=focus round=0 running=true paused=false left=1430 clock=23:50 done=0
+> tick @3830.5
+  -> -
+  = phase=focus round=0 running=true paused=false left=1370 clock=22:50 done=0
+> tick @4230.5
+  -> -
+  = phase=focus round=0 running=true paused=false left=970 clock=16:10 done=0
+> tick @44230.5
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> pause @47830.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @47831
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> pause @47891
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> skip @87891
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @87892
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=1500 clock=25:00 done=0
+> pause @87902
+  -> focusEnded
+  = phase=focus round=0 running=false paused=true left=1490 clock=24:50 done=0
+> tick @127902
+  -> -
+  = phase=focus round=0 running=false paused=true left=1490 clock=24:50 done=0
+> pause @127932
+  -> -
+  = phase=focus round=0 running=false paused=true left=1490 clock=24:50 done=0
+> pause @167932
+  -> -
+  = phase=focus round=0 running=false paused=true left=1490 clock=24:50 done=0
+> start @168332
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=1490 clock=24:50 done=0
+> skip @168335
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=300 clock=5:00 done=0
+> tick @168335.5
+  -> -
+  = phase=shortBreak round=1 running=true paused=false left=299.5 clock=5:00 done=0
+> stop @168335.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> resume @168336
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @168339
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @168739
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @172339
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @172399
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @172799
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=1500 clock=25:00 done=0
+> resume @172809
+  -> -
+  = phase=focus round=0 running=true paused=false left=1490 clock=24:50 done=0
+> start @212809
+  -> -
+  = phase=focus round=0 running=true paused=false left=0 clock=0:00 done=0
+== 随机 16
+> resume @40000
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @40000
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> skip @40060
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> skip @40460
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> stop @40490
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> skip @40500
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @40560
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=0
+> start @80560
+  -> -
+  = phase=focus round=0 running=true paused=false left=0 clock=0:00 done=0
+> skip @80561
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=5 clock=0:05 done=0
+> resume @80561
+  -> -
+  = phase=shortBreak round=1 running=true paused=false left=5 clock=0:05 done=0
+> tick @80564
+  -> -
+  = phase=shortBreak round=1 running=true paused=false left=2 clock=0:02 done=0
+> stop @80565
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> skip @80595
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> resume @80625
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @80628
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> resume @81028
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> skip @121028
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> pause @121088
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @121091
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> skip @121091
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> skip @121094
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> stop @121494
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> resume @121554
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> pause @121564
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @121565
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=0
+> tick @121565
+  -> -
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=0
+> tick @121595
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=5 clock=0:05 done=1
+> tick @121605
+  -> focusStarted
+  = phase=focus round=1 running=true paused=false left=10 clock=0:10 done=1
+> tick @121605.5
+  -> -
+  = phase=focus round=1 running=true paused=false left=9.5 clock=0:10 done=1
+> tick @121606.5
+  -> -
+  = phase=focus round=1 running=true paused=false left=8.5 clock=0:09 done=1
+> resume @122006.5
+  -> -
+  = phase=focus round=1 running=true paused=false left=0 clock=0:00 done=1
+> tick @122066.5
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=2
+> start @162066.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=2
+> pause @162096.5
+  -> focusEnded
+  = phase=focus round=0 running=false paused=true left=0 clock=0:00 done=2
+> tick @162099.5
+  -> -
+  = phase=focus round=0 running=false paused=true left=0 clock=0:00 done=2
+> start @202099.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=0 clock=0:00 done=0
+> pause @202129.5
+  -> focusEnded
+  = phase=focus round=0 running=false paused=true left=0 clock=0:00 done=0
+> tick @202189.5
+  -> -
+  = phase=focus round=0 running=false paused=true left=0 clock=0:00 done=0
+== 随机 17
+> tick @10
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @70
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=0
+> tick @73
+  -> -
+  = phase=focus round=0 running=true paused=false left=7 clock=0:07 done=0
+> skip @83
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=5 clock=0:05 done=0
+> resume @40083
+  -> -
+  = phase=shortBreak round=1 running=true paused=false left=0 clock=0:00 done=0
+> tick @80083
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> stop @80084
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> pause @80085
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> pause @80085
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @80088
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=0
+> tick @80091
+  -> -
+  = phase=focus round=0 running=true paused=false left=7 clock=0:07 done=0
+> start @80091
+  -> -
+  = phase=focus round=0 running=true paused=false left=7 clock=0:07 done=0
+> tick @80092
+  -> -
+  = phase=focus round=0 running=true paused=false left=6 clock=0:06 done=0
+> pause @80092.5
+  -> focusEnded
+  = phase=focus round=0 running=false paused=true left=5.5 clock=0:06 done=0
+> resume @80093
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=5.5 clock=0:06 done=0
+> tick @80103
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=5 clock=0:05 done=1
+> resume @80103
+  -> -
+  = phase=shortBreak round=1 running=true paused=false left=5 clock=0:05 done=1
+> tick @80106
+  -> -
+  = phase=shortBreak round=1 running=true paused=false left=2 clock=0:02 done=1
+> resume @80506
+  -> -
+  = phase=shortBreak round=1 running=true paused=false left=0 clock=0:00 done=1
+> tick @120506
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> resume @120506
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @160506
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> pause @160506.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> start @160566.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=1
+> tick @200566.5
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @200966.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=0
+> skip @200967
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=5 clock=0:05 done=0
+> tick @240967
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @280967
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> stop @281027
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> skip @281028
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @281088
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @281148
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @281178
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @281179
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @281179.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+== 随机 18
+> stop @0
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @40000
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @43600
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=0
+> tick @47200
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> resume @47600
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> resume @47630
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> start @47631
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=1
+> skip @47661
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=5 clock=0:05 done=1
+> start @47661
+  -> focusStarted
+  = phase=focus round=1 running=true paused=false left=10 clock=0:10 done=1
+> stop @47671
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> pause @87671
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @88071
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> pause @88081
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @128081
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=0
+> tick @128481
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @128881
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> start @128941
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=1
+> resume @128944
+  -> -
+  = phase=focus round=0 running=true paused=false left=7 clock=0:07 done=1
+> start @168944
+  -> -
+  = phase=focus round=0 running=true paused=false left=0 clock=0:00 done=0
+> pause @168945
+  -> focusEnded
+  = phase=focus round=0 running=false paused=true left=0 clock=0:00 done=0
+> tick @168945.5
+  -> -
+  = phase=focus round=0 running=false paused=true left=0 clock=0:00 done=0
+> tick @168946.5
+  -> -
+  = phase=focus round=0 running=false paused=true left=0 clock=0:00 done=0
+> tick @172546.5
+  -> -
+  = phase=focus round=0 running=false paused=true left=0 clock=0:00 done=0
+== 随机 19
+> tick @10
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @10
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=60 clock=1:00 done=0
+> start @11
+  -> -
+  = phase=focus round=0 running=true paused=false left=59 clock=0:59 done=0
+> tick @12
+  -> -
+  = phase=focus round=0 running=true paused=false left=58 clock=0:58 done=0
+> start @42
+  -> -
+  = phase=focus round=0 running=true paused=false left=28 clock=0:28 done=0
+> tick @72
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=30 clock=0:30 done=1
+> tick @72.5
+  -> -
+  = phase=shortBreak round=1 running=true paused=false left=29.5 clock=0:30 done=1
+> start @40072.5
+  -> focusStarted
+  = phase=focus round=1 running=true paused=false left=60 clock=1:00 done=1
+> resume @40073
+  -> -
+  = phase=focus round=1 running=true paused=false left=59.5 clock=1:00 done=1
+> start @40473
+  -> -
+  = phase=focus round=1 running=true paused=false left=0 clock=0:00 done=1
+> tick @40533
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=2
+> pause @40563
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=2
+> tick @40573
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=2
+> tick @44173
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=2
+> tick @84173
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+== 随机 20
+> tick @1
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @3601
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @4001
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=60 clock=1:00 done=0
+> start @4031
+  -> -
+  = phase=focus round=0 running=true paused=false left=30 clock=0:30 done=0
+> tick @4031.5
+  -> -
+  = phase=focus round=0 running=true paused=false left=29.5 clock=0:30 done=0
+> tick @44031.5
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> stop @44041.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @44044.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> pause @47644.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> pause @47704.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> pause @47705
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @51305
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> start @51335
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=60 clock=1:00 done=1
+> tick @91335
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @131335
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=60 clock=1:00 done=0
+> start @134935
+  -> -
+  = phase=focus round=0 running=true paused=false left=0 clock=0:00 done=0
+> tick @134965
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @134965.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @134995.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> pause @134996
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> resume @134996.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> resume @174996.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+== 随机 21
+> pause @400
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @460
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @463
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @463.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=60 clock=1:00 done=0
+> tick @464.5
+  -> -
+  = phase=focus round=0 running=true paused=false left=59 clock=0:59 done=0
+> pause @40464.5
+  -> focusEnded
+  = phase=focus round=0 running=false paused=true left=0 clock=0:00 done=0
+> start @80464.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=0 clock=0:00 done=0
+> pause @80465.5
+  -> focusEnded
+  = phase=focus round=0 running=false paused=true left=0 clock=0:00 done=0
+> skip @80468.5
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=30 clock=0:30 done=0
+> tick @84068.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @84078.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> resume @84478.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> pause @84478.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> pause @84538.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @84538.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> resume @84548.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @124548.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=60 clock=1:00 done=0
+> tick @124548.5
+  -> -
+  = phase=focus round=0 running=true paused=false left=60 clock=1:00 done=0
+> tick @124608.5
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=30 clock=0:30 done=1
+> tick @125008.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> stop @125009.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @128609.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @132209.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @132209.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> skip @132212.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> resume @132215.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> start @132215.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=60 clock=1:00 done=1
+> tick @132275.5
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=30 clock=0:30 done=2
+> tick @132335.5
+  -> focusStarted
+  = phase=focus round=1 running=true paused=false left=60 clock=1:00 done=2
+> tick @132335.5
+  -> -
+  = phase=focus round=1 running=true paused=false left=60 clock=1:00 done=2
+> tick @132338.5
+  -> -
+  = phase=focus round=1 running=true paused=false left=57 clock=0:57 done=2
+> tick @132339.5
+  -> -
+  = phase=focus round=1 running=true paused=false left=56 clock=0:56 done=2
+> start @132739.5
+  -> -
+  = phase=focus round=1 running=true paused=false left=0 clock=0:00 done=2
+> tick @132742.5
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=3
+> start @132802.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=60 clock=1:00 done=3
+> tick @132805.5
+  -> -
+  = phase=focus round=0 running=true paused=false left=57 clock=0:57 done=3
+> tick @172805.5
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @172806
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=60 clock=1:00 done=0
+== 随机 22
+> start @0
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=0
+> start @10
+  -> -
+  = phase=focus round=0 running=true paused=false left=0 clock=0:00 done=0
+> skip @40
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=5 clock=0:05 done=0
+> start @43
+  -> focusStarted
+  = phase=focus round=1 running=true paused=false left=10 clock=0:10 done=0
+> pause @44
+  -> focusEnded
+  = phase=focus round=1 running=false paused=true left=9 clock=0:09 done=0
+> skip @40044
+  -> breakStarted
+  = phase=shortBreak round=2 running=true paused=false left=5 clock=0:05 done=0
+> tick @40444
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> skip @40444
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> stop @40445
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @40505
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @40508
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @40509
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> pause @40509.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+== 随机 23
+> skip @1
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @11
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=60 clock=1:00 done=0
+> skip @71
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=30 clock=0:30 done=0
+> stop @3671
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @3674
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @3734
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=60 clock=1:00 done=0
+> resume @3734
+  -> -
+  = phase=focus round=0 running=true paused=false left=60 clock=1:00 done=0
+> stop @7334
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @7337
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @7737
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @47737
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> pause @47740
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> resume @47743
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> resume @47753
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+== 随机 24
+> tick @60
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @460
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=0
+> pause @463
+  -> focusEnded
+  = phase=focus round=0 running=false paused=true left=7 clock=0:07 done=0
+> resume @466
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=7 clock=0:07 done=0
+> tick @866
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @867
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> start @867.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=1
+> pause @870.5
+  -> focusEnded
+  = phase=focus round=0 running=false paused=true left=7 clock=0:07 done=1
+> start @1270.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=7 clock=0:07 done=1
+> pause @1270.5
+  -> focusEnded
+  = phase=focus round=0 running=false paused=true left=7 clock=0:07 done=1
+> tick @1330.5
+  -> -
+  = phase=focus round=0 running=false paused=true left=7 clock=0:07 done=1
+> resume @1330.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=7 clock=0:07 done=1
+> skip @1340.5
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=5 clock=0:05 done=1
+> tick @1370.5
+  -> focusStarted
+  = phase=focus round=1 running=true paused=false left=10 clock=0:10 done=1
+> skip @1370.5
+  -> breakStarted
+  = phase=shortBreak round=2 running=true paused=false left=5 clock=0:05 done=1
+> skip @1380.5
+  -> focusStarted
+  = phase=focus round=2 running=true paused=false left=10 clock=0:10 done=1
+> pause @1380.5
+  -> focusEnded
+  = phase=focus round=2 running=false paused=true left=10 clock=0:10 done=1
+> start @1383.5
+  -> focusStarted
+  = phase=focus round=2 running=true paused=false left=10 clock=0:10 done=1
+> start @1443.5
+  -> -
+  = phase=focus round=2 running=true paused=false left=0 clock=0:00 done=1
+> tick @1453.5
+  -> breakStarted
+  = phase=shortBreak round=3 running=true paused=false left=5 clock=0:05 done=2
+> tick @1454.5
+  -> -
+  = phase=shortBreak round=3 running=true paused=false left=4 clock=0:04 done=2
+> tick @41454.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=2
+> tick @41454.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=2
+> start @41854.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=2
+> tick @41914.5
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=5 clock=0:05 done=3
+> start @41924.5
+  -> focusStarted
+  = phase=focus round=1 running=true paused=false left=10 clock=0:10 done=3
+> tick @45524.5
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=4
+> tick @45527.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=4
+> tick @85527.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @85537.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=0
+> pause @85937.5
+  -> focusEnded
+  = phase=focus round=0 running=false paused=true left=0 clock=0:00 done=0
+> tick @85940.5
+  -> -
+  = phase=focus round=0 running=false paused=true left=0 clock=0:00 done=0
+> tick @85940.5
+  -> -
+  = phase=focus round=0 running=false paused=true left=0 clock=0:00 done=0
+> tick @86000.5
+  -> -
+  = phase=focus round=0 running=false paused=true left=0 clock=0:00 done=0
+> start @86400.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=0 clock=0:00 done=0
+> tick @86410.5
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=5 clock=0:05 done=1
+> tick @126410.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> pause @126810.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+== 随机 25
+> resume @0.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> stop @3.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> pause @403.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @4003.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @4063.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> skip @4064.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @4464.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=1500 clock=25:00 done=0
+> start @4465.5
+  -> -
+  = phase=focus round=0 running=true paused=false left=1499 clock=24:59 done=0
+> tick @4525.5
+  -> -
+  = phase=focus round=0 running=true paused=false left=1439 clock=23:59 done=0
+> start @4526
+  -> -
+  = phase=focus round=0 running=true paused=false left=1438.5 clock=23:59 done=0
+> tick @4536
+  -> -
+  = phase=focus round=0 running=true paused=false left=1428.5 clock=23:49 done=0
+> stop @4936
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @4939
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> resume @44939
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @44942
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> resume @44952
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @44953
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @44954
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=1500 clock=25:00 done=0
+> stop @44955
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> resume @44985
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @45385
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @45785
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @85785
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @85785
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @85815
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=1500 clock=25:00 done=0
+> resume @125815
+  -> -
+  = phase=focus round=0 running=true paused=false left=0 clock=0:00 done=0
+> resume @126215
+  -> -
+  = phase=focus round=0 running=true paused=false left=0 clock=0:00 done=0
+> stop @126215.5
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> pause @126216
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @126246
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+== 随机 26
+> tick @10
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> stop @13
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @73
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> stop @83
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @113
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=1500 clock=25:00 done=0
+> skip @123
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=300 clock=5:00 done=0
+> tick @123.5
+  -> -
+  = phase=shortBreak round=1 running=true paused=false left=299.5 clock=5:00 done=0
+> tick @126.5
+  -> -
+  = phase=shortBreak round=1 running=true paused=false left=296.5 clock=4:57 done=0
+> stop @3726.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @3727.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=1500 clock=25:00 done=0
+> skip @3757.5
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=300 clock=5:00 done=0
+> tick @3757.5
+  -> -
+  = phase=shortBreak round=1 running=true paused=false left=300 clock=5:00 done=0
+> tick @3758.5
+  -> -
+  = phase=shortBreak round=1 running=true paused=false left=299 clock=4:59 done=0
+> tick @3759
+  -> -
+  = phase=shortBreak round=1 running=true paused=false left=298.5 clock=4:59 done=0
+> tick @3759
+  -> -
+  = phase=shortBreak round=1 running=true paused=false left=298.5 clock=4:59 done=0
+> tick @3819
+  -> -
+  = phase=shortBreak round=1 running=true paused=false left=238.5 clock=3:59 done=0
+> tick @3879
+  -> -
+  = phase=shortBreak round=1 running=true paused=false left=178.5 clock=2:59 done=0
+> tick @43879
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @47479
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> resume @87479
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> resume @87479
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> resume @87482
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> stop @87482.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> stop @87542.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> stop @87543
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @87543
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @87943
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+== 随机 27
+> tick @1
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @61
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @64
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @94
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=0
+> pause @94
+  -> focusEnded
+  = phase=focus round=0 running=false paused=true left=10 clock=0:10 done=0
+> tick @94
+  -> -
+  = phase=focus round=0 running=false paused=true left=10 clock=0:10 done=0
+> tick @154
+  -> -
+  = phase=focus round=0 running=false paused=true left=10 clock=0:10 done=0
+> skip @184
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=5 clock=0:05 done=0
+> skip @185
+  -> focusStarted
+  = phase=focus round=1 running=true paused=false left=10 clock=0:10 done=0
+> tick @185.5
+  -> -
+  = phase=focus round=1 running=true paused=false left=9.5 clock=0:10 done=0
+> tick @215.5
+  -> breakStarted
+  = phase=shortBreak round=2 running=true paused=false left=5 clock=0:05 done=1
+> start @3815.5
+  -> focusStarted
+  = phase=focus round=2 running=true paused=false left=10 clock=0:10 done=1
+> start @3845.5
+  -> -
+  = phase=focus round=2 running=true paused=false left=0 clock=0:00 done=1
+> tick @3855.5
+  -> breakStarted
+  = phase=shortBreak round=3 running=true paused=false left=5 clock=0:05 done=2
+> tick @3885.5
+  -> focusStarted
+  = phase=focus round=3 running=true paused=false left=10 clock=0:10 done=2
+> skip @43885.5
+  -> breakStarted
+  = phase=longBreak round=4 running=true paused=false left=20 clock=0:20 done=2
+> stop @47485.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=2
+> tick @47515.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=2
+> skip @47518.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=2
+> start @47528.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=2
+> pause @47528.5
+  -> focusEnded
+  = phase=focus round=0 running=false paused=true left=10 clock=0:10 done=2
+> tick @87528.5
+  -> -
+  = phase=focus round=0 running=false paused=true left=10 clock=0:10 done=0
+> pause @87588.5
+  -> -
+  = phase=focus round=0 running=false paused=true left=10 clock=0:10 done=0
+> tick @87618.5
+  -> -
+  = phase=focus round=0 running=false paused=true left=10 clock=0:10 done=0
+> tick @87648.5
+  -> -
+  = phase=focus round=0 running=false paused=true left=10 clock=0:10 done=0
+> skip @87678.5
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=5 clock=0:05 done=0
+> start @87679
+  -> focusStarted
+  = phase=focus round=1 running=true paused=false left=10 clock=0:10 done=0
+> pause @87709
+  -> focusEnded
+  = phase=focus round=1 running=false paused=true left=0 clock=0:00 done=0
+> resume @87739
+  -> focusStarted
+  = phase=focus round=1 running=true paused=false left=0 clock=0:00 done=0
+> stop @87740
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @87743
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=0
+== 随机 28
+> start @60
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=1500 clock=25:00 done=0
+> skip @61
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=300 clock=5:00 done=0
+> tick @121
+  -> -
+  = phase=shortBreak round=1 running=true paused=false left=240 clock=4:00 done=0
+> tick @181
+  -> -
+  = phase=shortBreak round=1 running=true paused=false left=180 clock=3:00 done=0
+> tick @3781
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @3811
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=1500 clock=25:00 done=0
+> pause @7411
+  -> focusEnded
+  = phase=focus round=0 running=false paused=true left=0 clock=0:00 done=0
+> start @7412
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=0 clock=0:00 done=0
+> stop @7442
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> pause @7472
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @7472
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=1500 clock=25:00 done=0
+> start @11072
+  -> -
+  = phase=focus round=0 running=true paused=false left=0 clock=0:00 done=0
+> tick @14672
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @14732
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @14733
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> resume @14763
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @14763.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> start @54763.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=1500 clock=25:00 done=0
+> pause @54823.5
+  -> focusEnded
+  = phase=focus round=0 running=false paused=true left=1440 clock=24:00 done=0
+> start @54826.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=1440 clock=24:00 done=0
+> skip @54829.5
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=300 clock=5:00 done=0
+> start @54830.5
+  -> focusStarted
+  = phase=focus round=1 running=true paused=false left=1500 clock=25:00 done=0
+> pause @54860.5
+  -> focusEnded
+  = phase=focus round=1 running=false paused=true left=1470 clock=24:30 done=0
+> skip @55260.5
+  -> breakStarted
+  = phase=shortBreak round=2 running=true paused=false left=300 clock=5:00 done=0
+> stop @55270.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @58870.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @58871
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @58872
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=1500 clock=25:00 done=0
+> tick @62472
+  -> focusEnded
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @62482
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @62482
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+== 随机 29
+> pause @3
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @63
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> resume @40063
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> stop @40073
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @43673
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @43703
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @43763
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @43763
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=0
+> tick @43793
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=5 clock=0:05 done=1
+> stop @43803
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> pause @43803.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> tick @43833.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> pause @44233.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> resume @44236.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> resume @44266.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> start @44666.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=1
+> start @44667
+  -> -
+  = phase=focus round=0 running=true paused=false left=9.5 clock=0:10 done=1
+> tick @44677
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=5 clock=0:05 done=2
+> start @44687
+  -> focusStarted
+  = phase=focus round=1 running=true paused=false left=10 clock=0:10 done=2
+> tick @44688
+  -> -
+  = phase=focus round=1 running=true paused=false left=9 clock=0:09 done=2
+> tick @44691
+  -> -
+  = phase=focus round=1 running=true paused=false left=6 clock=0:06 done=2
+> tick @44692
+  -> -
+  = phase=focus round=1 running=true paused=false left=5 clock=0:05 done=2
+> resume @44722
+  -> -
+  = phase=focus round=1 running=true paused=false left=0 clock=0:00 done=2
+> start @44732
+  -> -
+  = phase=focus round=1 running=true paused=false left=0 clock=0:00 done=2
+> tick @44733
+  -> breakStarted
+  = phase=shortBreak round=2 running=true paused=false left=5 clock=0:05 done=3
+> skip @44743
+  -> focusStarted
+  = phase=focus round=2 running=true paused=false left=10 clock=0:10 done=3
+> skip @44743
+  -> breakStarted
+  = phase=shortBreak round=3 running=true paused=false left=5 clock=0:05 done=3
+> start @44803
+  -> focusStarted
+  = phase=focus round=3 running=true paused=false left=10 clock=0:10 done=3
+> tick @44863
+  -> breakStarted
+  = phase=longBreak round=4 running=true paused=false left=20 clock=0:20 done=4
+> resume @84863
+  -> -
+  = phase=longBreak round=4 running=true paused=false left=0 clock=0:00 done=0
+> pause @124863
+  -> -
+  = phase=longBreak round=4 running=false paused=true left=0 clock=0:00 done=0
+> tick @124863.5
+  -> -
+  = phase=longBreak round=4 running=false paused=true left=0 clock=0:00 done=0
+> pause @124864
+  -> -
+  = phase=longBreak round=4 running=false paused=true left=0 clock=0:00 done=0
+> stop @124924
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> pause @125324
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> pause @125334
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @128934
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> stop @128944
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @128974
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+== 随机 30
+> pause @1
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> stop @2
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @402
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=0
+> pause @432
+  -> focusEnded
+  = phase=focus round=0 running=false paused=true left=0 clock=0:00 done=0
+> tick @4032
+  -> -
+  = phase=focus round=0 running=false paused=true left=0 clock=0:00 done=0
+> tick @4032
+  -> -
+  = phase=focus round=0 running=false paused=true left=0 clock=0:00 done=0
+> tick @4032.5
+  -> -
+  = phase=focus round=0 running=false paused=true left=0 clock=0:00 done=0
+> skip @4033.5
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=5 clock=0:05 done=0
+> stop @4034.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @44034.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> pause @44094.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> tick @44154.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> skip @44155.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=0
+> start @44555.5
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=10 clock=0:10 done=0
+> tick @44556
+  -> -
+  = phase=focus round=0 running=true paused=false left=9.5 clock=0:10 done=0
