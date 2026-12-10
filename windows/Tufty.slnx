@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Tufty.Proto/Tufty.Proto.csproj" />
+    <Project Path="src/Tufty.Stage/Tufty.Stage.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Tufty.Stage.Tests/Tufty.Stage.Tests.csproj" />
+  </Folder>
+</Solution>

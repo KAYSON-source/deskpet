@@ -1,0 +1,50 @@
+# Windows 版：每次推送都在 GitHub 的 Windows 电脑上编译一遍、跑一遍单元测试。
+# 只在 windows/ 文件夹（或这个文件）改了的时候跑，免得改 Mac 版也占用 GitHub 的免费时长
+name: Windows
+
+on:
+  push:
+    paths:
+      - "windows/**"
+      - ".github/workflows/windows.yml"
+  pull_request:
+    paths:
+      - "windows/**"
+      - ".github/workflows/windows.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: 编译（Release）
+        run: dotnet build Tufty.slnx -c Release -warnaserror
+
+      - name: 单元测试
+        run: dotnet test Tufty.slnx -c Release --no-build --logger "trx;LogFileName=results.trx" --results-directory TestResults
+
+      - name: 画姿势图（不开窗口，只画在内存里），顺便核对贴图画法和直接画曲线一致
+        run: src/Tufty.Proto/bin/Release/net10.0-windows10.0.19041.0/win-x64/TuftyProto.exe --render-poses "${{ runner.temp }}/poses"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-test-results
+          path: |
+            windows/TestResults
+            ${{ runner.temp }}/poses
+          retention-days: 14
