@@ -1,0 +1,14 @@
+{
+  "author" : "Claude Opus 5.5",
+  "createdAt" : "2026-12-08T12:00:00Z",
+  "fingerprint" : "9a1c3f00be12d4e5",
+  "lines" : {
+    "batteryLow" : [
+      "只剩 {电量} 啦，快充电"
+    ],
+    "screenshot" : [
+      "咔嚓",
+      "茄子"
+    ]
+  }
+}
