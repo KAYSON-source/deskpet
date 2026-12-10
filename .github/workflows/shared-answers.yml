@@ -1,0 +1,67 @@
+# 共用测试题的答案：在 GitHub 的 macOS 电脑上，用 Mac 版的代码（Sources/PetCore，原样复制，不改）算一遍 windows/shared-tests 里的题。
+# - 在分支上：答案变了就自动提交到这个分支（Windows 版的测试再拿这份答案对）
+# - 在 main 上：答案和仓库里的不一样就报错（说明 Mac 版的规则改了，Windows 版要跟着翻）
+# macOS 电脑占的免费时长多（按 10 倍算），所以只在 Mac 版的规则或题目改了的时候跑
+name: Shared answers (Mac)
+
+on:
+  push:
+    paths:
+      - "Sources/PetCore/**"
+      - "windows/shared-tests/**"
+      - ".github/workflows/shared-answers.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: shared-answers-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  mac-answers:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 把 Mac 版的规则代码复制进答题程序（只复制，不改）
+        run: |
+          mkdir -p windows/shared-tests/mac-runner/Sources/MacAnswers/PetCore
+          cp Sources/PetCore/*.swift windows/shared-tests/mac-runner/Sources/MacAnswers/PetCore/
+
+      - name: 编译
+        working-directory: windows/shared-tests/mac-runner
+        run: swift build -c release
+
+      - name: 算答案
+        working-directory: windows/shared-tests/mac-runner
+        run: swift run -c release MacAnswers ../questions ../answers 2> "$RUNNER_TEMP/progress.txt" || { tail -5 "$RUNNER_TEMP/progress.txt"; exit 1; }
+
+      - name: 和仓库里的答案比
+        id: diff
+        run: |
+          git add -N windows/shared-tests/answers
+          if git diff --quiet -- windows/shared-tests/answers; then
+            echo "答案没变" >> "$GITHUB_STEP_SUMMARY"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git diff --stat -- windows/shared-tests/answers | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 分支上：把新答案提交到这个分支
+        if: steps.diff.outputs.changed == 'true' && github.ref != 'refs/heads/main'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add windows/shared-tests/answers
+          git commit -m "共用测试题：Mac 版算出的答案"
+          git push origin "HEAD:${{ github.ref }}"
+
+      - name: main 上：答案变了就报错
+        if: steps.diff.outputs.changed == 'true' && github.ref == 'refs/heads/main'
+        run: |
+          echo "::error::Mac 版算出来的答案和仓库里的不一样：Mac 版的规则改了，要在分支上重新算答案、Windows 版跟着改"
+          exit 1
