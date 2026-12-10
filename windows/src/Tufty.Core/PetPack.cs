@@ -339,12 +339,3 @@ public static class BodyCatalog
 
     public static string Name(PetStyle s) => All.First(t => t.Id == Known(s)).Name;
 }
-
-public static class PetPersonalityInfo
-{
-    public static string Title(this PetPersonality p) => p switch
-    {
-        PetPersonality.Easygoing => "随和", PetPersonality.Lively => "活泼", PetPersonality.Lazy => "慵懒",
-        PetPersonality.Clingy => "黏人", _ => "傲娇",
-    };
-}

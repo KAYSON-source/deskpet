@@ -261,6 +261,11 @@ public sealed class Pomodoro : Stored
     {
         public static readonly Lengths Standard = new();
 
+        public double Of(Phase p) => p switch
+        {
+            Phase.Focus => Focus, Phase.ShortBreak => ShortBreak, Phase.LongBreak => LongBreak, _ => 0,
+        };
+
         public JsonNode ToJson() => new JsonObject { ["focus"] = Focus, ["shortBreak"] = ShortBreak, ["longBreak"] = LongBreak };
 
         public static Lengths From(JsonNode n)
@@ -288,8 +293,147 @@ public sealed class Pomodoro : Stored
     public DateTimeOffset? EndsAt
     {
         get => EndsAtSeconds is { } s ? ReferenceDate.AddTicks((long)Math.Round(s * TimeSpan.TicksPerSecond)) : null;
-        set => EndsAtSeconds = value is { } d ? (d - ReferenceDate).Ticks / (double)TimeSpan.TicksPerSecond : null;
+        set => EndsAtSeconds = value is { } d ? Ref(d) : null;
     }
+
+    // MARK: 计时规则（照 Mac 版 Pomodoro.swift；时间都按「从 2001-01-01 起的秒数」算，和 Mac 的 Date 一样）
+
+    /// 几个番茄之后休息长一点（长休息完这一整轮就结束）
+    public const int RoundsPerCycle = 4;
+    /// 一段结束时如果已经过了这么久都没人管（电脑睡着了、App 没开），就不接着下一段，直接停
+    public const double StaleAfter = 5 * 60.0;
+
+    public Pomodoro() { }
+    public Pomodoro(Lengths lengths) { Length = lengths; }
+
+    static double Ref(DateTimeOffset d) => (d - ReferenceDate).Ticks / (double)TimeSpan.TicksPerSecond;
+
+    public bool IsRunning => EndsAtSeconds != null;
+    public bool IsPaused => PausedLeft != null;
+    public bool IsActive => CurrentPhase != Phase.Idle;
+
+    /// 这一段还剩几秒
+    public double Remaining(DateTimeOffset now)
+    {
+        if (PausedLeft is { } p) return p;
+        if (EndsAtSeconds is not { } e) return 0;
+        return Math.Max(0, e - Ref(now));
+    }
+
+    /// 今天完成了几个（zone = 按哪个时区算「今天」，默认本机）
+    public int DoneToday(DateTimeOffset now, TimeZoneInfo? zone = null) => DoneDay == DayKey.Day(now, zone) ? DoneCount : 0;
+
+    /// 开始专注（正在休息时按 = 提前结束休息）
+    public List<Happening> Start(DateTimeOffset now)
+    {
+        if (CurrentPhase == Phase.Focus) return Resume(now);
+        if (CurrentPhase == Phase.Idle) Round = 0;
+        Begin(Phase.Focus, now);
+        return [new Happening.FocusStarted()];
+    }
+
+    public List<Happening> Pause(DateTimeOffset now)
+    {
+        if (EndsAtSeconds is not { } e) return [];
+        PausedLeft = Math.Max(0, e - Ref(now));
+        EndsAtSeconds = null;
+        // 专注暂停：桌宠先放下书（免打扰也解除），继续时再拿起来
+        return CurrentPhase == Phase.Focus ? [new Happening.FocusEnded()] : [];
+    }
+
+    public List<Happening> Resume(DateTimeOffset now)
+    {
+        if (PausedLeft is not { } p) return [];
+        PausedLeft = null;
+        EndsAtSeconds = Ref(now) + p;
+        return CurrentPhase == Phase.Focus ? [new Happening.FocusStarted()] : [];
+    }
+
+    /// 跳过这一段：专注跳过不算完成，直接去休息；休息跳过直接开始下一个专注
+    public List<Happening> Skip(DateTimeOffset now)
+    {
+        switch (CurrentPhase)
+        {
+            case Phase.Idle: return [];
+            case Phase.Focus:
+                bool isLong = Round + 1 >= RoundsPerCycle;
+                Round += 1;
+                Begin(isLong ? Phase.LongBreak : Phase.ShortBreak, now);
+                return [new Happening.BreakStarted()];
+            default:
+                if (CurrentPhase == Phase.LongBreak) Round = 0;
+                Begin(Phase.Focus, now);
+                return [new Happening.FocusStarted()];
+        }
+    }
+
+    public List<Happening> Stop()
+    {
+        if (CurrentPhase == Phase.Idle) return [];
+        bool wasFocus = CurrentPhase == Phase.Focus && !IsPaused;
+        Reset();
+        return wasFocus ? [new Happening.FocusEnded()] : [];
+    }
+
+    /// 每秒（或者 App 刚打开、电脑刚醒）调一次
+    public List<Happening> Tick(DateTimeOffset now, TimeZoneInfo? zone = null)
+    {
+        if (EndsAtSeconds is not { } e || Ref(now) < e) return [];
+        bool late = Ref(now) - e > StaleAfter;
+        switch (CurrentPhase)
+        {
+            case Phase.Focus:
+            {
+                // 专注满了：记一个（算在结束那天）
+                string d = DayKey.Day(ReferenceDate.AddTicks((long)Math.Round(e * TimeSpan.TicksPerSecond)), zone);
+                if (DoneDay != d) { DoneDay = d; DoneCount = 0; }
+                DoneCount += 1;
+                Round += 1;
+                if (late) { Reset(); return [new Happening.FocusEnded()]; }
+                Begin(Round >= RoundsPerCycle ? Phase.LongBreak : Phase.ShortBreak, now);
+                return [new Happening.BreakStarted()];
+            }
+            case Phase.ShortBreak:
+                if (late) { Reset(); return []; }
+                Begin(Phase.Focus, now);
+                return [new Happening.FocusStarted()];
+            case Phase.LongBreak:
+                // 一整轮完了，停下来（不然人走了它还一直转）
+                Reset();
+                return [];
+            default:
+                return [];
+        }
+    }
+
+    void Begin(Phase p, DateTimeOffset now)
+    {
+        CurrentPhase = p;
+        PausedLeft = null;
+        EndsAtSeconds = Ref(now) + Length.Of(p);
+    }
+
+    void Reset()
+    {
+        CurrentPhase = Phase.Idle;
+        EndsAtSeconds = null;
+        PausedLeft = null;
+        Round = 0;
+    }
+
+    /// 「12:05」这样的剩余时间
+    public static string Clock(double seconds)
+    {
+        int s = (int)Math.Ceiling(seconds);
+        return $"{s / 60}:{s % 60:00}";
+    }
+
+    public static string Title(Phase p) => p switch
+    {
+        Phase.Idle => "番茄钟", Phase.Focus => "专注中", Phase.ShortBreak => "休息中", _ => "长休息",
+    };
+
+    public static bool IsBreak(Phase p) => p is Phase.ShortBreak or Phase.LongBreak;
 
     public override JsonNode ToJson()
     {
@@ -391,6 +535,32 @@ public sealed class VoiceLedger : Stored
     public string Month = "";
     public double MonthUSD;
 
+    public void Add(double usd, DateTimeOffset now, TimeZoneInfo? zone = null)
+    {
+        string d = DayKey.Day(now, zone), m = DayKey.Month(now, zone);
+        if (Day != d) { Day = d; DayUSD = 0; DayRequests = 0; }
+        if (Month != m) { Month = m; MonthUSD = 0; }
+        DayUSD += usd; MonthUSD += usd; DayRequests += 1;
+    }
+
+    public double Today(DateTimeOffset now, TimeZoneInfo? zone = null) => Day == DayKey.Day(now, zone) ? DayUSD : 0;
+
+    /// 今天问了几次
+    public int RequestsToday(DateTimeOffset now, TimeZoneInfo? zone = null) => Day == DayKey.Day(now, zone) ? DayRequests : 0;
+
+    public double ThisMonth(DateTimeOffset now, TimeZoneInfo? zone = null) => Month == DayKey.Month(now, zone) ? MonthUSD : 0;
+
+    /// 今天花到上限了
+    public bool OverCap(double? cap, DateTimeOffset now, TimeZoneInfo? zone = null) => cap is { } c && Today(now, zone) >= c;
+
+    /// 「$0.12」「不到 $0.01」
+    public static string Money(double usd)
+    {
+        if (usd <= 0) return "$0";
+        if (usd < 0.01) return "不到 $0.01";
+        return "$" + usd.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
+    }
+
     public override JsonNode ToJson() => new JsonObject
     {
         ["day"] = Day, ["dayUSD"] = DayUSD, ["dayRequests"] = DayRequests, ["month"] = Month, ["monthUSD"] = MonthUSD,
@@ -418,6 +588,42 @@ public sealed class DayTally : Stored
     /// 哪一天（「2026-12-10」这样，月、日不补零，和 Mac 一样）
     public string Day = "";
     public Dictionary<string, int> Counts = [];
+
+    public void Bump(Kind k, DateTimeOffset now, int by = 1, TimeZoneInfo? zone = null)
+    {
+        if (by <= 0) return;
+        string d = DayKey.Day(now, zone);
+        if (Day != d) { Day = d; Counts = []; }
+        string key = Raw.Of(k);
+        Counts[key] = Counts.GetValueOrDefault(key) + by;
+    }
+
+    public int Count(Kind k, DateTimeOffset now, TimeZoneInfo? zone = null) =>
+        Day == DayKey.Day(now, zone) ? Counts.GetValueOrDefault(Raw.Of(k)) : 0;
+
+    /// 今天发生过的（没发生的不说），番茄钟的次数从番茄钟那边拿
+    public List<string> Lines(DateTimeOffset now, int pomodoros = 0, TimeZoneInfo? zone = null)
+    {
+        var output = new List<string>();
+        foreach (var k in Enum.GetValues<Kind>())
+        {
+            int n = Count(k, now, zone);
+            if (n > 0) output.Add(Line(k, n));
+        }
+        if (pomodoros > 0) output.Add($"今天完成了 {pomodoros} 个番茄钟");
+        return output;
+    }
+
+    /// 带给模型的一句（从桌宠的角度说）
+    static string Line(Kind k, int n) => k switch
+    {
+        Kind.Fed => $"用户今天喂了你 {n} 个文件",
+        Kind.Petted => $"用户今天摸了你 {n} 次头",
+        Kind.Downloaded => $"今天下载好了 {n} 个文件",
+        Kind.Screenshot => $"今天截了 {n} 次图",
+        Kind.Meeting => $"今天开了 {n} 次视频会议",
+        _ => $"今天有 {n} 次一口气打字很久",
+    };
 
     public override JsonNode ToJson() => new JsonObject
     {
