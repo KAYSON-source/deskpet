@@ -48,6 +48,31 @@
 > tick @1100
   -> -
   = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+== 迟到刚好五分钟还接着、多半秒就停
+> start @0
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=60 clock=1:00 done=0
+> tick @360
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=60 clock=1:00 done=1
+> tick @720.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=1
+> start @800
+  -> focusStarted
+  = phase=focus round=0 running=true paused=false left=60 clock=1:00 done=1
+> skip @801
+  -> breakStarted
+  = phase=shortBreak round=1 running=true paused=false left=60 clock=1:00 done=1
+> tick @1161
+  -> focusStarted
+  = phase=focus round=1 running=true paused=false left=60 clock=1:00 done=1
+> tick @1221
+  -> breakStarted
+  = phase=shortBreak round=2 running=true paused=false left=60 clock=1:00 done=2
+> tick @1581.5
+  -> -
+  = phase=idle round=0 running=false paused=false left=0 clock=0:00 done=2
 == 跨午夜算哪天
 > start @55000
   -> focusStarted
