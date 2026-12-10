@@ -1,0 +1,73 @@
+﻿using System.Text;
+using Tufty.Proto;
+using Tufty.Stage;
+
+// W0 小样。用法：
+//   TuftyProto walk                      小样 1：团子在任务栏上走（右键团子 → 退出）
+//   TuftyProto perch                     小样 2：团子跳到窗口顶上坐着，挪窗口跟着走
+//   TuftyProto screens [--pretend-dpi \\.\DISPLAY2=144]   小样 3：在两块屏幕之间走来走去
+//   TuftyProto --screens                 列出屏幕和任务栏
+//   TuftyProto --self-test-walk    [--seconds 30] [--out <文件夹>]
+//   TuftyProto --self-test-perch   [--out <文件夹>]
+//   TuftyProto --self-test-screens [--out <文件夹>]
+//   TuftyProto --render-poses <文件夹>   各种姿势 × 缩放出图（只画团子自己，不截屏）
+
+Console.OutputEncoding = Encoding.UTF8;
+var opts = Options.Parse(args);
+
+switch (opts.Command)
+{
+    case "--screens":
+        foreach (var s in Screens.Read()) Console.WriteLine(s);
+        if (Taskbar.Read() is { } tb) Console.WriteLine($"任务栏：{tb.edge} {tb.rect}{(tb.autoHide ? "（自动隐藏）" : "")}");
+        return 0;
+    case "walk" or "perch" or "screens":
+    {
+        var demo = opts.Command switch { "perch" => Demo.Perch, "screens" => Demo.Screens, _ => Demo.Walk };
+        using var app = new PetApp(demo);
+        foreach (var (k, v) in opts.PretendDpi) app.PretendDpi[k] = v;
+        app.ReadScreens();
+        app.PlaceOnFloor(app.Primary, 0.5);
+        Console.WriteLine("团子出来了。拖它、扔它都行；右键团子 → 退出小样");
+        app.Run();
+        return 0;
+    }
+    case "--self-test-walk": return SelfTests.Walk(opts);
+    case "--self-test-perch": return SelfTests.Perch(opts);
+    case "--self-test-screens": return SelfTests.ScreensTest(opts);
+    case "--render-poses": return SelfTests.RenderPoses(opts.Rest.FirstOrDefault() ?? opts.Out);
+    case "--bench-draw": return SelfTests.BenchDraw();
+    default:
+        Console.WriteLine("用法见 Program.cs 开头的说明");
+        return 2;
+}
+
+sealed class Options
+{
+    public string Command = "";
+    public double Seconds = 30;
+    public string Out = Path.Combine(Path.GetTempPath(), "tufty-w0");
+    public Dictionary<string, int> PretendDpi = [];
+    public List<string> Rest = [];
+
+    public static Options Parse(string[] args)
+    {
+        var o = new Options();
+        for (int i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--seconds": o.Seconds = double.Parse(args[++i]); break;
+                case "--out": o.Out = args[++i]; break;
+                case "--pretend-dpi":
+                    var kv = args[++i].Split('=');
+                    o.PretendDpi[kv[0]] = int.Parse(kv[1]);
+                    break;
+                default:
+                    if (o.Command == "") o.Command = args[i]; else o.Rest.Add(args[i]);
+                    break;
+            }
+        }
+        return o;
+    }
+}
