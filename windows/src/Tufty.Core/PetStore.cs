@@ -149,6 +149,42 @@ public sealed class PetStore
         return p;
     }
 
+    // MARK: 桌宠包
+
+    /// 把一只做成桌宠包。素材读不到就是 null
+    public PetPack? MakePack(Guid id, bool withPersona, string note, DateTimeOffset? now = null)
+    {
+        if (Profile(id) is not { } p) return null;
+        try
+        {
+            return PetPack.Make(p, File.ReadAllBytes(FileOf(id, "head.png")), File.ReadAllBytes(FileOf(id, "body.png")), withPersona, note, now);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    /// 导入桌宠包：新建一只（新的 id，记下最早那只的 id）。图片解出来重新存一遍（只留像素）。
+    /// 不放到桌面上，由 App 决定
+    public PetProfile ImportPet(PetPack pack, DateTimeOffset? now = null)
+    {
+        var a = pack.Assets() ?? throw new PetPack.ReadException(PetPack.ReadError.BadImage);
+        var p = pack.Profile(now: now);
+        Directory.CreateDirectory(Dir(p.Id));
+        try
+        {
+            WriteImages(a, p.Id);
+            var back = LoadAssets(p) ?? throw new IOException("图片写进去读不回来");
+            back.Head.Dispose(); back.Body.Dispose();
+            SaveProfile(p);
+        }
+        catch
+        {
+            Directory.Delete(Dir(p.Id), recursive: true);   // 半截的不留
+            throw;
+        }
+        finally { a.Head.Dispose(); a.Body.Dispose(); }
+        return p;
+    }
+
     /// 已经有的同一只（自己做的那只，或者以前从同一只导入的）
     public List<PetProfile> SamePets(Guid origin) => ListPets().Where(p => p.Id == origin || p.Origin == origin).ToList();
 

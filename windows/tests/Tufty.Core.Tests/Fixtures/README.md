@@ -6,3 +6,5 @@
 - `settings.json` 每一项都和默认值不一样，能看出每项是不是真的读对了
 
 以后有了 Mac 那边真的导出的存档，换成真的（去掉照片和聊天内容）再跑一遍。
+
+`mac-pack.tufty` 是照 Mac 版写法做的桌宠包（一行 JSON、键按字母排、base64 里的 / 写成 \/，和 Swift 的 JSONEncoder 一样）。
