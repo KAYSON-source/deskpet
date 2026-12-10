@@ -289,6 +289,10 @@ def pomodoro_questions():
     cases.append({"name": "一整轮（每段一分钟）", "zone": "UTC", "lengths": [60, 60, 120], "steps": steps})
     cases.append({"name": "电脑睡着太久就停", "zone": "UTC", "lengths": [60, 60, 120],
                   "steps": [{"do": "start", "at": 0}, {"do": "tick", "at": 1000}, {"do": "tick", "at": 1100}]})
+    cases.append({"name": "迟到刚好五分钟还接着、多半秒就停", "zone": "UTC", "lengths": [60, 60, 120],
+                  "steps": [{"do": "start", "at": 0}, {"do": "tick", "at": 360}, {"do": "tick", "at": 720.5},
+                            {"do": "start", "at": 800}, {"do": "skip", "at": 801}, {"do": "tick", "at": 1161},
+                            {"do": "tick", "at": 1221}, {"do": "tick", "at": 1581.5}]})
     cases.append({"name": "跨午夜算哪天", "zone": "Asia/Shanghai", "lengths": [1500, 300, 900],
                   "steps": [{"do": "start", "at": 55000}, {"do": "tick", "at": 56500}, {"do": "tick", "at": 60000}]})
     for n in range(30):
@@ -353,8 +357,8 @@ def text_questions():
     flavor_lines = ["你的文件到啦", "你们好呀", "(发呆)", "（发呆）", "…", "zzZ", "Zz", "好", "好热", "你你你", "老板你好",
                     "要被烤熟了…", "一句很长很长很长很长很长很长很长很长的话啊啊"]
     cases.append({"name": "人设混进台词", "calls": [
-        {"fn": "personaApply", "line": l, "persona": p, "seed": s}
-        for l in flavor_lines for p in personas for s in range(4)]})
+        {"fn": "personaApply", "line": l, "persona": p, "seed": 100000 * li + 1000 * pi + s}
+        for li, l in enumerate(flavor_lines) for pi, p in enumerate(personas) for s in range(40)]})
     cases.append({"name": "能不能加料", "calls": [{"fn": "personaCanFlavor", "line": l} for l in flavor_lines + weird]})
     cases.append({"name": "试听的一句", "calls": [{"fn": "personaSample", "persona": p, "personality": q}
                                              for p in personas for q in PERSONALITIES]})

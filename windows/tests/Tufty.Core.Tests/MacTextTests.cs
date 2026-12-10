@@ -16,7 +16,7 @@ public class MacTextTests
     ];
 
     /// 有意和 Mac 不一样的地方：Windows 的说法 ← Mac 的说法（都是 Windows 上叫法不同的东西）
-    static readonly Dictionary<string, string> WindowsWording = new()
+    internal static readonly Dictionary<string, string> WindowsWording = new()
     {
         ["嗝~ 吃掉了 {个数} 个文件\n(回收站里还能找回)"] = "嗝~ 吃掉了 {} 个文件\n(废纸篓里还能找回)",
         ["专注 25 分钟时它坐到屏幕下角安静看书，休息时间到了叫你起来动动。在托盘菜单或右键菜单里开始"] =

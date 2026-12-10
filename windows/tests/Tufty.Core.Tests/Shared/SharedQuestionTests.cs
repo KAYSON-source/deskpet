@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Text;
 using System.Text.Json.Nodes;
 
@@ -26,7 +27,7 @@ public class SharedQuestionTests
 
         string answerFile = Path.Combine(Folder, "answers", area + ".txt");
         Assert.True(File.Exists(answerFile), $"还没有 Mac 算的答案：{answerFile}");
-        var mac = Sheet.Split(File.ReadAllText(answerFile).Replace("\r\n", "\n"));
+        var mac = Sheet.Split(ToWindowsWording(File.ReadAllText(answerFile).Replace("\r\n", "\n")));
         var win = Sheet.Split(mine);
 
         var problems = new List<string>();
@@ -50,6 +51,27 @@ public class SharedQuestionTests
             problems.Add($"「{extra}」只在 Mac 答案里有（题目删了、答案没重新算？）");
 
         Assert.True(problems.Count == 0, $"{area}：{problems.Count} 道题和 Mac 不一样\n\n" + string.Join("\n\n", problems.Take(8)));
+    }
+
+    /// Mac 的答案先换成 Windows 的叫法（废纸篓 → 回收站这几处，见 MacTextTests.WindowsWording），其余一个字都不许差
+    static string ToWindowsWording(string macAnswers)
+    {
+        foreach (var (win, mac) in MacTextTests.WindowsWording)
+        {
+            var w = Regex.Split(win, @"\{[^{}]*\}");
+            var m = Regex.Split(mac, @"\{[^{}]*\}");
+            Assert.Equal(w.Length, m.Length);
+            for (int i = 0; i < w.Length; i++)
+                if (w[i] != m[i] && m[i].Length > 0) macAnswers = macAnswers.Replace(Answer.Str(m[i]), Answer.Str(w[i]));
+        }
+        return macAnswers;
+    }
+
+    [Fact]
+    public void WindowsWordingOnlyChangesThoseWords()
+    {
+        Assert.Equal("say|嗝~ 吃掉了 3 个文件\\n(回收站里还能找回)|4", ToWindowsWording("say|嗝~ 吃掉了 3 个文件\\n(废纸篓里还能找回)|4"));
+        Assert.Equal("say|下载好了!|2.8", ToWindowsWording("say|下载好了!|2.8"));
     }
 
     /// 题目要真的考到东西：每一类都有不少题，大脑的题里各种操作、各种模式、各种台词都出现过

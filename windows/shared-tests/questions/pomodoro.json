@@ -88,6 +88,49 @@
    ]
   },
   {
+   "name": "迟到刚好五分钟还接着、多半秒就停",
+   "zone": "UTC",
+   "lengths": [
+    60,
+    60,
+    120
+   ],
+   "steps": [
+    {
+     "do": "start",
+     "at": 0
+    },
+    {
+     "do": "tick",
+     "at": 360
+    },
+    {
+     "do": "tick",
+     "at": 720.5
+    },
+    {
+     "do": "start",
+     "at": 800
+    },
+    {
+     "do": "skip",
+     "at": 801
+    },
+    {
+     "do": "tick",
+     "at": 1161
+    },
+    {
+     "do": "tick",
+     "at": 1221
+    },
+    {
+     "do": "tick",
+     "at": 1581.5
+    }
+   ]
+  },
+  {
    "name": "跨午夜算哪天",
    "zone": "Asia/Shanghai",
    "lengths": [
