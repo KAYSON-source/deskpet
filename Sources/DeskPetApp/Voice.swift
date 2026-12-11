@@ -9,7 +9,7 @@ import PetVoice
 
 extension AppDelegate {
     /// 「试一试」时替你说的那句
-    static let voiceTryMessage = "我在设置里试试你，跟我打个招呼吧"   // tr:keep L4：给模型的提示词
+    static var voiceTryMessage: String { Tr.s("prompt.chat.try") }
 
     /// 现在该用哪张嘴；用不了就说为什么。paid = 要记账的 Claude 档位（本机模型免费）
     func voiceEngine() -> Result<(engine: VoiceEngine, paid: ClaudeModel?), VoiceError> {
@@ -38,9 +38,9 @@ extension AppDelegate {
     /// 「今天发生了什么」：只有时间和次数，没有内容
     func voiceToday(now: Date = Date()) -> [String] {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "zh_CN")
-        f.dateFormat = "EEEE HH:mm"
-        return ["现在是\(f.string(from: now))"]   // tr:keep L4：给模型的提示词
+        f.locale = Tr.language == Tr.base ? Locale(identifier: "zh_CN") : Tr.locale
+        f.dateFormat = Tr.s("prompt.chat.now.format")
+        return [Tr.s("prompt.chat.now", ["时间": f.string(from: now)])]
             + settings.today.lines(now: now, pomodoros: settings.pomodoro.doneToday(now: now))
     }
 

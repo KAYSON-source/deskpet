@@ -196,6 +196,32 @@ package enum Tr {
     /// 文字表里有没有这个键
     package static func has(_ key: String) -> Bool { lines(key) != nil }
 
+    /// 指定语言的一句、一组（给模型的提示词按语言取，测试里也用）。缺了按 这种语言 → 英语 → 中文 找
+    nonisolated(unsafe) private static var byLanguage: [String: Table] = [:]
+    private static func lines(_ key: String, language: String) -> [String]? {
+        if language == Self.language { return lines(key) }
+        var order = [language]
+        if language != "en" && language != base { order.append("en") }
+        if language != base { order.append(base) }
+        for l in order {
+            lock.lock()
+            let t = byLanguage[l] ?? load(language: l)
+            byLanguage[l] = t
+            lock.unlock()
+            if let v = t.entries[key] { return v }
+        }
+        return nil
+    }
+
+    package static func list(_ key: String, _ fill: [String: String] = [:], language: String) -> [String] {
+        guard let lines = lines(key, language: language) else { noteMissing(key); return ["⟦\(key)⟧"] }
+        return fill.isEmpty ? lines : lines.map { Self.fill($0, fill) }
+    }
+
+    package static func s(_ key: String, _ fill: [String: String] = [:], language: String) -> String {
+        list(key, fill, language: language).first ?? "⟦\(key)⟧"
+    }
+
     /// 一组台词。fill：花括号里的空填什么，比如 ["名字": "阿呆"] 把 {名字} 换掉
     package static func list(_ key: String, _ fill: [String: String] = [:]) -> [String] {
         guard let lines = lines(key) else {

@@ -48,6 +48,7 @@ public partial class MacTestLedgerTests
         ["koreanNickname"] = "多语言 L3：韩语台词句首叫称呼（Persona 规则按 Mac 的 Persona.swift 补）——Windows 切韩语之前补上",
         ["promptsFollowLanguage"] = "多语言：提示词按语言（Voice.cs 按 Mac 的 Voice.swift、LineBook.swift 补）——Windows 切语言之前补上",
         ["lineBookOnlyInItsLanguage"] = "多语言：台词本记下语言、换语言后不用（存档字段 language；Windows 读写台词本时补上）",
+        ["chinesePromptsUnchanged"] = "多语言 L4：Mac 的提示词搬进文字表（prompt.json）时中文一字不差的快照；Windows 的提示词还在 Voice.cs，切到文字表时照这个做",
     };
 
     /// Windows 这边名字不一样的：Mac 测试名 → Windows 测试名

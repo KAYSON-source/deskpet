@@ -253,9 +253,16 @@ import Testing
     }
 
     @Test func promptsFollowLanguage() {
-        #expect(VoicePrompt.speakRule("ko").contains("韩语"))
-        #expect(VoicePrompt.speakRule("en").contains("英语"))
-        #expect(VoicePrompt.speakRule("zh-Hans").contains("中文"))
+        func sys(_ l: String) -> String { VoicePrompt.system(name: "x", personality: .easygoing, persona: PetPersona(), language: l) }
+        #expect(sys("zh-Hans").contains("中文"))
+        #expect(sys("en").contains("English"))
+        #expect(sys("ko").contains("한국어"))
+        for l in ["en", "ko"] {   // 别的语言的提示词里不能混中文（用户写的名字、人设除外）
+            let text = sys(l) + LineBookPrompt.system(name: "x", personality: .lazy, persona: PetPersona(), language: l)
+                + LineBookPrompt.request(details: true, language: l)
+            let stripped = text.replacingOccurrences(of: #"\{[^{}]*\}"#, with: "", options: .regularExpression)
+            #expect(!LanguageTests.hasHan(stripped), "\(l)：\(text)")
+        }
         #expect(VoicePrompt.replyLimit("en") > VoicePrompt.replyLimit("zh-Hans"))
         #expect(LineBook.maxLength("ko") == 40)
     }
