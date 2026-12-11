@@ -80,10 +80,10 @@
   "link.demo.fileName": "Trip Photos.zip",
   "link.demo.meeting": "Product Review",
 
-  "sensor.downloads.many": "{文件名} and more ({个数} total)",
+  "sensor.downloads.many": "{文件名} and {其余} more",
 
   "sensor.calendar.untitled": "(untitled event)",
-  "sensor.calendar.many": "{会议} and more ({个数} total)",
+  "sensor.calendar.many": "{会议} and {其余} more",
 
   "sensor.idle.name": "Naps When You’re Away",
   "sensor.idle.title": "Falls asleep when you step away, and wakes up to greet you when you’re back",

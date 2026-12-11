@@ -41,6 +41,8 @@ public partial class MacTestLedgerTests
         ["samePlaceholders"] = "共用文字表本身的检查（同一份数据），Mac 的 LanguageTests 查过",
         ["englishHasNoChineseOrKorean"] = "共用文字表本身的检查（同一份数据），Mac 的 LanguageTests 查过",
         ["languageNamesAreTheSameEverywhere"] = "共用文字表本身的检查（同一份数据），Mac 的 LanguageTests 查过",
+        ["englishChatKeywords"] = "多语言 L2：英语聊天认关键词（Chat.cs 的 ChatFallback 要按 Mac 的 Chat.swift 补英语分支）——Windows 切英语之前补上",
+        ["englishNicknameAndCatchphrase"] = "多语言 L2：英语台词喊称呼、口头禅长度（Persona 规则按 Mac 的 Persona.swift 补）——Windows 切英语之前补上",
     };
 
     /// Windows 这边名字不一样的：Mac 测试名 → Windows 测试名

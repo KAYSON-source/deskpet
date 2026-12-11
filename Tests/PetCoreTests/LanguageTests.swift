@@ -29,6 +29,12 @@ import Testing
         s.unicodeScalars.contains { (0xAC00...0xD7AF).contains($0.value) || (0x1100...0x11FF).contains($0.value) || (0x3130...0x318F).contains($0.value) }
     }
 
+    /// 代码额外给、中文用不到的空：键 → 名字
+    static let extras: [String: Set<String>] = ["sensor.downloads.many": ["其余"], "sensor.calendar.many": ["其余"]]
+    /// 别的语言可以不用的空：键 → 名字
+    static let mayDrop: [String: Set<String>] = ["talk.claude.cap.option": ["人民币"],
+                                                 "sensor.downloads.many": ["个数"], "sensor.calendar.many": ["个数"]]
+
     @Test func englishExists() { #expect(Tr.available.contains("en")) }
 
     @Test func otherLanguagesLoadCleanly() {
@@ -62,10 +68,12 @@ import Testing
             for (k, lines) in t.entries {
                 guard let zh = Self.base.entries[k] else { continue }
                 let zhNames = zh.reduce(into: Set<String>()) { $0.formUnion(Self.placeholders($1)) }
+                // 可以少用（英语不用显示人民币），不能用中文里没有的——除非代码专门为别的语言多给了（extras）
+                let ok = zhNames.union(Self.extras[k] ?? [])
+                for l in lines { #expect(Self.placeholders(l).isSubset(of: ok), "\(lang) \(k)：\(l) ↔ \(zh)") }
                 if zh.count == 1 && lines.count == 1 {
-                    #expect(Self.placeholders(lines[0]) == zhNames, "\(lang) \(k)：\(lines[0]) ↔ \(zh[0])")
-                } else {
-                    for l in lines { #expect(Self.placeholders(l).isSubset(of: zhNames), "\(lang) \(k)：\(l)") }
+                    let dropped = zhNames.subtracting(Self.placeholders(lines[0])).subtracting(Self.mayDrop[k] ?? [])
+                    #expect(dropped.isEmpty, "\(lang) \(k) 漏了 \(dropped)：\(lines[0])")
                 }
                 #expect((zh.count == 1) == (lines.count == 1) || zh.count > 1, "\(lang) \(k)：中文是一句，这里变成一组了")
             }
@@ -120,5 +128,40 @@ import Testing
         let d = try JSONEncoder().encode(s)
         #expect(try JSONDecoder().decode(AppSettings.self, from: d).language == "en")
         #expect(try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8)).language == nil)
+    }
+}
+
+@Suite struct EnglishRulesTests {
+    struct Fixed: RandomNumberGenerator { mutating func next() -> UInt64 { 0 } }   // Double.random 永远是 0：每次都加料
+
+    @Test func englishChatKeywords() {
+        var r = Fixed()
+        func kind(_ m: String) -> String {
+            let reply = ChatFallback.reply(to: m, personality: .easygoing, language: "en", using: &r)
+            for k in ["chat.goodnight", "chat.morning", "chat.thanks", "chat.tired", "chat.question"] where Tr.list(k).contains(reply) { return k }
+            return "personality"
+        }
+        #expect(kind("Good night!") == "chat.goodnight")
+        #expect(kind("ok I'm going to bed") == "chat.goodnight")
+        #expect(kind("see you tonight") == "personality")
+        #expect(kind("Morning!") == "chat.morning")
+        #expect(kind("good morning :)") == "chat.morning")
+        #expect(kind("I was busy this morning") == "personality")
+        #expect(kind("thanks buddy") == "chat.thanks")
+        #expect(kind("Thank you!!") == "chat.thanks")
+        #expect(kind("so tired today") == "chat.tired")
+        #expect(kind("are you hungry") == "chat.question")
+        #expect(kind("lunch?") == "chat.question")
+        #expect(kind("hi there") == "personality")
+    }
+
+    @Test func englishNicknameAndCatchphrase() {
+        var r = Fixed()
+        var p = PetPersona(); p.nickname = "Sam"
+        #expect(PersonaFlavor.apply("Your file’s here!", p, language: "en", using: &r) == "Your file’s here, Sam!")
+        #expect(PersonaFlavor.apply("Missed you…", p, language: "en", using: &r) == "Missed you, Sam…")
+        #expect(PersonaFlavor.apply("Snack time!", p, language: "en", using: &r) == "Snack time!")   // 没说到 you：不喊
+        #expect(PersonaFlavor.addressed("hello", "Sam") == "hello, Sam")
+        #expect(PersonaFlavor.maxLength("en") > PersonaFlavor.maxLength("zh-Hans"))
     }
 }
