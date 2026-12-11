@@ -103,23 +103,23 @@ package extension RGB {
 
 package enum BodyCatalog {
     /// 全部造型，按界面上的顺序
-    package static let all: [BodyTemplate] = [
-        BodyTemplate(id: .hoodie, name: "卫衣", blurb: "大头 + 圆滚滚的小卫衣\n颜色取自照片里的衣服",
+    package static var all: [BodyTemplate] { [
+        BodyTemplate(id: .hoodie, name: Tr.s("body.hoodie"), blurb: Tr.s("body.hoodie.blurb"),
                      skeleton: .biped, outfit: .hoodie, main: .photoShirt, accent: .photoShirt),
-        BodyTemplate(id: .suit, name: "西装", blurb: "小西装打领带\n领带颜色取自照片",
+        BodyTemplate(id: .suit, name: Tr.s("body.suit"), blurb: Tr.s("body.suit.blurb"),
                      skeleton: .biped, outfit: .suit,
                      main: .fixed(RGB(r: 0.20, g: 0.23, b: 0.31)), accent: .photoShirtOr(RGB(r: 0.80, g: 0.25, b: 0.27))),
-        BodyTemplate(id: .uniform, name: "校服", blurb: "蓝白运动校服\n一秒回到课间操",
+        BodyTemplate(id: .uniform, name: Tr.s("body.uniform"), blurb: Tr.s("body.uniform.blurb"),
                      skeleton: .biped, outfit: .tracksuit,
                      main: .fixed(RGB(r: 0.97, g: 0.97, b: 0.96)), accent: .fixed(RGB(r: 0.20, g: 0.36, b: 0.72))),
-        BodyTemplate(id: .cat, name: "猫猫", blurb: "猫的身子，还有尾巴\n走路踩小碎步",
+        BodyTemplate(id: .cat, name: Tr.s("body.cat"), blurb: Tr.s("body.cat.blurb"),
                      skeleton: .cat, outfit: .tabby,
                      main: .fixed(RGB(r: 0.96, g: 0.68, b: 0.36)), accent: .fixed(RGB(r: 0.86, g: 0.50, b: 0.22))),
-        BodyTemplate(id: .mochi, name: "团子", blurb: "软乎乎的团子身\n没有手脚，一蹦一蹦",
+        BodyTemplate(id: .mochi, name: Tr.s("body.mochi"), blurb: Tr.s("body.mochi.blurb"),
                      skeleton: .blob, outfit: .mochi, main: .photoShirt, accent: .photoShirt),
-        BodyTemplate(id: .paper, name: "纸片人", blurb: "整个人做成一张纸片\n走起路来一弹一弹",
+        BodyTemplate(id: .paper, name: Tr.s("body.paper"), blurb: Tr.s("body.paper.blurb"),
                      skeleton: .paper, outfit: .none, main: .photoShirt, accent: .photoShirt),
-    ]
+    ] }
 
     package static func template(_ id: PetStyle) -> BodyTemplate {
         all.first { $0.id == id } ?? all[0]

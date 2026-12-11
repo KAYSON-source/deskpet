@@ -12,37 +12,13 @@ package enum PetPersonality: String, Codable, CaseIterable, Sendable {
         self = PetPersonality(rawValue: raw) ?? .easygoing
     }
 
-    package var title: String {
-        switch self {
-        case .easygoing: return "随和"
-        case .lively: return "活泼"
-        case .lazy: return "慵懒"
-        case .clingy: return "黏人"
-        case .tsundere: return "傲娇"
-        }
-    }
+    package var title: String { Tr.s("personality.\(rawValue).title") }
 
     /// 一句话说明（选性格时显示）
-    package var blurb: String {
-        switch self {
-        case .easygoing: return "不吵不闹，自己溜达，偶尔找你说句话"
-        case .lively: return "停不下来，到处跑，话也多"
-        case .lazy: return "能躺着绝不站着，没事就打个盹"
-        case .clingy: return "总想待在你身边，摸一摸就特别开心"
-        case .tsundere: return "嘴上说不要，其实很在意你"
-        }
-    }
+    package var blurb: String { Tr.s("personality.\(rawValue).blurb") }
 
     /// 选性格时的示范台词
-    package var sample: String {
-        switch self {
-        case .easygoing: return "今天也要加油鸭"
-        case .lively: return "出去玩嘛出去玩嘛!"
-        case .lazy: return "哈~欠…让我再躺会儿"
-        case .clingy: return "你去哪我就去哪~"
-        case .tsundere: return "哼，才不是在等你呢"
-        }
-    }
+    package var sample: String { Tr.s("personality.\(rawValue).sample") }
 
     /// SF Symbol
     package var symbol: String {
@@ -158,45 +134,13 @@ package enum PetPersonality: String, Codable, CaseIterable, Sendable {
 
     // MARK: 台词
 
-    package var idleLines: [String] {
-        switch self {
-        case .easygoing: return PetBrain.idleLines
-        case .lively: return ["出去玩嘛出去玩嘛!", "我精力超多的!", "嘿嘿嘿~", "来比赛跑步吧!", "无聊无聊无聊~"]
-        case .lazy: return ["好困…", "躺平中…", "哈~欠", "不想动…", "(发呆)"]
-        case .clingy: return ["你在干嘛呀~ 看看我嘛", "不许不理我!", "我一直在这儿陪你哦", "想你了", "摸摸我的头嘛"]
-        case .tsundere: return ["哼，才没有在等你", "你忙你的，不用管我", "……(偷看你)", "无聊死了，才不是想你陪"]
-        }
-    }
+    package var idleLines: [String] { Tr.list("personality.\(rawValue).idle") }
 
-    package var petLines: [String] {
-        switch self {
-        case .easygoing: return PetBrain.petLines
-        case .lively: return ["耶耶耶!", "再来再来!", "嘻嘻好痒~", "开心到转圈!"]
-        case .lazy: return ["嗯…舒服…", "继续…zzz", "就这样别停…"]
-        case .clingy: return ["最喜欢你了!", "不要停~", "(紧紧抱住)", "再多摸一会儿嘛"]
-        case .tsundere: return ["哼…才不是因为喜欢你", "也、也就一般舒服吧", "勉强让你摸一下", "……再摸一下也行"]
-        }
-    }
+    package var petLines: [String] { Tr.list("personality.\(rawValue).pet") }
 
-    package var pokeLines: [String] {
-        switch self {
-        case .easygoing: return PetBrain.pokeLines
-        case .lively: return ["哇哦!", "再戳一下!", "嘿! 抓不到我~"]
-        case .lazy: return ["嗯…?", "别吵…", "让我躺会儿"]
-        case .clingy: return ["你终于理我啦!", "嘿嘿~", "陪我玩吗?"]
-        case .tsundere: return ["干嘛啦!", "笨蛋", "别碰我…(其实还好)", "哼!"]
-        }
-    }
+    package var pokeLines: [String] { Tr.list("personality.\(rawValue).poke") }
 
-    package var eatLines: [String] {
-        switch self {
-        case .easygoing: return PetBrain.eatLines
-        case .lively: return ["好吃好吃!", "还要还要!", "嗷呜~"]
-        case .lazy: return ["嗯…好吃…", "吃饱了就睡", "嚼…嚼…"]
-        case .clingy: return ["你给的最好吃!", "谢谢你~", "幸福~"]
-        case .tsundere: return ["也就还行吧", "下次多带点", "才、才不是特别好吃"]
-        }
-    }
+    package var eatLines: [String] { Tr.list("personality.\(rawValue).eat") }
 
     // MARK: 和同伴
 
@@ -212,64 +156,20 @@ package enum PetPersonality: String, Codable, CaseIterable, Sendable {
     }
 
     /// 碰到同伴先打招呼
-    package func greetLines(_ name: String) -> [String] {
-        switch self {
-        case .easygoing: return ["嗨，\(name)!", "你好呀~", "又见面啦"]
-        case .lively: return ["\(name)! 来玩呀!", "哟吼~ \(name)!", "比赛跑步吗?"]
-        case .lazy: return ["嗯…嗨", "(挥挥手)", "\(name)…你也困吗"]
-        case .clingy: return ["\(name)~ 好想你!", "抱抱!", "一起玩嘛~"]
-        case .tsundere: return ["哼，是你啊", "才、才不是特意来找你的", "\(name)…你挡路了"]
-        }
-    }
+    package func greetLines(_ name: String) -> [String] { Tr.list("personality.\(rawValue).greet", ["名字": name]) }
 
     /// 回应同伴的招呼
-    package var replyLines: [String] {
-        switch self {
-        case .easygoing: return ["嗨嗨~", "你也好呀", "嘿!"]
-        case .lively: return ["来啦来啦!", "耶! 一起玩!", "嗨嗨嗨!"]
-        case .lazy: return ["嗯…", "(眯眼挥手)", "早…"]
-        case .clingy: return ["最喜欢你啦~", "嘿嘿 你来啦", "(蹭蹭)"]
-        case .tsundere: return ["哼", "……嗨", "谁要理你啊(挥手)"]
-        }
-    }
+    package var replyLines: [String] { Tr.list("personality.\(rawValue).reply") }
 
     /// 发现有同伴和它抢同一份吃的
-    package var raceLines: [String] {
-        switch self {
-        case .lively: return ["冲啊!", "我的我的!", "比谁快!"]
-        case .lazy: return ["诶…等等我", "让我先嘛…"]
-        case .tsundere: return ["那是我的!", "不许抢!"]
-        default: return ["冲呀!", "我先看到的!", "那是我的!"]
-        }
-    }
+    package var raceLines: [String] { Tr.list("personality.\(rawValue).race") }
 
     /// 被同伴抢先吃掉了
-    package func lostFoodLines(_ name: String) -> [String] {
-        switch self {
-        case .lively: return ["啊! 被抢了!", "\(name)你好快!", "下次我一定赢!"]
-        case .lazy: return ["算了…你吃吧", "唉…慢了一步"]
-        case .clingy: return ["呜…我也想吃", "\(name)分我一口嘛"]
-        case .tsundere: return ["哼! 谁稀罕!", "我本来就不饿!", "\(name)你给我记住"]
-        case .easygoing: return ["啊，被抢先了", "\(name)手真快~", "那下次我先~"]
-        }
-    }
+    package func lostFoodLines(_ name: String) -> [String] { Tr.list("personality.\(rawValue).lostFood", ["名字": name]) }
 
     /// 抢赢了
-    package func winLines(_ name: String) -> [String] {
-        switch self {
-        case .tsundere: return ["哼，手慢了吧", "早就说是我的"]
-        case .lazy: return ["嘿嘿…难得赢一次", "我也会跑的…"]
-        case .clingy: return ["对不起嘛~ 下次给你", "嘿嘿 我先到啦"]
-        default: return ["嘿嘿 我先到的!", "\(name)你太慢啦~", "赢啦!"]
-        }
-    }
+    package func winLines(_ name: String) -> [String] { Tr.list("personality.\(rawValue).win", ["名字": name]) }
 
     /// 走到睡着的同伴旁边，挨着睡下
-    package var snuggleLines: [String] {
-        switch self {
-        case .clingy: return ["挤一挤~", "贴贴…zzZ", "一起睡~"]
-        case .tsundere: return ["只是刚好困了而已…", "哼…借你旁边睡一下"]
-        default: return ["我也困了…", "一起睡~", "挤一挤…zzZ"]
-        }
-    }
+    package var snuggleLines: [String] { Tr.list("personality.\(rawValue).snuggle") }
 }

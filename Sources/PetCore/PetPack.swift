@@ -105,10 +105,10 @@ package struct PetPack: Equatable, Sendable {
         /// 给人看的一句
         package var message: String {
             switch self {
-            case .tooBig: return "这个文件太大了，不像是桌宠包"
-            case .notAPack: return "这不是桌宠包，或者文件坏了"
-            case .tooNew: return "这是新版 Tufty 做的桌宠包，先更新 Tufty 再导入"
-            case .badImage: return "桌宠包里的图片坏了，导入不了"
+            case .tooBig: return Tr.s("pack.error.tooBig")
+            case .notAPack: return Tr.s("pack.error.notAPack")
+            case .tooNew: return Tr.s("pack.error.tooNew")
+            case .badImage: return Tr.s("pack.error.badImage")
             }
         }
     }
@@ -173,7 +173,7 @@ package struct PetPack: Equatable, Sendable {
     /// 名字：一行、去掉控制字符、最多 12 个字；空的叫「朋友的桌宠」
     package static func cleanName(_ s: String) -> String {
         let t = String(oneLine(s).prefix(maxName))
-        return t.isEmpty ? "朋友的桌宠" : t
+        return t.isEmpty ? Tr.s("pack.defaultName") : t
     }
 
     /// 留言：一行、最多 40 个字
@@ -222,10 +222,10 @@ extension PetPack {
 
     /// 包里带了什么（给收的人看）
     package var contents: [String] {
-        var out = ["长相（抠好的头和身子）", "名字、造型、衣服颜色"]
-        if personality != nil { out.append("性格") }
-        if outfit != nil { out.append("装扮") }
-        if persona != nil { out.append("人设（口头禅、说话风格）") }
+        var out = [Tr.s("pack.contents.looks"), Tr.s("pack.contents.basics")]
+        if personality != nil { out.append(Tr.s("pack.contents.personality")) }
+        if outfit != nil { out.append(Tr.s("pack.contents.outfit")) }
+        if persona != nil { out.append(Tr.s("pack.contents.persona")) }
         return out
     }
 }

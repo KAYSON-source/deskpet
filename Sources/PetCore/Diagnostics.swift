@@ -87,7 +87,7 @@ package struct CrashReport: Equatable, Sendable {
         let bundle = body["bundleInfo"] as? [String: Any]
         let v = bundle?["CFBundleShortVersionString"] as? String ?? head["app_version"] as? String ?? ""
         let b = bundle?["CFBundleVersion"] as? String ?? head["build_version"] as? String ?? ""
-        let version = v.isEmpty ? "开发版" : (b.isEmpty ? v : "\(v)（\(b)）")
+        let version = v.isEmpty ? Tr.s("diag.crash.devVersion") : (b.isEmpty ? v : Tr.s("diag.crash.version", ["版本": v, "构建号": b]))
 
         let exc = body["exception"] as? [String: Any]
         let exception = [exc?["type"] as? String, exc?["signal"] as? String].compactMap { $0 }.joined(separator: " / ")
@@ -109,12 +109,12 @@ package struct CrashReport: Equatable, Sendable {
                     at += "  \((src as NSString).lastPathComponent)"
                     if let line = fr["sourceLine"] as? Int { at += ":\(line)" }
                 }
-                frames.append("\(sym)  （\(at)）")
+                frames.append(Tr.s("diag.crash.frame", ["符号": sym, "位置": at]))
             }
         }
         let os = head["os_version"] as? String ?? ""
         return CrashReport(file: file, time: time, appVersion: version, os: os, exception: exception,
-                           reason: reasons.joined(separator: "；"), procPath: body["procPath"] as? String ?? "", frames: frames)
+                           reason: reasons.joined(separator: Tr.s("diag.separator")), procPath: body["procPath"] as? String ?? "", frames: frames)
     }
 
     /// 是不是同一个地方的 Tufty 崩的（装在「应用程序」里的那份不管开发时、自测时别处的那些）。
@@ -165,16 +165,21 @@ package enum DiagReport {
 
     /// 设置：只写开关、数字、选项，不写名字、日历名字、聊天、花了多少钱
     package static func settingsLines(_ s: AppSettings, petCount: Int) -> [String] {
-        let links = PetLink.allCases.map { "\($0.name) \(s.isOn($0) ? "开" : "关")" }.joined(separator: "、")
+        func onOff(_ on: Bool) -> String { on ? Tr.s("diag.on") : Tr.s("diag.off") }
+        func onWith(_ detail: String) -> String { Tr.s("diag.onWith", ["详情": detail]) }
+        let links = PetLink.allCases.map { Tr.s("diag.settings.link", ["联动": $0.name, "开关": onOff(s.isOn($0))]) }
+            .joined(separator: Tr.s("diag.settings.linkSeparator"))
+        let pets = ["个数": "\(petCount)", "桌面上个数": "\(s.activePetIDs.count)"]
+        let voice = "\(s.voice.engine.title)\(s.voice.engine == .claude ? " \(s.voice.model.title)" : "")"
         return [
-            "桌宠 \(petCount) 只，桌面上 \(s.activePetIDs.count) 只\(s.petsHidden ? "（全部隐藏中）" : "")",
-            "风格 \(s.themeID)，大小 \(String(format: "%.2f", s.petScale))，提醒 \(s.reminders.rawValue)",
-            "自动躲边 \(s.autoHide ? "开" : "关")，在窗口上玩 \(s.windowPlay ? "开" : "关")，全屏时安静 \(s.quietInFullscreen ? "开" : "关")",
-            "隐藏快捷键 \(s.hideHotKeyOn ? s.hideHotKey.display : "关")",
-            "鼠标跟班 \(s.tagalongOn ? "开（\(s.tagalongSize.title)）" : "关")",
-            "会说话 \(s.voice.on ? "开（\(s.voice.engine.title)\(s.voice.engine == .claude ? " \(s.voice.model.title)" : "")）" : "关")",
-            "电脑联动：\(links)",
-            "看过新手介绍 \(s.onboarded ? "是" : "否")",
+            s.petsHidden ? Tr.s("diag.settings.pets.hidden", pets) : Tr.s("diag.settings.pets", pets),
+            Tr.s("diag.settings.look", ["风格": s.themeID, "大小": String(format: "%.2f", s.petScale), "提醒": s.reminders.rawValue]),
+            Tr.s("diag.settings.behavior", ["躲边": onOff(s.autoHide), "窗口上玩": onOff(s.windowPlay), "全屏安静": onOff(s.quietInFullscreen)]),
+            Tr.s("diag.settings.hotKey", ["快捷键": s.hideHotKeyOn ? s.hideHotKey.display : onOff(false)]),
+            Tr.s("diag.settings.tagalong", ["跟班": s.tagalongOn ? onWith(s.tagalongSize.title) : onOff(false)]),
+            Tr.s("diag.settings.voice", ["会说话": s.voice.on ? onWith(voice) : onOff(false)]),
+            Tr.s("diag.settings.links", ["联动": links]),
+            Tr.s("diag.settings.onboarded", ["是否": s.onboarded ? Tr.s("diag.yes") : Tr.s("diag.no")]),
         ]
     }
 
@@ -186,7 +191,7 @@ package enum DiagReport {
             t = t.replacingOccurrences(of: "/Users/\(user)", with: "/Users/USER")
         }
         for n in Set(names).sorted(by: { $0.count > $1.count }) where n.count >= 2 {
-            t = t.replacingOccurrences(of: n, with: "（桌宠名）")
+            t = t.replacingOccurrences(of: n, with: Tr.s("diag.redactedName"))
         }
         return t
     }
@@ -198,34 +203,34 @@ package enum DiagReport {
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd HH:mm:ss"
         var out: [String] = []
-        out.append("Tufty 诊断报告")
-        out.append("生成时间 \(f.string(from: now))")
+        out.append(Tr.s("diag.report.title"))
+        out.append(Tr.s("diag.report.time", ["时间": f.string(from: now)]))
         out.append("")
-        out.append("这份报告里有：App 和系统版本、设置里的开关、最近的运行记录、最近的崩溃摘要。")
-        out.append("没有：照片、桌宠名字、聊天内容、API Key、文件名、日历内容。名字和你的用户名都已经换掉了。")
-        out.append("要不要发给开发者，由你决定。")
+        out.append(Tr.s("diag.report.includes"))
+        out.append(Tr.s("diag.report.excludes"))
+        out.append(Tr.s("diag.report.yourCall"))
         out.append("")
-        out.append("【基本情况】")
+        out.append(Tr.s("diag.report.basics"))
         out.append("Tufty \(m.appVersion)")
-        out.append("系统 \(m.os)")
-        out.append("机型 \(m.model)")
-        out.append("屏幕 \(m.screens.joined(separator: "；"))")
-        out.append("语言 \(m.language)")
+        out.append(Tr.s("diag.report.os", ["系统": m.os]))
+        out.append(Tr.s("diag.report.model", ["机型": m.model]))
+        out.append(Tr.s("diag.report.screens", ["屏幕": m.screens.joined(separator: Tr.s("diag.separator"))]))
+        out.append(Tr.s("diag.report.language", ["语言": m.language]))
         out.append("")
-        out.append("【设置】")
+        out.append(Tr.s("diag.report.settings"))
         out += settings
         out.append("")
-        out.append("【最近的崩溃】")
-        if crashes.isEmpty { out.append("没有") }
+        out.append(Tr.s("diag.report.crashes"))
+        if crashes.isEmpty { out.append(Tr.s("diag.report.none")) }
         for c in crashes {
             out.append("— \(f.string(from: c.time))  Tufty \(c.appVersion)  \(c.os)")
-            if !c.exception.isEmpty { out.append("  异常：\(c.exception)") }
-            if !c.reason.isEmpty { out.append("  原因：\(c.reason)") }
+            if !c.exception.isEmpty { out.append("  " + Tr.s("diag.report.exception", ["异常": c.exception])) }
+            if !c.reason.isEmpty { out.append("  " + Tr.s("diag.report.reason", ["原因": c.reason])) }
             for (i, fr) in c.frames.enumerated() { out.append("  \(i)  \(fr)") }
         }
         out.append("")
-        out.append("【最近的运行记录】")
-        if log.isEmpty { out.append("没有") }
+        out.append(Tr.s("diag.report.log"))
+        if log.isEmpty { out.append(Tr.s("diag.report.none")) }
         out += log
         out.append("")
         return redact(out.joined(separator: "\n"), home: home, user: user, names: petNames)
@@ -236,6 +241,6 @@ package enum DiagReport {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd HHmm"
-        return "Tufty 诊断报告 \(f.string(from: now)).txt"
+        return Tr.s("diag.report.fileName", ["时间": f.string(from: now)])
     }
 }

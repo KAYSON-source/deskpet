@@ -666,7 +666,7 @@ import PetRender
 
     /// 开发用：安静判断的各项（帧率日志里看）
     var calmDebug: String {
-        String(format: "%@ near=%d sq=%.4f v=(%.2f,%.2f) feet=(%.0f,%.0f) 窗口=%@", "\(brain.mode)", mouseNear ? 1 : 0, body.squash,
+        String(format: "%@ near=%d sq=%.4f v=(%.2f,%.2f) feet=(%.0f,%.0f) 窗口=%@", "\(brain.mode)",  // tr:keep 开发用的帧率日志 mouseNear ? 1 : 0, body.squash,
                body.vel.dx, body.vel.dy, body.feet.x, body.feet.y, body.standingOn.map(String.init) ?? "-")
     }
 

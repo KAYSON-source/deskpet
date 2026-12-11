@@ -1,0 +1,32 @@
+{
+  "说明": "造型、装扮",
+
+  "body.hoodie": "卫衣",
+  "body.suit": "西装",
+  "body.uniform": "校服",
+  "body.cat": "猫猫",
+  "body.mochi": "团子",
+  "body.paper": "纸片人",
+  "body.hoodie.blurb": "大头 + 圆滚滚的小卫衣\n颜色取自照片里的衣服",
+  "body.suit.blurb": "小西装打领带\n领带颜色取自照片",
+  "body.uniform.blurb": "蓝白运动校服\n一秒回到课间操",
+  "body.cat.blurb": "猫的身子，还有尾巴\n走路踩小碎步",
+  "body.mochi.blurb": "软乎乎的团子身\n没有手脚，一蹦一蹦",
+  "body.paper.blurb": "整个人做成一张纸片\n走起路来一弹一弹",
+
+  "hat.beanie": "毛线帽",
+  "hat.cap": "棒球帽",
+  "hat.party": "派对帽",
+  "hat.crown": "皇冠",
+
+  "glasses.round": "圆框眼镜",
+  "glasses.shades": "墨镜",
+  "glasses.heart": "爱心眼镜",
+
+  "neck.scarf": "围巾",
+  "neck.bowtie": "领结",
+  "neck.bell": "铃铛项圈",
+
+  "outfit.none": "没戴东西",
+  "outfit.separator": "、"
+}

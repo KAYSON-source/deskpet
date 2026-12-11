@@ -61,17 +61,17 @@ package enum Happening: Equatable, Sendable {
     /// 只有跟班一只的时候，在指针旁边冒的那句（跟班不跑去取快递、不举牌，只说一声）。nil = 不说
     package var tagalongLine: String? {
         switch self {
-        case .downloaded(let name, _): return "「\(name)」下载好了"
-        case .meetingSoon(let title, let time): return "\(time) 要开会：\(title)"
-        case .batteryLow(let p): return "电量只剩 \(p)% 了"
-        case .pluggedIn: return "充上电啦"
-        case .overheated: return "电脑好烫…"
-        case .screenshot: return "咔嚓!"
-        case .focusStarted: return "一起专注!"
-        case .breakStarted: return "休息一下!"
-        case .meetingEnded: return "开完会啦?"
-        case .typedLong: return "歇会儿手吧"
-        case .gameOpened(let name): return "玩\(name)呀"
+        case .downloaded(let name, _): return Tr.s("tagalong.downloaded", ["文件名": name])
+        case .meetingSoon(let title, let time): return Tr.s("tagalong.meetingSoon", ["时间": time, "会议": title])
+        case .batteryLow(let p): return Tr.s("tagalong.batteryLow", ["百分比": "\(p)"])
+        case .pluggedIn: return Tr.s("tagalong.pluggedIn")
+        case .overheated: return Tr.s("tagalong.overheated")
+        case .screenshot: return Tr.s("tagalong.screenshot")
+        case .focusStarted: return Tr.s("tagalong.focusStarted")
+        case .breakStarted: return Tr.s("tagalong.breakStarted")
+        case .meetingEnded: return Tr.s("tagalong.meetingEnded")
+        case .typedLong: return Tr.s("tagalong.typedLong")
+        case .gameOpened(let name): return Tr.s("tagalong.gameOpened", ["App": name])
         case .busy, .cooled, .meetingStarted, .copied, .focusEnded, .typingStarted, .typingStopped: return nil
         }
     }
@@ -111,12 +111,14 @@ package enum Happening: Equatable, Sendable {
         switch l {
         case .heat: return [.busy]
         case .battery: return [.batteryLow(18)]
-        case .apps: return [.gameOpened("小游戏")]
+        case .apps: return [.gameOpened(Tr.s("link.demo.game"))]
         case .copy: return [.copied(burst: false)]
         case .screenshot: return [.screenshot]
         case .pomodoro: return [.focusStarted]
-        case .downloads: return [.downloaded(name: "旅行照片.zip", path: "/tmp/旅行照片.zip")]
-        case .calendar: return [.meetingSoon(title: "产品评审", time: "10:30")]
+        case .downloads:
+            let name = Tr.s("link.demo.fileName")
+            return [.downloaded(name: name, path: "/tmp/" + name)]
+        case .calendar: return [.meetingSoon(title: Tr.s("link.demo.meeting"), time: "10:30")]
         case .typing: return [.typingStarted]
         }
     }
@@ -144,33 +146,9 @@ package enum Audience: Equatable, Sendable {
 package enum PetLink: String, CaseIterable, Sendable {
     case heat, battery, apps, copy, screenshot, pomodoro, downloads, calendar, typing
 
-    package var name: String {
-        switch self {
-        case .heat: return "电脑热了会流汗"
-        case .battery: return "快没电时犯困"
-        case .apps: return "打开游戏、开会时"
-        case .copy: return "复制时飘便签"
-        case .screenshot: return "截图时比耶"
-        case .pomodoro: return "番茄钟陪你专注"
-        case .downloads: return "下载完叼文件来"
-        case .calendar: return "会议前举牌提醒"
-        case .typing: return "陪你一起打字"
-        }
-    }
+    package var name: String { Tr.s("link.\(rawValue).name") }
 
-    package var detail: String {
-        switch self {
-        case .heat: return "电脑一直很忙、发热时，它冒汗、扇扇子；凉下来了会告诉你"
-        case .battery: return "电量低于 20% 又没在充电，它走得慢、打哈欠；插上电源会蹦一下"
-        case .apps: return "打开游戏它凑过来看；开视频会议时自己躲到边上不出声"
-        case .copy: return "复制一下头顶飘张小便签。只知道「复制了」，不看复制了什么"
-        case .screenshot: return "截图时比个耶「拍到我了吗」"
-        case .pomodoro: return "专注 25 分钟时它坐到屏幕下角安静看书，休息时间到了叫你起来动动。在菜单栏面板或右键菜单里开始"
-        case .downloads: return "下载好了，它跑到屏幕边把文件叼回来放在身边，点一下在访达里显示"
-        case .calendar: return "会议快开始时（默认提前 5 分钟），它走到屏幕中间举牌写着几点、什么会；点它一下表示知道了"
-        case .typing: return "你连续打字时它坐下跟着敲小键盘。只数按键次数，不知道按了什么"
-        }
-    }
+    package var detail: String { Tr.s("link.\(rawValue).detail") }
 
     package var symbol: String {
         switch self {
@@ -189,8 +167,7 @@ package enum PetLink: String, CaseIterable, Sendable {
     /// 需要什么系统权限；nil = 不需要
     package var permission: String? {
         switch self {
-        case .downloads: return "「下载」文件夹（只看有没有新文件、叫什么，不打开文件）"
-        case .calendar: return "日历（只读，只在本机看）"
+        case .downloads, .calendar: return Tr.s("link.\(rawValue).permission")
         default: return nil
         }
     }
@@ -331,13 +308,7 @@ package enum QuietReason: String, Equatable, Sendable {
     case meeting       // 视频会议中
     case focus         // 番茄钟专注中
 
-    package var title: String {
-        switch self {
-        case .fullscreen: return "全屏中"
-        case .meeting: return "开会中"
-        case .focus: return "专注中"
-        }
-    }
+    package var title: String { Tr.s("quiet.\(rawValue)") }
 }
 
 /// 免打扰的判断（纯规则）：几种原因同时有的时候，按最先开始的显示
