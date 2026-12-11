@@ -234,7 +234,7 @@ package struct DownloadRule {
     /// 一次下好几个：说第一个的名字 + 一共几个
     package static func happening(_ done: [String], folder: URL) -> Happening? {
         guard let first = done.first else { return nil }
-        let name = done.count == 1 ? first : "\(first) 等 \(done.count) 个"
+        let name = done.count == 1 ? first : Tr.s("sensor.downloads.many", ["文件名": first, "个数": "\(done.count)"])
         return .downloaded(name: name, path: folder.appendingPathComponent(first).path)
     }
 }
@@ -297,7 +297,8 @@ package struct MeetingReminderRule {
     package static func happening(_ due: [CalendarEvent], calendar: Calendar = .current) -> Happening? {
         guard let first = due.first else { return nil }
         let title = first.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        let name = (title.isEmpty ? "（没有标题的日程）" : String(title.prefix(24))) + (due.count > 1 ? " 等 \(due.count) 个" : "")
+        let one = title.isEmpty ? Tr.s("sensor.calendar.untitled") : String(title.prefix(24))
+        let name = due.count > 1 ? Tr.s("sensor.calendar.many", ["会议": one, "个数": "\(due.count)"]) : one
         let c = calendar.dateComponents([.hour, .minute], from: first.start)
         return .meetingSoon(title: name, time: String(format: "%d:%02d", c.hour ?? 0, c.minute ?? 0))
     }

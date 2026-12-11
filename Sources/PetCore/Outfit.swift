@@ -3,38 +3,19 @@ import CoreGraphics
 /// 帽子
 package enum HatKind: String, Codable, CaseIterable, Sendable {
     case beanie, cap, party, crown
-    package var name: String {
-        switch self {
-        case .beanie: return "毛线帽"
-        case .cap: return "棒球帽"
-        case .party: return "派对帽"
-        case .crown: return "皇冠"
-        }
-    }
+    package var name: String { Tr.s("hat.\(rawValue)") }
 }
 
 /// 眼镜（要在照片上找到眼睛才戴得上）
 package enum GlassesKind: String, Codable, CaseIterable, Sendable {
     case round, shades, heart
-    package var name: String {
-        switch self {
-        case .round: return "圆框眼镜"
-        case .shades: return "墨镜"
-        case .heart: return "爱心眼镜"
-        }
-    }
+    package var name: String { Tr.s("glasses.\(rawValue)") }
 }
 
 /// 脖子上的
 package enum NeckKind: String, Codable, CaseIterable, Sendable {
     case scarf, bowtie, bell
-    package var name: String {
-        switch self {
-        case .scarf: return "围巾"
-        case .bowtie: return "领结"
-        case .bell: return "铃铛项圈"
-        }
-    }
+    package var name: String { Tr.s("neck.\(rawValue)") }
 }
 
 /// 一只桌宠身上戴的东西：帽子、眼镜、脖子上的，各一样或不戴
@@ -52,7 +33,7 @@ package struct Outfit: Codable, Equatable, Hashable, Sendable {
     /// 一句话：「毛线帽、墨镜」；什么都没戴 = 「没戴东西」
     package var summary: String {
         let parts = [hat?.name, glasses?.name, neck?.name].compactMap { $0 }
-        return parts.isEmpty ? "没戴东西" : parts.joined(separator: "、")
+        return parts.isEmpty ? Tr.s("outfit.none") : parts.joined(separator: Tr.s("outfit.separator"))
     }
 
     private enum Keys: String, CodingKey { case hat, glasses, neck }
