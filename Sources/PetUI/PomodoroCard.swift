@@ -24,12 +24,17 @@ package struct DPPomodoroInfo: Equatable, Sendable {
 
     /// 菜单里一行：「专注中 18:24」「休息中 3:10（暂停）」
     package var summary: String {
-        phase == .idle ? "番茄钟" : "\(phase.title) \(clock)\(paused ? "（暂停）" : "")"
+        phase == .idle ? Tr.s("ui.pomodoroCard.title")
+            : paused ? Tr.s("ui.pomodoroCard.summaryPaused", ["阶段": phase.title, "时间": clock])
+            : Tr.s("ui.pomodoroCard.summary", ["阶段": phase.title, "时间": clock])
     }
-    package var doneText: String { doneToday == 0 ? "今天还没完成番茄" : "今天完成 \(doneToday) 个 🍅" }
+    package var doneText: String {
+        doneToday == 0 ? Tr.s("ui.pomodoroCard.noneToday") : Tr.s("ui.pomodoroCard.doneToday", ["个数": "\(doneToday)"])
+    }
     /// 开始了之后的小字（面板右边有三个按钮，要短）：「第 2/4 个 · 今天 3 🍅」
     package var progressText: String {
-        "第 \(roundIndex)/\(Pomodoro.roundsPerCycle) 个" + (doneToday > 0 ? " · 今天 \(doneToday) 🍅" : "")
+        let fill = ["第几个": "\(roundIndex)", "一轮几个": "\(Pomodoro.roundsPerCycle)", "个数": "\(doneToday)"]
+        return doneToday > 0 ? Tr.s("ui.pomodoroCard.progressDone", fill) : Tr.s("ui.pomodoroCard.progress", fill)
     }
 }
 
@@ -51,10 +56,10 @@ struct DPPomodoroCard: View {
             .frame(width: 32, height: 32)
             VStack(alignment: .leading, spacing: 2) {
                 if info.phase == .idle {
-                    Text("番茄钟").font(DP.headline).foregroundStyle(DP.ink)
+                    Text(Tr.s("ui.pomodoroCard.title")).font(DP.headline).foregroundStyle(DP.ink)
                 } else {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(info.paused ? "暂停中" : info.phase.title).font(DP.headline).foregroundStyle(DP.ink)
+                        Text(info.paused ? Tr.s("ui.pomodoroCard.paused") : info.phase.title).font(DP.headline).foregroundStyle(DP.ink)
                         Text(info.clock).font(DP.text(17, .semibold).monospacedDigit())
                             .foregroundStyle(info.paused ? DP.ink3 : DP.ink)
                     }
@@ -65,25 +70,26 @@ struct DPPomodoroCard: View {
             }
             Spacer(minLength: 4)
             if info.phase == .idle {
-                Button { send(.start) } label: { Text("开始 \(info.focusMinutes) 分钟") }
+                Button { send(.start) } label: { Text(Tr.s("ui.pomodoroCard.start", ["分钟": "\(info.focusMinutes)"])) }
                     .dpButton(.secondary, size: .small)
                     .fixedSize()
-                    .help("开始专注：桌宠会坐到屏幕下角陪你看书，不说话、不乱跑")
+                    .help(Tr.s("ui.pomodoroCard.startHelp"))
             } else {
                 HStack(spacing: 6) {
                     if info.paused {
-                        DPIconButton("play.fill", help: "继续", size: 26) { send(.resume) }
+                        DPIconButton("play.fill", help: Tr.s("ui.pomodoroCard.resume"), size: 26) { send(.resume) }
                     } else {
-                        DPIconButton("pause.fill", help: "暂停", size: 26) { send(.pause) }
+                        DPIconButton("pause.fill", help: Tr.s("ui.pomodoroCard.pause"), size: 26) { send(.pause) }
                     }
-                    DPIconButton("forward.end.fill", help: info.phase == .focus ? "跳过这个番茄，直接休息（不算完成）" : "不休息了，开始下一个",
+                    DPIconButton("forward.end.fill", help: info.phase == .focus ? Tr.s("ui.pomodoroCard.skipFocus") : Tr.s("ui.pomodoroCard.skipBreak"),
                                  size: 26) { send(.skip) }
-                    DPIconButton("stop.fill", help: "结束番茄钟", size: 26) { send(.stop) }
+                    DPIconButton("stop.fill", help: Tr.s("ui.pomodoroCard.stop"), size: 26) { send(.stop) }
                 }
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(info.phase == .idle ? "番茄钟，\(info.doneText)" : "\(info.summary)，\(info.doneText)")
+        .accessibilityLabel(info.phase == .idle ? Tr.s("ui.pomodoroCard.a11yIdle", ["完成情况": info.doneText])
+                            : Tr.s("ui.pomodoroCard.a11y", ["状态": info.summary, "完成情况": info.doneText]))
     }
 
     private var tint: DPColor { info.phase.isBreak ? DP.sage : DP.brick }
