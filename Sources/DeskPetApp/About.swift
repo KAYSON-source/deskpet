@@ -12,18 +12,12 @@ extension AppDelegate {
         let info = Bundle.main.infoDictionary ?? [:]
         let v = info["CFBundleShortVersionString"] as? String ?? ""
         let b = info["CFBundleVersion"] as? String ?? ""
-        if v.isEmpty { return "开发版" }
-        return b.isEmpty ? v : "\(v)（\(b)）"
+        if v.isEmpty { return Tr.s("about.version.dev") }
+        return b.isEmpty ? v : Tr.s("about.version.build", ["版本": v, "内部版本": b])   // tr:keep 填空
     }
 
     /// 关于窗口下面的说明（自测也拿它来对）
-    static let aboutLines = [
-        "朋友照片做成的桌宠。",
-        "照片只在这台 Mac 上处理，不上传。",
-        "没有账号，不统计你怎么用它。",
-        "「会说话」默认关着。用 Apple 本机模型，文字也不离开这台 Mac；"
-            + "用 Claude 才会把聊天的文字发给 Anthropic（用你自己填的 Key），照片永远不发。",
-    ]
+    static let aboutLines = Tr.list("about.lines")
 
     func showAbout() {
         let p = NSMutableParagraphStyle()
@@ -38,7 +32,7 @@ extension AppDelegate {
         var opts: [NSApplication.AboutPanelOptionKey: Any] = [
             .applicationName: "Tufty",
             .credits: credits,
-            .applicationVersion: info["CFBundleShortVersionString"] as? String ?? "开发版",
+            .applicationVersion: info["CFBundleShortVersionString"] as? String ?? Tr.s("about.version.dev"),
         ]
         if let b = info["CFBundleVersion"] as? String { opts[.version] = b }
         if !isTestCopy { NSApp.activate(ignoringOtherApps: true) }

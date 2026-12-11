@@ -1,0 +1,23 @@
+{
+  "说明": "会说话的「嘴」（PetVoice）：Apple 本机模型能不能用、出错时给你看的原因、钥匙串里的 Key",
+  "engine.apple.status.ok": "可以用：在这台 Mac 上生成，不联网、不花钱",
+  "engine.apple.status.not_enabled": "要先打开「Apple 智能」：系统设置 → Apple 智能与 Siri",
+  "engine.apple.status.not_ready": "本机模型还没准备好（一般是还在下载），过一会儿再看",
+  "engine.apple.status.not_eligible": "这台 Mac 不支持 Apple 智能",
+  "engine.apple.status.unavailable": "本机模型现在用不了",
+  "engine.apple.status.old_macos": "要 macOS 26 以上才有本机模型",
+  "engine.error.no_key": "还没有填 API Key",
+  "engine.error.bad_key": "API Key 不对（或者被删掉了）",
+  "engine.error.no_credit": "Claude 账户余额不够了",
+  "engine.error.rate_limited": "说得太快了，等一会儿再试",
+  "engine.error.overloaded": "Claude 现在太忙，等一会儿再试",
+  "engine.error.refused": "这句模型不肯回答",
+  "engine.error.offline": "连不上网",
+  "engine.error.timeout": "等太久没回音",
+  "engine.error.server": "出错了（{代码}）",
+  "engine.error.server.detail": "出错了（{代码}）：{原因}",
+  "engine.error.silent": "没有说话",
+  "engine.error.cancelled": "取消了",
+  "engine.key.saved": "已保存",
+  "engine.key.keychain_label": "Tufty：Claude API Key"
+}

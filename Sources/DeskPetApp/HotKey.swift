@@ -68,7 +68,7 @@ extension HotKeySpec {
         func fn(_ k: Int) -> String { String(UnicodeScalar(UInt32(k))!) }
         if key.hasPrefix("F"), let n = Int(key.dropFirst()), (1...20).contains(n) { return fn(NSF1FunctionKey + n - 1) }
         switch key {
-        case "空格": return " "
+        case "空格": return " "   // tr:keep 快捷键的名字是 HotKeySpec 里存的数据
         case "←": return fn(NSLeftArrowFunctionKey)
         case "→": return fn(NSRightArrowFunctionKey)
         case "↑": return fn(NSUpArrowFunctionKey)

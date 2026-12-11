@@ -304,8 +304,8 @@ enum DMGArt {
         c.addLine(to: CGPoint(x: to.x - len * cos(dir + spread), y: to.y - len * sin(dir + spread)))
         c.strokePath()
 
-        text(c, "把 Tufty 拖进「应用程序」", y: 56, size: 21, weight: .semibold, alpha: 0.92)
-        text(c, "拖过去就装好了，然后在「应用程序」文件夹里双击打开它", y: 318, size: 12.5, weight: .regular, alpha: 0.55)
+        text(c, Tr.s("dmg.title"), y: 56, size: 21, weight: .semibold, alpha: 0.92)
+        text(c, Tr.s("dmg.hint"), y: 318, size: 12.5, weight: .regular, alpha: 0.55)
     }
 
     /// 一行居中的字；y 是从上面算的基线位置

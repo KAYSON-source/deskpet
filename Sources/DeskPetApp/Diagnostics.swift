@@ -23,7 +23,8 @@ extension AppDelegate {
         let v = ProcessInfo.processInfo.operatingSystemVersion
         let raw = ProcessInfo.processInfo.operatingSystemVersionString
         let build = raw.range(of: "Build ").map { String(raw[$0.upperBound...].prefix { $0 != ")" }) }
-        return "macOS \(v.majorVersion).\(v.minorVersion).\(v.patchVersion)" + (build.map { "（\($0)）" } ?? "")
+        let base = "macOS \(v.majorVersion).\(v.minorVersion).\(v.patchVersion)"
+        return build.map { Tr.s("about.diagnostics.os", ["系统": base, "构建号": $0]) } ?? base   // tr:keep 填空
     }
 
     /// 打开时：记一笔版本；看看上次之后有没有新的崩溃记录，有就让桌宠提一句
@@ -45,7 +46,7 @@ extension AppDelegate {
         settings.seenCrashAt = newest.time
         saveSettings()
         if !stage.isConcealed, let a = stage.actors.first(where: { !$0.isHidden }) ?? stage.actors.first {
-            a.sayImportant("上次我好像摔了一跤…\n菜单里能导出诊断报告", duration: 7)
+            a.sayImportant(Tr.s("about.diagnostics.crash_notice"), duration: 7)
         }
     }
 
@@ -64,7 +65,7 @@ extension AppDelegate {
         let machine = DiagReport.Machine(appVersion: Self.versionText, os: Self.osText,
                                          model: String(cString: model), screens: screens, language: language)
         let pets = store.listPets()
-        let names = pets.flatMap { [$0.name, $0.persona?.nickname ?? ""] } + ["团子"]
+        let names = pets.flatMap { [$0.name, $0.persona?.nickname ?? ""] } + [Tr.s("app.default_pet.name")]
         return DiagReport.build(machine: machine, settings: DiagReport.settingsLines(settings, petCount: pets.count),
                                 log: diagLog.tail(300), crashes: CrashReport.find(in: crashDir, app: "Tufty", limit: 3,
                                                           executable: Bundle.main.executablePath, home: NSHomeDirectory()),
@@ -87,8 +88,8 @@ extension AppDelegate {
             return
         }
         let panel = NSSavePanel()
-        panel.title = "导出诊断报告"
-        panel.message = "里面有版本、设置开关、运行记录和崩溃摘要；没有照片、名字、聊天。存好后你可以打开看看再决定发不发"
+        panel.title = Tr.s("about.diagnostics.save.title")
+        panel.message = Tr.s("about.diagnostics.save.message")
         panel.nameFieldStringValue = name
         panel.allowedContentTypes = [.plainText]
         panel.directoryURL = FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first
@@ -100,7 +101,7 @@ extension AppDelegate {
                     try self.writeDiagnostics(to: url)
                     NSWorkspace.shared.activateFileViewerSelecting([url])
                 } catch {
-                    self.alert("诊断报告没存下来", error.localizedDescription)
+                    self.alert(Tr.s("about.diagnostics.save.failed"), error.localizedDescription)
                 }
             }
         }

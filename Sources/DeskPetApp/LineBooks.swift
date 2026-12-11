@@ -95,7 +95,7 @@ extension AppDelegate {
         let fp = bookFingerprint(a)
         let system = LineBookPrompt.system(name: a.name, personality: a.personality, persona: a.persona)
         let prompt = LineBookPrompt.request(details: details)
-        let author = isTestCopy ? "假模型" : picked.paid.map { "Claude \($0.title)" } ?? "Apple 本机模型"
+        let author = isTestCopy ? Tr.s("app.voice.engine.fake") : picked.paid.map { "Claude \($0.title)" } ?? Tr.s("app.voice.engine.apple")
         bookWriting = key
         refreshSettings()
         bookTask = Task { [weak self] in
@@ -106,7 +106,7 @@ extension AppDelegate {
                 if let lines = LineBook.parse(r.text, details: details) {
                     result = .success(LineBook(lines: lines, createdAt: Date(), fingerprint: fp, author: author))
                 } else {
-                    result = .failure(.server(0, "写出来的格式不对"))
+                    result = .failure(.server(0, Tr.s("app.books.bad_format")))
                 }
             } catch {
                 result = .failure(error as? VoiceError ?? .server(0, error.localizedDescription))
@@ -140,7 +140,7 @@ extension AppDelegate {
             }
             if let b {
                 info.count = b.count
-                info.written = Self.bookTime(b.createdAt, now: now) + "（\(b.author)）"
+                info.written = Tr.s("app.books.written_by", ["时间": Self.bookTime(b.createdAt, now: now), "作者": b.author])   // tr:keep 填空
                 info.usable = b.isUsable(now: now)
                 info.sample = Self.bookSample(b, persona: a.persona)
             }
@@ -153,15 +153,16 @@ extension AppDelegate {
         let c = Calendar.current
         let f = DateFormatter()
         f.locale = Locale(identifier: "zh_CN")
-        if c.isDate(d, inSameDayAs: now) { f.dateFormat = "今天 HH:mm" }
-        else if let y = c.date(byAdding: .day, value: -1, to: now), c.isDate(d, inSameDayAs: y) { f.dateFormat = "昨天 HH:mm" }
-        else { f.dateFormat = "M月d日" }
-        return f.string(from: d) + " 写好"
+        if c.isDate(d, inSameDayAs: now) { f.dateFormat = Tr.s("app.books.time.today") }
+        else if let y = c.date(byAdding: .day, value: -1, to: now), c.isDate(d, inSameDayAs: y) { f.dateFormat = Tr.s("app.books.time.yesterday") }
+        else { f.dateFormat = Tr.s("app.books.time.date") }
+        return Tr.s("app.books.time.written", ["时间": f.string(from: d)])   // tr:keep 填空
     }
 
     /// 给你看几句（占位符换成例子）
     static func bookSample(_ b: LineBook, persona: PetPersona) -> [String] {
-        let example: [LinePlaceholder: String] = [.time: "10:30", .battery: "20%", .app: "游戏", .file: "报告.pdf", .meeting: "周会"]
+        let example: [LinePlaceholder: String] = [.time: "10:30", .battery: "20%", .app: Tr.s("app.books.sample.app"),
+                                                  .file: Tr.s("app.books.sample.file"), .meeting: Tr.s("app.books.sample.meeting")]
         return [LineKey.downloaded, .meetingSoon, .typedLong, .screenshot, .overheated].compactMap { k in
             b.lines[k.rawValue]?.first.map { LineBook.fill($0, example) }
         }
