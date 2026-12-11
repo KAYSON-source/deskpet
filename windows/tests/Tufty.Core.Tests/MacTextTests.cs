@@ -3,19 +3,11 @@ using static Tufty.Core.Tests.SourceStrings;
 
 namespace Tufty.Core.Tests;
 
-/// 共用文字（Text/text.json）和 Mac 版对得上：Mac 改了、加了、删了一句话，这里就会报错，提醒 Windows 跟着改。
-/// 读的是仓库里 Mac 版的源代码（Sources/PetCore），所以在 GitHub 上自动检查时也会比
+/// 文字表（仓库根目录 text/zh-Hans/*.json）Mac 和 Windows 读的是同一份，所以不用再逐句对照 Mac 的源代码。
+/// 这里只管有意和 Mac 不一样的那几处说法：文字表里不带后缀的是 Mac 的说法，「键@windows」是 Windows 的
 public class MacTextTests
 {
-    /// 已经翻到 Windows 的那部分 Mac 代码
-    static readonly string[] MacFiles =
-    [
-        "Personality.swift", "PetBrain.swift", "Computer.swift", "Chat.swift", "Voice.swift", "Persona.swift",
-        "LineBook.swift", "Preferences.swift", "Pomodoro.swift", "Outfit.swift", "Bodies.swift", "PetPack.swift",
-        "PetStore.swift", "Model.swift", "Stats.swift", "Events.swift", "Profiles.swift",
-    ];
-
-    /// 有意和 Mac 不一样的地方：Windows 的说法 ← Mac 的说法（都是 Windows 上叫法不同的东西）
+    /// 有意和 Mac 不一样的地方：Windows 的说法 ← Mac 的说法（共用测试题拿 Mac 的答案来比时先换成 Windows 的说法）
     internal static readonly Dictionary<string, string> WindowsWording = new()
     {
         ["嗝~ 吃掉了 {个数} 个文件\n(回收站里还能找回)"] = "嗝~ 吃掉了 {} 个文件\n(废纸篓里还能找回)",
@@ -25,89 +17,30 @@ public class MacTextTests
         ["本机模型"] = "Apple 本机模型",
     };
 
-    /// Mac 版有、Windows 这边不用的话（只在 Mac 上才有的东西），和为什么
-    static readonly Dictionary<string, string> MacOnly = new()
+    /// 文字表里所有「键@windows」：键 → (Mac 的说法, Windows 的说法)
+    static Dictionary<string, (string Mac, string Windows)> PlatformPairs()
     {
-        ["/tmp/旅行照片.zip"] = "演示用的下载文件路径：Windows 放在临时文件夹里",
-        ["我的桌宠"] = "从很早的 Mac 版（只有一只桌宠的那种存档）搬数据时起的名字",
-        ["Tufty: 从 DeskPet 文件夹搬数据没成功（继续用旧文件夹，旧数据一点没动）: {}"] = "Mac 版改名前的旧文件夹，Windows 没有",
-    };
-
-    static readonly string Root = RepoRoot();
-
-    static List<Found> Mac() => MacFiles.SelectMany(f => Swift(Path.Combine(Root, "Sources", "PetCore", f))).ToList();
-
-    static List<Found> Windows() =>
-        Directory.GetFiles(Path.Combine(Root, "windows", "src", "Tufty.Core"), "*.cs", SearchOption.AllDirectories)
-            .Where(p => !p.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
-            .SelectMany(CSharp).ToList();
-
-    static JsonObject TextJson() =>
-        (JsonObject)JsonNode.Parse(File.ReadAllText(Path.Combine(Root, "windows", "src", "Tufty.Core", "Text", "text.json")))!;
-
-    static IEnumerable<(string Key, string[] Lines)> Entries() =>
-        TextJson().Where(kv => kv.Key is not ("说明" or "version"))
-            .Select(kv => (kv.Key, kv.Value is JsonArray a ? a.Select(x => x!.GetValue<string>()).ToArray() : [kv.Value!.GetValue<string>()]));
-
-    static string MacForm(string windowsLine) => WindowsWording.TryGetValue(windowsLine, out var m) ? m : windowsLine;
-
-    /// text.json 里的每一句 Mac 版都有（有意不同的按 Mac 的说法找）
-    [Fact]
-    public void EveryLineIsFromMac()
-    {
-        var mac = Mac().Select(f => Normalize(f.Text)).ToHashSet();
-        var missing = Entries().SelectMany(e => e.Lines.Select(l => $"{e.Key}: {l}"))
-            .Where(s => !mac.Contains(Normalize(MacForm(s[(s.IndexOf(": ") + 2)..])))).ToList();
-        Assert.True(missing.Count == 0, "Mac 版里找不到这些（Mac 改了？）：\n" + string.Join("\n", missing));
+        var dir = Path.Combine(RepoRoot(), "text", "zh-Hans");
+        var all = new Dictionary<string, string>();
+        foreach (var f in Directory.GetFiles(dir, "*.json"))
+            foreach (var (k, v) in (JsonObject)JsonNode.Parse(File.ReadAllText(f))!)
+                if (v is JsonValue) all[k] = v.GetValue<string>();
+        return all.Where(kv => kv.Key.EndsWith("@windows"))
+            .ToDictionary(kv => kv.Key[..^"@windows".Length], kv => (all[kv.Key[..^"@windows".Length]], kv.Value));
     }
 
-    /// 一组台词的顺序和 Mac 一样（同一个随机种子才会挑到同一句）
+    /// 上面这张表和文字表里的「@windows」一一对应（Mac 的说法里 {个数} 这种空在 Mac 的旧答案里写成 {}）
     [Fact]
-    public void LineOrderMatchesMac()
+    public void WindowsWordingMatchesTextTable()
     {
-        var mac = Mac();
-        var bad = new List<string>();
-        foreach (var (key, lines) in Entries().Where(e => e.Lines.Length > 1))
+        var pairs = PlatformPairs();
+        Assert.Equal(WindowsWording.Count, pairs.Count);
+        foreach (var (key, (mac, win)) in pairs)
         {
-            bool ok = mac.GroupBy(f => f.File).Any(file =>
-            {
-                var seq = file.Select(f => Normalize(f.Text)).ToList();
-                int at = -1;
-                foreach (var l in lines)
-                {
-                    at = seq.IndexOf(Normalize(MacForm(l)), at + 1);
-                    if (at < 0) return false;
-                }
-                return true;
-            });
-            if (!ok) bad.Add(key);
+            Assert.True(WindowsWording.ContainsKey(win), $"「{key}@windows」的说法不在 WindowsWording 里：{win}");
+            Assert.Equal(System.Text.RegularExpressions.Regex.Replace(mac, "\\{[^}]+\\}", "{}"),
+                System.Text.RegularExpressions.Regex.Replace(WindowsWording[win], "\\{[^}]+\\}", "{}"));
+            Assert.Equal(win, Text.Lines(key).Single());
         }
-        Assert.True(bad.Count == 0, "顺序和 Mac 不一样：\n" + string.Join("\n", bad));
-    }
-
-    /// Mac 版的每一句中文 Windows 都有（在 text.json 里，或者还写在代码里的提示词这些）
-    [Fact]
-    public void EveryMacLineIsOnWindows()
-    {
-        var win = Windows().Select(f => Normalize(f.Text))
-            .Concat(Entries().SelectMany(e => e.Lines).Select(Normalize))
-            .Concat(WindowsWording.Values.Select(Normalize)).ToHashSet();
-        var missing = Mac().Where(f => HasChinese(f.Text) && !win.Contains(Normalize(f.Text)) && !MacOnly.ContainsKey(f.Text))
-            .Select(f => $"{f.File}: {f.Text.Replace("\n", "\\n")}").Distinct().ToList();
-        Assert.True(missing.Count == 0, "Windows 还没有这些（Mac 新加的？）：\n" + string.Join("\n", missing));
-    }
-
-    /// 有意不同的那几处：Windows 的说法确实在用，Mac 的说法 Mac 版还在（Mac 改了就要回来看看）
-    [Fact]
-    public void WindowsWordingStillApplies()
-    {
-        var lines = Entries().SelectMany(e => e.Lines).Concat(Windows().Select(f => f.Text)).ToHashSet();
-        var mac = Mac().Select(f => f.Text).ToHashSet();
-        foreach (var (win, macForm) in WindowsWording)
-        {
-            Assert.True(lines.Contains(win), $"没在用：{win}");
-            Assert.True(mac.Contains(macForm), $"Mac 版已经没有这句了：{macForm}");
-        }
-        foreach (var m in MacOnly.Keys) Assert.True(mac.Contains(m), $"Mac 版已经没有这句了：{m}");
     }
 }

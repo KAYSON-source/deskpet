@@ -1,7 +1,7 @@
 namespace Tufty.Core;
 
 /// 性格：同一套动作，不同的脾气。影响走动、发呆多久、话多不多、多久去躲边、亲密度涨多快、说什么话。
-/// 照着 Mac 版 Sources/PetCore/Personality.swift 翻，数字一样；文字在 Text/text.json（personality.性格.…）
+/// 照着 Mac 版 Sources/PetCore/Personality.swift 翻，数字一样；文字在文字表 text/zh-Hans（personality.性格.…）
 public static class PetPersonalityInfo
 {
     static string K(PetPersonality p, string what) => $"personality.{Text.KeyOf(p)}.{what}";
