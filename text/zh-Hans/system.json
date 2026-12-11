@@ -1,0 +1,9 @@
+{
+  "说明": "系统弹窗里的文字（App 的 Info.plist）：申请权限时的说明、访达里 .tufty 文件的类型名。build_app.sh 按语言写进 App 包的 <语言>.lproj/InfoPlist.strings",
+  "system.permission.desktop": "你把桌面上的文件喂给桌宠时，要把它移到废纸篓。",
+  "system.permission.documents": "你把「文稿」里的文件喂给桌宠时，要把它移到废纸篓。",
+  "system.permission.downloads": "「下载完叼文件」要看「下载」文件夹里有没有新下好的文件（只看文件名，不打开文件）；你喂给桌宠的文件也会从这里移到废纸篓。",
+  "system.permission.calendars": "「会议前举牌提醒」要读你日历里日程的标题和时间，在开始前几分钟提醒你。只在这台 Mac 上读，不修改、不往外发。",
+  "system.filetype.pet": "Tufty 桌宠包",
+  "system.filetype.petOld": "Tufty 桌宠包（旧版）"
+}

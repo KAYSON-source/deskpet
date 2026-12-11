@@ -62,21 +62,36 @@ package struct PetPersona: Codable, Equatable, Sendable {
 package enum PersonaFlavor {
     package static let nicknameChance = 0.4
     package static let catchphraseChance = 0.2
-    /// 加上口头禅后最多多长（气泡别太宽）
-    package static let maxLength = 30
+    /// 加上口头禅后最多多长（气泡别太宽）。英语同样的意思字母多，放宽一些
+    package static var maxLength: Int { maxLength(Tr.language) }
+    package static func maxLength(_ language: String) -> Int { language == "en" ? 60 : 30 }
 
-    package static func apply<R: RandomNumberGenerator>(_ line: String, _ p: PetPersona, using rng: inout R) -> String {
+    package static func apply<R: RandomNumberGenerator>(_ line: String, _ p: PetPersona, language: String = Tr.language,
+                                                        using rng: inout R) -> String {
         guard !p.nickname.isEmpty || !p.catchphrases.isEmpty, canFlavor(line) else { return line }
         var out = line
-        if !p.nickname.isEmpty, let r = out.range(of: "你"), !out.contains(p.nickname),  // tr:keep 中文台词里换称呼的规则（找「你」），L2 按语言另写
+        if language == "en" {
+            // 英语：句子里说到 you 时，有时在句末喊一声称呼（「Your file’s here!」→「Your file’s here, Sam!」）
+            if !p.nickname.isEmpty, !out.contains(p.nickname), ChatFallback.English.has(ChatFallback.English.words(out), ["you", "your", "you're", "you’re", "you'll", "you’ll"]),
+               Double.random(in: 0..<1, using: &rng) < nicknameChance {
+                out = addressed(out, p.nickname)
+            }
+        } else if !p.nickname.isEmpty, let r = out.range(of: "你"), !out.contains(p.nickname),  // tr:keep 中文台词里换称呼的规则（找「你」），L2 按语言另写
            !out[r.upperBound...].hasPrefix("们"), Double.random(in: 0..<1, using: &rng) < nicknameChance {  // tr:keep 同上（「你们」不换）
             out.replaceSubrange(r, with: p.nickname)
         }
         if let c = p.catchphrases.randomElement(using: &rng), !out.contains(c),
-           Double.random(in: 0..<1, using: &rng) < catchphraseChance, out.count + 1 + c.count <= maxLength {
+           Double.random(in: 0..<1, using: &rng) < catchphraseChance, out.count + 1 + c.count <= maxLength(language) {
             out += " " + c
         }
         return out
+    }
+
+    /// 英语：句末喊一声称呼，标点留在最后（「See you soon!」→「See you soon, Sam!」）
+    static func addressed(_ line: String, _ name: String) -> String {
+        var body = line, tail = ""
+        while let c = body.last, "!?.~…".contains(c) { tail = String(c) + tail; body.removeLast() }
+        return body + ", " + name + tail
     }
 
     /// 试听用的一句：一定带上称呼和口头禅（有的话）

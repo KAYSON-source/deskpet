@@ -129,7 +129,7 @@ private func pattern(_ key: String) -> NSRegularExpression {
                 if key[j] == "(" { depth += 1 } else if key[j] == ")" { depth -= 1 }
                 j = key.index(after: j)
             } while depth > 0 && j < key.endIndex
-            p += "[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)*"
+            p += "[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*"
             i = j
         } else {
             p += NSRegularExpression.escapedPattern(for: String(key[i])); i = key.index(after: i)

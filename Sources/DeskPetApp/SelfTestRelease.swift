@@ -109,6 +109,26 @@ import Security
         let t = Tr.load(language: Tr.language)
         check("文字表读得出、没有问题", t.problems.isEmpty && t.duplicates.isEmpty && t.entries.count > 900,
               "\(t.entries.count) 条；\(t.problems + t.duplicates)")
+        // 系统弹窗的文字：Info.plist 里的（中文）和文字表一样；按现在的语言取到的和 Tr 一样
+        let zh = Tr.load(language: Tr.base).entries
+        check("Info.plist 里的权限说明和文字表一样",
+              s("NSDesktopFolderUsageDescription") == zh["system.permission.desktop"]?.first
+              && s("NSDocumentsFolderUsageDescription") == zh["system.permission.documents"]?.first
+              && s("NSDownloadsFolderUsageDescription") == zh["system.permission.downloads"]?.first
+              && s("NSCalendarsFullAccessUsageDescription") == zh["system.permission.calendars"]?.first)
+        let loc = Bundle.main.localizedInfoDictionary ?? [:]
+        let pairs: [(String, String)] = [("NSDesktopFolderUsageDescription", Tr.s("system.permission.desktop")),
+                                         ("NSDocumentsFolderUsageDescription", Tr.s("system.permission.documents")),
+                                         ("NSDownloadsFolderUsageDescription", Tr.s("system.permission.downloads")),
+                                         ("NSCalendarsFullAccessUsageDescription", Tr.s("system.permission.calendars"))]
+        check("权限说明是现在的语言（\(Tr.language)，系统给的是 \(Bundle.main.preferredLocalizations.first ?? "?")）",
+              pairs.allSatisfy { loc[$0.0] as? String == $0.1 }, "\(loc["NSDesktopFolderUsageDescription"] ?? "没有")")
+        for l in Tr.available {
+            let f = Bundle.main.resourceURL!.appendingPathComponent("\(l).lproj/InfoPlist.strings")
+            let d = NSDictionary(contentsOf: f) as? [String: String] ?? [:]
+            check("\(l).lproj 里有文件类型名", d[zh["system.filetype.pet"]?.first ?? ""] != nil && d.count == 7, "\(d.count) 条")
+        }
+        _ = (Tr.s("system.filetype.pet"), Tr.s("system.filetype.petOld"))   // 文件类型名由系统按语言显示（这里只是让检查知道它们有人用）
         check("取得到界面上的字", Tr.s("settings.title") == "设置" && !Tr.s("menu.status.tooltip.hidden").hasPrefix("⟦"),
               Tr.s("settings.title"))
     }

@@ -579,7 +579,7 @@ private struct DPPetDetail: View {
 
     static func dateText(_ d: Date) -> String {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "zh_CN")
+        f.locale = Tr.locale
         // 不是今年的写成 2025.3.4：小档案一格放不下「2025年3月4日」
         f.dateFormat = Calendar.current.isDate(d, equalTo: Date(), toGranularity: .year) ? Tr.s("pets.record.arrived.dateFormat.thisYear") : Tr.s("pets.record.arrived.dateFormat.otherYear")
         return f.string(from: d)

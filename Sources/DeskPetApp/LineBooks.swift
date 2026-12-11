@@ -152,7 +152,7 @@ extension AppDelegate {
     static func bookTime(_ d: Date, now: Date) -> String {
         let c = Calendar.current
         let f = DateFormatter()
-        f.locale = Locale(identifier: "zh_CN")
+        f.locale = Tr.locale
         if c.isDate(d, inSameDayAs: now) { f.dateFormat = Tr.s("app.books.time.today") }
         else if let y = c.date(byAdding: .day, value: -1, to: now), c.isDate(d, inSameDayAs: y) { f.dateFormat = Tr.s("app.books.time.yesterday") }
         else { f.dateFormat = Tr.s("app.books.time.date") }

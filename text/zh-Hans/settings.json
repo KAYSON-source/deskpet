@@ -69,5 +69,14 @@
   "settings.general.onboarding.again": "再看一遍",
   "settings.general.about.detail": "朋友照片做成的桌宠",
   "settings.general.about.detailVersion": "版本 {版本} · 朋友照片做成的桌宠",
-  "settings.general.quit": "退出 Tufty"
+  "settings.general.quit": "退出 Tufty",
+  "settings.general.language.title": "语言",
+  "settings.general.language.detail": "界面和桌宠说的话用哪种语言",
+  "settings.general.language.detailSystem": "跟着 Mac 的系统语言，现在是{语言}",
+  "settings.general.language.pending": "重开 Tufty 后换成{语言}",
+  "settings.general.language.relaunch": "现在重开",
+  "settings.general.language.system": "跟随系统",
+  "language.name.zh-Hans": "中文",
+  "language.name.ko": "한국어",
+  "language.name.en": "English"
 }

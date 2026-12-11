@@ -107,7 +107,9 @@ package struct DayTally: Codable, Equatable, Sendable {
 
 /// 没开「会说话」、没网、出错、到上限时它怎么回你：内置的几句（按性格），会过一遍人设的称呼和口头禅
 package enum ChatFallback {
-    package static func reply(to message: String, personality: PetPersonality, using rng: inout some RandomNumberGenerator) -> String {
+    package static func reply(to message: String, personality: PetPersonality, language: String = Tr.language,
+                              using rng: inout some RandomNumberGenerator) -> String {
+        if language == "en" { return english(message, personality: personality, using: &rng) }
         let m = message
         if m.contains("晚安") || m.contains("睡了") || m.contains("去睡") || m.contains("早点睡") || m.contains("睡觉") {  // tr:keep 认用户说的话的中文关键词，L2 按语言另写
             return pick(Tr.list("chat.goodnight"), &rng)
@@ -126,6 +128,43 @@ package enum ChatFallback {
     }
 
     static func lines(_ p: PetPersonality) -> [String] { Tr.list("personality.\(p.rawValue).chat") }
+
+    /// 英语：按整词认（不分大小写），「tonight」「this morning」不算晚安、早安
+    enum English {
+        static let goodnight = ["good night", "goodnight", "night night", "nighty night", "gn", "going to bed", "off to bed",
+                                "heading to bed", "bedtime", "go to sleep", "going to sleep", "gotta sleep", "time to sleep", "nite"]
+        static let morning = ["good morning", "goodmorning", "g'morning", "gm", "rise and shine"]
+        /// 整句只有这几个词时也算早安（「morning!」）；「this morning」不算
+        static let morningAlone = ["morning", "mornin", "morning all", "morning everyone"]
+        static let thanks = ["thank", "thanks", "thank you", "thx", "ty", "tysm", "appreciate it", "cheers"]
+        static let down = ["tired", "exhausted", "worn out", "stressed", "stressful", "annoyed", "frustrated", "fed up",
+                           "sad", "upset", "rough day", "bad day", "long day", "ugh", "feel awful", "feel bad", "feel sick",
+                           "burned out", "burnt out", "sleepy"]
+        static let questionStarts = ["what", "why", "how", "when", "where", "who", "can", "could", "do", "does", "did",
+                                     "is", "are", "should", "would", "will"]
+
+        /// 小写、标点换成空格、首尾加空格：「Good night!!」→「 good night 」
+        static func words(_ s: String) -> String {
+            let cleaned = s.lowercased().map { $0.isLetter || $0.isNumber || $0 == "'" || $0 == "’" ? $0 : " " }
+            return " " + String(cleaned).split(separator: " ").joined(separator: " ") + " "
+        }
+
+        static func has(_ w: String, _ list: [String]) -> Bool { list.contains { w.contains(" \($0) ") } }
+    }
+
+    private static func english(_ message: String, personality: PetPersonality, using rng: inout some RandomNumberGenerator) -> String {
+        let w = English.words(message)
+        let trimmed = w.trimmingCharacters(in: .whitespaces)
+        if English.has(w, English.goodnight) { return pick(Tr.list("chat.goodnight"), &rng) }
+        if English.has(w, English.morning) || English.morningAlone.contains(trimmed) { return pick(Tr.list("chat.morning"), &rng) }
+        if English.has(w, English.thanks) { return pick(Tr.list("chat.thanks"), &rng) }
+        if English.has(w, English.down) { return pick(Tr.list("chat.tired"), &rng) }
+        let first = trimmed.split(separator: " ").first.map(String.init) ?? ""
+        if message.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix("?") || English.questionStarts.contains(first) {
+            return pick(Tr.list("chat.question"), &rng)
+        }
+        return pick(lines(personality), &rng)
+    }
 
     private static func pick(_ a: [String], _ rng: inout some RandomNumberGenerator) -> String {
         a[Int(rng.next() % UInt64(a.count))]

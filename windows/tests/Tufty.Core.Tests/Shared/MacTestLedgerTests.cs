@@ -35,6 +35,14 @@ public partial class MacTestLedgerTests
         ["noUserFacingChineseInCode"] = "只在 Mac 上：查 Mac 代码怎么用共用文字表（TrTests）；Windows 这边的在 TextTests、MacTextTests",
         ["fillAndMissing"] = "只在 Mac 上：查 Mac 代码怎么用共用文字表（TrTests）；Windows 这边的在 TextTests、MacTextTests",
         ["platformOverrideAndDuplicates"] = "只在 Mac 上：查 Mac 代码怎么用共用文字表（TrTests）；Windows 这边的在 TextTests、MacTextTests",
+        ["otherLanguagesLoadCleanly"] = "共用文字表本身的检查（同一份数据），Mac 的 LanguageTests 查过",
+        ["noKeysThatChineseDoesNotHave"] = "共用文字表本身的检查（同一份数据），Mac 的 LanguageTests 查过",
+        ["everyLanguageIsComplete"] = "共用文字表本身的检查（同一份数据），Mac 的 LanguageTests 查过",
+        ["samePlaceholders"] = "共用文字表本身的检查（同一份数据），Mac 的 LanguageTests 查过",
+        ["englishHasNoChineseOrKorean"] = "共用文字表本身的检查（同一份数据），Mac 的 LanguageTests 查过",
+        ["languageNamesAreTheSameEverywhere"] = "共用文字表本身的检查（同一份数据），Mac 的 LanguageTests 查过",
+        ["englishChatKeywords"] = "多语言 L2：英语聊天认关键词（Chat.cs 的 ChatFallback 要按 Mac 的 Chat.swift 补英语分支）——Windows 切英语之前补上",
+        ["englishNicknameAndCatchphrase"] = "多语言 L2：英语台词喊称呼、口头禅长度（Persona 规则按 Mac 的 Persona.swift 补）——Windows 切英语之前补上",
     };
 
     /// Windows 这边名字不一样的：Mac 测试名 → Windows 测试名

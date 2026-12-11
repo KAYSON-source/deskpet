@@ -177,6 +177,13 @@ package struct DPSettingsState: Equatable, Sendable {
     /// 数据文件夹（显示用，家目录写成 ~）
     package var dataPath: String
     package var version: String
+    /// 界面语言（设置里存的；nil = 跟随系统）。换了要重开才生效
+    package var language: String?
+
+    /// 能选的语言：nil（跟随系统）+ 文字表里有的
+    package var languageChoices: [String?] { [nil] + Tr.available.map { Optional($0) } }
+    /// 选的语言和这次运行用的不一样：要重开
+    package var languageNeedsRelaunch: Bool { Tr.resolve(language) != Tr.language }
 
     package init(themeID: String = DPTheme.default.id, petScale: Double = PetSize.standard, autoHide: Bool = true,
                  windowPlay: Bool = true, reminders: ReminderFrequency = .normal, sensors: [DPSensorInfo] = [],
@@ -265,6 +272,10 @@ package enum DPSettingsAction: Equatable, Sendable {
     /// 再看一遍新手介绍
     case showOnboarding
     case quit
+    /// 换界面语言（nil = 跟随系统）
+    case setLanguage(String?)
+    /// 换了语言后：现在重开
+    case relaunch
 }
 
 /// 设置页的状态
@@ -325,6 +336,8 @@ package enum DPSettingsAction: Equatable, Sendable {
         case .resetHotKey:
             state.hotKey = .hidePetsDefault
             state.hotKeyNote = nil
+        case .setLanguage(let l): state.language = l
+        case .relaunch: break
         case .setLoginItem, .openLoginItemSettings, .recordingHotKey, .revealData, .exportDiagnostics, .showOnboarding, .quit:
             break
         }

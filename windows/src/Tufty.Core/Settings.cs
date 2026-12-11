@@ -59,6 +59,8 @@ public sealed class AppSettings : Stored
     public TagalongSize TagalongSize = TagalongSize.Medium;
     /// 看过的最新一次崩溃
     public DateTimeOffset? SeenCrashAt;
+    /// 界面语言（多语言 L2）：null = 跟随系统；"zh-Hans" / "ko" / "en"。换了要重开才生效
+    public string? Language;
 
     /// 启动时要不要打开新手介绍：没看过，而且一只桌宠都还没做
     public static bool NeedsOnboarding(AppSettings s, int petCount) => !s.Onboarded && petCount == 0;
@@ -93,6 +95,7 @@ public sealed class AppSettings : Stored
         };
         if (TagalongID is { } t) o["tagalongID"] = SwiftJson.Uuid(t);
         if (SeenCrashAt is { } c) o["seenCrashAt"] = SwiftJson.Date(c);
+        if (Language is { } l) o["language"] = l;
         return o;
     }
 
@@ -126,6 +129,7 @@ public sealed class AppSettings : Stored
             TagalongID = o.Loose("tagalongID", SwiftJson.Uuid),
             TagalongSize = o.Loose("tagalongSize", Raw.Strict<TagalongSize>) ?? TagalongSize.Medium,
             SeenCrashAt = o.Loose("seenCrashAt", SwiftJson.Date),
+            Language = o.LooseRef("language", SwiftJson.String),
         };
         // 旧版（只能放一只）存的是 activePetID
         s.ActivePetIDs = o.StrictRef("activePetIDs", x => SwiftJson.List(x, SwiftJson.Uuid))
