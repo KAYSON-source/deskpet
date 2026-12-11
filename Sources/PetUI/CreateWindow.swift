@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import PetCore
 
 /// 新建向导的窗口。每次新建 / 修图都开一个新的，走完或取消就关掉
 @MainActor package final class DPCreateWindow: NSObject, NSWindowDelegate {
@@ -17,7 +18,7 @@ import SwiftUI
                           styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                           backing: .buffered, defer: true)
         super.init()
-        window.title = model.isEditing ? "修图" : "新建桌宠"
+        window.title = model.isEditing ? Tr.s("create.window.title.edit") : Tr.s("create.window.title.new")
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.isReleasedWhenClosed = false
@@ -65,8 +66,8 @@ import SwiftUI
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.image]
         panel.allowsMultipleSelection = false
-        panel.message = "选一张朋友的照片（人物清楚、脸朝前效果最好）"
-        panel.prompt = "用这张"
+        panel.message = Tr.s("create.photo.panel.message")
+        panel.prompt = Tr.s("create.photo.panel.prompt")
         panel.beginSheetModal(for: window) { [weak self] r in
             guard r == .OK, let url = panel.url else { return }
             MainActor.assumeIsolated { self?.model.load(url) }

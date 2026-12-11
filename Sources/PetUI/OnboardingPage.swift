@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import PetCore
 
 // MARK: - 数据
 
@@ -75,10 +76,10 @@ package struct DPOnboardingPage: View {
     private var footer: some View {
         HStack(spacing: DP.Space.s) {
             if model.isLast {
-                Button("先用团子玩玩") { model.skip() }.dpButton(.ghost)
-                    .help("以后随时可以从菜单栏的小爪印新建")
+                Button(Tr.s("onboarding.footer.playFirst")) { model.skip() }.dpButton(.ghost)
+                    .help(Tr.s("onboarding.footer.playFirst.help"))
             } else {
-                Button("跳过介绍") { model.skip() }.dpButton(.ghost)
+                Button(Tr.s("onboarding.footer.skip")) { model.skip() }.dpButton(.ghost)
             }
             Spacer()
             HStack(spacing: 7) {
@@ -87,21 +88,21 @@ package struct DPOnboardingPage: View {
                         .fill(i == model.page ? DP.accent : DP.ink3.opacity(0.35))
                         .frame(width: i == model.page ? 18 : 7, height: 7)
                         .onTapGesture { model.go(i) }
-                        .accessibilityLabel("第 \(i + 1) 页")
+                        .accessibilityLabel(Tr.s("onboarding.footer.page.a11y", ["页数": "\(i + 1)"]))
                         .accessibilityAddTraits(i == model.page ? [.isButton, .isSelected] : .isButton)
                         .accessibilityAction { model.go(i) }
                 }
             }
             Spacer()
             if !model.isFirst {
-                Button("上一步") { model.back() }.dpButton(.secondary)
+                Button(Tr.s("onboarding.footer.back")) { model.back() }.dpButton(.secondary)
                     .keyboardShortcut(.leftArrow, modifiers: [])
             }
             if model.isLast {
-                Button("选择照片…") { model.pickPhoto() }.dpButton(.primary)
+                Button(Tr.s("onboarding.footer.choosePhoto")) { model.pickPhoto() }.dpButton(.primary)
                     .keyboardShortcut(.defaultAction)
             } else {
-                Button("下一步") { model.next() }.dpButton(.primary)
+                Button(Tr.s("onboarding.footer.next")) { model.next() }.dpButton(.primary)
                     .keyboardShortcut(.defaultAction)
                 Button("") { model.next() }.keyboardShortcut(.rightArrow, modifiers: []).hidden().frame(width: 0)
             }
@@ -153,9 +154,9 @@ private struct WelcomePage: View {
             }
             .frame(height: 230)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("插图：一张朋友的照片，变成了会打招呼的小团子")
-            Heading(title: "把朋友变成桌宠",
-                    text: "选一张朋友的照片，Tufty 会自动把人抠出来，\n做成一个在你桌面上走来走去、会说话、会撒娇的小家伙。")
+            .accessibilityLabel(Tr.s("onboarding.welcome.art.a11y"))
+            Heading(title: Tr.s("onboarding.welcome.title"),
+                    text: Tr.s("onboarding.welcome.text"))
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 40)
@@ -180,7 +181,7 @@ private struct PhotoCard: View {
             }
             .frame(width: 124, height: 132)
             .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
-            Text("朋友的照片").font(DP.text(11, .medium)).foregroundStyle(Color(white: 0.35))
+            Text(Tr.s("onboarding.welcome.art.photo")).font(DP.text(11, .medium)).foregroundStyle(Color(white: 0.35))
                 .frame(height: 30)
         }
         .padding([.top, .horizontal], 9)
@@ -194,7 +195,7 @@ private struct Mascot: View {
     let image: CGImage?
     var body: some View {
         VStack(spacing: 2) {
-            Text("嗨~").font(DP.text(13, .medium)).foregroundStyle(Color(white: 0.15))
+            Text(Tr.s("onboarding.welcome.art.hi")).font(DP.text(13, .medium)).foregroundStyle(Color(white: 0.15))
                 .padding(.horizontal, 12).padding(.vertical, 6)
                 .background(.white, in: Capsule())
                 .shadow(color: .black.opacity(0.12), radius: 3, y: 1)
@@ -219,17 +220,17 @@ private struct PlayPage: View {
     @ObservedObject var model: DPOnboardingModel
 
     private let items: [(String, String, String, DPColor)] = [
-        ("hand.point.up.left.fill", "摸摸头", "鼠标在它头上来回滑", DP.rose),
-        ("fork.knife", "喂它吃饭", "面板里点「投喂」", DP.amber),
-        ("hand.draw.fill", "拖起来甩", "甩到屏幕边会贴住", DP.accentText),
-        ("moon.zzz.fill", "陪你作息", "走开就睡，回来就醒", DP.sage),
-        ("doc.fill", "吃掉文件", "拖给它，扔进废纸篓", DP.ink2),
-        ("arrow.right.to.line", "不打扰你", "不理它就躲到屏幕边", DP.accentText),
+        ("hand.point.up.left.fill", Tr.s("onboarding.play.pat"), Tr.s("onboarding.play.pat.detail"), DP.rose),
+        ("fork.knife", Tr.s("onboarding.play.feed"), Tr.s("onboarding.play.feed.detail"), DP.amber),
+        ("hand.draw.fill", Tr.s("onboarding.play.fling"), Tr.s("onboarding.play.fling.detail"), DP.accentText),
+        ("moon.zzz.fill", Tr.s("onboarding.play.rhythm"), Tr.s("onboarding.play.rhythm.detail"), DP.sage),
+        ("doc.fill", Tr.s("onboarding.play.eatFiles"), Tr.s("onboarding.play.eatFiles.detail"), DP.ink2),
+        ("arrow.right.to.line", Tr.s("onboarding.play.quiet"), Tr.s("onboarding.play.quiet.detail"), DP.accentText),
     ]
 
     var body: some View {
         VStack(spacing: DP.Space.l + 2) {
-            Heading(title: "它会陪你玩", text: "不用学，鼠标碰碰它就知道了")
+            Heading(title: Tr.s("onboarding.play.title"), text: Tr.s("onboarding.play.text"))
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: DP.Space.m), count: 3), spacing: DP.Space.m) {
                 ForEach(items, id: \.1) { i in Feature(symbol: i.0, title: i.1, detail: i.2, tint: i.3) }
             }
@@ -292,15 +293,15 @@ private struct MenuBarHint: View {
             .background(Color(white: dark ? 0.1 : 0.97), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             .overlay { RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(dark ? .white.opacity(0.12) : .black.opacity(0.08), lineWidth: 0.5) }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("菜单栏示意图：爪印图标在 Wi-Fi、电池和时间旁边")
+            .accessibilityLabel(Tr.s("onboarding.menuBar.art.a11y"))
             VStack(alignment: .leading, spacing: 2) {
-                Text("它住在右上角的菜单栏里").font(DP.text(13, .semibold)).foregroundStyle(DP.ink)
+                Text(Tr.s("onboarding.menuBar.title")).font(DP.text(13, .semibold)).foregroundStyle(DP.ink)
                 HStack(spacing: 4) {
-                    Text("点一下打开面板").font(DP.callout).foregroundStyle(DP.ink3)
+                    Text(Tr.s("onboarding.menuBar.click")).font(DP.callout).foregroundStyle(DP.ink3)
                     if let keys {
                         Text("·").foregroundStyle(DP.ink3)
                         DPKeyCaps(keys)
-                        Text("一下全藏起来").font(DP.callout).foregroundStyle(DP.ink3)
+                        Text(Tr.s("onboarding.menuBar.hideKeys")).font(DP.callout).foregroundStyle(DP.ink3)
                     }
                 }
             }
@@ -320,7 +321,7 @@ private struct PhotoPage: View {
 
     var body: some View {
         VStack(spacing: DP.Space.l + 2) {
-            Heading(title: "做你的第一只", text: "选一张朋友的照片，接下来一步步带你修图、起名字")
+            Heading(title: Tr.s("onboarding.first.title"), text: Tr.s("onboarding.first.text"))
             HStack(alignment: .top, spacing: DP.Space.l) {
                 dropZone
                 tips.frame(width: 220)
@@ -342,8 +343,8 @@ private struct PhotoPage: View {
                 Image(systemName: "photo.on.rectangle.angled")
                     .font(.system(size: 40, weight: .light))
                     .foregroundStyle(DP.accentText)
-                Text("把朋友的照片拖到这里").font(DP.headline).foregroundStyle(DP.ink)
-                Text("或者点右下角「选择照片…」").font(DP.callout).foregroundStyle(DP.ink3)
+                Text(Tr.s("onboarding.first.drop.title")).font(DP.headline).foregroundStyle(DP.ink)
+                Text(Tr.s("onboarding.first.drop.detail")).font(DP.callout).foregroundStyle(DP.ink3)
             }
             .padding(DP.Space.l)
         }
@@ -356,17 +357,17 @@ private struct PhotoPage: View {
             DPPhotoDrop.receive(providers) { url in model.choose(url) }
         }
         .animation(.easeOut(duration: 0.15), value: targeted)
-        .accessibilityLabel("把朋友的照片拖到这里，或者点一下选择照片")
+        .accessibilityLabel(Tr.s("onboarding.first.drop.a11y"))
     }
 
     private var tips: some View {
         VStack(alignment: .leading, spacing: DP.Space.m) {
-            Text("什么样的照片效果好").font(DP.headline).foregroundStyle(DP.ink)
-            TipRow(symbol: "face.smiling", text: "人物清楚，脸朝前")
-            TipRow(symbol: "figure.stand", text: "能看到上半身或全身")
-            TipRow(symbol: "person.2", text: "合照也行，会挑脸最大的那位")
+            Text(Tr.s("onboarding.first.tips.title")).font(DP.headline).foregroundStyle(DP.ink)
+            TipRow(symbol: "face.smiling", text: Tr.s("onboarding.first.tips.clear"))
+            TipRow(symbol: "figure.stand", text: Tr.s("onboarding.first.tips.body"))
+            TipRow(symbol: "person.2", text: Tr.s("onboarding.first.tips.group"))
             DPDivider()
-            TipRow(symbol: "lock.fill", text: "照片只在这台 Mac 上处理，不会上传到任何地方")
+            TipRow(symbol: "lock.fill", text: Tr.s("onboarding.first.tips.local"))
         }
         .padding(DP.Space.l)
         .frame(height: 210, alignment: .top)
@@ -406,7 +407,7 @@ private struct TipRow: View {
                         styleMask: [.titled, .closable, .fullSizeContentView],
                         backing: .buffered, defer: true)
         super.init()
-        window.title = "欢迎来到 Tufty"
+        window.title = Tr.s("onboarding.window.title")
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.isReleasedWhenClosed = false
@@ -450,8 +451,8 @@ private struct TipRow: View {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.image]
         panel.allowsMultipleSelection = false
-        panel.message = "选一张朋友的照片（人物清楚、脸朝前效果最好）"
-        panel.prompt = "用这张"
+        panel.message = Tr.s("onboarding.photo.panel.message")
+        panel.prompt = Tr.s("onboarding.photo.panel.prompt")
         panel.beginSheetModal(for: window) { [weak self] r in
             guard r == .OK, let url = panel.url else { return }
             MainActor.assumeIsolated { self?.model.choose(url) }

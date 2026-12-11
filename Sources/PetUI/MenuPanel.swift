@@ -158,24 +158,24 @@ package struct DPMenuPanel: View {
                 DPAvatar(pet?.head, size: 44, status: pet?.status)
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
-                        Text(pet?.name ?? "还没有桌宠").font(DP.name).foregroundStyle(DP.ink).lineLimit(1)
+                        Text(pet?.name ?? Tr.s("panel.header.noPet")).font(DP.name).foregroundStyle(DP.ink).lineLimit(1)
                         // 状态标签永远完整显示，名字太长就让名字省略
                         if let pet, pet.status != .onDesk { DPStatusChip(pet.status).fixedSize() }
                     }
-                    Text(pet?.moodLine ?? "上传一张朋友的照片吧").font(DP.callout).foregroundStyle(DP.ink2).lineLimit(1)
+                    Text(pet?.moodLine ?? Tr.s("panel.header.noPet.detail")).font(DP.callout).foregroundStyle(DP.ink2).lineLimit(1)
                 }
             }
             .contentShape(Rectangle())
             .onTapGesture { if let pet { model.perform(.showPets(pet.id)) } }
-            .help(pet.map { "查看「\($0.name)」的详情" } ?? "")
+            .help(pet.map { Tr.s("panel.header.help", ["名字": $0.name]) } ?? "")
             // 读屏：头像 + 名字 + 心情读成一句，能当按钮按
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(pet == nil ? [] : .isButton)
-            .accessibilityHint(pet == nil ? "" : "打开详情")
+            .accessibilityHint(pet == nil ? "" : Tr.s("panel.header.a11yHint"))
             .accessibilityAction { if let pet { model.perform(.showPets(pet.id)) } }
             Spacer(minLength: 4)
-            DPIconButton("square.grid.2x2", help: "我的桌宠", size: 28) { model.perform(.showPets(nil)) }
-            DPIconButton("gearshape", help: "设置（⌘,）：风格、大小、提醒、快捷键…", size: 28) { model.perform(.settings) }
+            DPIconButton("square.grid.2x2", help: Tr.s("panel.header.pets"), size: 28) { model.perform(.showPets(nil)) }
+            DPIconButton("gearshape", help: Tr.s("panel.header.settings"), size: 28) { model.perform(.settings) }
         }
     }
 
@@ -186,10 +186,10 @@ package struct DPMenuPanel: View {
         case .stored:
             VStack(alignment: .leading, spacing: 8) {
                 Button { if let pet { model.perform(.putOnDesk(pet.id)) } } label: {
-                    Label("放到桌面上", systemImage: "arrow.down.to.line").frame(maxWidth: .infinity)
+                    Label(Tr.s("panel.stored.putOnDesk"), systemImage: "arrow.down.to.line").frame(maxWidth: .infinity)
                 }
                 .dpButton(.primary)
-                Text("它会从屏幕上方掉下来，和桌面上的一起玩").font(DP.caption).foregroundStyle(DP.ink3)
+                Text(Tr.s("panel.stored.hint")).font(DP.caption).foregroundStyle(DP.ink3)
             }
         case .concealed, .actions:
             // 全部隐藏时按钮照样摆着，只是灰掉（不整块换掉）；显示 / 隐藏在下面那一行
@@ -201,8 +201,8 @@ package struct DPMenuPanel: View {
         if !model.pets.isEmpty {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("全部桌宠").font(DP.text(12, .medium)).foregroundStyle(DP.ink)
-                    Text(model.concealed ? "隐藏中，不动也不说话" : "在桌面上陪着你")
+                    Text(Tr.s("panel.showHide.title")).font(DP.text(12, .medium)).foregroundStyle(DP.ink)
+                    Text(model.concealed ? Tr.s("panel.showHide.detail.hidden") : Tr.s("panel.showHide.detail.shown"))
                         .font(DP.caption).foregroundStyle(DP.ink3).lineLimit(1)
                 }
                 Spacer(minLength: 4)
@@ -222,7 +222,7 @@ package struct DPMenuPanel: View {
                 .padding(3)   // 给选中的圈留地方
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Button { model.perform(.newPet) } label: { Label("新建一只", systemImage: "plus") }
+            Button { model.perform(.newPet) } label: { Label(Tr.s("panel.footer.new"), systemImage: "plus") }
                 .dpButton(.primary, size: .small)
                 .fixedSize()
         }
@@ -237,19 +237,19 @@ package struct DPMenuPanel: View {
                 .overlay { Circle().strokeBorder(DP.accent, lineWidth: selected ? 2 : 0).padding(-3) }
         }
         .buttonStyle(DPPressStyle())
-        .help(p.status == .stored ? "\(p.name)（收起来了）" : p.name)
-        .accessibilityLabel(p.status == .stored ? "\(p.name)，收起来了" : p.name)
+        .help(p.status == .stored ? Tr.s("panel.avatar.stored.help", ["名字": p.name]) : p.name)
+        .accessibilityLabel(p.status == .stored ? Tr.s("panel.avatar.stored.a11y", ["名字": p.name]) : p.name)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .contextMenu { avatarMenu(p) }
     }
 
     @ViewBuilder private func avatarMenu(_ p: DPPetInfo) -> some View {
         Text(p.name)
-        Button("详情…") { model.perform(.showPets(p.id)) }
+        Button(Tr.s("panel.menu.detail")) { model.perform(.showPets(p.id)) }
         if p.status == .stored {
-            Button("放到桌面上") { model.perform(.putOnDesk(p.id)) }
+            Button(Tr.s("panel.menu.putOnDesk")) { model.perform(.putOnDesk(p.id)) }
         } else if !p.isDefault {
-            Button("收起（从桌面拿走）") { model.perform(.putAway(p.id)) }
+            Button(Tr.s("panel.menu.putAway")) { model.perform(.putAway(p.id)) }
                 .disabled(model.onDeskCount <= 1)
         }
         if p.status != .stored {
@@ -258,7 +258,7 @@ package struct DPMenuPanel: View {
         }
         if !p.isDefault {
             Divider()
-            Button("删除「\(p.name)」…", role: .destructive) { model.perform(.delete(p.id)) }
+            Button(Tr.s("panel.menu.delete", ["名字": p.name]), role: .destructive) { model.perform(.delete(p.id)) }
         }
     }
 }
@@ -281,31 +281,31 @@ package struct DPPetActionGrid: View {
         let sleeping = pet.status == .sleeping
         let following = pet.status == .following
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-            DPActionTile("投喂", symbol: "fork.knife", tint: DP.amber) { perform(.feed(pet.id)) }
-            DPActionTile(sleeping ? "叫醒" : "哄睡", symbol: sleeping ? "sun.max.fill" : "moon.fill", tint: DP.ink2) {
+            DPActionTile(Tr.s("panel.action.feed"), symbol: "fork.knife", tint: DP.amber) { perform(.feed(pet.id)) }
+            DPActionTile(sleeping ? Tr.s("panel.action.wake") : Tr.s("panel.action.sleep"), symbol: sleeping ? "sun.max.fill" : "moon.fill", tint: DP.ink2) {
                 perform(.toggleSleep(pet.id))
             }
             .disabled(following)
             .opacity(following && !disabled ? 0.45 : 1)
-            .help(following ? "它在跟着鼠标，鼠标停久了自己会睡" : sleeping ? "它在睡觉，点一下叫醒" : "哄它睡一会儿")
-            DPActionTile("叫回来", symbol: "arrow.down.to.line", tint: DP.accentText) { perform(.recall(pet.id)) }
+            .help(following ? Tr.s("panel.action.sleep.help.following") : sleeping ? Tr.s("panel.action.wake.help") : Tr.s("panel.action.sleep.help"))
+            DPActionTile(Tr.s("panel.action.recall"), symbol: "arrow.down.to.line", tint: DP.accentText) { perform(.recall(pet.id)) }
                 .disabled(following)
                 .opacity(following && !disabled ? 0.45 : 1)
-                .help(following ? "它在跟着鼠标；下面切回「在桌面」就回来了" : "回到屏幕中间（找不到它的时候用）")
+                .help(following ? Tr.s("panel.action.recall.help.following") : Tr.s("panel.action.recall.help"))
             if pet.isDefault {
-                DPActionTile("换成朋友", symbol: "photo.badge.plus", tint: DP.sage) { perform(.newPet) }
-                    .help("上传一张朋友的照片，团子把位置让给新朋友")
+                DPActionTile(Tr.s("panel.action.replace"), symbol: "photo.badge.plus", tint: DP.sage) { perform(.newPet) }
+                    .help(Tr.s("panel.action.replace.help"))
             } else {
                 let can = DPPetsModel.canPutAway(pet, in: pets)
-                DPActionTile("收起", symbol: "archivebox", tint: DP.ink2) { perform(.putAway(pet.id)) }
+                DPActionTile(Tr.s("panel.action.putAway"), symbol: "archivebox", tint: DP.ink2) { perform(.putAway(pet.id)) }
                     .disabled(!can)
                     .opacity(can || disabled ? 1 : 0.45)
-                    .help(can ? "从桌面上拿走，在「我的桌宠」里还能找到它" : "桌面上至少要留一只")
+                    .help(can ? Tr.s("panel.action.putAway.help") : Tr.s("panel.action.putAway.lastOne"))
             }
         }
         .disabled(disabled)
         .opacity(disabled ? 0.45 : 1)
-        .help(disabled ? "全部桌宠隐藏中，切回「显示」才能用" : "")
+        .help(disabled ? Tr.s("panel.action.concealed.help") : "")
     }
 }
 
@@ -444,22 +444,22 @@ struct DPOutfitMenu: View {
     let pick: (Outfit) -> Void
 
     var body: some View {
-        Menu("装扮：\(pet.outfit.summary)") {
-            slot("帽子", HatKind.allCases, pet.outfit.hat, \.name) { var o = pet.outfit; o.hat = $0; pick(o) }
-            slot("眼镜", GlassesKind.allCases, pet.outfit.glasses, \.name) { var o = pet.outfit; o.glasses = $0; pick(o) }
+        Menu(Tr.s("panel.outfit.title", ["装扮": pet.outfit.summary])) {
+            slot(Tr.s("panel.outfit.hat"), HatKind.allCases, pet.outfit.hat, \.name) { var o = pet.outfit; o.hat = $0; pick(o) }
+            slot(Tr.s("panel.outfit.glasses"), GlassesKind.allCases, pet.outfit.glasses, \.name) { var o = pet.outfit; o.glasses = $0; pick(o) }
                 .disabled(!pet.canWearGlasses)
-            slot("脖子", NeckKind.allCases, pet.outfit.neck, \.name) { var o = pet.outfit; o.neck = $0; pick(o) }
+            slot(Tr.s("panel.outfit.neck"), NeckKind.allCases, pet.outfit.neck, \.name) { var o = pet.outfit; o.neck = $0; pick(o) }
             if !pet.outfit.isEmpty {
                 Divider()
-                Button("全部摘掉") { pick(Outfit()) }
+                Button(Tr.s("panel.outfit.removeAll")) { pick(Outfit()) }
             }
         }
     }
 
     private func slot<T: Hashable>(_ title: String, _ all: [T], _ current: T?, _ name: KeyPath<T, String>,
                                    _ set: @escaping (T?) -> Void) -> some View {
-        Menu("\(title)：\(current.map { $0[keyPath: name] } ?? "不戴")") {
-            Button { set(nil) } label: { Text("不戴" + (current == nil ? "  ✓" : "")) }
+        Menu(Tr.s("panel.outfit.slot", ["部位": title, "款式": current.map { $0[keyPath: name] } ?? Tr.s("panel.outfit.none")])) {
+            Button { set(nil) } label: { Text(Tr.s("panel.outfit.none") + (current == nil ? "  ✓" : "")) }
             ForEach(all, id: \.self) { k in
                 Button { set(k) } label: { Text(k[keyPath: name] + (k == current ? "  ✓" : "")) }
             }
@@ -472,7 +472,7 @@ struct DPStyleMenu: View {
     let pick: (PetStyle) -> Void
 
     var body: some View {
-        Menu("造型：\(current.template.name)") {
+        Menu(Tr.s("panel.style.title", ["造型": current.template.name])) {
             ForEach(BodyCatalog.all) { t in
                 Button { pick(t.id) } label: { Text(t.name + (t.id == current ? "  ✓" : "")) }
             }

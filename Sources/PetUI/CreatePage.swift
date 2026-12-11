@@ -33,11 +33,11 @@ package struct DPCreatePage: View {
         .animation(.easeOut(duration: 0.2), value: model.step)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(DP.canvas)
-        .confirmationDialog(model.isEditing ? "放弃这次修图？" : "放弃这只新桌宠？", isPresented: $model.confirmingCancel) {
-            Button(model.isEditing ? "放弃修改" : "放弃", role: .destructive) { model.onClose() }
-            Button("继续", role: .cancel) {}
+        .confirmationDialog(model.isEditing ? Tr.s("create.cancel.confirm.title.edit") : Tr.s("create.cancel.confirm.title.new"), isPresented: $model.confirmingCancel) {
+            Button(model.isEditing ? Tr.s("create.cancel.confirm.discard.edit") : Tr.s("create.cancel.confirm.discard.new"), role: .destructive) { model.onClose() }
+            Button(Tr.s("create.cancel.confirm.keep"), role: .cancel) {}
         } message: {
-            Text(model.isEditing ? "刚才擦掉、补回的都不会保存。" : "照片和刚才的修图都不会保存。")
+            Text(model.isEditing ? Tr.s("create.cancel.confirm.message.edit") : Tr.s("create.cancel.confirm.message.new"))
         }
     }
 
@@ -51,8 +51,8 @@ package struct DPCreatePage: View {
     }
 
     private var title: String {
-        if case .edit(_, let name) = model.mode { return "给「\(name)」修图" }
-        return "新建桌宠"
+        if case .edit(_, let name) = model.mode { return Tr.s("create.title.edit", ["名字": name]) }
+        return Tr.s("create.title.new")
     }
 }
 
@@ -110,7 +110,7 @@ private struct StepPill: View {
         .buttonStyle(.plain)
         .allowsHitTesting(state == .done)   // 只能点回走过的步骤（不用 disabled：那样会变淡）
         .onHover { hover = $0 }
-        .accessibilityLabel("第 \(number) 步：\(title)")
+        .accessibilityLabel(Tr.s("create.stepBar.a11y", ["步数": "\(number)", "步骤": title]))
         .accessibilityAddTraits(state == .current ? .isSelected : [])
     }
 }
@@ -122,7 +122,7 @@ private struct CreateFooter: View {
 
     var body: some View {
         HStack(spacing: DP.Space.m) {
-            Button("取消") { model.requestCancel() }
+            Button(Tr.s("create.footer.cancel")) { model.requestCancel() }
                 .dpButton(.ghost)
                 .disabled(model.finishing)
             Spacer(minLength: DP.Space.m)
@@ -134,7 +134,7 @@ private struct CreateFooter: View {
                 .truncationMode(.tail)
             Spacer(minLength: DP.Space.m)
             if !model.isFirst {
-                Button("上一步") { model.back() }
+                Button(Tr.s("create.footer.back")) { model.back() }
                     .dpButton(.secondary)
                     .disabled(model.finishing)
             }
@@ -156,9 +156,9 @@ private struct CreateFooter: View {
     }
 
     private var primaryTitle: String {
-        guard model.isLast else { return "下一步" }
-        if model.finishing { return model.isEditing ? "保存中…" : "正在生成…" }
-        return model.isEditing ? "保存" : "完成"
+        guard model.isLast else { return Tr.s("create.footer.next") }
+        if model.finishing { return model.isEditing ? Tr.s("create.footer.saving") : Tr.s("create.footer.generating") }
+        return model.isEditing ? Tr.s("create.footer.save") : Tr.s("create.footer.done")
     }
 }
 
@@ -207,9 +207,9 @@ private struct PhotoStep: View {
             Image(systemName: "photo.on.rectangle.angled")
                 .font(.system(size: 44, weight: .light))
                 .foregroundStyle(DP.accentText)
-            Text("把朋友的照片拖到这里").font(DP.headline).foregroundStyle(DP.ink)
-            Text("JPG、PNG、HEIC 都可以").font(DP.callout).foregroundStyle(DP.ink3)
-            Button("选择照片…") { model.pickPhoto() }
+            Text(Tr.s("create.photo.drop.title")).font(DP.headline).foregroundStyle(DP.ink)
+            Text(Tr.s("create.photo.drop.formats")).font(DP.callout).foregroundStyle(DP.ink3)
+            Button(Tr.s("create.photo.choose")) { model.pickPhoto() }
                 .dpButton(.primary, size: .large)
                 .padding(.top, 4)
             if let e = model.error { errorLabel(e) }
@@ -230,14 +230,14 @@ private struct PhotoStep: View {
                             RoundedRectangle(cornerRadius: DP.Radius.m, style: .continuous).fill(.black.opacity(0.35))
                             VStack(spacing: 8) {
                                 ProgressView().controlSize(.regular).tint(.white)
-                                Text("正在找人、找脸…").font(DP.callout).foregroundStyle(.white)
+                                Text(Tr.s("create.photo.analyzing")).font(DP.callout).foregroundStyle(.white)
                             }
                         }
                     }
                 }
                 .frame(maxHeight: .infinity)
             if let e = model.error { errorLabel(e) }
-            Button("换一张…") { model.pickPhoto() }
+            Button(Tr.s("create.photo.change")) { model.pickPhoto() }
                 .dpButton(.secondary, size: .small)
                 .disabled(model.analyzing)
         }
@@ -253,11 +253,11 @@ private struct PhotoStep: View {
     private var tips: some View {
         DPCard {
             VStack(alignment: .leading, spacing: DP.Space.m) {
-                Text("什么样的照片效果好").font(DP.headline).foregroundStyle(DP.ink)
-                Tip(symbol: "face.smiling", text: "人物清楚，脸朝前")
-                Tip(symbol: "figure.stand", text: "能看到上半身或全身")
-                Tip(symbol: "person.2", text: "合照也行，会挑脸最大的那位")
-                Tip(symbol: "lock.fill", text: "照片只在这台电脑上处理")
+                Text(Tr.s("create.photo.tips.title")).font(DP.headline).foregroundStyle(DP.ink)
+                Tip(symbol: "face.smiling", text: Tr.s("create.photo.tips.clear"))
+                Tip(symbol: "figure.stand", text: Tr.s("create.photo.tips.body"))
+                Tip(symbol: "person.2", text: Tr.s("create.photo.tips.group"))
+                Tip(symbol: "lock.fill", text: Tr.s("create.photo.tips.local"))
             }
         }
     }
@@ -315,15 +315,15 @@ private struct TouchUpStep: View {
     private var tools: some View {
         VStack(alignment: .leading, spacing: DP.Space.l) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("工具").font(DP.caption).foregroundStyle(DP.ink3)
+                Text(Tr.s("create.touchUp.tools")).font(DP.caption).foregroundStyle(DP.ink3)
                 HStack(spacing: 10) {
-                    ToolTile(title: "擦掉", symbol: "eraser.fill", selected: model.erase) { model.erase = true }
-                    ToolTile(title: "补回", symbol: "paintbrush.pointed.fill", selected: !model.erase) { model.erase = false }
+                    ToolTile(title: Tr.s("create.touchUp.erase"), symbol: "eraser.fill", selected: model.erase) { model.erase = true }
+                    ToolTile(title: Tr.s("create.touchUp.restore"), symbol: "paintbrush.pointed.fill", selected: !model.erase) { model.erase = false }
                 }
             }
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text("笔刷大小").font(DP.caption).foregroundStyle(DP.ink3)
+                    Text(Tr.s("create.touchUp.brushSize")).font(DP.caption).foregroundStyle(DP.ink3)
                     Spacer()
                     DPKeyCaps(["["]); DPKeyCaps(["]"])
                 }
@@ -337,18 +337,18 @@ private struct TouchUpStep: View {
                 }
             }
             HStack(spacing: 8) {
-                Button { model.undo() } label: { Label("撤销", systemImage: "arrow.uturn.backward") }
+                Button { model.undo() } label: { Label(Tr.s("create.touchUp.undo"), systemImage: "arrow.uturn.backward") }
                     .dpButton(.secondary, size: .small)
                     .disabled(!model.canUndo)
                     .keyboardShortcut("z", modifiers: .command)
-                Button { model.redo() } label: { Label("重做", systemImage: "arrow.uturn.forward") }
+                Button { model.redo() } label: { Label(Tr.s("create.touchUp.redo"), systemImage: "arrow.uturn.forward") }
                     .dpButton(.secondary, size: .small)
                     .disabled(!model.canRedo)
                     .keyboardShortcut("z", modifiers: [.command, .shift])
             }
-            ToggleRow(title: "显示被去掉的部分", isOn: $model.ghost)
+            ToggleRow(title: Tr.s("create.touchUp.ghost"), isOn: $model.ghost)
             Spacer(minLength: 0)
-            Button { model.resetStrokes() } label: { Label("全部还原成自动抠图", systemImage: "arrow.counterclockwise") }
+            Button { model.resetStrokes() } label: { Label(Tr.s("create.touchUp.reset"), systemImage: "arrow.counterclockwise") }
                 .dpButton(.ghost, size: .small)
                 .padding(.leading, -8)
                 .disabled(!model.canUndo)
@@ -532,21 +532,21 @@ private struct HeadStep: View {
         VStack(alignment: .leading, spacing: DP.Space.l) {
             if !model.hasFace {
                 VStack(alignment: .leading, spacing: 8) {
-                    Label("照片里没找到脸", systemImage: "face.dashed").font(DP.headline).foregroundStyle(DP.ink)
-                    ToggleRow(title: "单独框出头部", isOn: Binding(get: { model.headBoxIsCustom }, set: { model.useHeadBox($0) }))
-                    Text(model.headBoxIsCustom ? "只用框里的部分当头" : "不框的话，会把整个人当成头")
+                    Label(Tr.s("create.head.noFace"), systemImage: "face.dashed").font(DP.headline).foregroundStyle(DP.ink)
+                    ToggleRow(title: Tr.s("create.head.useBox"), isOn: Binding(get: { model.headBoxIsCustom }, set: { model.useHeadBox($0) }))
+                    Text(model.headBoxIsCustom ? Tr.s("create.head.useBox.on") : Tr.s("create.head.useBox.off"))
                         .font(DP.callout).foregroundStyle(DP.ink2).fixedSize(horizontal: false, vertical: true)
                 }
             } else {
-                Text("拖动框可以挪位置，拖四个角可以改大小。下巴以下会自动切掉。")
+                Text(Tr.s("create.head.boxHint"))
                     .font(DP.callout).foregroundStyle(DP.ink2).fixedSize(horizontal: false, vertical: true)
             }
             VStack(alignment: .leading, spacing: 8) {
-                Text("预览（卫衣）").font(DP.caption).foregroundStyle(DP.ink3)
+                Text(Tr.s("create.head.preview")).font(DP.caption).foregroundStyle(DP.ink3)
                 PortraitStage(image: model.portraits[.hoodie], busy: model.rendering, height: 250)
             }
             if model.hasFace && model.headBoxIsCustom {
-                Button { model.resetHeadBox() } label: { Label("恢复自动框", systemImage: "arrow.counterclockwise") }
+                Button { model.resetHeadBox() } label: { Label(Tr.s("create.head.resetBox"), systemImage: "arrow.counterclockwise") }
                     .dpButton(.ghost, size: .small)
                     .padding(.leading, -8)
             }
@@ -583,7 +583,7 @@ private struct HeadCanvas: View {
                         .offset(x: r.minX, y: r.minY)
                         .gesture(drag(.move, box: box, fit: fit))
                         .onHover { inside in if inside { NSCursor.openHand.push() } else { NSCursor.pop() } }
-                    Text("头").font(DP.text(11, .semibold)).foregroundStyle(DP.onAccent)
+                    Text(Tr.s("create.head.boxLabel")).font(DP.text(11, .semibold)).foregroundStyle(DP.onAccent)
                         .padding(.horizontal, 6).padding(.vertical, 2)
                         .background(DP.accent, in: Capsule())
                         .offset(x: r.minX + 6, y: r.minY - 22 < fit.minY ? r.minY + 6 : r.minY - 22)
@@ -707,7 +707,7 @@ private struct OutfitStep: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             if !model.hasFace && !model.headBoxIsCustom && model.style.template.usesHead {
-                Label("没找到脸：这个造型会把整个人当成头。可以回到「头部」框出头，或者选纸片人", systemImage: "info.circle")
+                Label(Tr.s("create.outfit.noFace"), systemImage: "info.circle")
                     .font(DP.callout).foregroundStyle(DP.ink3)
             }
         }
@@ -782,8 +782,8 @@ private struct IdentityStep: View {
 
             VStack(alignment: .leading, spacing: DP.Space.l) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("名字").font(DP.caption).foregroundStyle(DP.ink3)
-                    TextField("给它起个名字", text: $model.name)
+                    Text(Tr.s("create.identity.name")).font(DP.caption).foregroundStyle(DP.ink3)
+                    TextField(Tr.s("create.identity.name.placeholder"), text: $model.name)
                         .textFieldStyle(.plain)
                         .font(DP.titleFont(20, .semibold))
                         .foregroundStyle(DP.ink)
@@ -802,7 +802,7 @@ private struct IdentityStep: View {
                         .frame(maxWidth: 340)
                 }
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("性格").font(DP.caption).foregroundStyle(DP.ink3)
+                    Text(Tr.s("create.identity.personality")).font(DP.caption).foregroundStyle(DP.ink3)
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                         ForEach(PetPersonality.allCases, id: \.self) { p in
                             PersonalityCard(personality: p, selected: model.personality == p) { model.personality = p }
@@ -861,7 +861,7 @@ package struct PersonalityCard: View {
         .buttonStyle(DPPressStyle())
         .onHover { hover = $0 }
         .animation(.easeOut(duration: 0.15), value: hover)
-        .accessibilityLabel("\(personality.title)：\(personality.blurb)")
+        .accessibilityLabel(Tr.s("create.personality.a11y", ["性格": personality.title, "说明": personality.blurb]))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
