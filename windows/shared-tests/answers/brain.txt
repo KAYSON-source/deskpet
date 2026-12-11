@@ -1860,7 +1860,7 @@
 > 2 set
   = t=0 mode=idle wander(0) mt=0 dur=1.8498423627584215 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 3 perform
-  say|呼——好热|2.8
+  say|Phew, it’s warm|2.8
   = t=0 mode=idle wander(0) mt=0 dur=1.8498423627584215 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=false prop=fan activity=nil hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 4 run
   @0.41666666666666663 burst|💦|1|18|40
@@ -1869,14 +1869,14 @@
   = t=6.016666666666651 mode=sitting wander(0) mt=4.166666666666657 dur=7.665588204958149 hunger=79.8328703703728 affection=0 petted=0 foods=0 files=0 hidden=false prop=fan activity=nil hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 5 perform
   burst|🥵|1|22|45
-  say|热化了…|2.8
+  say|I’m melting…|2.8
   = t=6.016666666666651 mode=lying wander(0) mt=0 dur=8 hunger=79.8328703703728 affection=0 petted=0 foods=0 files=0 hidden=false prop=fan activity=nil hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 6 run
   @7.699999999999978 burst|💦|1|18|40
   @11.516666666666818 burst|💦|1|18|40
   = t=12.016666666666843 mode=lying wander(0) mt=5.999999999999984 dur=8 hunger=79.66620370370856 affection=0 petted=0 foods=0 files=0 hidden=false prop=fan activity=nil hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 7 perform
-  say|凉快了~|2.8
+  say|Ahh, cooler now~|2.8
   = t=12.016666666666843 mode=lying wander(0) mt=5.999999999999984 dur=8 hunger=79.66620370370856 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 8 run
   @14.03333333333361 idle wander(0)
@@ -1886,7 +1886,7 @@
 > 10 run
   = t=24.03333333333325 mode=idle wander(0) mt=1.9166666666666647 dur=4.045114920141765 hunger=79.33240740741712 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 11 perform
-  say|开完会啦?|2.8
+  say|Meeting over?|2.8
   = t=24.03333333333325 mode=idle wander(0) mt=1.9166666666666647 dur=4.045114920141765 hunger=79.33240740741712 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 12 run
   @26.166666666666462 idle wander(786.0526892811074)
@@ -1894,14 +1894,14 @@
   = t=30.049999999999574 mode=sitting wander(786.0526892811074) mt=2.066666666666664 dur=8.093119378468822 hunger=79.16527777778992 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 13 perform
   burst|✌️|1|24|45
-  say|咔嚓! 拍到我了吗|2.8
+  say|Snap! Did you get me?|2.8
   = t=30.049999999999574 mode=happy wander(786.0526892811074) mt=0 dur=1.8 hunger=79.16527777778992 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 14 run
   @31.866666666666138 idle wander(786.0526892811074)
   @34.299999999999336 stretching wander(786.0526892811074)
   = t=36.0666666666659 mode=stretching wander(786.0526892811074) mt=1.7666666666666653 dur=1.9 hunger=78.99814814816273 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 15 perform
-  say|一起加油!|2.8
+  say|We’ve got this!|2.8
   = t=36.0666666666659 mode=walking wander(110) mt=0 dur=0 hunger=78.99814814816273 affection=0 petted=0 foods=0 files=0 hidden=false prop=book activity=reading hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 16 run
   @36.08333333333257 idle wander(110)
@@ -1909,7 +1909,7 @@
   = t=42.08333333333223 mode=sitting wander(110) mt=5.983333333333317 dur=inf hunger=78.83101851853553 affection=0 petted=0 foods=0 files=0 hidden=false prop=book activity=reading hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 17 perform
   burst|🍅|1|22|50
-  say|休息一下!|2.8
+  say|Take a break!|2.8
   = t=42.08333333333223 mode=stretching wander(110) mt=0 dur=1.9 hunger=78.83101851853553 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 18 run
   @43.999999999998785 idle wander(110)
@@ -1927,7 +1927,7 @@
   @54.13333333333154 sitting wander(364.2149489092137)
   = t=60.1333333333312 mode=sitting wander(364.2149489092137) mt=5.999999999999984 dur=inf hunger=78.32962962965394 affection=0 petted=0 foods=0 files=0 hidden=false prop=keyboard activity=typing hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 23 perform
-  say|歇会儿手吧|2.8
+  say|Rest your hands a bit|2.8
   = t=60.1333333333312 mode=sitting wander(364.2149489092137) mt=5.999999999999984 dur=inf hunger=78.32962962965394 affection=0 petted=0 foods=0 files=0 hidden=false prop=keyboard activity=typing hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 24 run
   = t=66.14999999999753 mode=sitting wander(364.2149489092137) mt=12.016666666666843 dur=inf hunger=78.16250000002674 affection=0 petted=0 foods=0 files=0 hidden=false prop=keyboard activity=typing hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
@@ -1938,7 +1938,7 @@
   @71.8999999999972 idle wander(409.5721732019171)
   = t=72.16666666666386 mode=idle wander(409.5721732019171) mt=0.26666666666666666 dur=1.7193270851587839 hunger=77.99537037039954 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 27 perform
-  say|快没电了…(20%)|2.8
+  say|Battery’s almost out… (20%)|2.8
   = t=72.16666666666386 mode=stretching wander(409.5721732019171) mt=0 dur=1.9 hunger=77.99537037039954 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=true quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=34.8 hideAfter=25
 > 28 run
   @74.08333333333042 idle wander(409.5721732019171)
@@ -1946,14 +1946,14 @@
   = t=78.18333333333018 mode=idle wander(359.8031125699915) mt=0.49999999999999994 dur=4.161221491319204 hunger=77.82824074077234 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=true quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=34.8 hideAfter=25
 > 29 perform
   burst|🎮|1|22|50
-  say|玩什么呢?|2.8
+  say|Ooh, what are we playing?|2.8
   = t=78.18333333333018 mode=happy wander(359.8031125699915) mt=0 dur=1.8 hunger=77.82824074077234 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=true quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=34.8 hideAfter=25
 > 30 perform
   chooseDockSide
   = t=78.18333333333018 mode=walking dock mt=0 dur=0 hunger=77.82824074077234 affection=0 petted=0 foods=0 files=0 hidden=true prop=nil activity=nil hot=false lowPower=true quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=34.8 hideAfter=25
 > 31 perform
   burst|📝|1|20|55
-  say|复制这么多…|2.8
+  say|That’s a lot of copying…|2.8
   = t=78.18333333333018 mode=walking dock mt=0 dur=0 hunger=77.82824074077234 affection=0 petted=0 foods=0 files=0 hidden=true prop=nil activity=nil hot=false lowPower=true quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=34.8 hideAfter=25
 > 32 perform
   burst|📝|1|20|55
@@ -1969,7 +1969,7 @@
   = t=0 mode=idle wander(0) mt=0 dur=1.8498423627584215 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 3 perform
   burst|📦|1|20|45
-  say|有快递!|1.4
+  say|Delivery!|1.4
   = t=0 mode=walking wander(45) mt=0 dur=0 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=true speed=110 hideAfter=25
 > 4 run
   = t=1.0000000000000013 mode=walking wander(45) mt=1.0000000000000013 dur=0 hunger=79.97222222222263 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=true speed=110 hideAfter=25
@@ -1979,7 +1979,7 @@
 > 6 run
   = t=2.0166666666666644 mode=walking wander(700) mt=1.016666666666668 dur=0 hunger=79.9439814814823 affection=0 petted=0 foods=0 files=0 hidden=false prop=file(报告.pdf,/下载/报告.pdf) activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=true speed=110 hideAfter=25
 > 7 handle
-  say|你的文件到啦|3.2
+  say|Your file’s here|3.2
   = t=2.0166666666666644 mode=happy wander(700) mt=0 dur=1.6 hunger=79.9439814814823 affection=0 petted=0 foods=0 files=0 hidden=false prop=file(报告.pdf,/下载/报告.pdf) activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 8 run
   @3.6333333333333253 idle wander(700)
@@ -2007,11 +2007,11 @@
   = t=0 mode=idle wander(0) mt=0 dur=1.8498423627584215 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 3 perform
   burst|📦|1|20|45
-  say|有快递!|1.4
+  say|Delivery!|1.4
   = t=0 mode=walking wander(45) mt=0 dur=0 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=true speed=110 hideAfter=25
 > 4 run
   @0.016666666666666666 hop|220
-  @0.016666666666666666 say|「旅行照片.zip」到啦|3.2
+  @0.016666666666666666 say|“旅行照片.zip” is here!|3.2
   @0.016666666666666666 happy wander(700)
   @1.6333333333333324 idle wander(700)
   @4.133333333333324 sitting wander(700)
@@ -2047,14 +2047,14 @@
 > 2 set
   = t=0 mode=idle wander(0) mt=0 dur=1.8498423627584215 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 3 perform
-  say|一起加油!|2.8
+  say|We’ve got this!|2.8
   = t=0 mode=walking wander(110) mt=0 dur=0 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=false prop=book activity=reading hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 4 run
   @0.016666666666666666 idle wander(110)
   @0.03333333333333333 sitting wander(110)
   = t=5.016666666666654 mode=sitting wander(110) mt=4.983333333333321 dur=inf hunger=79.86064814815018 affection=0 petted=0 foods=0 files=0 hidden=false prop=book activity=reading hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 5 perform
-  say|要开会啦!|4
+  say|Meeting time soon!|4
   = t=5.016666666666654 mode=walking wander(720) mt=0 dur=0 hunger=79.86064814815018 affection=0 petted=0 foods=0 files=0 hidden=false prop=sign(10:30\n周会) activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 6 run
   @5.033333333333321 idle wander(720)
@@ -2166,22 +2166,22 @@
   asis|overheated说2|2.8
   = t=0 mode=lying wander(0) mt=0 dur=8 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=false prop=fan activity=nil hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 6 perform
-  say|辛苦啦~|2.8
+  say|Good job in there~|2.8
   = t=0 mode=lying wander(0) mt=0 dur=8 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=false prop=fan activity=nil hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 7 perform
-  say|辛苦啦~|2.8
+  say|Good job in there~|2.8
   = t=0 mode=lying wander(0) mt=0 dur=8 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=false prop=fan activity=nil hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 8 perform
   burst|📝|1|20|55
   = t=0 mode=lying wander(0) mt=0 dur=8 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=false prop=fan activity=nil hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 9 perform
-  say|凉快了~|2.8
+  say|Ahh, cooler now~|2.8
   = t=0 mode=lying wander(0) mt=0 dur=8 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 10 perform
   asis|focusStarted说0|2.8
   = t=0 mode=walking wander(205) mt=0 dur=0 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=false prop=book activity=reading hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 11 perform
-  say|会开完了吗|2.8
+  say|All done with the meeting?|2.8
   = t=0 mode=walking wander(205) mt=0 dur=0 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=false prop=book activity=reading hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 12 perform
   asis|meetingSoon说0|4
@@ -2200,14 +2200,14 @@
   asis|copiedBurst说0|2.8
   = t=0 mode=walking wander(840) mt=0 dur=0 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=false prop=sign(15:00\n和小王对一下) activity=nil hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 17 perform
-  say|给电脑充充电吧|2.8
+  say|Time to plug in the computer|2.8
   = t=0 mode=walking wander(840) mt=0 dur=0 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=false prop=sign(15:00\n和小王对一下) activity=nil hot=true lowPower=true quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=34.8 hideAfter=25
 > 18 perform
   chooseDockSide
   = t=0 mode=walking dock mt=0 dur=0 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=true prop=sign(15:00\n和小王对一下) activity=nil hot=true lowPower=true quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=34.8 hideAfter=25
 > 19 perform
   burst|🍅|1|22|50
-  say|起来动一动~|2.8
+  say|Get up and stretch~|2.8
   = t=0 mode=stretching dock mt=0 dur=1.9 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=false prop=sign(15:00\n和小王对一下) activity=nil hot=true lowPower=true quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=34.8 hideAfter=25
 > 20 perform
   = t=0 mode=stretching dock mt=0 dur=1.9 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=false prop=sign(15:00\n和小王对一下) activity=nil hot=true lowPower=true quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=34.8 hideAfter=25
@@ -2222,7 +2222,7 @@
 > 23 perform
   hop|380
   burst|⚡️|2|20|50
-  say|有电了!|2.8
+  say|Juice!|2.8
   = t=0 mode=falling dock mt=0 dur=0 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=false prop=sign(15:00\n和小王对一下) activity=nil hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 24 perform
   = t=0 mode=falling dock mt=0 dur=0 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=false prop=sign(15:00\n和小王对一下) activity=nil hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
@@ -2261,13 +2261,13 @@
   = t=0 mode=idle wander(0) mt=0 dur=1.8498423627584215 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 5 perform
   burst|🥵|1|22|45
-  say|不行了 要融化了|2.8
+  say|Can’t take it, I’m melting|2.8
   = t=0 mode=lying wander(0) mt=0 dur=8 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=false prop=fan activity=nil hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 6 perform
-  say|开完会啦?|2.8
+  say|Meeting over?|2.8
   = t=0 mode=lying wander(0) mt=0 dur=8 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=false prop=fan activity=nil hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 7 perform
-  say|会开完了吗|2.8
+  say|All done with the meeting?|2.8
   = t=0 mode=lying wander(0) mt=0 dur=8 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=false prop=fan activity=nil hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 8 perform
   burst|📝|1|20|55
@@ -2276,17 +2276,17 @@
   asis|cooled说0|2.8
   = t=0 mode=lying wander(0) mt=0 dur=8 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 10 perform
-  say|专心专心|2.8
+  say|Focus, focus|2.8
   = t=0 mode=walking wander(205) mt=0 dur=0 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=false prop=book activity=reading hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 11 perform
-  say|辛苦啦~|2.8
+  say|Good job in there~|2.8
   = t=0 mode=walking wander(205) mt=0 dur=0 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=false prop=book activity=reading hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 12 perform
   asis|15:00要开会|4
   = t=0 mode=walking wander(720) mt=0 dur=0 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=false prop=sign(15:00\n和小王对一下) activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 13 perform
   burst|🥵|1|22|45
-  say|(吐舌头)|2.8
+  say|(tongue out)|2.8
   = t=0 mode=lying wander(720) mt=0 dur=8 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=false prop=sign(15:00\n和小王对一下) activity=nil hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 14 perform
   asis|15:00有和小王对一下|4
@@ -2311,11 +2311,11 @@
   = t=0 mode=stretching dock mt=0 dur=1.9 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=false prop=sign(15:00\n和小王对一下) activity=nil hot=true lowPower=true quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=34.8 hideAfter=25
 > 21 perform
   burst|🎮|1|22|50
-  say|玩什么呢?|2.8
+  say|Ooh, what are we playing?|2.8
   = t=0 mode=happy dock mt=0 dur=1.8 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=false prop=sign(15:00\n和小王对一下) activity=nil hot=true lowPower=true quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=34.8 hideAfter=25
 > 22 perform
   burst|🥵|1|22|45
-  say|(吐舌头)|2.8
+  say|(tongue out)|2.8
   = t=0 mode=lying dock mt=0 dur=8 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=false prop=sign(15:00\n和小王对一下) activity=nil hot=true lowPower=true quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=34.8 hideAfter=25
 > 23 perform
   hop|380
@@ -2485,7 +2485,7 @@
 > 8 handle
   = t=163.10000000002194 mode=idle wander(0) mt=0 dur=2.190120031340374 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=true sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 9 perform
-  say|我也看会儿书|2.8
+  say|I’ll read for a bit too|2.8
   = t=163.10000000002194 mode=walking wander(205) mt=0 dur=0 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=false prop=book activity=reading hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=true sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 10 recall
   say|我回来啦!|2.8
@@ -2584,7 +2584,7 @@
   @425.2499999999419 sitting dock
   = t=543.0999999998347 mode=sitting dock mt=117.8499999999946 dur=inf hunger=96.67546296301134 affection=4.8 petted=1 foods=2 files=1 hidden=false prop=book activity=reading hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 43 perform
-  say|一起加油!|2.8
+  say|We’ve got this!|2.8
   = t=543.0999999998347 mode=walking wander(980) mt=0 dur=0 hunger=96.67546296301134 affection=4.8 petted=1 foods=2 files=1 hidden=false prop=book activity=reading hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 44 petted
   burst|💗|3|22|60
@@ -2606,7 +2606,7 @@
   = t=0 mode=idle wander(0) mt=0 dur=1.235696294263767 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=43.5 hideAfter=20
 > 2 perform
   burst|🎮|1|22|50
-  say|带我一个!|2.8
+  say|Let me play too!|2.8
   = t=0 mode=happy wander(0) mt=0 dur=1.8 hunger=80 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=43.5 hideAfter=20
 > 3 celebrate
   burst|💗|4|22|60
@@ -2634,7 +2634,7 @@
   = t=25.86666666666648 mode=walking food mt=0.3 dur=0 hunger=99.28148148149194 affection=1 petted=0 foods=1 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=71.25 hideAfter=20
 > 10 perform
   burst|📝|1|20|55
-  say|复制这么多…|2.8
+  say|That’s a lot of copying…|2.8
   = t=25.86666666666648 mode=walking food mt=0.3 dur=0 hunger=99.28148148149194 affection=1 petted=0 foods=1 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=71.25 hideAfter=20
 > 11 run
   @25.883333333333145 idle food
@@ -2701,7 +2701,7 @@
   = t=113.29999999999485 mode=walking food mt=38.96666666666574 dur=0 hunger=76.85277777782358 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=95 hideAfter=25
 > 7 perform
   burst|🥵|1|22|45
-  say|不行了 要融化了|2.8
+  say|Can’t take it, I’m melting|2.8
   = t=113.29999999999485 mode=lying food mt=0 dur=8 hunger=76.85277777782358 affection=0 petted=0 foods=0 files=0 hidden=false prop=fan activity=nil hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 8 toggleSleep
   say|晚安… zzZ|2
@@ -3140,7 +3140,7 @@
   @24.81666666666654 walking food
   = t=75.93333333333031 mode=walking food mt=51.11666666666505 dur=0 hunger=97.89074074077143 affection=4.5 petted=0 foods=1 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=95 hideAfter=75
 > 11 perform
-  say|专心专心|2.8
+  say|Focus, focus|2.8
   = t=75.93333333333031 mode=walking wander(1330) mt=0 dur=0 hunger=97.89074074077143 affection=4.5 petted=0 foods=1 files=0 hidden=false prop=book activity=reading hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
 > 12 petted
   burst|💗|3|22|60
@@ -3373,7 +3373,7 @@
 > 19 force
   = t=153.9166666666813 mode=lying dock mt=0 dur=7.67 hunger=90.72453703709925 affection=2 petted=1 foods=0 files=3 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=72.5 hideAfter=40
 > 20 perform
-  say|别忘了开会~|4
+  say|Don’t forget your meeting~|4
   = t=153.9166666666813 mode=walking wander(640) mt=0 dur=0 hunger=90.72453703709925 affection=2 petted=1 foods=0 files=3 hidden=false prop=sign(10:30\n周会) activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=72.5 hideAfter=40
 > 21 meet
   -> false
@@ -3446,7 +3446,7 @@
   = t=0 mode=happy wander(0) mt=0 dur=6.68 hunger=30 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
 > 2 perform
   burst|✌️|1|24|45
-  say|咔嚓! 拍到我了吗|2.8
+  say|Snap! Did you get me?|2.8
   = t=0 mode=happy wander(0) mt=0 dur=1.8 hunger=30 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
 > 3 recall
   say|我回来啦!|2.8
@@ -3683,7 +3683,7 @@
   = t=409.63333333328944 mode=eating dock mt=0 dur=2 hunger=100 affection=10.5 petted=0 foods=3 files=7 hidden=false prop=fan activity=nil hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=true nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
 > 38 perform
   burst|🥵|1|22|45
-  say|热化了…|2.8
+  say|I’m melting…|2.8
   = t=409.63333333328944 mode=lying dock mt=0 dur=8 hunger=100 affection=10.5 petted=0 foods=3 files=7 hidden=false prop=fan activity=nil hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=true nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
 > 39 run
   @409.6499999999561 chooseDockSide
@@ -3947,7 +3947,7 @@
 > 37 force
   = t=384.29999999997915 mode=rolling dock mt=0 dur=10.32 hunger=99.53148148156106 affection=3 petted=0 foods=1 files=1 hidden=false prop=nil activity=nil hot=false lowPower=true quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=140 hideAfter=25
 > 38 perform
-  say|要开会啦!|4
+  say|Meeting time soon!|4
   = t=384.29999999997915 mode=walking wander(720) mt=0 dur=0 hunger=99.53148148156106 affection=3 petted=0 foods=1 files=1 hidden=false prop=sign(10:30\n周会) activity=nil hot=false lowPower=true quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=34.8 hideAfter=25
 > 39 recall
   say|我回来啦!|2.8
@@ -4237,7 +4237,7 @@
 > 11 force
   = t=112.38333333332824 mode=sitting food mt=0 dur=1.38 hunger=26.878240740738256 affection=2 petted=1 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=72.5 hideAfter=40
 > 12 perform
-  say|歇会儿手吧|2.8
+  say|Rest your hands a bit|2.8
   = t=112.38333333332824 mode=sitting food mt=0 dur=1.38 hunger=26.878240740738256 affection=2 petted=1 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=72.5 hideAfter=40
 > 13 set
   = t=112.38333333332824 mode=sitting food mt=0 dur=1.38 hunger=26.878240740738256 affection=2 petted=1 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=72.5 hideAfter=40
@@ -4314,7 +4314,7 @@
   @81.83333333332997 burst|💦|1|18|40
   = t=84.06666666666318 mode=docked food mt=35.666666666665925 dur=0 hunger=2.6648148148142377 affection=0 petted=0 foods=0 files=0 hidden=true prop=fan activity=nil hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=35 hideAfter=25
 > 8 perform
-  say|要被烤熟了…|2.8
+  say|I’m getting toasted…|2.8
   = t=84.06666666666318 mode=docked food mt=35.666666666665925 dur=0 hunger=2.6648148148142377 affection=0 petted=0 foods=0 files=0 hidden=true prop=fan activity=nil hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=35 hideAfter=25
 > 9 petted
   undock
@@ -4325,11 +4325,11 @@
   = t=84.06666666666318 mode=happy food mt=0 dur=2.2 hunger=2.6648148148142377 affection=2 petted=1 foods=0 files=0 hidden=false prop=fan activity=nil hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=43.75 hideAfter=40
 > 11 perform
   burst|🥵|1|22|45
-  say|不行了 要融化了|2.8
+  say|Can’t take it, I’m melting|2.8
   = t=84.06666666666318 mode=lying food mt=0 dur=8 hunger=2.6648148148142377 affection=2 petted=1 foods=0 files=0 hidden=false prop=fan activity=nil hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=43.75 hideAfter=40
 > 12 perform
   burst|🍅|1|22|50
-  say|起来动一动~|2.8
+  say|Get up and stretch~|2.8
   = t=84.06666666666318 mode=stretching food mt=0 dur=1.9 hunger=2.6648148148142377 affection=2 petted=1 foods=0 files=0 hidden=false prop=fan activity=nil hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=43.75 hideAfter=40
 > 13 run
   @84.08333333332985 walking food
@@ -4403,7 +4403,7 @@
   say|嘻嘻好痒~|2.8
   = t=125.13333333332751 mode=happy dock mt=0 dur=2.2 hunger=6.524074074073683 affection=8 petted=4 foods=0 files=1 hidden=false prop=fan activity=nil hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=true sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=43.75 hideAfter=40
 > 32 perform
-  say|我也看会儿书|2.8
+  say|I’ll read for a bit too|2.8
   = t=125.13333333332751 mode=walking wander(110) mt=0 dur=0 hunger=6.524074074073683 affection=8 petted=4 foods=0 files=1 hidden=false prop=book activity=reading hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=true sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=43.75 hideAfter=40
 > 33 toggleSleep
   say|晚安… zzZ|2
@@ -4672,15 +4672,15 @@
   @451.59999999991794 walking dock
   = t=484.5999999998879 mode=walking dock mt=32.99999999999941 dur=0 hunger=0 affection=0 petted=0 foods=0 files=0 hidden=true prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=35 hideAfter=25
 > 26 perform
-  say|「旅行照片.zip」到啦|3.2
+  say|“旅行照片.zip” is here!|3.2
   = t=484.5999999998879 mode=happy dock mt=0 dur=1.6 hunger=0 affection=0 petted=0 foods=0 files=0 hidden=false prop=file(旅行照片.zip,/下载/旅行照片.zip) activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=35 hideAfter=25
 > 27 perform
   burst|✌️|1|24|45
-  say|茄子~|2.8
+  say|Say cheese~|2.8
   = t=484.5999999998879 mode=happy dock mt=0 dur=1.8 hunger=0 affection=0 petted=0 foods=0 files=0 hidden=false prop=file(旅行照片.zip,/下载/旅行照片.zip) activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=35 hideAfter=25
 > 28 perform
   burst|🥵|1|22|45
-  say|热化了…|2.8
+  say|I’m melting…|2.8
   = t=484.5999999998879 mode=lying dock mt=0 dur=8 hunger=0 affection=0 petted=0 foods=0 files=0 hidden=false prop=file(旅行照片.zip,/下载/旅行照片.zip) activity=nil hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=35 hideAfter=25
 > 29 set
   = t=484.5999999998879 mode=lying dock mt=0 dur=8 hunger=30 affection=0 petted=0 foods=0 files=0 hidden=false prop=file(旅行照片.zip,/下载/旅行照片.zip) activity=nil hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
@@ -4768,7 +4768,7 @@
   say|哼…才不是因为喜欢你|2.8
   = t=93.21666666666266 mode=happy dock mt=0 dur=2.2 hunger=77.41064814818583 affection=3.2 petted=2 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 7 perform
-  say|会开完了吗|2.8
+  say|All done with the meeting?|2.8
   = t=93.21666666666266 mode=happy dock mt=0 dur=2.2 hunger=77.41064814818583 affection=3.2 petted=2 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 8 celebrate
   burst|💗|4|22|60
@@ -4781,7 +4781,7 @@
 > 11 handle
   = t=95.63333333332919 mode=idle dock mt=0 dur=2.265061065983427 hunger=77.34351851855718 affection=3.2 petted=2 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 12 perform
-  say|手酸不酸呀|2.8
+  say|Aren’t your hands tired?|2.8
   = t=95.63333333332919 mode=idle dock mt=0 dur=2.265061065983427 hunger=77.34351851855718 affection=3.2 petted=2 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 13 handle
   = t=95.63333333332919 mode=idle dock mt=0 dur=2.1952249128958323 hunger=77.34351851855718 affection=3.2 petted=2 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
@@ -5181,10 +5181,10 @@
 > 19 forget
   = t=129.38333333332844 mode=excited wander(475.9375203635466) mt=5.466666666666653 dur=0 hunger=76.40601851857082 affection=2 petted=1 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=72.5 hideAfter=40
 > 20 perform
-  say|开完会啦?|2.8
+  say|Meeting over?|2.8
   = t=129.38333333332844 mode=excited wander(475.9375203635466) mt=5.466666666666653 dur=0 hunger=76.40601851857082 affection=2 petted=1 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=72.5 hideAfter=40
 > 21 perform
-  say|会开完了吗|2.8
+  say|All done with the meeting?|2.8
   = t=129.38333333332844 mode=excited wander(475.9375203635466) mt=5.466666666666653 dur=0 hunger=76.40601851857082 affection=2 petted=1 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=72.5 hideAfter=40
 > 22 toggleSleep
   say|晚安… zzZ|2
@@ -5210,7 +5210,7 @@
   @155.45000000001585 idle wander(1098.6250600277137)
   = t=156.01666666668297 mode=idle wander(1098.6250600277137) mt=0.5666666666666668 dur=2.3849068786587466 hunger=99.26944444445508 affection=2 petted=1 foods=0 files=5 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=true sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=72.5 hideAfter=40
 > 27 perform
-  say|会开完了吗|2.8
+  say|All done with the meeting?|2.8
   = t=156.01666666668297 mode=idle wander(1098.6250600277137) mt=0.5666666666666668 dur=2.3849068786587466 hunger=99.26944444445508 affection=2 petted=1 foods=0 files=5 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=true sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=72.5 hideAfter=40
 > 28 force
   = t=156.01666666668297 mode=excited wander(1098.6250600277137) mt=0 dur=3.44 hunger=99.26944444445508 affection=2 petted=1 foods=0 files=5 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=true sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=72.5 hideAfter=40
@@ -5250,7 +5250,7 @@
   = t=367.999999999994 mode=sitting wander(1098.6250600277137) mt=77.7833333333302 dur=inf hunger=95.37361111117843 affection=40 petted=2 foods=0 files=7 hidden=false prop=book activity=reading hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=true sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=72.5 hideAfter=40
 > 42 perform
   burst|✌️|1|24|45
-  say|茄子~|2.8
+  say|Say cheese~|2.8
   = t=367.999999999994 mode=happy wander(1098.6250600277137) mt=0 dur=1.8 hunger=95.37361111117843 affection=40 petted=2 foods=0 files=7 hidden=false prop=book activity=reading hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=true sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=72.5 hideAfter=40
 > 43 petted
   burst|💗|3|22|60
@@ -5345,7 +5345,7 @@
   = t=166.01666666669092 mode=rolling dock mt=95.76666666666252 dur=7.29 hunger=75.38842592599303 affection=2 petted=1 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=140 hideAfter=40
 > 20 perform
   burst|🎮|1|22|50
-  say|Minecraft! 我也要玩|2.8
+  say|Minecraft! I want a turn|2.8
   = t=166.01666666669092 mode=happy dock mt=0 dur=1.8 hunger=75.38842592599303 affection=2 petted=1 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=72.5 hideAfter=40
 > 21 run
   @167.83333333335904 idle dock
@@ -5693,14 +5693,14 @@
   = t=376.5833333333195 mode=excited wander(602.2213146219174) mt=0 dur=0 hunger=90.85833333346636 affection=10.5 petted=2 foods=1 files=0 hidden=false prop=nil activity=nil hot=false lowPower=true quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=true listening=false fetching=false speed=34.8 hideAfter=75
 > 39 perform
   burst|🥵|1|22|45
-  say|(吐舌头)|2.8
+  say|(tongue out)|2.8
   = t=376.5833333333195 mode=lying wander(602.2213146219174) mt=0 dur=8 hunger=90.85833333346636 affection=10.5 petted=2 foods=1 files=0 hidden=false prop=fan activity=nil hot=true lowPower=true quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=true listening=false fetching=false speed=34.8 hideAfter=75
 > 40 toggleSleep
   say|晚安… zzZ|2
   = t=376.5833333333195 mode=sleeping wander(602.2213146219174) mt=0 dur=0 hunger=90.85833333346636 affection=10.5 petted=2 foods=1 files=0 hidden=false prop=fan activity=nil hot=true lowPower=true quiet=false away=false racing=false snuggling=false manualSleep=true sleepAfterLanding=false nap=nil reveal=true listening=false fetching=false speed=34.8 hideAfter=75
 > 41 perform
   squash|-1.5
-  say|要开会了!|2.8
+  say|Meeting soon!|2.8
   asis|meetingSoon说1|4
   = t=376.5833333333195 mode=walking wander(840) mt=0 dur=0 hunger=90.85833333346636 affection=10.5 petted=2 foods=1 files=0 hidden=false prop=sign(10:30\n周会) activity=nil hot=true lowPower=true quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=true listening=false fetching=false speed=34.8 hideAfter=75
 > 42 perform
@@ -5709,7 +5709,7 @@
   = t=376.5833333333195 mode=stretching wander(840) mt=0 dur=1.9 hunger=90.85833333346636 affection=10.5 petted=2 foods=1 files=0 hidden=false prop=sign(10:30\n周会) activity=nil hot=true lowPower=true quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=true listening=false fetching=false speed=34.8 hideAfter=75
 > 43 perform
   burst|🥵|1|22|45
-  say|热化了…|2.8
+  say|I’m melting…|2.8
   = t=376.5833333333195 mode=lying wander(840) mt=0 dur=8 hunger=90.85833333346636 affection=10.5 petted=2 foods=1 files=0 hidden=false prop=sign(10:30\n周会) activity=nil hot=true lowPower=true quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=true listening=false fetching=false speed=34.8 hideAfter=75
 > 44 stopListening
   = t=376.5833333333195 mode=lying wander(840) mt=0 dur=8 hunger=90.85833333346636 affection=10.5 petted=2 foods=1 files=0 hidden=false prop=sign(10:30\n周会) activity=nil hot=true lowPower=true quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=true listening=false fetching=false speed=34.8 hideAfter=75
@@ -5824,7 +5824,7 @@
   @129.0833333333282 idle snuggle(1118.1)
   = t=134.41666666666578 mode=idle snuggle(1118.1) mt=2.499999999999996 dur=3 hunger=84.79027777778083 affection=4 petted=2 foods=0 files=1 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=true racing=false snuggling=false manualSleep=true sleepAfterLanding=false nap=nil reveal=false listening=true fetching=false speed=43.5 hideAfter=20
 > 25 perform
-  say|一起加油!|2.8
+  say|We’ve got this!|2.8
   = t=134.41666666666578 mode=walking wander(1330) mt=0 dur=0 hunger=84.79027777778083 affection=4 petted=2 foods=0 files=1 hidden=false prop=book activity=reading hot=false lowPower=false quiet=false away=true racing=false snuggling=false manualSleep=true sleepAfterLanding=false nap=nil reveal=false listening=true fetching=false speed=43.5 hideAfter=20
 > 26 handle
   = t=134.41666666666578 mode=walking wander(1330) mt=0 dur=0 hunger=84.79027777778083 affection=4 petted=2 foods=0 files=1 hidden=false prop=book activity=reading hot=false lowPower=false quiet=false away=true racing=false snuggling=false manualSleep=true sleepAfterLanding=false nap=nil reveal=false listening=true fetching=false speed=43.5 hideAfter=20
@@ -6555,7 +6555,7 @@
   = t=535.3333333331751 mode=idle dock mt=0.7000000000000005 dur=2.065701749266437 hunger=35.129629629617796 affection=5 petted=2 foods=1 files=2 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=43.5 hideAfter=20
 > 35 perform
   burst|📝|1|20|55
-  say|复制这么多…|2.8
+  say|That’s a lot of copying…|2.8
   = t=535.3333333331751 mode=idle dock mt=0.7000000000000005 dur=2.065701749266437 hunger=35.129629629617796 affection=5 petted=2 foods=1 files=2 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=43.5 hideAfter=20
 > 36 beginDrag
   = t=535.3333333331751 mode=dragging dock mt=0 dur=0 hunger=35.129629629617796 affection=5 petted=2 foods=1 files=2 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=43.5 hideAfter=20
@@ -6568,11 +6568,11 @@
 > 39 set
   = t=535.816666666508 mode=happy dock mt=0 dur=2.2 hunger=35.11620370369186 affection=7 petted=3 foods=1 files=2 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=43.5 hideAfter=20
 > 40 perform
-  say|我也看会儿书|2.8
+  say|I’ll read for a bit too|2.8
   = t=535.816666666508 mode=walking wander(110) mt=0 dur=0 hunger=35.11620370369186 affection=7 petted=3 foods=1 files=2 hidden=false prop=book activity=reading hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=43.5 hideAfter=20
 > 41 perform
   burst|🍅|1|22|50
-  say|休息一下!|2.8
+  say|Take a break!|2.8
   = t=535.816666666508 mode=stretching wander(110) mt=0 dur=1.9 hunger=35.11620370369186 affection=7 petted=3 foods=1 files=2 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=43.5 hideAfter=20
 > 42 beginDrag
   = t=535.816666666508 mode=dragging wander(110) mt=0 dur=0 hunger=35.11620370369186 affection=7 petted=3 foods=1 files=2 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=43.5 hideAfter=20
@@ -6748,14 +6748,14 @@
   = t=231.53333333340973 mode=walking wander(767.7285900329504) mt=32.33333333333278 dur=0 hunger=73.56851851861211 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
 > 20 perform
   burst|✌️|1|24|45
-  say|要把我拍好看点!|2.8
+  say|Get my good side!|2.8
   = t=231.53333333340973 mode=happy wander(767.7285900329504) mt=0 dur=1.8 hunger=73.56851851861211 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
 > 21 celebrate
   burst|💗|4|22|60
   = t=231.53333333340973 mode=happy wander(767.7285900329504) mt=0 dur=2.4 hunger=73.56851851861211 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
 > 22 perform
   burst|🥵|1|22|45
-  say|不行了 要融化了|2.8
+  say|Can’t take it, I’m melting|2.8
   = t=231.53333333340973 mode=lying wander(767.7285900329504) mt=0 dur=8 hunger=73.56851851861211 affection=0 petted=0 foods=0 files=0 hidden=false prop=fan activity=nil hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
 > 23 run
   @231.5500000000764 burst|💦|1|18|40
@@ -6977,12 +6977,12 @@
 > 39 react
   = t=582.2333333331325 mode=idle wander(398.1709555944956) mt=0 dur=1.7013851957251633 hunger=63.826851852084545 affection=4 petted=2 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=true racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 40 perform
-  say|手酸不酸呀|2.8
+  say|Aren’t your hands tired?|2.8
   = t=582.2333333331325 mode=idle wander(398.1709555944956) mt=0 dur=1.7013851957251633 hunger=63.826851852084545 affection=4 petted=2 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=true racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 41 force
   = t=582.2333333331325 mode=docked wander(398.1709555944956) mt=0 dur=8.73 hunger=63.826851852084545 affection=4 petted=2 foods=0 files=0 hidden=true prop=nil activity=nil hot=false lowPower=false quiet=false away=true racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 42 perform
-  say|歇会儿手吧|2.8
+  say|Rest your hands a bit|2.8
   = t=582.2333333331325 mode=docked wander(398.1709555944956) mt=0 dur=8.73 hunger=63.826851852084545 affection=4 petted=2 foods=0 files=0 hidden=true prop=nil activity=nil hot=false lowPower=false quiet=false away=true racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 43 petted
   undock
@@ -7075,7 +7075,7 @@
   say|我回来啦!|2.8
   = t=212.7833333333948 mode=falling food mt=0 dur=0 hunger=74.08935185193786 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
 > 13 perform
-  say|「报告.pdf」到啦|3.2
+  say|“报告.pdf” is here!|3.2
   = t=212.7833333333948 mode=falling food mt=0 dur=0 hunger=74.08935185193786 affection=0 petted=0 foods=0 files=0 hidden=false prop=file(报告.pdf,/下载/报告.pdf) activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
 > 14 petted
   burst|💗|3|22|60
@@ -7092,7 +7092,7 @@
 > 17 run
   = t=320.4500000000372 mode=falling food mt=99.53333333332897 dur=0 hunger=71.09861111124064 affection=3 petted=1 foods=0 files=0 hidden=false prop=book activity=reading hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
 > 18 perform
-  say|「旅行照片.zip」到啦|3.2
+  say|“旅行照片.zip” is here!|3.2
   = t=320.4500000000372 mode=falling food mt=99.53333333332897 dur=0 hunger=71.09861111124064 affection=3 petted=1 foods=0 files=0 hidden=false prop=file(旅行照片.zip,/下载/旅行照片.zip) activity=reading hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
 > 19 perform
   = t=320.4500000000372 mode=falling food mt=99.53333333332897 dur=0 hunger=71.09861111124064 affection=3 petted=1 foods=0 files=0 hidden=false prop=file(旅行照片.zip,/下载/旅行照片.zip) activity=reading hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
@@ -7402,7 +7402,7 @@
 > 9 handle
   = t=236.41666666674695 mode=idle wander(1062.0195438788835) mt=2.9833333333333276 dur=3.048510586496453 hunger=73.43287037046593 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
 > 10 perform
-  say|我也看会儿书|2.8
+  say|I’ll read for a bit too|2.8
   = t=236.41666666674695 mode=walking wander(980) mt=0 dur=0 hunger=73.43287037046593 affection=0 petted=0 foods=0 files=0 hidden=false prop=book activity=reading hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
 > 11 stopListening
   = t=236.41666666674695 mode=walking wander(980) mt=0 dur=0 hunger=73.43287037046593 affection=0 petted=0 foods=0 files=0 hidden=false prop=book activity=reading hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
@@ -7505,14 +7505,14 @@
   chooseDockSide
   = t=129.7499999999954 mode=walking dock mt=0 dur=0 hunger=1.3958333333329636 affection=0 petted=0 foods=0 files=0 hidden=true prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=35 hideAfter=25
 > 11 perform
-  say|会开完了吗|2.8
+  say|All done with the meeting?|2.8
   = t=129.7499999999954 mode=walking dock mt=0 dur=0 hunger=1.3958333333329636 affection=0 petted=0 foods=0 files=0 hidden=true prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=35 hideAfter=25
 > 12 toggleHide
   say|出来玩啦!|2.8
   = t=129.7499999999954 mode=idle dock mt=0 dur=1 hunger=1.3958333333329636 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=35 hideAfter=25
 > 13 perform
   burst|🎮|1|22|50
-  say|带我一个!|2.8
+  say|Let me play too!|2.8
   = t=129.7499999999954 mode=happy dock mt=0 dur=1.8 hunger=1.3958333333329636 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=35 hideAfter=25
 > 14 perform
   = t=129.7499999999954 mode=happy dock mt=0 dur=1.8 hunger=1.3958333333329636 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=35 hideAfter=25
@@ -7537,7 +7537,7 @@
   = t=217.7000000000654 mode=docked dock mt=0 dur=3.16 hunger=0 affection=0 petted=0 foods=0 files=0 hidden=true prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=true fetching=false speed=35 hideAfter=25
 > 24 perform
   undock
-  say|开完会啦?|2.8
+  say|Meeting over?|2.8
   = t=217.7000000000654 mode=idle dock mt=0 dur=1.5 hunger=0 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=true fetching=false speed=35 hideAfter=25
 > 25 tick
   = t=254.51666666676135 mode=idle dock mt=2.116666666666664 dur=3 hunger=0 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=true fetching=false speed=35 hideAfter=25
@@ -7565,7 +7565,7 @@
 > 35 lostFood
   = t=318.41666666670574 mode=idle dock mt=1.566666666666666 dur=3 hunger=0 affection=1.6 petted=1 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=true fetching=false speed=35 hideAfter=25
 > 36 perform
-  say|要开会啦!|4
+  say|Meeting time soon!|4
   = t=318.41666666670574 mode=walking wander(720) mt=0 dur=0 hunger=0 affection=1.6 petted=1 foods=0 files=0 hidden=false prop=sign(10:30\n周会) activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=true fetching=false speed=35 hideAfter=25
 > 37 run
   @318.4333333333724 idle wander(720)
@@ -7643,7 +7643,7 @@
   = t=157.53333333335084 mode=walking dock mt=1.6833333333333322 dur=0 hunger=75.62407407413775 affection=0 petted=0 foods=0 files=0 hidden=true prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
 > 8 perform
   burst|🎮|1|22|50
-  say|玩什么呢?|2.8
+  say|Ooh, what are we playing?|2.8
   = t=157.53333333335084 mode=happy dock mt=0 dur=1.8 hunger=75.62407407413775 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
 > 9 fileHover
   say|这是给我吃的吗?|5
@@ -7766,7 +7766,7 @@
   = t=475.28333333322973 mode=stretching food mt=0 dur=11.93 hunger=92.56712962973779 affection=13.5 petted=3 foods=1 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=true away=false racing=false snuggling=false manualSleep=true sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
 > 56 perform
   burst|📝|1|20|55
-  say|你在搬运什么呀|2.8
+  say|What are you moving around?|2.8
   = t=475.28333333322973 mode=stretching food mt=0 dur=11.93 hunger=92.56712962973779 affection=13.5 petted=3 foods=1 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=true away=false racing=false snuggling=false manualSleep=true sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
 > 57 tick
   @487.2166666665522 idle food
@@ -8183,7 +8183,7 @@
   = t=78.08333333333019 mode=docked snuggle(1109.3) mt=15.36666666666701 dur=0 hunger=62.831018518531614 affection=2.4000000000000004 petted=1 foods=1 files=0 hidden=true prop=fan activity=nil hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 24 perform
   undock
-  say|一起加油!|2.8
+  say|We’ve got this!|2.8
   = t=78.08333333333019 mode=walking wander(110) mt=0 dur=0 hunger=62.831018518531614 affection=2.4000000000000004 petted=1 foods=1 files=0 hidden=false prop=book activity=reading hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 25 toggleSleep
   say|晚安… zzZ|2
@@ -8419,7 +8419,7 @@
 > 3 lostFood
   = t=29.86666666666625 mode=walking dock mt=9.866666666666736 dur=0 hunger=59.17037037036971 affection=0 petted=0 foods=0 files=0 hidden=true prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=43.5 hideAfter=20
 > 4 perform
-  say|专心专心|2.8
+  say|Focus, focus|2.8
   = t=29.86666666666625 mode=walking wander(1330) mt=0 dur=0 hunger=59.17037037036971 affection=0 petted=0 foods=0 files=0 hidden=false prop=book activity=reading hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=43.5 hideAfter=20
 > 5 ateFiles
   squash|-2
@@ -8510,11 +8510,11 @@
   = t=151.8333333333463 mode=idle food mt=0.9166666666666679 dur=3 hunger=75.78240740746878 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=true fetching=false speed=72.5 hideAfter=40
 > 7 perform
   burst|📦|1|20|45
-  say|有快递!|1.4
+  say|Delivery!|1.4
   = t=151.8333333333463 mode=walking wander(45) mt=0 dur=0 hunger=75.78240740746878 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=true fetching=true speed=137.5 hideAfter=40
 > 8 run
   @151.85000000001298 idle wander(45)
-  @151.86666666667966 say|下载好了!|3.2
+  @151.86666666667966 say|Download done!|3.2
   = t=255.2333333334286 mode=idle wander(45) mt=0.8166666666666675 dur=3 hunger=72.91018518528836 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=true fetching=false speed=72.5 hideAfter=40
 > 9 tick
   = t=360.41666666666754 mode=idle wander(45) mt=0.41666666666666663 dur=3 hunger=69.98842592607161 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=true fetching=false speed=72.5 hideAfter=40
@@ -8532,7 +8532,7 @@
   = t=463.41666666657386 mode=idle wander(45) mt=2.449999999999996 dur=3 hunger=67.12731481500214 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=true fetching=false speed=72.5 hideAfter=40
 > 16 perform
   burst|✌️|1|24|45
-  say|茄子~|2.8
+  say|Say cheese~|2.8
   = t=463.41666666657386 mode=happy wander(45) mt=0 dur=1.8 hunger=67.12731481500214 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=true fetching=false speed=72.5 hideAfter=40
 > 17 run
   = t=464.8833333332392 mode=happy wander(45) mt=1.4666666666666663 dur=1.8 hunger=67.08657407426199 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=true fetching=false speed=72.5 hideAfter=40
@@ -8830,7 +8830,7 @@
   = t=83.49999999999655 mode=walking dock mt=58.61666666666462 dur=0 hunger=77.68055555558931 affection=2 petted=1 foods=0 files=0 hidden=true prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=43.5 hideAfter=20
 > 5 perform
   burst|🎮|1|22|50
-  say|玩什么呢?|2.8
+  say|Ooh, what are we playing?|2.8
   = t=83.49999999999655 mode=happy dock mt=0 dur=1.8 hunger=77.68055555558931 affection=2 petted=1 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=43.5 hideAfter=20
 > 6 set
   = t=83.49999999999655 mode=happy dock mt=0 dur=1.8 hunger=77.68055555558931 affection=2 petted=1 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=43.5 hideAfter=20
@@ -9034,7 +9034,7 @@
   @264.03333333342187 lying wander(539.16)
   = t=272.38333333341427 mode=lying wander(539.16) mt=8.349999999999994 dur=21.210366058686947 hunger=72.4337962964064 affection=2 petted=1 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=true away=false racing=false snuggling=false manualSleep=true sleepAfterLanding=true nap=nil reveal=false listening=false fetching=false speed=43.5 hideAfter=20
 > 23 perform
-  say|会开完了吗|2.8
+  say|All done with the meeting?|2.8
   = t=272.38333333341427 mode=lying wander(539.16) mt=8.349999999999994 dur=21.210366058686947 hunger=72.4337962964064 affection=2 petted=1 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=true away=false racing=false snuggling=false manualSleep=true sleepAfterLanding=true nap=nil reveal=false listening=false fetching=false speed=43.5 hideAfter=20
 > 24 run
   @285.25000000006924 stretching wander(539.16)
@@ -9335,7 +9335,7 @@
   @4.39999999999999 rolling wander(263.0592914654305)
   = t=21.316666666666737 mode=rolling wander(263.0592914654305) mt=16.916666666666988 dur=0 hunger=79.40787037037899 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=140 hideAfter=25
 > 2 perform
-  say|你的文件到啦|3.2
+  say|Your file’s here|3.2
   = t=21.316666666666737 mode=happy wander(263.0592914654305) mt=0 dur=1.6 hunger=79.40787037037899 affection=0 petted=0 foods=0 files=0 hidden=false prop=file(报告.pdf,/下载/报告.pdf) activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 3 petted
   burst|💗|3|22|60
@@ -9351,7 +9351,7 @@
 > 7 run
   = t=108.56666666666179 mode=idle wander(263.0592914654305) mt=1.1500000000000008 dur=3 hunger=76.98425925930314 affection=2 petted=1 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=true fetching=false speed=58 hideAfter=25
 > 8 perform
-  say|会开完了吗|2.8
+  say|All done with the meeting?|2.8
   = t=108.56666666666179 mode=idle wander(263.0592914654305) mt=1.1500000000000008 dur=3 hunger=76.98425925930314 affection=2 petted=1 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=true fetching=false speed=58 hideAfter=25
 > 9 run
   = t=114.8833333333281 mode=idle wander(263.0592914654305) mt=1.4333333333333331 dur=3 hunger=76.80879629634273 affection=2 petted=1 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=true fetching=false speed=58 hideAfter=25
@@ -9371,7 +9371,7 @@
   -> true
   = t=131.8999999999971 mode=idle wander(263.0592914654305) mt=0 dur=2.3 hunger=99.5273148148217 affection=3 petted=1 foods=1 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=true fetching=false speed=58 hideAfter=25
 > 15 perform
-  say|开完会啦?|2.8
+  say|Meeting over?|2.8
   = t=131.8999999999971 mode=idle wander(263.0592914654305) mt=0 dur=2.3 hunger=99.5273148148217 affection=3 petted=1 foods=1 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=true fetching=false speed=58 hideAfter=25
 > 16 lostFood
   = t=131.8999999999971 mode=idle wander(263.0592914654305) mt=0 dur=2.3 hunger=99.5273148148217 affection=3 petted=1 foods=1 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=true fetching=false speed=58 hideAfter=25
@@ -9812,7 +9812,7 @@
 > 27 beginDrag
   = t=372.39999999999 mode=dragging wander(1023.1869095475371) mt=0 dur=0 hunger=54.65555555554732 affection=4 petted=1 foods=1 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=true racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 28 perform
-  say|要开会啦!|4
+  say|Meeting time soon!|4
   = t=372.39999999999 mode=dragging wander(1023.1869095475371) mt=0 dur=0 hunger=54.65555555554732 affection=4 petted=1 foods=1 files=0 hidden=false prop=sign(15:00\n和小王对一下) activity=nil hot=false lowPower=false quiet=false away=true racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 29 handle
   = t=372.39999999999 mode=idle wander(1023.1869095475371) mt=0 dur=2.048015667681998 hunger=54.65555555554732 affection=4 petted=1 foods=1 files=0 hidden=false prop=sign(15:00\n和小王对一下) activity=nil hot=false lowPower=false quiet=false away=true racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
@@ -10030,7 +10030,7 @@
 > 4 run
   = t=23.83333333333326 mode=idle wander(0) mt=2.2999999999999967 dur=3.751891462243308 hunger=79.3379629629726 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
 > 5 perform
-  say|打了好久了~|2.8
+  say|You’ve been typing forever~|2.8
   = t=23.83333333333326 mode=idle wander(0) mt=2.2999999999999967 dur=3.751891462243308 hunger=79.3379629629726 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
 > 6 foodSpawned
   say|哇! 有吃的!|2.8
@@ -10124,7 +10124,7 @@
   @241.4500000000843 walking food
   = t=251.3333333334255 mode=walking food mt=9.883333333333404 dur=0 hunger=93.68055555564752 affection=7.5 petted=1 foods=1 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=95 hideAfter=75
 > 35 perform
-  say|别忘了开会~|4
+  say|Don’t forget your meeting~|4
   = t=251.3333333334255 mode=walking wander(720) mt=0 dur=0 hunger=93.68055555564752 affection=7.5 petted=1 foods=1 files=0 hidden=false prop=sign(10:30\n周会) activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
 > 36 petted
   burst|💗|3|22|60
@@ -10134,7 +10134,7 @@
   = t=252.80000000009332 mode=happy wander(720) mt=1.4666666666666663 dur=2.2 hunger=93.63981481490737 affection=10.5 petted=2 foods=1 files=0 hidden=false prop=sign(10:30\n周会) activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
 > 38 perform
   burst|🎮|1|22|50
-  say|带我一个!|2.8
+  say|Let me play too!|2.8
   = t=252.80000000009332 mode=happy wander(720) mt=0 dur=1.8 hunger=93.63981481490737 affection=10.5 petted=2 foods=1 files=0 hidden=false prop=sign(10:30\n周会) activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
 > 39 ate
   squash|-1.5
@@ -10233,7 +10233,7 @@
   @370.86666666665803 sitting wander(576.995883346921)
   = t=371.3333333333243 mode=sitting wander(576.995883346921) mt=0.4666666666666666 dur=7.809565992722623 hunger=96.70740740745532 affection=15 petted=2 foods=2 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
 > 46 perform
-  say|辛苦啦~|2.8
+  say|Good job in there~|2.8
   = t=371.3333333333243 mode=sitting wander(576.995883346921) mt=0.4666666666666666 dur=7.809565992722623 hunger=96.70740740745532 affection=15 petted=2 foods=2 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
 > 47 foodSpawned
   say|哇! 有吃的!|2.8
@@ -10389,7 +10389,7 @@
   say|嗝~ 吃掉了 2 个文件\n(废纸篓里还能找回)|4
   = t=200.28333333338486 mode=eating dock mt=0 dur=2 hunger=100 affection=3 petted=1 foods=1 files=4 hidden=false prop=fan activity=nil hot=true lowPower=false quiet=false away=true racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=43.5 hideAfter=20
 > 21 perform
-  say|手酸不酸呀|2.8
+  say|Aren’t your hands tired?|2.8
   = t=200.28333333338486 mode=eating dock mt=0 dur=2 hunger=100 affection=3 petted=1 foods=1 files=4 hidden=false prop=fan activity=nil hot=true lowPower=false quiet=false away=true racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=43.5 hideAfter=20
 > 22 recall
   say|我回来啦!|2.8
@@ -11111,7 +11111,7 @@
 > 8 react
   = t=72.11666666666386 mode=idle wander(1096.7058991253657) mt=0.24999999999999997 dur=3.7506578070555667 hunger=97.99675925928841 affection=4.5 petted=0 foods=1 files=0 hidden=false prop=fan activity=nil hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
 > 9 perform
-  say|凉快了~|2.8
+  say|Ahh, cooler now~|2.8
   = t=72.11666666666386 mode=idle wander(1096.7058991253657) mt=0.24999999999999997 dur=3.7506578070555667 hunger=97.99675925928841 affection=4.5 petted=0 foods=1 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
 > 10 tick
   @72.13333333333053 say|熬夜会变秃哦…|2.8
@@ -11125,8 +11125,8 @@
   = t=74.61666666666372 mode=sleeping wander(1096.7058991253657) mt=0.6666666666666671 dur=0 hunger=97.92731481484498 affection=4.5 petted=0 foods=1 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=true racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
 > 13 perform
   squash|-1.5
-  say|一起专注吧|2.8
-  say|我也看会儿书|2.8
+  say|Let’s focus together|2.8
+  say|I’ll read for a bit too|2.8
   = t=74.61666666666372 mode=walking wander(110) mt=0 dur=0 hunger=97.92731481484498 affection=4.5 petted=0 foods=1 files=0 hidden=false prop=book activity=reading hot=false lowPower=false quiet=false away=true racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
 > 14 interacted
   = t=74.61666666666372 mode=walking wander(110) mt=0 dur=0 hunger=97.92731481484498 affection=4.5 petted=0 foods=1 files=0 hidden=false prop=book activity=reading hot=false lowPower=false quiet=false away=true racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
@@ -11188,7 +11188,7 @@
   burst|💗|4|22|60
   = t=102.98333333332877 mode=happy food mt=0 dur=2.4 hunger=97.13935185189348 affection=7.5 petted=1 foods=1 files=0 hidden=false prop=book activity=reading hot=false lowPower=false quiet=false away=true racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
 > 27 perform
-  say|打了好久了~|2.8
+  say|You’ve been typing forever~|2.8
   = t=102.98333333332877 mode=happy food mt=0 dur=2.4 hunger=97.13935185189348 affection=7.5 petted=1 foods=1 files=0 hidden=false prop=book activity=reading hot=false lowPower=false quiet=false away=true racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
 > 28 set
   = t=102.98333333332877 mode=happy food mt=0 dur=2.4 hunger=97.13935185189348 affection=7.5 petted=1 foods=1 files=0 hidden=false prop=book activity=reading hot=false lowPower=false quiet=false away=true racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
@@ -11340,7 +11340,7 @@
 > 42 force
   = t=263.166666666756 mode=lying dock mt=0 dur=10.5 hunger=92.68981481492119 affection=7.5 petted=1 foods=1 files=0 hidden=false prop=book activity=reading hot=false lowPower=false quiet=false away=true racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
 > 43 perform
-  say|专心专心|2.8
+  say|Focus, focus|2.8
   = t=263.166666666756 mode=walking wander(205) mt=0 dur=0 hunger=92.68981481492119 affection=7.5 petted=1 foods=1 files=0 hidden=false prop=book activity=reading hot=false lowPower=false quiet=false away=true racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
 > 44 run
   @263.18333333342264 idle wander(205)
@@ -11420,7 +11420,7 @@
 > 0 start
   = t=0 mode=falling wander(0) mt=0 dur=0 hunger=30 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=43.5 hideAfter=20
 > 1 perform
-  say|你的文件到啦|3.2
+  say|Your file’s here|3.2
   = t=0 mode=falling wander(0) mt=0 dur=0 hunger=30 affection=0 petted=0 foods=0 files=0 hidden=false prop=file(报告.pdf,/下载/报告.pdf) activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=43.5 hideAfter=20
 > 2 run
   @0.016666666666666666 idle wander(0)
@@ -11574,7 +11574,7 @@
   = t=9.933333333333406 mode=happy wander(0) mt=0 dur=2.4 hunger=79.72407407407809 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 5 perform
   burst|🎮|1|22|50
-  say|Zoom! 我也要玩|2.8
+  say|Zoom! I want a turn|2.8
   = t=9.933333333333406 mode=happy wander(0) mt=0 dur=1.8 hunger=79.72407407407809 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 6 handle
   = t=9.933333333333406 mode=docked wander(0) mt=0 dur=0 hunger=79.72407407407809 affection=0 petted=0 foods=0 files=0 hidden=true prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
@@ -11659,7 +11659,7 @@
   = t=132.49999999999758 mode=idle wander(810.7778767973474) mt=2.933333333333328 dur=4.585567988644849 hunger=56.319444444441515 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=true racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 10 perform
   burst|📦|1|20|45
-  say|有快递!|1.4
+  say|Delivery!|1.4
   = t=132.49999999999758 mode=walking wander(45) mt=0 dur=0 hunger=56.319444444441515 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=true racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=true speed=110 hideAfter=25
 > 11 tick
   = t=133.36666666666494 mode=walking wander(45) mt=0.8666666666666677 dur=0 hunger=56.29537037036742 affection=0 petted=0 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=true racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=true speed=110 hideAfter=25
@@ -11688,7 +11688,7 @@
 > 17 perform
   = t=136.18333333333385 mode=happy wander(45) mt=0 dur=2.2 hunger=81.21712962962782 affection=1.6 petted=1 foods=0 files=5 hidden=false prop=file(旅行照片.zip,/下载/旅行照片.zip) activity=nil hot=true lowPower=false quiet=false away=true racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 18 perform
-  say|快没电了…(5%)|2.8
+  say|Battery’s almost out… (5%)|2.8
   = t=136.18333333333385 mode=happy wander(45) mt=0 dur=2.2 hunger=81.21712962962782 affection=1.6 petted=1 foods=0 files=5 hidden=false prop=file(旅行照片.zip,/下载/旅行照片.zip) activity=nil hot=true lowPower=true quiet=false away=true racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=34.8 hideAfter=25
 > 19 recall
   say|我回来啦!|2.8
@@ -11802,7 +11802,7 @@
   @92.78333333332935 burst|💦|1|18|40
   = t=93.03333333332934 mode=walking wander(727.8312669559617) mt=78.79999999999681 dur=0 hunger=2.4157407407402043 affection=4 petted=2 foods=0 files=0 hidden=false prop=fan activity=nil hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=35 hideAfter=25
 > 11 perform
-  say|活过来了!|2.8
+  say|I’m alive again!|2.8
   = t=93.03333333332934 mode=walking wander(727.8312669559617) mt=78.79999999999681 dur=0 hunger=2.4157407407402043 affection=4 petted=2 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=35 hideAfter=25
 > 12 forget
   = t=93.03333333332934 mode=walking wander(727.8312669559617) mt=78.79999999999681 dur=0 hunger=2.4157407407402043 affection=4 petted=2 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=35 hideAfter=25
@@ -11961,7 +11961,7 @@
   say|再多摸一会儿嘛|2.8
   = t=0 mode=happy wander(0) mt=0 dur=2.2 hunger=60 affection=3 petted=1 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
 > 2 perform
-  say|打了好久了~|2.8
+  say|You’ve been typing forever~|2.8
   = t=0 mode=happy wander(0) mt=0 dur=2.2 hunger=60 affection=3 petted=1 foods=0 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=75
 > 3 toggleHide
   chooseDockSide
@@ -12459,7 +12459,7 @@
   @1.816666666666665 idle wander(0)
   = t=3.26666666666666 mode=idle wander(0) mt=1.4499999999999997 dur=1.709016467281265 hunger=64.90925925926058 affection=3 petted=0 foods=1 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=72.5 hideAfter=40
 > 3 perform
-  say|一起加油!|2.8
+  say|We’ve got this!|2.8
   = t=3.26666666666666 mode=walking wander(110) mt=0 dur=0 hunger=64.90925925926058 affection=3 petted=0 foods=1 files=0 hidden=false prop=book activity=reading hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=72.5 hideAfter=40
 > 4 perform
   = t=3.26666666666666 mode=walking wander(110) mt=0 dur=0 hunger=64.90925925926058 affection=3 petted=0 foods=1 files=0 hidden=false prop=book activity=reading hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=72.5 hideAfter=40
@@ -12523,7 +12523,7 @@
   say|撑…撑不下了|2.8
   = t=121.1499999999944 mode=eating wander(110) mt=0 dur=1.8 hunger=100 affection=4 petted=0 foods=2 files=1 hidden=false prop=book activity=reading hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=72.5 hideAfter=40
 > 11 perform
-  say|打了好久了~|2.8
+  say|You’ve been typing forever~|2.8
   = t=121.1499999999944 mode=eating wander(110) mt=0 dur=1.8 hunger=100 affection=4 petted=0 foods=2 files=1 hidden=false prop=book activity=reading hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=72.5 hideAfter=40
 > 12 react
   = t=121.1499999999944 mode=eating wander(110) mt=0 dur=1.8 hunger=100 affection=4 petted=0 foods=2 files=1 hidden=false prop=book activity=reading hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=72.5 hideAfter=40
@@ -12661,7 +12661,7 @@
   @352.2500000000083 burst|💦|1|18|40
   = t=352.85000000000775 mode=excited dock mt=165.56666666669057 dur=0 hunger=95.33750000006785 affection=7 petted=0 foods=3 files=5 hidden=false prop=book activity=reading hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=true fetching=false speed=72.5 hideAfter=40
 > 34 perform
-  say|「旅行照片.zip」到啦|3.2
+  say|“旅行照片.zip” is here!|3.2
   = t=352.85000000000775 mode=happy dock mt=0 dur=1.6 hunger=95.33750000006785 affection=7 petted=0 foods=3 files=5 hidden=false prop=file(旅行照片.zip,/下载/旅行照片.zip) activity=reading hot=true lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=true fetching=false speed=72.5 hideAfter=40
 > 35 ate
   squash|-1.5
@@ -12782,7 +12782,7 @@
   = t=126.93333333332741 mode=walking dock mt=4.2833333333333234 dur=0 hunger=61.474074074086616 affection=7 petted=2 foods=1 files=0 hidden=true prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 17 perform
   burst|🍅|1|22|50
-  say|起来动一动~|2.8
+  say|Get up and stretch~|2.8
   = t=126.93333333332741 mode=stretching dock mt=0 dur=1.9 hunger=61.474074074086616 affection=7 petted=2 foods=1 files=0 hidden=false prop=nil activity=nil hot=false lowPower=false quiet=false away=false racing=false snuggling=false manualSleep=false sleepAfterLanding=false nap=nil reveal=false listening=false fetching=false speed=58 hideAfter=25
 > 18 run
   @126.94999999999408 walking food
