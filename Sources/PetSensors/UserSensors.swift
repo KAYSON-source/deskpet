@@ -26,8 +26,8 @@ package struct IdleTracker {
 /// 你离开电脑时它去睡觉，你回来时它醒来打招呼
 @MainActor final class IdleSensor: Sensor {
     let id = "idle"
-    let name = "离开时睡觉"
-    let title = "你离开电脑一会儿它就睡着，回来时醒来打招呼"
+    var name: String { Tr.s("sensor.idle.name") }
+    var title: String { Tr.s("sensor.idle.title") }
     let symbol = "zzz"
     let permission: String? = nil
     private var tracker = IdleTracker()
@@ -76,8 +76,8 @@ package struct LateNightRule {
 
 @MainActor final class LateNightSensor: Sensor {
     let id = "lateNight"
-    let name = "深夜催你睡觉"
-    let title = "凌晨还在用电脑时，它会催你早点睡"
+    var name: String { Tr.s("sensor.lateNight.name") }
+    var title: String { Tr.s("sensor.lateNight.title") }
     let symbol = "moon.stars.fill"
     let permission: String? = nil
     private var rule = LateNightRule(startedAt: 0)

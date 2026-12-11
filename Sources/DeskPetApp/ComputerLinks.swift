@@ -24,7 +24,7 @@ extension AppDelegate {
         let env = ProcessInfo.processInfo.environment
         if let d = env["DESKPET_DOWNLOADS_DIR"] { return URL(fileURLWithPath: d, isDirectory: true) }
         if isTestCopy, let data = env["DESKPET_DATA_DIR"] {
-            let u = URL(fileURLWithPath: data, isDirectory: true).appendingPathComponent("假的下载文件夹", isDirectory: true)
+            let u = URL(fileURLWithPath: data, isDirectory: true).appendingPathComponent("假的下载文件夹", isDirectory: true)   // tr:keep 数据副本里的文件夹名（只给自测用）
             try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
             return u
         }
@@ -35,9 +35,9 @@ extension AppDelegate {
     /// 日程从哪来：系统日历；数据副本（自测、调试）绝不碰真的日历，用副本里的假日程（也不会弹权限框）
     func calendarSource() -> CalendarSource {
         guard isTestCopy, let data = ProcessInfo.processInfo.environment["DESKPET_DATA_DIR"] else { return EventKitSource() }
-        let dir = URL(fileURLWithPath: data, isDirectory: true).appendingPathComponent("假日历", isDirectory: true)
+        let dir = URL(fileURLWithPath: data, isDirectory: true).appendingPathComponent("假日历", isDirectory: true)   // tr:keep 数据副本里的文件夹名（只给自测用）
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return FakeCalendarSource(url: dir.appendingPathComponent("日程.json"))
+        return FakeCalendarSource(url: dir.appendingPathComponent("日程.json"))   // tr:keep 数据副本里的文件名（只给自测用）
     }
 
     func applyCalendarSettings() {

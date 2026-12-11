@@ -1,15 +1,17 @@
 # Windows 版：每次推送都在 GitHub 的 Windows 电脑上编译一遍、跑一遍单元测试。
-# 只在 windows/ 文件夹（或这个文件）改了的时候跑，免得改 Mac 版也占用 GitHub 的免费时长
+# 只在 windows/ 文件夹、共用文字表 text/（或这个文件）改了的时候跑，免得改 Mac 版也占用 GitHub 的免费时长
 name: Windows
 
 on:
   push:
     paths:
       - "windows/**"
+      - "text/**"
       - ".github/workflows/windows.yml"
   pull_request:
     paths:
       - "windows/**"
+      - "text/**"
       - ".github/workflows/windows.yml"
   workflow_dispatch:
 

@@ -27,9 +27,9 @@ extension AppDelegate {
         if !settings.hideHotKeyOn {
             hotKeyState = .off
         } else if isTestCopy {
-            hotKeyState = .unavailable("这是测试用的数据副本，不注册全局快捷键（免得和正在用的 Tufty 抢）")
+            hotKeyState = .unavailable(Tr.s("app.settings.hot_key.test_copy"))
         } else if hideKey == nil && !hotKeyPaused {
-            hotKeyState = .unavailable("\(settings.hideHotKey.display) 被别的 App 占用了，换一个吧。菜单栏的爪印里依然可以隐藏桌宠")
+            hotKeyState = .unavailable(Tr.s("app.settings.hot_key.taken", ["快捷键": settings.hideHotKey.display]))
         } else {
             hotKeyState = .active
         }
@@ -68,7 +68,7 @@ extension AppDelegate {
                 settings.petScale = s
                 saveSettings()
                 if !stage.isConcealed, let p = stage.actors.first(where: { !$0.isHidden }) {
-                    p.say(s > 1.05 ? "长高啦~" : s < 0.95 ? "变得小小的~" : "这样刚刚好~")
+                    p.say(s > 1.05 ? Tr.s("app.say.scale.bigger") : s < 0.95 ? Tr.s("app.say.scale.smaller") : Tr.s("app.say.scale.normal"))
                 }
             }
         case .setTagalong(let id):
@@ -143,7 +143,7 @@ extension AppDelegate {
         settings.hideHotKeyOn = true
         applyHotKey()
         if !isTestCopy && hideKey == nil && k != old {
-            hotKeyNote = "\(k.display) 被别的 App 占用了，还在用原来的 \(old.display)"
+            hotKeyNote = Tr.s("app.settings.hot_key.taken_kept", ["快捷键": k.display, "原来的快捷键": old.display])
             settings.hideHotKey = old
             applyHotKey()
         }

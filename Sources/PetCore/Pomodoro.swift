@@ -7,14 +7,7 @@ package struct Pomodoro: Codable, Equatable, Sendable {
     package enum Phase: String, Codable, Sendable {
         case idle, focus, shortBreak, longBreak
         package var isBreak: Bool { self == .shortBreak || self == .longBreak }
-        package var title: String {
-            switch self {
-            case .idle: return "番茄钟"
-            case .focus: return "专注中"
-            case .shortBreak: return "休息中"
-            case .longBreak: return "长休息"
-            }
-        }
+        package var title: String { Tr.s("pomodoro.\(rawValue)") }
     }
 
     /// 每段多长（秒）。默认 25 / 5 / 15，自测缩短成几秒

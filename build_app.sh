@@ -21,6 +21,13 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_DIR/$NAME" "$APP/Contents/MacOS/$NAME"
 [ "$(lipo -archs "$APP/Contents/MacOS/$NAME")" = "x86_64 arm64" ] || { echo "❌ 不是通用版：$(lipo -archs "$APP/Contents/MacOS/$NAME")"; exit 1; }
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+# 文字表（Mac 和 Windows 共用的 text/，见 text/README.md）：只带各语言的 .json
+for d in text/*/; do
+    lang="$(basename "$d")"
+    mkdir -p "$APP/Contents/Resources/text/$lang"
+    cp "$d"*.json "$APP/Contents/Resources/text/$lang/"
+done
+[ -n "$(ls "$APP/Contents/Resources/text/zh-Hans/"*.json 2>/dev/null)" ] || { echo "❌ App 里没有文字表"; exit 1; }
 
 cat > "$APP/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>

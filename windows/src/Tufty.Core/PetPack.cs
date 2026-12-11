@@ -322,7 +322,7 @@ public sealed class PetPack
 /// 有哪些造型（W1 只用到名字；身体长什么样 W2 再翻）。和 Mac 版 BodyCatalog 的顺序、名字一样
 public static class BodyCatalog
 {
-    /// 造型和它在 text.json 里的键（body.键 = 名字，body.键.blurb = 一句话介绍）
+    /// 造型和它在文字表（text/zh-Hans）里的键（body.键 = 名字，body.键.blurb = 一句话介绍）
     static readonly (PetStyle Id, string Key)[] Keys =
     [
         (PetStyle.Hoodie, "hoodie"), (PetStyle.Suit, "suit"), (PetStyle.Uniform, "uniform"),

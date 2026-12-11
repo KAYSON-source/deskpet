@@ -78,6 +78,8 @@ App 图标是用代码画的（现在用的是 `Sources/DeskPetApp/AppIconFlat.s
 
 存在 `~/Library/Application Support/Tufty/`：`settings.json` + 每只桌宠一个文件夹 `pets/<id>/`（档案、属性 `stats.json`、图片、原图）。属性每 30 秒、退出时、Mac 睡眠前保存；App 关着、隐藏着或者 Mac 睡着的时候它也会慢慢饿（每小时 25），但最多饿到 20。旧版数据会在第一次启动时自动迁移，旧文件备份在 `legacy-backup/`。
 
+文字：给用户看的文字都在 `text/zh-Hans/*.json`（Mac 和 Windows 共用，格式见 `text/README.md`），代码里用 `Tr.s("键")` 取，不直接写中文。
+
 出问题时：运行记录在 `Tufty/logs/tufty.log`；崩溃用系统自己写的记录；菜单「导出诊断报告…」存成文本文件（名字、用户名都换掉）。下载页在 `site/`。
 
 改名搬家：第一次以 Tufty 打开时，`Tufty/` 还没有、`DeskPet/` 在，就把 `DeskPet/` 整个复制成 `Tufty/`（先复制到临时文件夹，完整了再改名）；`DeskPet/` 原样留着当备份。复制失败就继续用 `DeskPet/`，下次再试。桌宠包也改成 `.tufty`，以前的 `.deskpet` 照样能打开。

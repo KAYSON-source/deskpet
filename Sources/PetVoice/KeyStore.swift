@@ -1,5 +1,6 @@
 import Foundation
 import Security
+import PetCore
 
 // API Key 存在哪：系统钥匙串（只有 Tufty 自己读得到，不写进设置文件）。
 // 自测、数据副本用内存里的（不碰你的钥匙串）
@@ -19,7 +20,7 @@ package extension KeyStore {
 package enum KeyMask {
     package static func mask(_ key: String) -> String {
         let k = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard k.count > 12 else { return "已保存" }
+        guard k.count > 12 else { return Tr.s("engine.key.saved") }
         let head = k.hasPrefix("sk-ant-") ? "sk-ant-" : String(k.prefix(4))
         return head + "…" + k.suffix(4)
     }
@@ -64,7 +65,7 @@ package final class KeychainKeyStore: KeyStore {
         var out: AnyObject?
         guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess else { return nil }
         let comment = (out as? [String: Any])?[kSecAttrComment as String] as? String
-        return comment?.isEmpty == false ? comment : "已保存"
+        return comment?.isEmpty == false ? comment : Tr.s("engine.key.saved")
     }
 
     package func save(_ key: String) -> Bool {
@@ -77,7 +78,7 @@ package final class KeychainKeyStore: KeyStore {
         add[kSecValueData as String] = data
         add[kSecAttrComment as String] = mask
         add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        add[kSecAttrLabel as String] = "Tufty：Claude API Key"
+        add[kSecAttrLabel as String] = Tr.s("engine.key.keychain_label")
         return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
     }
 

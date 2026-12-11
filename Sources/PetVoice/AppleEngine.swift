@@ -14,19 +14,19 @@ package enum AppleVoice {
         if #available(macOS 26, *) {
             switch SystemLanguageModel.default.availability {
             case .available:
-                return (true, "可以用：在这台 Mac 上生成，不联网、不花钱")
+                return (true, Tr.s("engine.apple.status.ok"))
             case .unavailable(.appleIntelligenceNotEnabled):
-                return (false, "要先打开「Apple 智能」：系统设置 → Apple 智能与 Siri")
+                return (false, Tr.s("engine.apple.status.not_enabled"))
             case .unavailable(.modelNotReady):
-                return (false, "本机模型还没准备好（一般是还在下载），过一会儿再看")
+                return (false, Tr.s("engine.apple.status.not_ready"))
             case .unavailable(.deviceNotEligible):
-                return (false, "这台 Mac 不支持 Apple 智能")
+                return (false, Tr.s("engine.apple.status.not_eligible"))
             case .unavailable:
-                return (false, "本机模型现在用不了")
+                return (false, Tr.s("engine.apple.status.unavailable"))
             }
         }
         #endif
-        return (false, "要 macOS 26 以上才有本机模型")
+        return (false, Tr.s("engine.apple.status.old_macos"))
     }
 
     /// 能用的话给一张嘴，不能用就是 nil
@@ -42,8 +42,8 @@ package enum AppleVoice {
         guard let last = turns.last else { return "" }
         let before = turns.dropLast()
         if before.isEmpty { return last.text }
-        let log = before.map { ($0.who == .you ? "用户：" : "你：") + $0.text }.joined(separator: "\n")
-        return "最近的聊天：\n\(log)\n\n用户刚说：\n\(last.text)"
+        let log = before.map { ($0.who == .you ? "用户：" : "你：") + $0.text }.joined(separator: "\n")   // tr:keep L4：给模型的提示词
+        return "最近的聊天：\n\(log)\n\n用户刚说：\n\(last.text)"   // tr:keep L4：给模型的提示词
     }
 }
 
@@ -88,7 +88,7 @@ struct AppleVoiceEngine: VoiceEngine {
                         }
                         said = now
                     }
-                    if said.isEmpty { throw VoiceError.server(0, "没有说话") }
+                    if said.isEmpty { throw VoiceError.server(0, Tr.s("engine.error.silent")) }
                     c.finish()
                 } catch let e as VoiceError {
                     c.finish(throwing: e)

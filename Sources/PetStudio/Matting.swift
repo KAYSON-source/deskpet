@@ -7,8 +7,8 @@ enum MattingError: LocalizedError {
     case cannotLoad, noSubject
     var errorDescription: String? {
         switch self {
-        case .cannotLoad: return "无法读取这张图片"
-        case .noSubject: return "照片里没找到人物"
+        case .cannotLoad: return Tr.s("matting.error.cannotLoad")
+        case .noSubject: return Tr.s("matting.error.noSubject")
         }
     }
 }

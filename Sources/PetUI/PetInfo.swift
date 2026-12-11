@@ -49,12 +49,12 @@ package struct DPPetInfo: Identifiable, Sendable {
     /// 一句话心情（和桌面上桌宠说话的口吻一致）
     package var moodLine: String {
         switch status {
-        case .sleeping: return "呼呼大睡中"
-        case .docked: return "在屏幕边上偷看你"
-        case .hidden: return "躲在菜单栏里"
-        case .stored: return "在小窝里休息"
-        case .following: return "跟着你的鼠标跑"
-        case .onDesk: return hunger < 25 ? "肚子咕咕叫" : affection > 60 ? "黏着你不放" : "心情不错"
+        case .sleeping: return Tr.s("pets.mood.sleeping")
+        case .docked: return Tr.s("pets.mood.docked")
+        case .hidden: return Tr.s("pets.mood.hidden")
+        case .stored: return Tr.s("pets.mood.stored")
+        case .following: return Tr.s("pets.mood.following")
+        case .onDesk: return hunger < 25 ? Tr.s("pets.mood.hungry") : affection > 60 ? Tr.s("pets.mood.clingy") : Tr.s("pets.mood.happy")
         }
     }
 
@@ -74,7 +74,7 @@ package struct DPPetInfo: Identifiable, Sendable {
 
 /// 亲密等级：只是把亲密度换个说法，不另外存
 package enum DPBond {
-    package static let titles = ["刚认识", "混熟了", "好朋友", "死党", "形影不离", "灵魂搭档"]
+    package static let titles = Tr.list("pets.bond.titles")
     package static let maxLevel = titles.count
 
     package static func level(_ affection: Double) -> Int {

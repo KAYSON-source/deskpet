@@ -8,6 +8,7 @@ on:
   push:
     paths:
       - "Sources/PetCore/**"
+      - "text/**"
       - "windows/shared-tests/**"
       - ".github/workflows/shared-answers.yml"
   workflow_dispatch:
@@ -37,6 +38,9 @@ jobs:
 
       - name: 算答案
         working-directory: windows/shared-tests/mac-runner
+        # PetCore 的文字都在仓库根目录的 text/ 里（复制出来的代码找不到它，要告诉它在哪）
+        env:
+          TUFTY_TEXT_DIR: ${{ github.workspace }}/text
         run: swift run -c release MacAnswers ../questions ../answers 2> "$RUNNER_TEMP/progress.txt" || { tail -5 "$RUNNER_TEMP/progress.txt"; exit 1; }
 
       - name: 和仓库里的答案比

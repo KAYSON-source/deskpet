@@ -9,7 +9,7 @@ import PetVoice
 
 extension AppDelegate {
     /// 「试一试」时替你说的那句
-    static let voiceTryMessage = "我在设置里试试你，跟我打个招呼吧"
+    static let voiceTryMessage = "我在设置里试试你，跟我打个招呼吧"   // tr:keep L4：给模型的提示词
 
     /// 现在该用哪张嘴；用不了就说为什么。paid = 要记账的 Claude 档位（本机模型免费）
     func voiceEngine() -> Result<(engine: VoiceEngine, paid: ClaudeModel?), VoiceError> {
@@ -18,7 +18,7 @@ extension AppDelegate {
         case .claude:
             guard voiceKeys.masked() != nil else { return .failure(.noKey) }
             if settings.voiceSpend.overCap(v.dailyCap, now: Date()) {
-                return .failure(.unavailable("今天已经花到上限（\(VoiceLedger.money(v.dailyCap ?? 0))）了，明天自动恢复。也可以在下面调高上限"))
+                return .failure(.unavailable(Tr.s("app.voice.over_cap", ["金额": VoiceLedger.money(v.dailyCap ?? 0)])))
             }
             if isTestCopy { return .success((FakeVoiceEngine(failWith: voiceFakeFailure), v.model)) }
             guard let key = voiceKeys.read() else { return .failure(.noKey) }
@@ -40,7 +40,7 @@ extension AppDelegate {
         let f = DateFormatter()
         f.locale = Locale(identifier: "zh_CN")
         f.dateFormat = "EEEE HH:mm"
-        return ["现在是\(f.string(from: now))"]
+        return ["现在是\(f.string(from: now))"]   // tr:keep L4：给模型的提示词
             + settings.today.lines(now: now, pomodoros: settings.pomodoro.doneToday(now: now))
     }
 
@@ -51,13 +51,16 @@ extension AppDelegate {
 
     /// 「看看会发什么」：这次「试一试」会发出去的全部文字
     func voicePreviewText() -> String {
-        guard let a = voiceActor() else { return "桌面上没有桌宠" }
+        guard let a = voiceActor() else { return Tr.s("app.voice.preview.no_pet") }
         let v = settings.voice
-        let to = v.engine == .claude ? "Claude \(v.model.title)（api.anthropic.com，用你的 Key）"
-                                     : "Apple 本机模型（在这台 Mac 上，不出电脑）"
+        let to = v.engine == .claude ? Tr.s("app.voice.preview.to.claude", ["型号": v.model.title])
+                                     : Tr.s("app.voice.preview.to.apple")
         let turns = VoicePrompt.chat(history: [], message: Self.voiceTryMessage, today: voiceToday())
-        let chat = turns.map { ($0.who == .you ? "你：" : "\(a.name)：") + $0.text }.joined(separator: "\n")
-        return "发给：\(to)\n\n── 人设和说话规则 ──\n\(voiceSystem(for: a))\n\n── 聊天 ──\n\(chat)"
+        let chat = turns.map {
+            $0.who == .you ? Tr.s("app.voice.preview.line.you", ["话": $0.text])
+                           : Tr.s("app.voice.preview.line.pet", ["名字": a.name, "话": $0.text])
+        }.joined(separator: "\n")
+        return Tr.s("app.voice.preview.text", ["发给": to, "人设": voiceSystem(for: a), "聊天": chat])
     }
 
     /// 设置页「会说话」一块
@@ -154,14 +157,14 @@ extension AppDelegate {
     /// 存 Key：整理一下（去空白换行），不像 Key 的不收
     private func saveVoiceKey(_ raw: String) {
         guard let k = KeyMask.clean(raw) else {
-            voiceKeyNote = "看起来不像 API Key：应该是 sk-ant- 开头的一长串英文和数字"
+            voiceKeyNote = Tr.s("app.voice.key.not_a_key")
             return
         }
         guard voiceKeys.save(k) else {
-            voiceKeyNote = "存不进钥匙串，再试一次"
+            voiceKeyNote = Tr.s("app.voice.key.save_failed")
             return
         }
-        voiceKeyNote = k.hasPrefix("sk-ant-") ? nil : "已保存。不过 Claude 的 Key 一般是 sk-ant- 开头，点「试一试」看看通不通"
+        voiceKeyNote = k.hasPrefix("sk-ant-") ? nil : Tr.s("app.voice.key.saved_odd")
         voiceTry = nil
         retryBooksSoon()
     }
@@ -172,7 +175,7 @@ extension AppDelegate {
         voiceTry = nil
         guard let a = voiceActor() else {
             voiceTrying = false
-            voiceTry = DPVoiceTry(ok: false, text: "桌面上没有桌宠，先从「我的桌宠」里放一只出来")
+            voiceTry = DPVoiceTry(ok: false, text: Tr.s("app.voice.try.no_pet"))
             return
         }
         let picked: (engine: VoiceEngine, paid: ClaudeModel?)
@@ -187,7 +190,7 @@ extension AppDelegate {
         voiceTrying = true
         let system = voiceSystem(for: a)
         let turns = VoicePrompt.chat(history: [], message: Self.voiceTryMessage, today: voiceToday())
-        let engineName = isTestCopy ? "假模型" : settings.voice.engine == .claude ? picked.paid?.title ?? "Claude" : "Apple 本机模型"
+        let engineName = isTestCopy ? Tr.s("app.voice.engine.fake") : settings.voice.engine == .claude ? picked.paid?.title ?? "Claude" : Tr.s("app.voice.engine.apple")
         let start = Date()
         if !stage.isConcealed { a.say("…", duration: 40, flavored: false) }
         voiceTask = Task { [weak self] in
@@ -195,20 +198,20 @@ extension AppDelegate {
                 let r = try await picked.engine.complete(system: system, turns: turns)
                 guard let self, !Task.isCancelled else { return }
                 let text = VoicePrompt.tidy(r.text)
-                let secs = String(format: "%.1f 秒", Date().timeIntervalSince(start))
+                let secs = Tr.s("app.voice.try.seconds", ["秒数": String(format: "%.1f", Date().timeIntervalSince(start))])
                 var detail = "\(engineName) · \(secs)"
                 if let m = picked.paid {
                     let cost = m.price.cost(r.usage)
                     self.settings.voiceSpend.add(cost, now: Date())
                     self.saveSettings()
                     let inTokens = r.usage.input + r.usage.cacheRead + r.usage.cacheWrite
-                    detail += " · 进 \(inTokens) / 出 \(r.usage.output) token · \(Self.voiceCost(cost))"
-                    if self.isTestCopy { detail += "（测试副本只记账，不花钱）" }
+                    detail += Tr.s("app.voice.try.tokens", ["输入": "\(inTokens)", "输出": "\(r.usage.output)", "费用": Self.voiceCost(cost)])
+                    if self.isTestCopy { detail += Tr.s("app.voice.try.test_copy") }
                 } else {
-                    detail += " · 免费"
+                    detail += Tr.s("app.voice.try.free")
                 }
                 if !self.stage.isConcealed { a.say(text, duration: 6, flavored: false) }
-                self.voiceTry = DPVoiceTry(ok: true, text: "\(a.name)：\(text)", detail: detail)
+                self.voiceTry = DPVoiceTry(ok: true, text: Tr.s("app.voice.try.reply", ["名字": a.name, "话": text]), detail: detail)
             } catch {
                 guard let self, !Task.isCancelled else { return }
                 a.hush()
@@ -224,18 +227,18 @@ extension AppDelegate {
     /// 出错了下一步怎么办
     static func voiceHint(_ e: VoiceError) -> String {
         switch e {
-        case .noKey: return "先在上面填 Claude 的 API Key，或者换成 Apple 本机模型"
-        case .badKey: return "去 Claude 控制台看看这个 Key 还在不在，删掉重新填一个"
-        case .noCredit: return "去 Claude 控制台充值后再试"
-        case .offline: return "联网后再试；没网时桌宠照常用内置台词"
-        case .rateLimited, .overloaded, .timeout: return "过一会儿再试"
-        case .refused: return "换一句话、或者换一档模型试试"
+        case .noKey: return Tr.s("app.voice.hint.no_key")
+        case .badKey: return Tr.s("app.voice.hint.bad_key")
+        case .noCredit: return Tr.s("app.voice.hint.no_credit")
+        case .offline: return Tr.s("app.voice.hint.offline")
+        case .rateLimited, .overloaded, .timeout: return Tr.s("app.voice.hint.later")
+        case .refused: return Tr.s("app.voice.hint.refused")
         case .unavailable, .server: return ""
         }
     }
 
     /// 「约 $0.014」
     static func voiceCost(_ usd: Double) -> String {
-        usd <= 0 ? "$0" : usd >= 0.001 ? String(format: "约 $%.3f", usd) : String(format: "约 $%.4f", usd)
+        usd <= 0 ? "$0" : Tr.s("app.voice.cost.about", ["金额": String(format: usd >= 0.001 ? "%.3f" : "%.4f", usd)])
     }
 }

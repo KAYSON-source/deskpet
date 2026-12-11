@@ -68,8 +68,8 @@ package enum PersonaFlavor {
     package static func apply<R: RandomNumberGenerator>(_ line: String, _ p: PetPersona, using rng: inout R) -> String {
         guard !p.nickname.isEmpty || !p.catchphrases.isEmpty, canFlavor(line) else { return line }
         var out = line
-        if !p.nickname.isEmpty, let r = out.range(of: "你"), !out.contains(p.nickname),
-           !out[r.upperBound...].hasPrefix("们"), Double.random(in: 0..<1, using: &rng) < nicknameChance {
+        if !p.nickname.isEmpty, let r = out.range(of: "你"), !out.contains(p.nickname),  // tr:keep 中文台词里换称呼的规则（找「你」），L2 按语言另写
+           !out[r.upperBound...].hasPrefix("们"), Double.random(in: 0..<1, using: &rng) < nicknameChance {  // tr:keep 同上（「你们」不换）
             out.replaceSubrange(r, with: p.nickname)
         }
         if let c = p.catchphrases.randomElement(using: &rng), !out.contains(c),
@@ -82,7 +82,7 @@ package enum PersonaFlavor {
     /// 试听用的一句：一定带上称呼和口头禅（有的话）
     package static func sample(_ p: PetPersona, personality: PetPersonality) -> String {
         var s = personality.sample
-        if !p.nickname.isEmpty { s = "\(p.nickname)，" + s }
+        if !p.nickname.isEmpty { s = Tr.s("pet.persona.sampleWithNickname", ["称呼": p.nickname, "台词": s]) }
         if let c = p.catchphrases.first { s += " " + c }
         return s
     }
@@ -91,7 +91,7 @@ package enum PersonaFlavor {
     package static func canFlavor(_ line: String) -> Bool {
         let s = line.trimmingCharacters(in: .whitespaces)
         guard s.count >= 2, let first = s.first else { return false }
-        if first == "(" || first == "（" || first == "…" { return false }
+        if first == "(" || first == "（" || first == "…" { return false }  // tr:keep 认动作描写的括号，不是给人看的
         if s.lowercased().contains("zz") { return false }
         return true
     }

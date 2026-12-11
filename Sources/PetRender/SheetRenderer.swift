@@ -157,7 +157,7 @@ import PetCore
 
     /// 道具一览：一行一种造型，一列一种道具（扇子、牌子、文件站着拿；书、键盘坐着）
     package nonisolated static let sampleProps: [Prop] = [
-        .fan, .sign("10:30\n产品评审"), .file(name: "旅行照片.zip", path: "/tmp/旅行照片.zip"), .book, .keyboard,
+        .fan, .sign("10:30\n产品评审"), .file(name: "旅行照片.zip", path: "/tmp/旅行照片.zip"), .book, .keyboard,  // tr:keep 开发用的道具一览图（--snapshot）
     ]
 
     package static func propSheet(_ assets: PetAssets, props: [Prop] = sampleProps,

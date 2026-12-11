@@ -8,22 +8,10 @@ package enum ReminderFrequency: String, Codable, CaseIterable, Sendable {
         self = ReminderFrequency(rawValue: raw) ?? .normal
     }
 
-    package var title: String {
-        switch self {
-        case .fewer: return "少一点"
-        case .normal: return "正常"
-        case .more: return "多一点"
-        }
-    }
+    package var title: String { Tr.s("frequency.\(rawValue).title") }
 
     /// 设置页里那行说明
-    package var detail: String {
-        switch self {
-        case .fewer: return "深夜每 45 分钟催一次，饿了每 4 分钟念叨一次"
-        case .normal: return "深夜每 15 分钟催一次，饿了每 90 秒念叨一次"
-        case .more: return "深夜每 8 分钟催一次，饿了每 45 秒念叨一次"
-        }
-    }
+    package var detail: String { Tr.s("frequency.\(rawValue).detail") }
 
     /// 深夜催睡觉的间隔（秒）
     package var lateNightCooldown: Double {
@@ -73,21 +61,21 @@ package struct HotKeySpec: Codable, Equatable, Sendable {
     /// 为什么不能用（nil = 能用）。全局快捷键至少要有 ⌃ ⌥ ⌘ 之一，不然平时打字就会触发
     package var problem: String? {
         if !(control || option || command) {
-            return shift ? "只加 ⇧ 不够，打大写字母时就会触发。再加上 ⌃、⌥ 或 ⌘" : "要加上 ⌃、⌥ 或 ⌘，不然平时打字就会触发"
+            return shift ? Tr.s("pet.shortcut.shiftOnly") : Tr.s("pet.shortcut.needModifier")
         }
         // 只用 ⌘（或 ⌘⇧）+ 常用键：⌘C、⌘⇧Z 这些各个 App 里天天在用，全局占了会出事
         if command && !control && !option {
             let k = key.uppercased()
             if Self.systemCommandKeys.contains(k) {
-                return "\(shift ? "⌘⇧" : "⌘")\(key) 是常用的快捷键，换一个吧（可以加上 ⌃ 或 ⌥）"
+                return Tr.s("pet.shortcut.common", ["快捷键": "\(shift ? "⌘⇧" : "⌘")\(key)"])
             }
-            if shift && ["3", "4", "5"].contains(k) { return "⌘⇧\(key) 是系统截屏，换一个吧" }
+            if shift && ["3", "4", "5"].contains(k) { return Tr.s("pet.shortcut.screenshot", ["快捷键": "⌘⇧\(key)"]) }
         }
         return nil
     }
 
     /// ⌘ + 这些键是大家每天都在用的（拷贝、粘贴、退出……），不让占
-    private static let systemCommandKeys: Set<String> = ["A", "C", "V", "X", "Z", "Q", "W", "S", "N", "O", "P", "F", "H", "M", "T", "R", "⇥", "空格"]
+    private static let systemCommandKeys: Set<String> = ["A", "C", "V", "X", "Z", "Q", "W", "S", "N", "O", "P", "F", "H", "M", "T", "R", "⇥", "空格"]  // tr:keep 存在设置里的键名（录快捷键时起的名字），拿来比较
 }
 
 /// 桌宠大小
@@ -104,8 +92,8 @@ package enum PetSize {
     /// 给人看的：小 / 标准 / 大 + 百分比
     package static func label(_ s: Double) -> String {
         let pct = Int((s * 100).rounded())
-        let word = s < 0.95 ? "小一点" : s > 1.05 ? "大一点" : "标准"
-        return "\(word) · \(pct)%"
+        let word = s < 0.95 ? Tr.s("pet.size.smaller") : s > 1.05 ? Tr.s("pet.size.larger") : Tr.s("pet.size.standard")
+        return Tr.s("pet.size.label", ["大小": word, "百分比": "\(pct)"])
     }
 }
 
@@ -113,13 +101,7 @@ package enum PetSize {
 package enum TagalongSize: String, Codable, CaseIterable, Sendable {
     case small, medium, large
 
-    package var title: String {
-        switch self {
-        case .small: return "小"
-        case .medium: return "中"
-        case .large: return "大"
-        }
-    }
+    package var title: String { Tr.s("tagalongSize.\(rawValue)") }
 
     /// 桌宠大小乘以这个（中 = 桌宠的三分之一左右；一开始是一半，用下来嫌大，2026-12-08 整体调小）
     package var factor: Double {

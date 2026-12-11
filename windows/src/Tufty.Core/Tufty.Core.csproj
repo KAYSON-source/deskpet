@@ -11,7 +11,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Text\text.json" LogicalName="Tufty.text.json" />
+    <!-- 文字表：仓库根目录的 text/（Mac 和 Windows 共用，见 text/README.md）。每种语言一个文件夹 -->
+    <EmbeddedResource Include="..\..\..\text\zh-Hans\*.json" LogicalName="Tufty.text.zh-Hans.%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

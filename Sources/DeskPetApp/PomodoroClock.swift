@@ -102,15 +102,16 @@ extension AppDelegate {
             sub.addItem(i)
         }
         if info.phase == .idle {
-            add("开始专注（\(info.focusMinutes) 分钟）", .start)
+            add(Tr.s("menu.pomodoro.start", ["分钟": "\(info.focusMinutes)"]), .start)
         } else {
-            add(info.paused ? "继续" : "暂停", info.paused ? .resume : .pause)
-            add(info.phase == .focus ? "跳过，直接休息" : "不休息了，开始下一个", .skip)
-            add("结束番茄钟", .stop)
+            add(info.paused ? Tr.s("menu.pomodoro.resume") : Tr.s("menu.pomodoro.pause"), info.paused ? .resume : .pause)
+            add(info.phase == .focus ? Tr.s("menu.pomodoro.skip.focus") : Tr.s("menu.pomodoro.skip.rest"), .skip)
+            add(Tr.s("menu.pomodoro.stop"), .stop)
         }
         sub.addItem(.separator())
         add(info.doneText, nil)
-        let top = NSMenuItem(title: info.phase == .idle ? "番茄钟 🍅" : "番茄钟：\(info.summary)", action: nil, keyEquivalent: "")
+        let top = NSMenuItem(title: info.phase == .idle ? Tr.s("menu.pomodoro.title") : Tr.s("menu.pomodoro.title.running", ["状态": info.summary]),
+                             action: nil, keyEquivalent: "")
         top.submenu = sub
         return top
     }

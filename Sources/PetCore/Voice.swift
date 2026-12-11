@@ -12,7 +12,7 @@ package enum VoiceEngineKind: String, Codable, CaseIterable, Sendable {
 
     package var title: String {
         switch self {
-        case .apple: return "Apple 本机模型"
+        case .apple: return Tr.s("voice.engine.local")
         case .claude: return "Claude"
         }
     }
@@ -34,9 +34,9 @@ package enum ClaudeModel: String, Codable, CaseIterable, Sendable {
 
     package var blurb: String {
         switch self {
-        case .opus: return "效果最好"
-        case .sonnet: return "居中"
-        case .haiku: return "最便宜，语气平一些"
+        case .opus: return Tr.s("model.opus.blurb")
+        case .sonnet: return Tr.s("model.sonnet.blurb")
+        case .haiku: return Tr.s("model.haiku.blurb")
         }
     }
 
@@ -160,7 +160,7 @@ package struct VoiceLedger: Codable, Equatable, Sendable {
     /// 「$0.12」「不到 1 分钱」
     package static func money(_ usd: Double) -> String {
         if usd <= 0 { return "$0" }
-        if usd < 0.01 { return "不到 $0.01" }
+        if usd < 0.01 { return Tr.s("voice.cost.underCent") }
         return String(format: "$%.2f", usd)
     }
 }
@@ -185,7 +185,7 @@ package enum VoicePrompt {
 
     /// 聊天用：人设 + 说话规则
     package static func system(name: String, personality: PetPersonality, persona: PetPersona) -> String {
-        Self.persona(name: name, personality: personality, persona: persona) + """
+        Self.persona(name: name, personality: personality, persona: persona) + /* tr:keep L4：给模型的提示词 */ """
 
         说话规则：
         - 用中文口语，像朋友发微信：一般一两句，不超过 \(replyLimit) 个字。
@@ -199,18 +199,18 @@ package enum VoicePrompt {
     /// 人设部分（聊天和写台词本共用）：名字、性格、关系、风格、口头禅、称呼、例句
     package static func persona(name: String, personality: PetPersonality, persona: PetPersona) -> String {
         let p = persona.cleaned()
-        var s = """
+        var s = /* tr:keep L4：给模型的提示词 */ """
         你是桌面宠物「\(name)」，住在用户的 Mac 桌面上，会走来走去、睡觉、吃东西。你的样子和说话方式来自用户的一位朋友。
         性格：\(personality.title)（\(personality.blurb)）。
         """
-        if !p.relationship.isEmpty { s += "\n你们的关系：\(p.relationship)。" }
-        if !p.style.isEmpty { s += "\n说话风格：\(p.style)" }
+        if !p.relationship.isEmpty { s += "\n你们的关系：\(p.relationship)。" }  // tr:keep L4：给模型的提示词
+        if !p.style.isEmpty { s += "\n说话风格：\(p.style)" }  // tr:keep L4：给模型的提示词
         if !p.catchphrases.isEmpty {
-            s += "\n口头禅：" + p.catchphrases.map { "「\($0)」" }.joined(separator: "、") + "（偶尔用，不要每句都用）。"
+            s += "\n口头禅：" + p.catchphrases.map { "「\($0)」" }.joined(separator: "、") + "（偶尔用，不要每句都用）。"  // tr:keep L4：给模型的提示词
         }
-        s += p.nickname.isEmpty ? "\n称呼用户为「你」。" : "\n称呼用户为「\(p.nickname)」。"
+        s += p.nickname.isEmpty ? "\n称呼用户为「你」。" : "\n称呼用户为「\(p.nickname)」。"  // tr:keep L4：给模型的提示词
         if !p.examples.isEmpty {
-            s += "\n这位朋友平时会这样说话（学语气，不要照抄）：\n" + p.examples.map { "- \($0)" }.joined(separator: "\n")
+            s += "\n这位朋友平时会这样说话（学语气，不要照抄）：\n" + p.examples.map { "- \($0)" }.joined(separator: "\n")  // tr:keep L4：给模型的提示词
         }
         return s
     }
@@ -227,7 +227,7 @@ package enum VoicePrompt {
         var text = message
         // 上一句也是你说的（它没来得及回）：合成一句
         if turns.last?.who == .you, let last = turns.popLast() { text = last.text + "\n" + text }
-        if !today.isEmpty { text = "（今天的小事：" + today.joined(separator: "；") + "）\n" + text }
+        if !today.isEmpty { text = "（今天的小事：" + today.joined(separator: "；") + "）\n" + text }  // tr:keep L4：给模型的提示词
         turns.append(VoiceTurn(.you, text))
         return turns
     }
@@ -235,7 +235,7 @@ package enum VoicePrompt {
     /// 回答太长就截短（模型偶尔不听话），去掉首尾的引号、空白
     package static func tidy(_ reply: String) -> String {
         var s = reply.trimmingCharacters(in: .whitespacesAndNewlines)
-        for (a, b) in [("「", "」"), ("“", "”"), ("\"", "\"")] where s.hasPrefix(a) && s.hasSuffix(b) && s.count > 2 {
+        for (a, b) in [("「", "」"), ("“", "”"), ("\"", "\"")] where s.hasPrefix(a) && s.hasSuffix(b) && s.count > 2 {  // tr:keep 去掉模型回答外面的引号，不是给人看的
             s = String(s.dropFirst().dropLast())
         }
         s = s.replacingOccurrences(of: "\n", with: " ")

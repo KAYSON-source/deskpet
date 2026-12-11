@@ -77,16 +77,16 @@ extension AppDelegate {
     func chatNote(error: VoiceError? = nil) {
         guard let m = chatWindow?.model else { return }
         if !settings.voice.on {
-            m.note = "现在用内置台词回你。打开「会说话」它就能接你的话"
-            m.noteAction = "去设置"
+            m.note = Tr.s("app.chat.note.voice_off")
+            m.noteAction = Tr.s("app.chat.note.go_settings")
             return
         }
         let e: VoiceError?
         if let error { e = error } else if case .failure(let f) = voiceEngine() { e = f } else { e = nil }
         guard let e else { m.note = nil; m.noteAction = nil; return }
-        m.note = e.message + "。这次先用内置台词回你"
+        m.note = Tr.s("app.chat.note.error", ["原因": e.message])
         switch e {
-        case .noKey, .badKey, .noCredit, .unavailable: m.noteAction = "去设置"
+        case .noKey, .badKey, .noCredit, .unavailable: m.noteAction = Tr.s("app.chat.note.go_settings")
         default: m.noteAction = nil
         }
     }

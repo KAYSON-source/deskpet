@@ -59,7 +59,7 @@ extension AppDelegate {
             try writePack(id, note: note, persona: persona, to: url)
             return url
         } catch {
-            petsModel.notice = DPNotice("没能做好桌宠包：\(error.localizedDescription)", isError: true)
+            petsModel.notice = DPNotice(Tr.s("app.share.make_failed", ["原因": error.localizedDescription]), isError: true)
             return nil
         }
     }
@@ -68,8 +68,8 @@ extension AppDelegate {
     private func savePack(_ id: UUID, note: String, persona: Bool) {
         guard let p = store.profile(id) else { return }
         let panel = NSSavePanel()
-        panel.title = "存成桌宠包"
-        panel.message = "存好后把这个文件发给朋友，对方双击就能导入"
+        panel.title = Tr.s("app.share.save.title")
+        panel.message = Tr.s("app.share.save.message")
         panel.nameFieldStringValue = DPShare.fileName(p.name)
         panel.allowedContentTypes = [Self.packType]
         panel.canCreateDirectories = true
@@ -80,9 +80,9 @@ extension AppDelegate {
                 do {
                     try self.writePack(id, note: note, persona: persona, to: url)
                     self.petsModel.share = nil
-                    self.petsModel.notice = DPNotice("存好了：\(url.lastPathComponent)", reveal: url)
+                    self.petsModel.notice = DPNotice(Tr.s("app.share.save.done", ["文件名": url.lastPathComponent]), reveal: url)
                 } catch {
-                    self.petsModel.notice = DPNotice("没能存好：\(error.localizedDescription)", isError: true)
+                    self.petsModel.notice = DPNotice(Tr.s("app.share.save.failed", ["原因": error.localizedDescription]), isError: true)
                 }
             }
         }
@@ -94,8 +94,8 @@ extension AppDelegate {
     private func chooseImport() {
         if !petsWindow.isShown { showPets(open: nil) }
         let panel = NSOpenPanel()
-        panel.title = "导入桌宠"
-        panel.message = "选朋友发来的 .tufty 文件（以前的 .deskpet 也行）"
+        panel.title = Tr.s("app.share.import.title")
+        panel.message = Tr.s("app.share.import.message")
         panel.allowedContentTypes = [Self.packType] + (Self.oldPackType.map { [$0] } ?? [])
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
@@ -115,7 +115,7 @@ extension AppDelegate {
             pack = try PetPack.read(contentsOf: url)
         } catch {
             petsModel.importing = nil
-            petsModel.notice = DPNotice("「\(url.lastPathComponent)」\(error.message)", isError: true)
+            petsModel.notice = DPNotice(Tr.s("app.share.import.bad_file", ["文件名": url.lastPathComponent, "原因": error.message]), isError: true)
             return
         }
         let draftID = UUID()
@@ -146,7 +146,7 @@ extension AppDelegate {
         do {
             p = try store.importPet(pack)
         } catch {
-            petsModel.notice = DPNotice("没能导入：\(error.localizedDescription)", isError: true)
+            petsModel.notice = DPNotice(Tr.s("app.share.import.failed", ["原因": error.localizedDescription]), isError: true)
             return nil
         }
         pendingPacks = [:]
@@ -154,7 +154,7 @@ extension AppDelegate {
         welcomeImported(p)
         refreshUI()
         petsModel.open(p.id)
-        petsModel.notice = DPNotice("「\(p.name)」来啦，在桌面上")
+        petsModel.notice = DPNotice(Tr.s("app.share.import.done", ["名字": p.name]))
         return p
     }
 

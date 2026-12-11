@@ -3,7 +3,8 @@ using static Tufty.Core.Tests.SourceStrings;
 
 namespace Tufty.Core.Tests;
 
-/// 共用文字 text.json 本身：代码要的键都有、没有用不上的、占位符没写错
+/// 共用文字表（text/zh-Hans/*.json，Mac 和 Windows 共用）在 Windows 这边：代码要的键都有、win. 开头的都有人用、用到的句子占位符没写错。
+/// 文字表里还有很多 Windows 还没做到的界面文字（Mac 在用），所以不查「没人用」，只查 win. 开头的
 public class TextTests
 {
     static readonly string Src = Path.Combine(RepoRoot(), "windows", "src", "Tufty.Core");
@@ -40,7 +41,7 @@ public class TextTests
         _ = new Happening.BreakStarted().TagalongLine; _ = new Happening.MeetingEnded().TagalongLine; _ = new Happening.TypedLong().TagalongLine;
     }
 
-    /// 代码里写的键 text.json 里都有；text.json 里的每个键都有地方用
+    /// 代码里写的键文字表里都有；只有 Windows 用的（win. 开头）都有地方用
     [Fact]
     public void KeysMatchCode()
     {
@@ -53,17 +54,18 @@ public class TextTests
             .Where(k => k.Split('.')[0] is "pet" or "link" or "tagalong" or "chat" or "today" or "personality" or "body" or "pack"
                         or "outfit" or "voice" or "quiet" or "frequency" or "pomodoro" or "model").ToHashSet();
         var wrong = written.Where(k => !keys.Contains(k)).ToList();
-        Assert.True(wrong.Count == 0, "代码里写了、text.json 里没有：" + string.Join("、", wrong));
-        var unused = keys.Where(k => !literals.Contains(k) && !Text.Asked.ContainsKey(k)).ToList();
-        Assert.True(unused.Count == 0, "text.json 里没用到的：" + string.Join("、", unused));
+        Assert.True(wrong.Count == 0, "代码里写了、文字表里没有：" + string.Join("、", wrong));
+        var unused = keys.Where(k => k.StartsWith("win.") && !literals.Contains(k) && !Text.Asked.ContainsKey(k)).ToList();
+        Assert.True(unused.Count == 0, "只有 Windows 用、却没用到的：" + string.Join("、", unused));
     }
 
-    /// 占位符只用这几个；一句话和一组不混用
+    /// Windows 用到的句子，占位符只用这几个；一句话和一组不混用
     [Fact]
     public void PlaceholdersAreKnown()
     {
+        AskEverything();
         string[] known = ["名字", "个数", "百分比", "App", "文件名", "时间", "会议"];
-        foreach (var k in Text.Keys)
+        foreach (var k in Text.Asked.Keys.Where(Text.Keys.Contains).ToList())
             foreach (var line in Text.Lines(k))
             {
                 Assert.False(string.IsNullOrWhiteSpace(line), k);

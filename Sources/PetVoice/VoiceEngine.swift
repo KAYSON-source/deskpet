@@ -28,16 +28,18 @@ package enum VoiceError: Error, Equatable, Sendable {
     /// 给你看的原因
     package var message: String {
         switch self {
-        case .noKey: return "还没有填 API Key"
-        case .badKey: return "API Key 不对（或者被删掉了）"
-        case .noCredit: return "Claude 账户余额不够了"
-        case .rateLimited: return "说得太快了，等一会儿再试"
-        case .overloaded: return "Claude 现在太忙，等一会儿再试"
-        case .refused: return "这句模型不肯回答"
-        case .offline: return "连不上网"
-        case .timeout: return "等太久没回音"
+        case .noKey: return Tr.s("engine.error.no_key")
+        case .badKey: return Tr.s("engine.error.bad_key")
+        case .noCredit: return Tr.s("engine.error.no_credit")
+        case .rateLimited: return Tr.s("engine.error.rate_limited")
+        case .overloaded: return Tr.s("engine.error.overloaded")
+        case .refused: return Tr.s("engine.error.refused")
+        case .offline: return Tr.s("engine.error.offline")
+        case .timeout: return Tr.s("engine.error.timeout")
         case .unavailable(let why): return why
-        case .server(let code, let msg): return "出错了（\(code)）\(msg.isEmpty ? "" : "：\(msg)")"
+        case .server(let code, let msg):
+            return msg.isEmpty ? Tr.s("engine.error.server", ["代码": "\(code)"])
+                               : Tr.s("engine.error.server.detail", ["代码": "\(code)", "原因": msg])
         }
     }
 }
@@ -83,17 +85,17 @@ package struct FakeVoiceEngine: VoiceEngine {
     /// 它会怎么回答（自测拿来对）
     package static func answer(to turns: [VoiceTurn]) -> String {
         let said = turns.last?.text.split(separator: "\n").last.map(String.init) ?? ""
-        return "（假模型）收到：\(said.prefix(12))"
+        return "（假模型）收到：\(said.prefix(12))"   // tr:keep 假模型只在自测、数据副本里用，自测按原文对
     }
 
     /// 假台词本：每种事几句，有几句带占位符，还混了一句不合格的（自测检查会被丢掉）
     package static func book() -> String {
         var obj: [String: [String]] = [:]
-        for k in LineKey.allCases { obj[k.rawValue] = ["（假台词本）\(k.rawValue) 一", "（假台词本）\(k.rawValue) 二"] }
-        obj["batteryLow"] = ["（假台词本）只剩 {电量} 了", "（假台词本）{密码}"]
-        obj["meetingSoon"] = ["（假台词本）{时间} 开「{会议}」", "（假台词本）{时间} 有会"]
-        obj["downloaded"] = ["（假台词本）{文件名} 到了"]
-        obj["gameOpened"] = ["（假台词本）在玩 {App} 呀", "（假台词本）玩游戏呢"]
+        for k in LineKey.allCases { obj[k.rawValue] = ["（假台词本）\(k.rawValue) 一", "（假台词本）\(k.rawValue) 二"] }   // tr:keep 假模型（自测用）
+        obj["batteryLow"] = ["（假台词本）只剩 {电量} 了", "（假台词本）{密码}"]   // tr:keep 假模型（自测用）
+        obj["meetingSoon"] = ["（假台词本）{时间} 开「{会议}」", "（假台词本）{时间} 有会"]   // tr:keep 假模型（自测用）
+        obj["downloaded"] = ["（假台词本）{文件名} 到了"]   // tr:keep 假模型（自测用）
+        obj["gameOpened"] = ["（假台词本）在玩 {App} 呀", "（假台词本）玩游戏呢"]   // tr:keep 假模型（自测用）
         let d = (try? JSONSerialization.data(withJSONObject: obj, options: [.sortedKeys])) ?? Data()
         return String(decoding: d, as: UTF8.self)
     }

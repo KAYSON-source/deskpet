@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import PetCore
 
 /// 用户选的风格。换风格只走这里：它改全局的 `DP.theme`，再通知打开着的界面整页重建、通知 App 保存设置
 @MainActor package final class DPThemeStore: ObservableObject {
@@ -68,7 +69,7 @@ extension DPThemeStore {
     package func menuItem(target: AnyObject, action: Selector) -> NSMenuItem {
         let sub = NSMenu()
         for t in DPTheme.all {
-            let i = NSMenuItem(title: t.id == DPTheme.default.id ? "\(t.name)（默认）" : t.name,
+            let i = NSMenuItem(title: t.id == DPTheme.default.id ? Tr.s("ui.theme.menu.defaultName", ["名字": t.name]) : t.name,
                                action: action, keyEquivalent: "")
             i.target = target
             i.representedObject = t.id
@@ -77,7 +78,7 @@ extension DPThemeStore {
             if #available(macOS 14.4, *) { i.subtitle = t.summary } else { i.toolTip = t.summary }
             sub.addItem(i)
         }
-        let top = NSMenuItem(title: "风格", action: nil, keyEquivalent: "")
+        let top = NSMenuItem(title: Tr.s("ui.theme.menu.title"), action: nil, keyEquivalent: "")
         top.submenu = sub
         return top
     }

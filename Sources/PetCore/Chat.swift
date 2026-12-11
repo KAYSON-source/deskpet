@@ -68,16 +68,7 @@ package struct DayTally: Codable, Equatable, Sendable {
         case typedLong    // 一口气打字很久
 
         /// 带给模型的一句（从桌宠的角度说）
-        func line(_ n: Int) -> String {
-            switch self {
-            case .fed: return "用户今天喂了你 \(n) 个文件"
-            case .petted: return "用户今天摸了你 \(n) 次头"
-            case .downloaded: return "今天下载好了 \(n) 个文件"
-            case .screenshot: return "今天截了 \(n) 次图"
-            case .meeting: return "今天开了 \(n) 次视频会议"
-            case .typedLong: return "今天有 \(n) 次一口气打字很久"
-            }
-        }
+        func line(_ n: Int) -> String { Tr.s("today.\(rawValue)", ["个数": "\(n)"]) }
     }
 
     package private(set) var day = ""
@@ -102,7 +93,7 @@ package struct DayTally: Codable, Equatable, Sendable {
             let n = count(k, now: now, calendar: calendar)
             return n > 0 ? k.line(n) : nil
         }
-        if pomodoros > 0 { out.append("今天完成了 \(pomodoros) 个番茄钟") }
+        if pomodoros > 0 { out.append(Tr.s("today.pomodoros", ["个数": "\(pomodoros)"])) }
         return out
     }
 
@@ -118,31 +109,23 @@ package struct DayTally: Codable, Equatable, Sendable {
 package enum ChatFallback {
     package static func reply(to message: String, personality: PetPersonality, using rng: inout some RandomNumberGenerator) -> String {
         let m = message
-        if m.contains("晚安") || m.contains("睡了") || m.contains("去睡") || m.contains("早点睡") || m.contains("睡觉") {
-            return pick(["晚安~ 早点睡", "晚安，做个好梦", "嗯嗯 晚安"], &rng)
+        if m.contains("晚安") || m.contains("睡了") || m.contains("去睡") || m.contains("早点睡") || m.contains("睡觉") {  // tr:keep 认用户说的话的中文关键词，L2 按语言另写
+            return pick(Tr.list("chat.goodnight"), &rng)
         }
-        if m.contains("早上好") || m.contains("早安") || (m.hasPrefix("早") && m.count <= 4 && !m.contains("早点")) {
-            return pick(["早呀~", "早！今天也加油", "早上好~"], &rng)
+        if m.contains("早上好") || m.contains("早安") || (m.hasPrefix("早") && m.count <= 4 && !m.contains("早点")) {  // tr:keep 认用户说的话的中文关键词，L2 按语言另写
+            return pick(Tr.list("chat.morning"), &rng)
         }
-        if m.contains("谢") { return pick(["不客气~", "嘿嘿 小事", "应该的"], &rng) }
-        if m.contains("累") || m.contains("烦") || m.contains("难受") {
-            return pick(["辛苦啦，歇会儿吧", "抱抱你", "我陪着你呢"], &rng)
+        if m.contains("谢") { return pick(Tr.list("chat.thanks"), &rng) }  // tr:keep 认用户说的话的中文关键词，L2 按语言另写
+        if m.contains("累") || m.contains("烦") || m.contains("难受") {  // tr:keep 认用户说的话的中文关键词，L2 按语言另写
+            return pick(Tr.list("chat.tired"), &rng)
         }
-        if m.hasSuffix("吗") || m.hasSuffix("吗？") || m.hasSuffix("吗?") || m.hasSuffix("？") || m.hasSuffix("?") {
-            return pick(["嗯…让我想想", "这个我也不知道诶", "你猜~"], &rng)
+        if m.hasSuffix("吗") || m.hasSuffix("吗？") || m.hasSuffix("吗?") || m.hasSuffix("？") || m.hasSuffix("?") {  // tr:keep 认用户说的话的中文关键词，L2 按语言另写
+            return pick(Tr.list("chat.question"), &rng)
         }
         return pick(lines(personality), &rng)
     }
 
-    static func lines(_ p: PetPersonality) -> [String] {
-        switch p {
-        case .easygoing: return ["嗯嗯，我在听", "这样啊~", "然后呢？", "(点点头)"]
-        case .lively: return ["哇真的吗！", "然后然后？", "哈哈哈哈", "好耶~"]
-        case .lazy: return ["嗯…", "(打了个哈欠) 你说~", "好哒…", "听着呢…"]
-        case .clingy: return ["我在呢~", "多跟我说说嘛", "嘿嘿 最喜欢听你说话", "然后呢然后呢"]
-        case .tsundere: return ["哼，知道了", "才、才没有在听呢", "嗯…还行吧", "所以呢？"]
-        }
-    }
+    static func lines(_ p: PetPersonality) -> [String] { Tr.list("personality.\(p.rawValue).chat") }
 
     private static func pick(_ a: [String], _ rng: inout some RandomNumberGenerator) -> String {
         a[Int(rng.next() % UInt64(a.count))]

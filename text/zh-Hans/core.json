@@ -1,0 +1,87 @@
+{
+  "说明": "其余：桌宠包、默认名字、快捷键检查、大小、模型、抠图、诊断报告",
+
+  "pack.error.tooBig": "这个文件太大了，不像是桌宠包",
+  "pack.error.notAPack": "这不是桌宠包，或者文件坏了",
+  "pack.error.tooNew": "这是新版 Tufty 做的桌宠包，先更新 Tufty 再导入",
+  "pack.error.badImage": "桌宠包里的图片坏了，导入不了",
+  "pack.contents.looks": "长相（抠好的头和身子）",
+  "pack.contents.basics": "名字、造型、衣服颜色",
+  "pack.contents.personality": "性格",
+  "pack.contents.outfit": "装扮",
+  "pack.contents.persona": "人设（口头禅、说话风格）",
+  "pack.defaultName": "朋友的桌宠",
+
+  "pet.defaultName": "桌宠 {个数}",
+
+  "model.opus.blurb": "效果最好",
+  "model.sonnet.blurb": "居中",
+  "model.haiku.blurb": "最便宜，语气平一些",
+
+  "voice.engine.local": "Apple 本机模型",
+  "voice.engine.local@windows": "本机模型",
+
+  "store.legacyName": "我的桌宠",
+
+  "pet.shortcut.shiftOnly": "只加 ⇧ 不够，打大写字母时就会触发。再加上 ⌃、⌥ 或 ⌘",
+  "pet.shortcut.needModifier": "要加上 ⌃、⌥ 或 ⌘，不然平时打字就会触发",
+  "pet.shortcut.common": "{快捷键} 是常用的快捷键，换一个吧（可以加上 ⌃ 或 ⌥）",
+  "pet.shortcut.screenshot": "{快捷键} 是系统截屏，换一个吧",
+  "pet.size.smaller": "小一点",
+  "pet.size.larger": "大一点",
+  "pet.size.standard": "标准",
+  "pet.size.label": "{大小} · {百分比}%",
+
+  "voice.cost.underCent": "不到 $0.01",
+
+  "matting.error.cannotLoad": "无法读取这张图片",
+  "matting.error.noSubject": "照片里没找到人物",
+
+  "diag.crash.devVersion": "开发版",
+  "diag.crash.version": "{版本}（{构建号}）",
+  "diag.crash.frame": "{符号}  （{位置}）",
+
+  "diag.separator": "；",
+
+  "diag.on": "开",
+
+  "diag.off": "关",
+
+  "diag.onWith": "开（{详情}）",
+
+  "diag.yes": "是",
+
+  "diag.no": "否",
+
+  "diag.settings.link": "{联动} {开关}",
+  "diag.settings.linkSeparator": "、",
+  "diag.settings.pets": "桌宠 {个数} 只，桌面上 {桌面上个数} 只",
+  "diag.settings.pets.hidden": "桌宠 {个数} 只，桌面上 {桌面上个数} 只（全部隐藏中）",
+  "diag.settings.look": "风格 {风格}，大小 {大小}，提醒 {提醒}",
+  "diag.settings.behavior": "自动躲边 {躲边}，在窗口上玩 {窗口上玩}，全屏时安静 {全屏安静}",
+  "diag.settings.hotKey": "隐藏快捷键 {快捷键}",
+  "diag.settings.tagalong": "鼠标跟班 {跟班}",
+  "diag.settings.voice": "会说话 {会说话}",
+  "diag.settings.links": "电脑联动：{联动}",
+  "diag.settings.onboarded": "看过新手介绍 {是否}",
+
+  "diag.redactedName": "（桌宠名）",
+
+  "diag.report.title": "Tufty 诊断报告",
+  "diag.report.time": "生成时间 {时间}",
+  "diag.report.includes": "这份报告里有：App 和系统版本、设置里的开关、最近的运行记录、最近的崩溃摘要。",
+  "diag.report.excludes": "没有：照片、桌宠名字、聊天内容、API Key、文件名、日历内容。名字和你的用户名都已经换掉了。",
+  "diag.report.yourCall": "要不要发给开发者，由你决定。",
+  "diag.report.basics": "【基本情况】",
+  "diag.report.os": "系统 {系统}",
+  "diag.report.model": "机型 {机型}",
+  "diag.report.screens": "屏幕 {屏幕}",
+  "diag.report.language": "语言 {语言}",
+  "diag.report.settings": "【设置】",
+  "diag.report.crashes": "【最近的崩溃】",
+  "diag.report.none": "没有",
+  "diag.report.exception": "异常：{异常}",
+  "diag.report.reason": "原因：{原因}",
+  "diag.report.log": "【最近的运行记录】",
+  "diag.report.fileName": "Tufty 诊断报告 {时间}.txt"
+}

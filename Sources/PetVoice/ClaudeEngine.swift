@@ -132,7 +132,7 @@ package struct ClaudeVoiceEngine: VoiceEngine {
         case .notConnectedToInternet, .networkConnectionLost, .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed:
             return .offline
         case .timedOut: return .timeout
-        case .cancelled: return .server(0, "取消了")
+        case .cancelled: return .server(0, Tr.s("engine.error.cancelled"))
         default: return .server(e.errorCode, e.localizedDescription)
         }
     }
@@ -190,7 +190,7 @@ package struct ClaudeStreamParser {
     /// 流结束了：被拒绝、什么都没说就报错
     package func finish() throws {
         if stopReason == "refusal" { throw VoiceError.refused }
-        if !sawText { throw VoiceError.server(0, "没有说话") }
+        if !sawText { throw VoiceError.server(0, Tr.s("engine.error.silent")) }
     }
 
     private static func int(_ v: Any?) -> Int { (v as? NSNumber)?.intValue ?? 0 }
