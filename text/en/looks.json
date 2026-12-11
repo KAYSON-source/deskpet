@@ -1,0 +1,32 @@
+{
+  "说明": "Looks (body styles) and outfit items",
+
+  "body.hoodie": "Hoodie",
+  "body.suit": "Suit",
+  "body.uniform": "Uniform",
+  "body.cat": "Cat",
+  "body.mochi": "Dango",
+  "body.paper": "Paper",
+  "body.hoodie.blurb": "Big head + a cozy little hoodie\nColor picked from the photo",
+  "body.suit.blurb": "A little suit and tie\nTie color picked from the photo",
+  "body.uniform.blurb": "Blue-and-white school tracksuit\nInstant flashback to recess",
+  "body.cat.blurb": "A cat’s body, tail and all\nWalks with tiny pitter-pat steps",
+  "body.mochi.blurb": "A soft, squishy dango body\nNo arms or legs, just hops",
+  "body.paper.blurb": "The whole person as a paper cutout\nBoings along when it walks",
+
+  "hat.beanie": "Beanie",
+  "hat.cap": "Baseball Cap",
+  "hat.party": "Party Hat",
+  "hat.crown": "Crown",
+
+  "glasses.round": "Round Glasses",
+  "glasses.shades": "Sunglasses",
+  "glasses.heart": "Heart Glasses",
+
+  "neck.scarf": "Scarf",
+  "neck.bowtie": "Bow Tie",
+  "neck.bell": "Bell Collar",
+
+  "outfit.none": "None",
+  "outfit.separator": ", "
+}

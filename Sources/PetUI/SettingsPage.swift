@@ -513,6 +513,8 @@ private struct GeneralSection: View {
     var body: some View {
         let st = model.state
         Section(Tr.s("settings.general.title")) {
+            LanguageRow(model: model)
+            DPDivider()
             DPSettingRow(Tr.s("settings.general.login.title"), detail: loginDetail, symbol: "power", tint: DP.sage) {
                 HStack(spacing: DP.Space.s) {
                     if st.loginItem == .needsApproval {
@@ -550,6 +552,45 @@ private struct GeneralSection: View {
         case .off: return Tr.s("settings.general.login.off")
         case .on: return Tr.s("settings.general.login.on")
         case .needsApproval: return Tr.s("settings.general.login.needsApproval")
+        }
+    }
+}
+
+/// 界面语言：跟随系统 / 中文 / 한국어 / English。换了以后提示重开
+private struct LanguageRow: View {
+    @ObservedObject var model: DPSettingsModel
+
+    static func name(_ lang: String?) -> String {
+        lang.map { Tr.s("language.name.\($0)") } ?? Tr.s("settings.general.language.system")
+    }
+
+    var body: some View {
+        let st = model.state
+        let detail = st.languageNeedsRelaunch
+            ? Tr.s("settings.general.language.pending", ["语言": Self.name(Tr.resolve(st.language))])
+            : st.language == nil
+                ? Tr.s("settings.general.language.detailSystem", ["语言": Self.name(Tr.language)])
+                : Tr.s("settings.general.language.detail")
+        DPSettingRow(Tr.s("settings.general.language.title"), detail: detail, symbol: "globe", tint: DP.accent) {
+            HStack(spacing: DP.Space.s) {
+                if st.languageNeedsRelaunch {
+                    Button(Tr.s("settings.general.language.relaunch")) { model.send(.relaunch) }.dpButton(.primary, size: .small)
+                }
+                Menu {
+                    ForEach(st.languageChoices, id: \.self) { l in
+                        Button { model.send(.setLanguage(l)) } label: {
+                            if l == st.language { Label(Self.name(l), systemImage: "checkmark") } else { Text(Self.name(l)) }
+                        }
+                        if l == nil { Divider() }
+                    }
+                } label: {
+                    Text(Self.name(st.language))
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .accessibilityLabel(Tr.s("settings.general.language.title"))
+                .accessibilityValue(Self.name(st.language))
+            }
         }
     }
 }

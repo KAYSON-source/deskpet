@@ -85,6 +85,8 @@ package struct AppSettings: Codable, Equatable {
     package var tagalongSize = TagalongSize.medium
     /// 7.5：看过的最新一次崩溃（之后又崩了，下次打开时桌宠提一句「可以导出诊断报告」）
     package var seenCrashAt: Date?
+    /// 界面语言（多语言 L2）：nil = 跟随系统；"zh-Hans" / "ko" / "en"。换了要重开 App 才生效
+    package var language: String?
 
     /// 这项联动开着吗
     package func isOn(_ l: PetLink) -> Bool { linkSwitches[l.rawValue] ?? l.defaultOn }
@@ -109,6 +111,7 @@ package struct AppSettings: Codable, Equatable {
         case voice, voiceSpend, today
         case tagalongOn, tagalongID, tagalongSize
         case seenCrashAt
+        case language
         case activePetID    // 旧版（只能放一只）的字段，只读不写
     }
 
@@ -144,6 +147,7 @@ package struct AppSettings: Codable, Equatable {
         tagalongID = (try? c.decodeIfPresent(UUID.self, forKey: .tagalongID)) ?? nil
         tagalongSize = (try? c.decodeIfPresent(TagalongSize.self, forKey: .tagalongSize)) ?? .medium
         seenCrashAt = (try? c.decodeIfPresent(Date.self, forKey: .seenCrashAt)) ?? nil
+        language = (try? c.decodeIfPresent(String.self, forKey: .language)) ?? nil
     }
 
     package func encode(to encoder: Encoder) throws {
@@ -171,5 +175,6 @@ package struct AppSettings: Codable, Equatable {
         try c.encodeIfPresent(tagalongID, forKey: .tagalongID)
         try c.encode(tagalongSize, forKey: .tagalongSize)
         try c.encodeIfPresent(seenCrashAt, forKey: .seenCrashAt)
+        try c.encodeIfPresent(language, forKey: .language)
     }
 }

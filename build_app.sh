@@ -28,6 +28,39 @@ for d in text/*/; do
     cp "$d"*.json "$APP/Contents/Resources/text/$lang/"
 done
 [ -n "$(ls "$APP/Contents/Resources/text/zh-Hans/"*.json 2>/dev/null)" ] || { echo "❌ App 里没有文字表"; exit 1; }
+# 系统弹窗的文字（权限说明、文件类型名）按语言写进 <语言>.lproj/InfoPlist.strings；
+# 有了这些 .lproj，系统自带的面板（打开文件、权限弹窗）也会用 App 选的语言
+python3 - "$APP/Contents/Resources" <<'PY' || { echo "❌ 写 InfoPlist.strings 失败"; exit 1; }
+import json, os, sys
+res = sys.argv[1]
+def table(lang):
+    d = {}
+    folder = os.path.join("text", lang)
+    for f in sorted(os.listdir(folder)):
+        if f.endswith(".json"):
+            d.update(json.load(open(os.path.join(folder, f), encoding="utf-8")))
+    return d
+zh = table("zh-Hans")
+keys = {
+    "NSDesktopFolderUsageDescription": "system.permission.desktop",
+    "NSDocumentsFolderUsageDescription": "system.permission.documents",
+    "NSDownloadsFolderUsageDescription": "system.permission.downloads",
+    "NSCalendarsFullAccessUsageDescription": "system.permission.calendars",
+    "NSCalendarsUsageDescription": "system.permission.calendars",
+}
+for lang in sorted(os.listdir("text")):
+    if not os.path.isdir(os.path.join("text", lang)):
+        continue
+    t = table(lang)
+    get = lambda k: t.get(k, zh[k])
+    q = lambda s: '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n") + '"'
+    lines = [f"{q(plist)} = {q(get(key))};" for plist, key in keys.items()]
+    # 文件类型名：系统用 Info.plist 里写的（中文）那句当键来找翻译
+    lines += [f"{q(zh[k])} = {q(get(k))};" for k in ("system.filetype.pet", "system.filetype.petOld")]
+    d = os.path.join(res, f"{lang}.lproj")
+    os.makedirs(d, exist_ok=True)
+    open(os.path.join(d, "InfoPlist.strings"), "w", encoding="utf-8").write("\n".join(lines) + "\n")
+PY
 
 cat > "$APP/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>

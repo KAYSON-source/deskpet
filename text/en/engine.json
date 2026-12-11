@@ -1,0 +1,23 @@
+{
+  "说明": "The Smart Talk engine (PetVoice): whether the Apple on-device model is available, error reasons shown to you, the Key in the Keychain",
+  "engine.apple.status.ok": "Ready: runs on this Mac, offline and free",
+  "engine.apple.status.not_enabled": "Turn on Apple Intelligence first: System Settings → Apple Intelligence & Siri",
+  "engine.apple.status.not_ready": "The on-device model isn’t ready yet (usually still downloading). Check back later",
+  "engine.apple.status.not_eligible": "This Mac doesn’t support Apple Intelligence",
+  "engine.apple.status.unavailable": "The on-device model isn’t available right now",
+  "engine.apple.status.old_macos": "The on-device model needs macOS 26 or later",
+  "engine.error.no_key": "No API Key yet",
+  "engine.error.bad_key": "The API Key is wrong (or was deleted)",
+  "engine.error.no_credit": "Your Claude account is out of credit",
+  "engine.error.rate_limited": "Too many messages too fast. Try again in a bit",
+  "engine.error.overloaded": "Claude is too busy right now. Try again in a bit",
+  "engine.error.refused": "The model wouldn’t answer that one",
+  "engine.error.offline": "Can’t connect to the internet",
+  "engine.error.timeout": "No reply for too long",
+  "engine.error.server": "Something went wrong ({代码})",
+  "engine.error.server.detail": "Something went wrong ({代码}): {原因}",
+  "engine.error.silent": "It didn’t say anything",
+  "engine.error.cancelled": "Canceled",
+  "engine.key.saved": "Saved",
+  "engine.key.keychain_label": "Tufty: Claude API Key"
+}

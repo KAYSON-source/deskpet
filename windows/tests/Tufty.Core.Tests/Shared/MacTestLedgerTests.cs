@@ -35,6 +35,12 @@ public partial class MacTestLedgerTests
         ["noUserFacingChineseInCode"] = "只在 Mac 上：查 Mac 代码怎么用共用文字表（TrTests）；Windows 这边的在 TextTests、MacTextTests",
         ["fillAndMissing"] = "只在 Mac 上：查 Mac 代码怎么用共用文字表（TrTests）；Windows 这边的在 TextTests、MacTextTests",
         ["platformOverrideAndDuplicates"] = "只在 Mac 上：查 Mac 代码怎么用共用文字表（TrTests）；Windows 这边的在 TextTests、MacTextTests",
+        ["otherLanguagesLoadCleanly"] = "共用文字表本身的检查（同一份数据），Mac 的 LanguageTests 查过",
+        ["noKeysThatChineseDoesNotHave"] = "共用文字表本身的检查（同一份数据），Mac 的 LanguageTests 查过",
+        ["everyLanguageIsComplete"] = "共用文字表本身的检查（同一份数据），Mac 的 LanguageTests 查过",
+        ["samePlaceholders"] = "共用文字表本身的检查（同一份数据），Mac 的 LanguageTests 查过",
+        ["englishHasNoChineseOrKorean"] = "共用文字表本身的检查（同一份数据），Mac 的 LanguageTests 查过",
+        ["languageNamesAreTheSameEverywhere"] = "共用文字表本身的检查（同一份数据），Mac 的 LanguageTests 查过",
     };
 
     /// Windows 这边名字不一样的：Mac 测试名 → Windows 测试名

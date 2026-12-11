@@ -109,6 +109,9 @@ if args.contains("--list-platforms") {
     exit(0)
 }
 
+// 界面语言（多语言 L2）：按设置定下来，这次运行里不再变（换语言要重开）
+LanguageSetup.start(setting: PetStore(root: PetStore.defaultRoot()).loadSettings().language)
+
 // 数据副本（自测、截图）上遇到 Objective-C 异常直接崩溃留下报告，不让 AppKit 吞掉后带着半截状态继续跑
 if ProcessInfo.processInfo.environment["DESKPET_DATA_DIR"] != nil {
     UserDefaults.standard.register(defaults: ["NSApplicationCrashOnExceptions": true])

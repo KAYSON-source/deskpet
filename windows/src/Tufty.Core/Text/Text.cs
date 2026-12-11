@@ -2,7 +2,8 @@ using System.Text.Json.Nodes;
 
 namespace Tufty.Core;
 
-/// 共用文字：仓库根目录的 text/zh-Hans/*.json（Mac 和 Windows 读同一份，打包在程序里）。
+/// 共用文字：仓库根目录的 text/<语言>/*.json（Mac 和 Windows 读同一份，打包在程序里）。
+/// 中文（zh-Hans）是底；别的语言缺了哪句，按 现在的语言 → 英语 → 中文 的顺序找（和 Mac 的 Tr 一样）。
 /// 桌宠说的话、性格说明、联动项说明、界面文字……代码里只写键，句子都在文字表里，改一句话不用动代码。
 /// 「键@windows」是 Windows 上的说法（回收站、托盘……），盖过不带后缀的那句；「键@mac」是 Mac 的，这里不用
 public static class Text
@@ -10,15 +11,47 @@ public static class Text
     /// 这一份读的平台说法
     public const string Platform = "windows";
 
-    static readonly Dictionary<string, string[]> table = Load();
+    /// 文字表的底
+    public const string Base = "zh-Hans";
+    /// 能选的语言（程序里真的带了文字表的，见 Available）
+    public static readonly string[] All = ["zh-Hans", "ko", "en"];
 
-    static Dictionary<string, string[]> Load()
+    /// 现在用的语言。程序一启动按设置调 Use，之后不再变（换语言要重开）
+    public static string Language { get; private set; } = Base;
+
+    static Dictionary<string, string[]> table = Load(Base);
+    static Dictionary<string, string[]>[] fallbacks = [];
+
+    /// 程序里带了文字表的语言
+    public static IReadOnlyList<string> Available =>
+        All.Where(l => typeof(Text).Assembly.GetManifestResourceNames().Any(n => n.StartsWith($"Tufty.text.{l}."))).ToList();
+
+    /// 设置里选的语言 → 真正用的语言（和 Mac 的 Tr.resolve 一样）：设置里选的 → 系统语言（中文 → 中文，韩语 → 韩语，其余 → 英语）
+    public static string Resolve(string? setting, string systemLanguage, IReadOnlyList<string>? available = null)
+    {
+        var av = available ?? Available;
+        if (setting is { Length: > 0 } && av.Contains(setting)) return setting;
+        string first = systemLanguage.ToLowerInvariant();
+        string sys = first.StartsWith("zh") ? "zh-Hans" : first.StartsWith("ko") ? "ko" : "en";
+        if (av.Contains(sys)) return sys;
+        return av.Contains("en") ? "en" : Base;
+    }
+
+    /// 定下这次用哪种语言
+    public static void Use(string language)
+    {
+        table = Load(language);
+        fallbacks = language == Base ? [] : language == "en" ? [Load(Base)] : [Load("en"), Load(Base)];
+        Language = language;
+    }
+
+    internal static Dictionary<string, string[]> Load(string language)
     {
         var asm = typeof(Text).Assembly;
-        const string prefix = "Tufty.text.zh-Hans.";
+        string prefix = $"Tufty.text.{language}.";
         var names = asm.GetManifestResourceNames().Where(n => n.StartsWith(prefix) && n.EndsWith(".json"))
             .Order(StringComparer.Ordinal).ToList();
-        if (names.Count == 0) throw new InvalidOperationException("程序里少了文字表（text/zh-Hans/*.json）");
+        if (names.Count == 0) throw new InvalidOperationException($"程序里少了文字表（text/{language}/*.json）");
         var output = new Dictionary<string, string[]>();
         var overrides = new Dictionary<string, string[]>();
         foreach (var name in names)
@@ -61,7 +94,9 @@ public static class Text
     public static string[] Lines(string key, params (string Name, string Value)[] fill)
     {
         Asked.TryAdd(key, 0);
-        var lines = table.TryGetValue(key, out var a) ? a : throw new KeyNotFoundException($"文字表里没有「{key}」");
+        var lines = table.TryGetValue(key, out var a) ? a
+            : fallbacks.Select(f => f.GetValueOrDefault(key)).FirstOrDefault(x => x != null)
+              ?? throw new KeyNotFoundException($"文字表里没有「{key}」");
         return fill.Length == 0 ? lines : lines.Select(l => Fill(l, fill)).ToArray();
     }
 
@@ -72,8 +107,27 @@ public static class Text
         return lines.Length == 1 ? lines[0] : throw new InvalidOperationException($"文字表里「{key}」是一组，不是一句");
     }
 
-    static string Fill(string line, (string Name, string Value)[] fill)
+    /// 填空。除了 {名字}，还认单复数的写法 {个数|pet|pets}：填进来的数是 1 用前一个，否则用后一个（英语用）
+    public static string Fill(string line, params (string Name, string Value)[] fill)
     {
+        if (line.Contains('|'))
+        {
+            foreach (var (name, value) in fill)
+            {
+                bool one = double.TryParse(value.Replace(",", ""), System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out var d) && d == 1;
+                string open = "{" + name + "|";
+                int i;
+                while ((i = line.IndexOf(open, StringComparison.Ordinal)) >= 0)
+                {
+                    int close = line.IndexOf('}', i + open.Length);
+                    if (close < 0) break;
+                    var forms = line[(i + open.Length)..close].Split('|');
+                    string pick = forms.Length == 2 ? (one ? forms[0] : forms[1]) : forms[0];
+                    line = line[..i] + pick + line[(close + 1)..];
+                }
+            }
+        }
         foreach (var (name, value) in fill) line = line.Replace("{" + name + "}", value);
         return line;
     }

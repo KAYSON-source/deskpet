@@ -1,0 +1,87 @@
+{
+  "说明": "Everything else: pet files, default names, shortcut checks, sizes, models, cutout, diagnostic report",
+
+  "pack.error.tooBig": "This file is too big to be a pet file",
+  "pack.error.notAPack": "This isn’t a pet file, or the file is damaged",
+  "pack.error.tooNew": "This pet file was made by a newer Tufty. Update Tufty, then import it",
+  "pack.error.badImage": "The pictures in this pet file are damaged, so it can’t be imported",
+  "pack.contents.looks": "Looks (cut-out head and body)",
+  "pack.contents.basics": "Name, Look, clothing color",
+  "pack.contents.personality": "Personality",
+  "pack.contents.outfit": "Outfit",
+  "pack.contents.persona": "Persona (catchphrase, way of talking)",
+  "pack.defaultName": "A Friend’s Pet",
+
+  "pet.defaultName": "Pet {个数}",
+
+  "model.opus.blurb": "Best results",
+  "model.sonnet.blurb": "Balanced",
+  "model.haiku.blurb": "Cheapest, a bit flatter",
+
+  "voice.engine.local": "Apple on-device model",
+  "voice.engine.local@windows": "On-device model",
+
+  "store.legacyName": "My Pet",
+
+  "pet.shortcut.shiftOnly": "⇧ alone isn’t enough: it would go off every time you type a capital letter. Add ⌃, ⌥ or ⌘ too",
+  "pet.shortcut.needModifier": "Add ⌃, ⌥ or ⌘, or it’ll go off while you type",
+  "pet.shortcut.common": "{快捷键} is a common shortcut. Pick another one (try adding ⌃ or ⌥)",
+  "pet.shortcut.screenshot": "{快捷键} is the system screenshot shortcut. Pick another one",
+  "pet.size.smaller": "Smaller",
+  "pet.size.larger": "Larger",
+  "pet.size.standard": "Standard",
+  "pet.size.label": "{大小} · {百分比}%",
+
+  "voice.cost.underCent": "under $0.01",
+
+  "matting.error.cannotLoad": "Can’t read this image",
+  "matting.error.noSubject": "Couldn’t find a person in the photo",
+
+  "diag.crash.devVersion": "dev build",
+  "diag.crash.version": "{版本} ({构建号})",
+  "diag.crash.frame": "{符号}  ({位置})",
+
+  "diag.separator": "; ",
+
+  "diag.on": "on",
+
+  "diag.off": "off",
+
+  "diag.onWith": "on ({详情})",
+
+  "diag.yes": "yes",
+
+  "diag.no": "no",
+
+  "diag.settings.link": "{联动}: {开关}",
+  "diag.settings.linkSeparator": "; ",
+  "diag.settings.pets": "{个数} {个数|pet|pets}, {桌面上个数} on the desktop",
+  "diag.settings.pets.hidden": "{个数} {个数|pet|pets}, {桌面上个数} on the desktop (all hidden)",
+  "diag.settings.look": "Theme: {风格}, size: {大小}, reminders: {提醒}",
+  "diag.settings.behavior": "Tuck away when idle: {躲边}, Play on Windows: {窗口上玩}, quiet in full screen: {全屏安静}",
+  "diag.settings.hotKey": "Hide shortcut: {快捷键}",
+  "diag.settings.tagalong": "Cursor Buddy: {跟班}",
+  "diag.settings.voice": "Smart Talk: {会说话}",
+  "diag.settings.links": "Reactions: {联动}",
+  "diag.settings.onboarded": "Saw Welcome Tour: {是否}",
+
+  "diag.redactedName": "(pet name)",
+
+  "diag.report.title": "Tufty Diagnostic Report",
+  "diag.report.time": "Created {时间}",
+  "diag.report.includes": "This report contains: app and system versions, your settings switches, recent activity log, and recent crash summaries.",
+  "diag.report.excludes": "It does not contain: photos, pet names, chats, API Key, file names, or calendar details. Names and your user name have been replaced.",
+  "diag.report.yourCall": "Whether to send it to the developer is up to you.",
+  "diag.report.basics": "[Basics]",
+  "diag.report.os": "System: {系统}",
+  "diag.report.model": "Model: {机型}",
+  "diag.report.screens": "Screens: {屏幕}",
+  "diag.report.language": "Language: {语言}",
+  "diag.report.settings": "[Settings]",
+  "diag.report.crashes": "[Recent Crashes]",
+  "diag.report.none": "None",
+  "diag.report.exception": "Exception: {异常}",
+  "diag.report.reason": "Reason: {原因}",
+  "diag.report.log": "[Recent Activity Log]",
+  "diag.report.fileName": "Tufty Diagnostic Report {时间}.txt"
+}

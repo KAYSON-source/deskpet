@@ -54,6 +54,7 @@ extension AppDelegate {
         state.tagalongID = stage.follower.map { $0.petID ?? Self.defaultPetID }
         state.tagalongOptions = stage.actors.map { DPTagalongOption(id: $0.petID ?? Self.defaultPetID, name: $0.name) }
         state.tagalongSize = settings.tagalongSize
+        state.language = settings.language
         return state
     }
 
@@ -130,6 +131,14 @@ extension AppDelegate {
             NSWorkspace.shared.activateFileViewerSelecting([store.root])
         case .quit:
             NSApp.terminate(nil)
+        case .setLanguage(let l):
+            guard l != settings.language else { break }
+            settings.language = l
+            saveSettings()
+            LanguageSetup.syncSystemLanguage(l)
+            logDiag("界面语言：\(l ?? "跟随系统")（重开后生效）")
+        case .relaunch:
+            LanguageSetup.relaunch()
         }
         refreshSettings()
     }

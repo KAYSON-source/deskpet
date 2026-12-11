@@ -1,0 +1,18 @@
+{
+  "说明": "About window, the installer (.dmg) background image, diagnostic report export",
+  "about.version.dev": "Development Build",
+  "about.version.build": "{版本} ({内部版本})",
+  "about.lines": [
+    "Desktop pets made from friends’ photos.",
+    "Photos are processed only on this Mac and never uploaded.",
+    "No accounts, no usage tracking.",
+    "Smart Talk is off by default. With the Apple on-device model, text never leaves this Mac either. Only with Claude is chat text sent to Anthropic (using your own Key). Photos are never sent."
+  ],
+  "dmg.title": "Drag Tufty into Applications",
+  "dmg.hint": "That’s it: it’s installed. Then double-click it in the Applications folder to open.",
+  "about.diagnostics.os": "{系统} ({构建号})",
+  "about.diagnostics.crash_notice": "Looks like I took a tumble last time…\nYou can export a diagnostic report from the menu",
+  "about.diagnostics.save.title": "Export Diagnostic Report",
+  "about.diagnostics.save.message": "It has the version, settings, activity log and crash summary, but no photos, names or chats. Once it’s saved, you can look it over before deciding whether to send it.",
+  "about.diagnostics.save.failed": "Couldn’t save the diagnostic report"
+}
