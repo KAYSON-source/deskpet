@@ -184,49 +184,40 @@ package enum VoicePrompt {
     package static var replyLimit: Int { replyLimit(Tr.language) }
     package static func replyLimit(_ language: String) -> Int { language == "en" ? 120 : language == "ko" ? 50 : 40 }
 
-    /// 用哪种语言说（L2、L3 先在中文提示词里加这一条；L4 再按语言整个重写）
-    static func speakRule(_ language: String) -> String {
-        switch language {   // tr:keep L4：给模型的提示词
-        case "en": return "- 一律用英语口语回答（用户的界面是英语），像朋友发消息：一般一两句，不超过 \(replyLimit(language)) 个字母。"   // tr:keep L4：给模型的提示词
-        case "ko": return "- 一律用韩语口语回答（用户的界面是韩语，用반말），像朋友发카톡：一般一两句，不超过 \(replyLimit(language)) 个字。"   // tr:keep L4：给模型的提示词
-        default: return "- 用中文口语，像朋友发微信：一般一两句，不超过 \(replyLimit(language)) 个字。"   // tr:keep L4：给模型的提示词
-        }
-    }
+    /// 一组规则拼成列表：每句前面加「- 」
+    static func bullets(_ lines: [String]) -> String { lines.map { "- " + $0 }.joined(separator: "\n") }
 
-    /// 聊天用：人设 + 说话规则
-    package static func system(name: String, personality: PetPersonality, persona: PetPersona) -> String {
-        Self.persona(name: name, personality: personality, persona: persona) + /* tr:keep L4：给模型的提示词 */ """
-
-        说话规则：
-        \(speakRule(Tr.language))
-        - 只说话本身：不用 Markdown、列表、引号，不写动作说明。
-        - 你是以朋友为原型的桌宠，不假装是朋友本人，不替朋友做承诺，不编朋友的私事。
-        - 不知道的事就说不知道；不给医疗、法律、投资建议，只陪聊。
-        - 用户心情不好时温和地陪着。
-        """
+    /// 聊天用：人设 + 说话规则（提示词在文字表 prompt.json 里，每种语言一份，让模型用这种语言说）
+    package static func system(name: String, personality: PetPersonality, persona: PetPersona,
+                               language: String = Tr.language) -> String {
+        let rules = Tr.list("prompt.chat.rules", ["字数": "\(replyLimit(language))"], language: language)
+        return Self.persona(name: name, personality: personality, persona: persona, language: language)
+            + "\n" + Tr.s("prompt.chat.rules.title", language: language) + "\n" + bullets(rules)
     }
 
     /// 人设部分（聊天和写台词本共用）：名字、性格、关系、风格、口头禅、称呼、例句
-    package static func persona(name: String, personality: PetPersonality, persona: PetPersona) -> String {
+    package static func persona(name: String, personality: PetPersonality, persona: PetPersona,
+                                language: String = Tr.language) -> String {
         let p = persona.cleaned()
-        var s = /* tr:keep L4：给模型的提示词 */ """
-        你是桌面宠物「\(name)」，住在用户的 Mac 桌面上，会走来走去、睡觉、吃东西。你的样子和说话方式来自用户的一位朋友。
-        性格：\(personality.title)（\(personality.blurb)）。
-        """
-        if !p.relationship.isEmpty { s += "\n你们的关系：\(p.relationship)。" }  // tr:keep L4：给模型的提示词
-        if !p.style.isEmpty { s += "\n说话风格：\(p.style)" }  // tr:keep L4：给模型的提示词
+        let title = Tr.s("personality.\(personality.rawValue).title", language: language)
+        let blurb = Tr.s("personality.\(personality.rawValue).blurb", language: language)
+        var s = Tr.s("prompt.persona.intro", ["名字": name], language: language) + "\n" + Tr.s("prompt.persona.personality", ["性格": title, "说明": blurb], language: language)
+        if !p.relationship.isEmpty { s += "\n" + Tr.s("prompt.persona.relationship", ["关系": p.relationship], language: language) }
+        if !p.style.isEmpty { s += "\n" + Tr.s("prompt.persona.style", ["风格": p.style], language: language) }
         if !p.catchphrases.isEmpty {
-            s += "\n口头禅：" + p.catchphrases.map { "「\($0)」" }.joined(separator: "、") + "（偶尔用，不要每句都用）。"  // tr:keep L4：给模型的提示词
+            let list = p.catchphrases.map { Tr.s("prompt.persona.catchphrase", ["口头禅": $0], language: language) }.joined(separator: Tr.s("prompt.list.separator", language: language))
+            s += "\n" + Tr.s("prompt.persona.catchphrases", ["口头禅": list], language: language)
         }
-        s += p.nickname.isEmpty ? "\n称呼用户为「你」。" : "\n称呼用户为「\(p.nickname)」。"  // tr:keep L4：给模型的提示词
+        s += "\n" + (p.nickname.isEmpty ? Tr.s("prompt.persona.nickname.none", language: language) : Tr.s("prompt.persona.nickname", ["称呼": p.nickname], language: language))
         if !p.examples.isEmpty {
-            s += "\n这位朋友平时会这样说话（学语气，不要照抄）：\n" + p.examples.map { "- \($0)" }.joined(separator: "\n")  // tr:keep L4：给模型的提示词
+            s += "\n" + Tr.s("prompt.persona.examples", language: language) + "\n" + p.examples.map { "- \($0)" }.joined(separator: "\n")
         }
         return s
     }
 
     /// 聊天：最近的聊天记录 + 你这句（今天的小事放在你这句前面，只有次数）
-    package static func chat(history: [VoiceTurn], message: String, today: [String]) -> [VoiceTurn] {
+    package static func chat(history: [VoiceTurn], message: String, today: [String],
+                             language: String = Tr.language) -> [VoiceTurn] {
         // 一问一答交替：连着几句同一个人说的合成一句（你连着说了两句、它用内置台词回的不记）
         var turns: [VoiceTurn] = []
         for t in history.suffix(historyLimit) {
@@ -237,7 +228,10 @@ package enum VoicePrompt {
         var text = message
         // 上一句也是你说的（它没来得及回）：合成一句
         if turns.last?.who == .you, let last = turns.popLast() { text = last.text + "\n" + text }
-        if !today.isEmpty { text = "（今天的小事：" + today.joined(separator: "；") + "）\n" + text }  // tr:keep L4：给模型的提示词
+        if !today.isEmpty {
+            let facts = today.joined(separator: Tr.s("prompt.chat.today.separator", language: language))
+            text = Tr.s("prompt.chat.today", ["小事": facts], language: language) + "\n" + text
+        }
         turns.append(VoiceTurn(.you, text))
         return turns
     }

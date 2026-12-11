@@ -42,8 +42,8 @@ package enum AppleVoice {
         guard let last = turns.last else { return "" }
         let before = turns.dropLast()
         if before.isEmpty { return last.text }
-        let log = before.map { ($0.who == .you ? "用户：" : "你：") + $0.text }.joined(separator: "\n")   // tr:keep L4：给模型的提示词
-        return "最近的聊天：\n\(log)\n\n用户刚说：\n\(last.text)"   // tr:keep L4：给模型的提示词
+        let log = before.map { $0.who == .you ? Tr.s("prompt.apple.you", ["话": $0.text]) : Tr.s("prompt.apple.pet", ["话": $0.text]) }.joined(separator: "\n")
+        return Tr.s("prompt.apple.message", ["聊天": log, "话": last.text])
     }
 }
 

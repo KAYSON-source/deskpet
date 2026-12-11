@@ -17,24 +17,8 @@ package enum LineKey: String, CaseIterable, Codable, Sendable {
     case typedLong
 
     /// 告诉模型这是什么事
-    package var what: String {
-        switch self {
-        case .busy: return "电脑一直很忙，开始发热"  // tr:keep L4：给模型的提示词
-        case .overheated: return "电脑热得厉害，你热得趴下了"  // tr:keep L4：给模型的提示词
-        case .cooled: return "电脑凉快下来了"  // tr:keep L4：给模型的提示词
-        case .batteryLow: return "笔记本快没电了"  // tr:keep L4：给模型的提示词
-        case .pluggedIn: return "快没电时用户插上了电源"  // tr:keep L4：给模型的提示词
-        case .gameOpened: return "用户打开了一个游戏"  // tr:keep L4：给模型的提示词
-        case .meetingEnded: return "用户开完视频会议"  // tr:keep L4：给模型的提示词
-        case .copiedBurst: return "用户短时间里复制了很多次东西"  // tr:keep L4：给模型的提示词
-        case .screenshot: return "用户截了一张屏幕截图"  // tr:keep L4：给模型的提示词
-        case .focusStarted: return "番茄钟开始，你陪用户一起专注（你在旁边看书）"  // tr:keep L4：给模型的提示词
-        case .breakStarted: return "番茄钟专注结束，该休息了"  // tr:keep L4：给模型的提示词
-        case .downloaded: return "用户下载好了一个文件，你帮忙取过来"  // tr:keep L4：给模型的提示词
-        case .meetingSoon: return "几分钟后用户有个会，你举牌提醒"  // tr:keep L4：给模型的提示词
-        case .typedLong: return "用户一口气打字打了很久"  // tr:keep L4：给模型的提示词
-        }
-    }
+    /// 这种事是什么（写进请模型写台词本的那句话里）
+    package func what(_ language: String = Tr.language) -> String { Tr.s("prompt.lineKey.\(rawValue)", language: language) }
 
     /// 这件事的台词能用哪些占位符
     package var placeholders: [LinePlaceholder] {
@@ -50,23 +34,26 @@ package enum LineKey: String, CaseIterable, Codable, Sendable {
 
 /// 台词里的占位符：在本机填进去，不发给模型
 package enum LinePlaceholder: String, CaseIterable, Sendable {
-    case time = "{时间}"          // 「10:30」；tr:keep 占位符本身（台词本里存的就是它，也写进提示词），L4 再看
-    case battery = "{电量}"       // 「20%」；tr:keep 占位符本身（台词本里存的就是它，也写进提示词），L4 再看
+    case time = "{时间}"          // 「10:30」；tr:keep 占位符本身：台词本里存的就是它（三种语言都用这个写法）
+    case battery = "{电量}"       // 「20%」；tr:keep 占位符本身：台词本里存的就是它（三种语言都用这个写法）
     case app = "{App}"            // 游戏名
-    case file = "{文件名}"  // tr:keep 占位符本身（台词本里存的就是它，也写进提示词），L4 再看
-    case meeting = "{会议}"       // 会议标题；tr:keep 占位符本身（台词本里存的就是它，也写进提示词），L4 再看
+    case file = "{文件名}"  // tr:keep 占位符本身：台词本里存的就是它（三种语言都用这个写法）
+    case meeting = "{会议}"       // 会议标题；tr:keep 占位符本身：台词本里存的就是它（三种语言都用这个写法）
 
     /// 算「具体内容」：设置里打开「台词里带具体内容」才能用
     package var isDetail: Bool { self == .app || self == .file || self == .meeting }
 
-    package var hint: String {
+    /// 占位符代表什么（写进提示词）
+    package func hint(_ language: String = Tr.language) -> String {
+        let name: String
         switch self {
-        case .time: return "几点开会，比如 10:30"  // tr:keep L4：给模型的提示词
-        case .battery: return "剩多少电，比如 20%"  // tr:keep L4：给模型的提示词
-        case .app: return "游戏的名字"  // tr:keep L4：给模型的提示词
-        case .file: return "文件名"  // tr:keep L4：给模型的提示词
-        case .meeting: return "会议的标题"  // tr:keep L4：给模型的提示词
+        case .time: name = "time"
+        case .battery: name = "battery"
+        case .app: name = "app"
+        case .file: name = "file"
+        case .meeting: name = "meeting"
         }
+        return Tr.s("prompt.linePlaceholder.\(name)", language: language)
     }
 }
 
@@ -184,44 +171,30 @@ package struct LineBook: Codable, Equatable, Sendable {
 // MARK: - 让模型写
 
 package enum LineBookPrompt {
-    /// 台词用哪种语言写（L4 再按语言整个重写提示词）
-    static var lineLanguage: String {
-        switch Tr.language {   // tr:keep L4：给模型的提示词
-        case "en": return "一律用英语口语写（用户的界面是英语）"   // tr:keep L4：给模型的提示词
-        case "ko": return "一律用韩语口语写（用户的界面是韩语，用반말）"   // tr:keep L4：给模型的提示词
-        default: return "中文口语"   // tr:keep L4：给模型的提示词
-        }
-    }
-
     /// 写台词本用的 system：人设 + 写台词的规则（不用聊天的「一两句话、不写列表」，那会让它写得太少、不肯写 JSON）
-    package static func system(name: String, personality: PetPersonality, persona: PetPersona) -> String {
-        VoicePrompt.persona(name: name, personality: personality, persona: persona) + /* tr:keep L4：给模型的提示词 */ """
-
-        这次不是聊天：是给你自己写一本台词，电脑上发生某件事时，你会从里面挑一句说出来。
-        写台词的规则：
-        - 每句都是你会说的一句话：\(Self.lineLanguage)，像朋友随口说的，不超过 \(LineBook.maxLength) 个\(Tr.language == "en" ? "字母" : "字")，不写动作说明。
-        - 你是以朋友为原型的桌宠，不假装是朋友本人，不编朋友的私事。
-        - 按要求只回答 JSON，JSON 前后不写别的。
-        """
+    package static func system(name: String, personality: PetPersonality, persona: PetPersona,
+                               language: String = Tr.language) -> String {
+        let rules = Tr.list("prompt.book.rules", ["字数": "\(LineBook.maxLength(language))"], language: language)
+        return VoicePrompt.persona(name: name, personality: personality, persona: persona, language: language)
+            + "\n" + Tr.s("prompt.book.intro", language: language)
+            + "\n" + Tr.s("prompt.book.rules.title", language: language) + "\n" + VoicePrompt.bullets(rules)
     }
 
     /// 请模型写台词本的那句话（只描述事的类型，没有任何具体文件名、会议名）
-    package static func request(details: Bool) -> String {
-        var s = /* tr:keep L4：给模型的提示词 */ """
-        请按你的人设，给下面每一种事写 4 到 5 句你会说的话。像朋友随口说的，\(Self.lineLanguage)，每句不超过 \(LineBook.maxLength) 个\(Tr.language == "en" ? "字母" : "字")，不要编号、不要引号、不要动作说明。
-        同一种事的几句要有变化；口头禅偶尔用，不要每句都用。
-
-        """
+    package static func request(details: Bool, language: String = Tr.language) -> String {
+        var s = Tr.s("prompt.book.request", ["字数": "\(LineBook.maxLength(language))"], language: language) + "\n"
         for k in LineKey.allCases {
-            s += "- \(k.rawValue)：\(k.what)"  // tr:keep L4：给模型的提示词
+            s += Tr.s("prompt.book.item", ["键": k.rawValue, "说明": k.what(language)], language: language)
             let ps = k.placeholders.filter { details || !$0.isDetail }
             if !ps.isEmpty {
-                s += "（可以用 " + ps.map { "\($0.rawValue) 代表\($0.hint)" }.joined(separator: "，") + "，程序会填进去；也可以不用）"  // tr:keep L4：给模型的提示词
+                let list = ps.map { Tr.s("prompt.book.placeholder", ["占位符": $0.rawValue, "说明": $0.hint(language)], language: language) }
+                    .joined(separator: Tr.s("prompt.book.placeholder.separator", language: language))
+                s += Tr.s("prompt.book.placeholders", ["占位符": list], language: language)
             }
             s += "\n"
         }
-        s += "\n只用上面写出来的占位符，不要自己编别的花括号。"  // tr:keep L4：给模型的提示词
-        s += "\n用 JSON 回答：键是上面的英文名，值是台词数组。"  // tr:keep L4：给模型的提示词
+        s += "\n" + Tr.s("prompt.book.onlyPlaceholders", language: language)
+        s += "\n" + Tr.s("prompt.book.json", language: language)
         return s
     }
 
