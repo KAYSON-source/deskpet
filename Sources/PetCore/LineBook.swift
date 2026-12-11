@@ -83,7 +83,10 @@ package struct LineBook: Codable, Equatable, Sendable {
 
     /// 每种事最多留几句、一句最长多少字（气泡放得下）
     package static let maxPerKey = 6
-    package static let maxLength = 30
+    package static var maxLength: Int { maxLength(Tr.language) }
+    package static func maxLength(_ language: String) -> Int { language == "en" ? 80 : language == "ko" ? 40 : 30 }
+    /// 用哪种语言写的（nil = 中文，L2 之前写的都是中文）。和现在的界面语言不一样就不用，换语言后重写
+    package var language: String?
     /// 写好多久以后该重写（3 天一本；人设变了马上重写）
     package static let refreshAfter: TimeInterval = 3 * 86_400
     /// 多久以后就不用了（重写一直失败时退回内置台词）
@@ -91,8 +94,10 @@ package struct LineBook: Codable, Equatable, Sendable {
     /// 至少要有几种事有台词才算写成了
     package static let minKeys = 8
 
-    package init(lines: [String: [String]], createdAt: Date, fingerprint: String, author: String) {
+    package init(lines: [String: [String]], createdAt: Date, fingerprint: String, author: String,
+                 language: String? = Tr.language == Tr.base ? nil : Tr.language) {
         self.lines = lines; self.createdAt = createdAt; self.fingerprint = fingerprint; self.author = author
+        self.language = language
     }
 
     package var count: Int { lines.values.reduce(0) { $0 + $1.count } }
@@ -101,8 +106,9 @@ package struct LineBook: Codable, Equatable, Sendable {
         fp != fingerprint || now.timeIntervalSince(createdAt) > Self.refreshAfter || now < createdAt
     }
 
-    package func isUsable(now: Date) -> Bool {
-        now.timeIntervalSince(createdAt) < Self.expireAfter && now >= createdAt.addingTimeInterval(-60)
+    package func isUsable(now: Date, language: String = Tr.language) -> Bool {
+        (self.language ?? Tr.base) == language
+            && now.timeIntervalSince(createdAt) < Self.expireAfter && now >= createdAt.addingTimeInterval(-60)
     }
 
     /// 发生这件事时挑一句、填好占位符。没有能用的（没写这种事、要的值没有、不让带具体内容）就是 nil → 用内置台词。
@@ -168,6 +174,7 @@ package struct LineBook: Codable, Equatable, Sendable {
         let p = persona.cleaned()
         let text = [name, personality.rawValue, p.nickname, p.catchphrases.joined(separator: "|"), p.style, p.relationship,
                     p.examples.joined(separator: "|"), details ? "1" : "0"].joined(separator: "\u{1F}")
+            + (Tr.language == Tr.base ? "" : "\u{1F}" + Tr.language)   // 换了语言要重写（中文的和以前一样）
         var h: UInt64 = 0xcbf29ce484222325           // FNV-1a
         for b in text.utf8 { h = (h ^ UInt64(b)) &* 0x100000001b3 }
         return String(h, radix: 16)
@@ -177,13 +184,22 @@ package struct LineBook: Codable, Equatable, Sendable {
 // MARK: - 让模型写
 
 package enum LineBookPrompt {
+    /// 台词用哪种语言写（L4 再按语言整个重写提示词）
+    static var lineLanguage: String {
+        switch Tr.language {   // tr:keep L4：给模型的提示词
+        case "en": return "一律用英语口语写（用户的界面是英语）"   // tr:keep L4：给模型的提示词
+        case "ko": return "一律用韩语口语写（用户的界面是韩语，用반말）"   // tr:keep L4：给模型的提示词
+        default: return "中文口语"   // tr:keep L4：给模型的提示词
+        }
+    }
+
     /// 写台词本用的 system：人设 + 写台词的规则（不用聊天的「一两句话、不写列表」，那会让它写得太少、不肯写 JSON）
     package static func system(name: String, personality: PetPersonality, persona: PetPersona) -> String {
         VoicePrompt.persona(name: name, personality: personality, persona: persona) + /* tr:keep L4：给模型的提示词 */ """
 
         这次不是聊天：是给你自己写一本台词，电脑上发生某件事时，你会从里面挑一句说出来。
         写台词的规则：
-        - 每句都是你会说的一句话：中文口语，像朋友随口说的，不超过 \(LineBook.maxLength) 个字，不写动作说明。
+        - 每句都是你会说的一句话：\(Self.lineLanguage)，像朋友随口说的，不超过 \(LineBook.maxLength) 个\(Tr.language == "en" ? "字母" : "字")，不写动作说明。
         - 你是以朋友为原型的桌宠，不假装是朋友本人，不编朋友的私事。
         - 按要求只回答 JSON，JSON 前后不写别的。
         """
@@ -192,7 +208,7 @@ package enum LineBookPrompt {
     /// 请模型写台词本的那句话（只描述事的类型，没有任何具体文件名、会议名）
     package static func request(details: Bool) -> String {
         var s = /* tr:keep L4：给模型的提示词 */ """
-        请按你的人设，给下面每一种事写 4 到 5 句你会说的话。像朋友随口说的，口语，每句不超过 \(LineBook.maxLength) 个字，不要编号、不要引号、不要动作说明。
+        请按你的人设，给下面每一种事写 4 到 5 句你会说的话。像朋友随口说的，\(Self.lineLanguage)，每句不超过 \(LineBook.maxLength) 个\(Tr.language == "en" ? "字母" : "字")，不要编号、不要引号、不要动作说明。
         同一种事的几句要有变化；口头禅偶尔用，不要每句都用。
 
         """

@@ -217,6 +217,11 @@ package enum DPFonts {
         }
     }
 
+    /// 某种风格配的韩文字体；nil = 用系统默认的 Apple SD Gothic Neo
+    package static func koreanName(_ design: Font.Design) -> String? {
+        design == .serif ? "AppleMyungjo" : nil
+    }
+
     package static func nsFont(_ size: CGFloat, _ weight: NSFont.Weight, design: Font.Design) -> NSFont {
         let key = "\(size)|\(weight.rawValue)|\(design)"
         if let f = cache[key] { return f }
@@ -229,10 +234,16 @@ package enum DPFonts {
         default: nil
         }
         if let sys, let d = desc.withDesign(sys) { desc = d }
-        // 中文字体没装（圆体是按需下载的系统字体）就不接，退回苹方
-        if let name = cjkName(design, weight), NSFont(name: name, size: size) != nil {
-            desc = desc.addingAttributes([.cascadeList: [NSFontDescriptor(name: name, size: size)]])
+        // 中文字体没装（圆体是按需下载的系统字体）就不接，退回苹方。
+        // 韩文：衬线接系统自带的明朝体（AppleMyungjo）；系统没有韩文圆体，圆体风格的韩文用默认的 Apple SD Gothic Neo
+        var cascade: [NSFontDescriptor] = []
+        if let k = koreanName(design), Tr.language == "ko", NSFont(name: k, size: size) != nil {
+            cascade.append(NSFontDescriptor(name: k, size: size))
         }
+        if let name = cjkName(design, weight), NSFont(name: name, size: size) != nil {
+            cascade.append(NSFontDescriptor(name: name, size: size))
+        }
+        if !cascade.isEmpty { desc = desc.addingAttributes([.cascadeList: cascade]) }
         let f = NSFont(descriptor: desc, size: size) ?? base
         cache[key] = f
         return f

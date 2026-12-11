@@ -1,0 +1,18 @@
+{
+  "说明": "Tufty에 관하여 창, 설치 파일(.dmg) 배경 이미지, 진단 보고서 내보내기",
+  "about.version.dev": "개발 버전",
+  "about.version.build": "{版本} ({内部版本})",
+  "about.lines": [
+    "친구 사진으로 만든 데스크톱 펫.",
+    "사진은 이 Mac에서만 처리하고 업로드하지 않아요.",
+    "계정이 없고, 어떻게 쓰는지 기록하지도 않아요.",
+    "‘AI 대화’는 기본으로 꺼져 있어요. Apple 기기 내 모델을 쓰면 대화 내용도 이 Mac 밖으로 나가지 않아요. Claude를 쓸 때만 대화 내용이 Anthropic으로 전송되고(직접 입력한 키 사용), 사진은 절대 보내지 않아요."
+  ],
+  "dmg.title": "Tufty를 ‘응용 프로그램’으로 드래그하세요",
+  "dmg.hint": "끌어다 놓으면 설치 끝! 그다음 ‘응용 프로그램’ 폴더에서 더블 클릭해 열어 주세요",
+  "about.diagnostics.os": "{系统} ({构建号})",
+  "about.diagnostics.crash_notice": "지난번에 나 넘어졌던 것 같아…\n메뉴에서 진단 보고서를 내보낼 수 있어",
+  "about.diagnostics.save.title": "진단 보고서 내보내기",
+  "about.diagnostics.save.message": "버전, 설정, 실행 기록, 충돌 요약이 들어 있고 사진, 이름, 대화는 없어요. 저장한 뒤 열어 보고 보낼지 정하세요",
+  "about.diagnostics.save.failed": "진단 보고서를 저장하지 못했어요"
+}

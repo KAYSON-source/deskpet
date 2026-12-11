@@ -180,15 +180,25 @@ package struct VoiceTurn: Codable, Equatable, Sendable {
 package enum VoicePrompt {
     /// 一次最多带几句聊天记录
     package static let historyLimit = 20
-    /// 回答最长多少字（气泡放得下）
-    package static let replyLimit = 40
+    /// 回答最长多少字（气泡放得下）。英语同样的意思字母多，按语言分开
+    package static var replyLimit: Int { replyLimit(Tr.language) }
+    package static func replyLimit(_ language: String) -> Int { language == "en" ? 120 : language == "ko" ? 50 : 40 }
+
+    /// 用哪种语言说（L2、L3 先在中文提示词里加这一条；L4 再按语言整个重写）
+    static func speakRule(_ language: String) -> String {
+        switch language {   // tr:keep L4：给模型的提示词
+        case "en": return "- 一律用英语口语回答（用户的界面是英语），像朋友发消息：一般一两句，不超过 \(replyLimit(language)) 个字母。"   // tr:keep L4：给模型的提示词
+        case "ko": return "- 一律用韩语口语回答（用户的界面是韩语，用반말），像朋友发카톡：一般一两句，不超过 \(replyLimit(language)) 个字。"   // tr:keep L4：给模型的提示词
+        default: return "- 用中文口语，像朋友发微信：一般一两句，不超过 \(replyLimit(language)) 个字。"   // tr:keep L4：给模型的提示词
+        }
+    }
 
     /// 聊天用：人设 + 说话规则
     package static func system(name: String, personality: PetPersonality, persona: PetPersona) -> String {
         Self.persona(name: name, personality: personality, persona: persona) + /* tr:keep L4：给模型的提示词 */ """
 
         说话规则：
-        - 用中文口语，像朋友发微信：一般一两句，不超过 \(replyLimit) 个字。
+        \(speakRule(Tr.language))
         - 只说话本身：不用 Markdown、列表、引号，不写动作说明。
         - 你是以朋友为原型的桌宠，不假装是朋友本人，不替朋友做承诺，不编朋友的私事。
         - 不知道的事就说不知道；不给医疗、法律、投资建议，只陪聊。

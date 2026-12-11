@@ -48,4 +48,49 @@ public class LanguageTests
         Assert.Equal("en", AppSettings.From(JsonNode.Parse(s.ToJson().ToJsonString())!).Language);
         Assert.Null(AppSettings.From(JsonNode.Parse("{}")!).Language);
     }
+
+    [Fact]
+    public void HangulNames()
+    {
+        Assert.Equal("모찌가 배고파", Text.Fill("{名字:이/가} 배고파", ("名字", "모찌")));
+        Assert.Equal("사장님이 배고파", Text.Fill("{名字:이/가} 배고파", ("名字", "사장님")));
+        Assert.Equal("모찌는", Text.Fill("{名字:은/는}", ("名字", "모찌")));
+        Assert.Equal("곰을", Text.Fill("{名字:을/를}", ("名字", "곰")));
+        Assert.Equal("모찌와", Text.Fill("{名字:과/와}", ("名字", "모찌")));
+        Assert.Equal("민준아", Text.Fill("{名字:아/야}", ("名字", "민준")));
+        Assert.Equal("지우야", Text.Fill("{名字:아/야}", ("名字", "지우")));
+        Assert.Equal("모찌예요", Text.Fill("{名字:이에요/예요}", ("名字", "모찌")));
+    }
+
+    [Fact]
+    public void RieulAndEuro()
+    {
+        Assert.Equal("로", Josa.Pick("서울", "으로/로"));
+        Assert.Equal("으로", Josa.Pick("집", "으로/로"));
+        Assert.Equal("로", Josa.Pick("모찌", "으로/로"));
+        Assert.Equal("이", Josa.Pick("서울", "이/가"));
+    }
+
+    [Fact]
+    public void OtherNames()
+    {
+        Assert.Equal("이", Josa.Pick("Sam", "이/가"));
+        Assert.Equal("가", Josa.Pick("Mike", "이/가"));
+        Assert.Equal("로", Josa.Pick("Bill", "으로/로"));
+        Assert.Equal("은", Josa.Pick("ytl", "은/는"));
+        Assert.Equal("는", Josa.Pick("Dango", "은/는"));
+        Assert.Equal("가", Josa.Pick("桌宠 2", "이/가"));
+        Assert.Equal("이", Josa.Pick("No.3", "이/가"));
+        Assert.Equal("가", Josa.Pick("모찌!", "이/가"));
+        Assert.Equal("이(가)", Josa.Pick("我的桌宠", "이/가"));
+        Assert.Equal("(으)로", Josa.Pick("阿呆", "으로/로"));
+        Assert.Equal("을(를)", Josa.Pick("", "을/를"));
+    }
+
+    [Fact]
+    public void PluralAndJosaTogether()
+    {
+        Assert.Equal("모찌가 3개", Text.Fill("{名字:이/가} {个数}개", ("名字", "모찌"), ("个数", "3")));
+        Assert.Equal("곰 곰이", Text.Fill("{名字} {名字:이/가}", ("名字", "곰")));
+    }
 }

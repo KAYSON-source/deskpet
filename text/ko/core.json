@@ -1,0 +1,87 @@
+{
+  "说明": "그 밖의 것: 펫 파일, 기본 이름, 단축키 검사, 크기, 모델, 배경 지우기, 진단 보고서",
+
+  "pack.error.tooBig": "파일이 너무 커서 펫 파일이 아닌 것 같아요",
+  "pack.error.notAPack": "펫 파일이 아니거나 파일이 손상됐어요",
+  "pack.error.tooNew": "새 버전 Tufty로 만든 펫 파일이에요. Tufty를 업데이트한 다음 가져와 주세요",
+  "pack.error.badImage": "펫 파일 속 이미지가 손상돼서 가져올 수 없어요",
+  "pack.contents.looks": "모습(오려 낸 머리와 몸)",
+  "pack.contents.basics": "이름, 스타일, 옷 색깔",
+  "pack.contents.personality": "성격",
+  "pack.contents.outfit": "꾸미기",
+  "pack.contents.persona": "캐릭터 설정(말버릇, 말투)",
+  "pack.defaultName": "친구의 펫",
+
+  "pet.defaultName": "펫 {个数}",
+
+  "model.opus.blurb": "결과가 가장 좋아요",
+  "model.sonnet.blurb": "중간이에요",
+  "model.haiku.blurb": "가장 싸지만 말투가 조금 밋밋해요",
+
+  "voice.engine.local": "Apple 기기 내 모델",
+  "voice.engine.local@windows": "기기 내 모델",
+
+  "store.legacyName": "내 펫",
+
+  "pet.shortcut.shiftOnly": "⇧ 키만으로는 부족해요. 대문자를 칠 때마다 실행돼요. ⌃, ⌥, ⌘ 키 중 하나를 더 넣어 주세요",
+  "pet.shortcut.needModifier": "⌃, ⌥, ⌘ 키 중 하나를 넣어 주세요. 안 그러면 평소에 타자를 칠 때 실행돼요",
+  "pet.shortcut.common": "{快捷键} 조합은 자주 쓰는 단축키예요. 다른 걸로 바꿔 주세요(⌃ 또는 ⌥ 키를 더해 보세요)",
+  "pet.shortcut.screenshot": "{快捷键} 조합은 시스템 스크린샷 단축키예요. 다른 걸로 바꿔 주세요",
+  "pet.size.smaller": "작게",
+  "pet.size.larger": "크게",
+  "pet.size.standard": "기본",
+  "pet.size.label": "{大小} · {百分比}%",
+
+  "voice.cost.underCent": "$0.01 미만",
+
+  "matting.error.cannotLoad": "이 이미지를 읽을 수 없어요",
+  "matting.error.noSubject": "사진에서 사람을 찾지 못했어요",
+
+  "diag.crash.devVersion": "개발 버전",
+  "diag.crash.version": "{版本}({构建号})",
+  "diag.crash.frame": "{符号}  ({位置})",
+
+  "diag.separator": "; ",
+
+  "diag.on": "켬",
+
+  "diag.off": "끔",
+
+  "diag.onWith": "켬({详情})",
+
+  "diag.yes": "예",
+
+  "diag.no": "아니요",
+
+  "diag.settings.link": "{联动}: {开关}",
+  "diag.settings.linkSeparator": ", ",
+  "diag.settings.pets": "펫 {个数}마리, 화면에 {桌面上个数}마리",
+  "diag.settings.pets.hidden": "펫 {个数}마리, 화면에 {桌面上个数}마리(모두 숨김)",
+  "diag.settings.look": "테마: {风格}, 크기: {大小}, 알림 빈도: {提醒}",
+  "diag.settings.behavior": "안 쓸 때 구석에 숨기: {躲边}, 창 위에서 놀기: {窗口上玩}, 전체 화면에서 조용히: {全屏安静}",
+  "diag.settings.hotKey": "숨기기 단축키: {快捷键}",
+  "diag.settings.tagalong": "커서 친구: {跟班}",
+  "diag.settings.voice": "AI 대화: {会说话}",
+  "diag.settings.links": "Mac 반응: {联动}",
+  "diag.settings.onboarded": "처음 안내 봄: {是否}",
+
+  "diag.redactedName": "(펫 이름)",
+
+  "diag.report.title": "Tufty 진단 보고서",
+  "diag.report.time": "만든 시각: {时间}",
+  "diag.report.includes": "이 보고서에 담긴 것: 앱과 시스템 버전, 설정의 켬/끔 상태, 최근 실행 기록, 최근 충돌 요약.",
+  "diag.report.excludes": "담기지 않은 것: 사진, 펫 이름, 대화 내용, API Key, 파일 이름, 캘린더 내용. 펫 이름과 사용자 이름은 모두 다른 말로 바꿔 두었어요.",
+  "diag.report.yourCall": "개발자에게 보낼지는 직접 정해 주세요.",
+  "diag.report.basics": "[기본 정보]",
+  "diag.report.os": "시스템: {系统}",
+  "diag.report.model": "기기: {机型}",
+  "diag.report.screens": "화면: {屏幕}",
+  "diag.report.language": "언어: {语言}",
+  "diag.report.settings": "[설정]",
+  "diag.report.crashes": "[최근 충돌]",
+  "diag.report.none": "없음",
+  "diag.report.exception": "예외: {异常}",
+  "diag.report.reason": "원인: {原因}",
+  "diag.report.log": "[최근 실행 기록]",
+  "diag.report.fileName": "Tufty 진단 보고서 {时间}.txt"
+}
