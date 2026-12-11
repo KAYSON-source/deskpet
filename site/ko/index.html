@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tufty: 친구 사진으로 만드는 데스크톱 펫</title>
+<meta name="description" content="친구 사진을 Mac 바탕화면 위의 작은 친구로 만들어 보세요. 사진은 내 Mac 안에서만 처리되고 업로드되지 않아요.">
+<link rel="alternate" hreflang="zh-Hans" href=".././">
+<link rel="alternate" hreflang="en" href="../en/">
+<link rel="alternate" hreflang="ko" href="../ko/">
+<link rel="icon" href="../img/favicon.png">
+<style>
+  /* 颜色：白、雾灰、墨（图标的颜色）、雾蓝（App 默认风格）、线 */
+  :root {
+    --white: #ffffff;
+    --page: #f4f6f8;
+    --ink: #16181c;
+    --ink-2: #4a5059;
+    --mist: #5e7f9e;
+    --line: #dde3e9;
+    --round: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", sans-serif;
+    --text: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    --measure: 34em;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--ink);
+    font: 17px/1.75 var(--text);
+  }
+  img { display: block; max-width: 100%; height: auto; }
+  a { color: var(--mist); text-underline-offset: 0.18em; }
+  a:focus-visible, button:focus-visible { outline: 3px solid var(--mist); outline-offset: 3px; border-radius: 6px; }
+
+  .wrap { width: min(1040px, 100% - 48px); margin-inline: auto; }
+
+  /* 顶上一行 */
+  .top { display: flex; align-items: center; justify-content: space-between; padding: 20px 0; }
+  .brand { display: flex; align-items: center; gap: 10px; font: 600 19px/1 var(--round); color: var(--ink); text-decoration: none; }
+  .brand img { width: 30px; height: 30px; }
+  .top nav { display: flex; gap: 22px; font-size: 15px; }
+  .top nav a { color: var(--ink-2); text-decoration: none; }
+  .top nav a:hover { color: var(--ink); }
+  .top .right { display: flex; align-items: center; gap: 22px; }
+  /* 语言切换：右上角，当前语言加粗、不是链接 */
+  .langs { display: flex; gap: 2px; font-size: 14px; border: 1px solid var(--line); border-radius: 999px; padding: 3px; background: var(--white); }
+  .langs a, .langs span { padding: 3px 10px; border-radius: 999px; line-height: 1.5; text-decoration: none; color: var(--ink-2); white-space: nowrap; }
+  .langs a:hover { color: var(--ink); background: var(--page); }
+  .langs span { background: var(--ink); color: var(--white); font-weight: 600; }
+  /* 韩语页：韩文字体放前面 */
+  :lang(ko) { --text: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+              --round: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  :lang(ko) body { word-break: keep-all; }
+
+  /* 开头：图标上的「探头」放大成真的——头从一根粗横杠后面探出来，眼睛跟着鼠标 */
+  .hero { text-align: center; padding: clamp(28px, 5vw, 64px) 0 0; }
+  .peek { width: min(330px, 62vw); margin: 0 auto; }
+  .peek svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .bar {
+    height: clamp(26px, 3.4vw, 40px);
+    background: var(--ink);
+    border-radius: 999px;
+    margin-top: -1px;
+  }
+  .hero h1 {
+    font: 700 clamp(34px, 5.6vw, 64px)/1.18 var(--round);
+    letter-spacing: -0.01em;
+    margin: clamp(28px, 4vw, 48px) auto 0;
+    max-width: 14em;
+    text-wrap: balance;
+  }
+  .hero .lede {
+    color: var(--ink-2);
+    font-size: clamp(17px, 1.7vw, 20px);
+    max-width: 30em;
+    margin: 18px auto 0;
+  }
+  .get { margin-top: 34px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .download {
+    display: inline-flex; align-items: center; gap: 12px;
+    background: var(--ink); color: var(--white);
+    font: 600 19px/1 var(--round);
+    padding: 18px 30px 18px 24px;
+    border-radius: 999px;
+    text-decoration: none;
+  }
+  .download:hover { background: #2a2e35; }
+  .download svg { width: 22px; height: 22px; }
+  .get small { color: var(--ink-2); font-size: 14px; }
+
+  /* 它会做什么：每一件事是一小段「桌面」，团子站在一条线上（像站在窗口顶边上） */
+  section { padding: clamp(64px, 9vw, 120px) 0 0; }
+  h2 { font: 700 clamp(26px, 3vw, 34px)/1.3 var(--round); margin: 0 0 10px; text-wrap: balance; }
+  p, li { text-wrap: pretty; }
+  .intro { color: var(--ink-2); max-width: var(--measure); margin: 0; }
+
+  .scenes {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 56px 48px;
+    margin-top: 48px;
+  }
+  .scene figure { margin: 0; }
+  .stage {
+    height: 190px;
+    display: flex; align-items: flex-end; justify-content: center; gap: 6px;
+    border-bottom: 6px solid var(--ink);
+    border-radius: 0 0 3px 3px;
+  }
+  .stage img { height: 168px; width: auto; margin-bottom: -2px; }
+  .stage img.small { height: 120px; }
+  .stage img.tiny { height: 64px; }
+  .scene h3 { font: 600 20px/1.4 var(--round); margin: 20px 0 4px; }
+  .scene p { margin: 0; color: var(--ink-2); font-size: 16px; }
+
+  /* 「在窗口上玩」：团子坐在一扇假窗口的顶边上 */
+  .window {
+    position: relative; width: 210px; height: 92px;
+    background: var(--white); border: 1px solid var(--line); border-bottom: 0;
+    border-radius: 10px 10px 0 0;
+    align-self: flex-end;
+  }
+  .window::before {   /* 标题栏的三个点 */
+    content: ""; position: absolute; left: 12px; top: 11px; width: 9px; height: 9px; border-radius: 50%;
+    background: #ff5f57; box-shadow: 15px 0 #febc2e, 30px 0 #28c840;
+  }
+  /* perched.png：脚底线（= 坐的地方）在离图片底边 16% 处，对齐到窗口顶边：92 - 0.16 × 132 ≈ 71 */
+  .window img { position: absolute; left: 50%; bottom: 71px; height: 132px; transform: translateX(-50%); margin: 0; }
+
+  /* 鼠标跟班：一个小指针，小团子跟在旁边 */
+  .cursor { width: 26px; height: 26px; align-self: flex-end; margin: 0 -2px 66px 0; }
+
+  /* 「发给朋友」：一个桌宠包文件 */
+  .pack {
+    align-self: flex-end; margin: 0 0 18px 10px;
+    width: 86px; height: 104px; position: relative;
+    background: var(--white); border: 2px solid var(--ink); border-radius: 10px 26px 10px 10px;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 10px;
+    font: 600 13px/1.2 var(--round);
+  }
+  .pack img { width: 40px; height: 40px; margin: 0 0 10px; }
+
+  /* 隐私：反过来，墨底白字 */
+  .privacy {
+    background: var(--ink); color: var(--white);
+    border-radius: 28px;
+    padding: clamp(36px, 6vw, 72px);
+    margin-top: clamp(64px, 9vw, 120px);
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 40px 64px;
+  }
+  .privacy h2 { color: var(--white); }
+  .privacy .intro { color: #b9c1cb; }
+  .privacy ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 22px; }
+  .privacy li { padding-left: 30px; position: relative; color: #e7ebef; }
+  .privacy li::before {   /* 小「探头」当列表符号 */
+    content: ""; position: absolute; left: 0; top: 0.55em; width: 16px; height: 9px;
+    background: var(--white); border-radius: 8px 8px 0 0;
+    box-shadow: 0 4px 0 -1px var(--white);
+  }
+  .privacy strong { color: var(--white); font-weight: 600; }
+
+  /* 怎么装：真的是先后顺序，所以编号 */
+  .steps { list-style: none; margin: 36px 0 0; padding: 0; counter-reset: s; display: grid; gap: 28px; max-width: 40em; }
+  .steps li { counter-increment: s; display: grid; grid-template-columns: 44px 1fr; gap: 16px; align-items: baseline; }
+  .steps li::before {
+    content: counter(s);
+    font: 700 22px/44px var(--round); text-align: center;
+    width: 44px; height: 44px; border-radius: 50%;
+    border: 2px solid var(--ink);
+  }
+  .steps b { font-weight: 600; }
+  .note {
+    margin-top: 32px; max-width: 40em;
+    background: var(--white); border: 1px solid var(--line); border-radius: 16px;
+    padding: 20px 24px; font-size: 16px; color: var(--ink-2);
+  }
+  .note b { color: var(--ink); }
+
+  .needs { margin-top: 18px; color: var(--ink-2); }
+
+  /* 更新记录 */
+  .release { margin-top: 28px; max-width: 40em; }
+  .release h3 { font: 600 20px/1.4 var(--round); margin: 0; }
+  .release time { color: var(--ink-2); font-size: 15px; margin-left: 10px; font-family: var(--text); font-weight: 400; }
+  .release ul { margin: 10px 0 0; padding-left: 1.2em; color: var(--ink-2); }
+
+  footer { padding: clamp(72px, 10vw, 128px) 0 48px; color: var(--ink-2); font-size: 14px; display: flex; align-items: center; gap: 10px; }
+  footer img { width: 22px; height: 22px; }
+
+  @media (max-width: 720px) {
+    body { font-size: 16px; }
+    .top nav { gap: 16px; font-size: 14px; }
+    .top .right { gap: 12px; }
+    .langs { font-size: 13px; }
+    .langs a, .langs span { padding: 2px 8px; }
+    .top nav a.hide-sm { display: none; }
+    .privacy { grid-template-columns: 1fr; border-radius: 22px; }
+    .scenes { gap: 48px; }
+    .steps li { grid-template-columns: 38px 1fr; gap: 14px; }
+    .steps li::before { width: 38px; height: 38px; line-height: 38px; font-size: 19px; }
+  }
+  /* 手机竖着：只留 Tufty 和语言切换（页面内的跳转链接收起来，往下滑就到） */
+  @media (max-width: 480px) {
+    .top nav { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .blink { animation: none !important; }
+  }
+  .blink { transform-box: fill-box; transform-origin: center; animation: blink 6s infinite; }
+  @keyframes blink { 0%, 96%, 100% { transform: scaleY(1); } 98% { transform: scaleY(0.12); } }
+</style>
+<script>
+  addEventListener('click', e => { const a = e.target.closest('[data-lang]'); if (a) try { localStorage.setItem('tufty-lang', a.dataset.lang); } catch (_) {} });
+</script>
+</head>
+<body>
+
+<header class="wrap top">
+  <a class="brand" href="#"><img src="../img/icon.png" alt="" width="30" height="30">Tufty</a>
+  <div class="right">
+  <nav aria-label="페이지 목차">
+    <a class="hide-sm" href="#what">할 수 있는 것</a>
+    <a class="hide-sm" href="#privacy">개인정보</a>
+    <a href="#install">설치 방법</a>
+  </nav>
+  <div class="langs" role="group" aria-label="언어"><a lang="zh-Hans" hreflang="zh-Hans" href="../" data-lang="zh-Hans">中文</a><a lang="en" hreflang="en" href="../en/" data-lang="en">English</a><span lang="ko" aria-current="true">한국어</span></div>
+  </div>
+</header>
+
+<main>
+  <div class="wrap hero">
+    <div class="peek" aria-hidden="true">
+      <!-- 和 App 图标同一个「探头」：头被横杠挡住下半截，头顶一撮呆毛；眼睛跟着鼠标看 -->
+      <svg viewBox="40 40 120 105">
+        <defs><clipPath id="above"><rect x="0" y="0" width="200" height="145"/></clipPath></defs>
+        <path d="M97.8 67.2 C95.7 55.4 106.5 48.9 113 52.2" fill="none" stroke="#16181c" stroke-width="6.5" stroke-linecap="round"/>
+        <circle cx="100" cy="118" r="54" fill="#16181c" clip-path="url(#above)"/>
+        <g id="eyes">
+          <circle class="blink" cx="79.5" cy="111.5" r="7" fill="#fff"/>
+          <circle class="blink" cx="120.5" cy="111.5" r="7" fill="#fff"/>
+        </g>
+      </svg>
+    </div>
+    <div class="bar" aria-hidden="true"></div>
+
+    <h1>친구 사진을<br>바탕화면 위 작은 친구로</h1>
+    <p class="lede">화면 아래를 돌아다니고, 창 위에 올라앉아 다리를 흔들어요. 다운로드한 파일을 물어다 주고, 회의 전에는 팻말을 들고 알려 줘요.</p>
+
+    <div class="get">
+      <a class="download" href="../downloads/Tufty-1.0.dmg" download>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>
+        Tufty 1.0 다운로드
+      </a>
+      <small>macOS 14 이상, Apple 실리콘과 Intel 모두 지원, 7MB</small>
+    </div>
+  </div>
+
+  <section id="what" class="wrap">
+    <h2>이런 걸 해요</h2>
+    <p class="intro">아래는 기본 펫 ‘모찌’예요. 나만의 펫은 친구 사진 한 장이면 만들 수 있어요.</p>
+
+    <div class="scenes">
+      <figure class="scene">
+        <div class="stage"><img src="../img/wave.png" alt="파란 후드티를 입고 두 손을 흔드는 모찌"></div>
+        <h3>사진 한 장으로 뚝딱</h3>
+        <p>친구 사진을 고르면 사람만 쏙 오려 내서 귀여운 몸을 붙여 줘요. 마음에 안 들면 붓으로 다듬을 수 있어요.</p>
+      </figure>
+
+      <figure class="scene">
+        <div class="stage"><div class="window"><img src="../img/perched.png" alt="창 윗변에 앉아 있는 모찌"></div></div>
+        <h3>창 위에서 놀기</h3>
+        <p>다른 앱 창 위에 올라가 앉아서 다리를 흔들어요. 창을 옮기면 같이 따라가고, 창을 닫으면 툭 떨어져요.</p>
+      </figure>
+
+      <figure class="scene">
+        <div class="stage"><img src="../img/ko/file.png" alt="‘여행 사진.zip’ 파일을 안고 있는 모찌"></div>
+        <h3>다운로드한 파일 물어다 주기</h3>
+        <p>‘다운로드’에 새 파일이 오면 물고 달려와요. 클릭하면 Finder에서 그 파일을 보여 줘요.</p>
+      </figure>
+
+      <figure class="scene">
+        <div class="stage"><img src="../img/ko/sign.png" alt="‘10:30 주간 회의’라고 적힌 팻말을 든 모찌"></div>
+        <h3>회의 전에 팻말 들기</h3>
+        <p>캘린더의 회의가 시작되기 몇 분 전에 팻말을 들고 나와요. 회의 중이거나 전체 화면으로 영상을 볼 때는 조용히 있어요.</p>
+      </figure>
+
+      <figure class="scene">
+        <div class="stage"><img src="../img/typing.png" alt="작은 키보드 앞에 앉은 모찌"><img class="small" src="../img/fan.png" alt="부채질하는 모찌"></div>
+        <h3>일할 때 곁에 있기</h3>
+        <p>타자를 치면 같이 키보드를 두드리고, 뽀모도로로 같이 집중해요. 컴퓨터가 뜨거워지면 부채질하고, 배터리가 없으면 졸기 시작해요.</p>
+      </figure>
+
+      <figure class="scene">
+        <div class="stage">
+          <svg class="cursor" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 8.5-6.2 1.4L9.6 19z" fill="#fff" stroke="#16181c" stroke-width="1.6" stroke-linejoin="round"/></svg>
+          <img class="tiny" src="../img/walk.png" alt="마우스 포인터를 따라다니는 작은 모찌">
+        </div>
+        <h3>커서 친구</h3>
+        <p>한 마리를 골라 작게 만들면 마우스를 따라다녀요. 멈추면 옆에 앉고요. 클릭은 그대로 통과해서 방해되지 않아요.</p>
+      </figure>
+
+      <figure class="scene">
+        <div class="stage"><img class="small" src="../img/suit.png" alt="정장을 입은 모찌"><img class="small" src="../img/cat.png" alt="고양이 스타일의 모찌"><img class="small" src="../img/mochi.png" alt="모찌 스타일의 모찌"></div>
+        <h3>스타일 바꾸고 꾸미기</h3>
+        <p>후드티, 정장, 교복, 고양이, 모찌, 종이 인형. 여기에 모자, 안경, 목도리나 나비넥타이까지.</p>
+      </figure>
+
+      <figure class="scene">
+        <div class="stage"><img class="small" src="../img/walk.png" alt="펫 파일 쪽으로 걸어가는 모찌"><div class="pack" aria-hidden="true"><img src="../img/icon.png" alt="">단짝.tufty</div></div>
+        <h3>친구에게 보내기</h3>
+        <p>펫을 .tufty 파일로 저장해서 친구에게 보내면, 더블 클릭 한 번으로 친구 바탕화면에 나타나요. 가져오기 전에 꼭 물어봐요. 사진 속 본인이 동의했나요?</p>
+      </figure>
+    </div>
+  </section>
+
+  <div class="wrap">
+    <section id="privacy" class="privacy" aria-labelledby="privacy-title">
+      <div>
+        <h2 id="privacy-title">사진은 어디에도 가지 않아요</h2>
+        <p class="intro">Tufty는 친구들과 놀려고 만든 앱이에요. 데이터를 모으려는 앱이 아니에요.</p>
+      </div>
+      <ul>
+        <li><strong>사진은 내 Mac 안에서만 처리돼요.</strong> 사람을 오려 내는 건 macOS에 들어 있는 기능을 써요. 아무것도 업로드하지 않아요.</li>
+        <li><strong>계정도 없고, 사용 통계도 없어요.</strong> 인터넷이 없어도 기본 기능은 다 써요.</li>
+        <li><strong>‘AI 대화’는 기본으로 꺼져 있어요.</strong> Apple 기기 내 모델을 쓰면 글자도 이 Mac을 떠나지 않아요. Claude를 쓸 때만 대화 글이 Anthropic으로 가고, 내가 넣은 Key를 써요. 사진은 절대 보내지 않아요.</li>
+        <li><strong>문제가 생기면 보낼지 말지는 내가 정해요.</strong> 메뉴에서 진단 보고서를 내보낼 수 있어요. 사진, 이름, 대화는 들어 있지 않고, 먼저 열어 보고 정하면 돼요.</li>
+      </ul>
+    </section>
+  </div>
+
+  <section id="install" class="wrap">
+    <h2>설치 방법</h2>
+    <ol class="steps">
+      <li><div><b>Tufty-1.0.dmg</b>를 다운로드하고 더블 클릭해요.</div></li>
+      <li><div>열린 창에서 <b>Tufty</b>를 ‘응용 프로그램’ 폴더로 끌어다 놓아요.</div></li>
+      <li><div>‘응용 프로그램’에서 Tufty를 열어요. 메뉴 막대에 작은 발바닥이 생기고 모찌가 나와서 인사하면 설치 끝!</div></li>
+    </ol>
+    <div class="note">
+      <b>Mac이 Tufty가 안전한지 확인할 수 없다며 열어 주지 않으면:</b> ‘시스템 설정 → 개인정보 보호 및 보안’을 열고, 아래쪽에서 Tufty에 관한 줄을 찾아 ‘그래도 열기’를 클릭하세요. 처음 한 번만 하면 돼요.
+    </div>
+    <p class="needs">macOS 14 Sonoma 이상이 필요해요. Apple 실리콘과 Intel Mac 모두 쓸 수 있어요.</p>
+  </section>
+
+  <section id="changes" class="wrap">
+    <h2>업데이트 기록</h2>
+    <div class="release">
+      <h3>1.0<time datetime="2026-12">2026년 12월</time></h3>
+      <ul>
+        <li>첫 정식 버전: 사진으로 펫 만들기, 여섯 가지 스타일과 꾸미기, 창 위에서 놀기</li>
+        <li>Mac 반응: 다운로드한 파일 물어다 주기, 회의 전 팻말, 뽀모도로, 뜨거우면 땀 흘리기, 배터리 없으면 졸기</li>
+        <li>커서 친구, 펫 공유, 선택해서 켜는 ‘AI 대화’</li>
+        <li>문제가 생겼을 때 진단 보고서 내보내기</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <img src="../img/icon.png" alt="" width="22" height="22">
+  Tufty, Mac을 위한 데스크톱 펫.
+</footer>
+
+<script>
+  // 眼睛跟着鼠标（或手指）看；系统设了「减弱动态效果」就不动
+  (() => {
+    const eyes = document.getElementById('eyes');
+    if (!eyes || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const svg = eyes.ownerSVGElement;
+    let raf = 0, px = 0, py = 0;
+    const look = () => {
+      raf = 0;
+      const r = svg.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.top + r.height * 0.68;
+      const dx = px - cx, dy = py - cy, d = Math.hypot(dx, dy) || 1;
+      const k = Math.min(1, d / 260) * 3.2;   // 最多挪 3.2 个单位，离得近挪得少
+      eyes.setAttribute('transform', `translate(${(dx / d * k).toFixed(2)} ${(dy / d * k).toFixed(2)})`);
+    };
+    addEventListener('pointermove', e => { px = e.clientX; py = e.clientY; if (!raf) raf = requestAnimationFrame(look); }, { passive: true });
+  })();
+</script>
+</body>
+</html>

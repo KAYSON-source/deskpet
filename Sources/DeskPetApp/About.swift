@@ -23,6 +23,7 @@ extension AppDelegate {
         let p = NSMutableParagraphStyle()
         p.alignment = .center
         p.paragraphSpacing = 4
+        p.lineBreakStrategy = [.standard, .hangulWordPriority]   // 韩语按词换行，不在词中间断开
         let credits = NSAttributedString(string: Self.aboutLines.joined(separator: "\n"), attributes: [
             .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize),
             .foregroundColor: NSColor.secondaryLabelColor,

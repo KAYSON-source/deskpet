@@ -9,7 +9,7 @@
     "「会说话」默认关着。用 Apple 本机模型，文字也不离开这台 Mac；用 Claude 才会把聊天的文字发给 Anthropic（用你自己填的 Key），照片永远不发。"
   ],
   "dmg.title": "把 Tufty 拖进「应用程序」",
-  "dmg.hint": "拖过去就装好了，然后在「应用程序」文件夹里双击打开它",
+  "dmg.hint": "然后在「应用程序」文件夹里双击打开",
   "about.diagnostics.os": "{系统}（{构建号}）",
   "about.diagnostics.crash_notice": "上次我好像摔了一跤…\n菜单里能导出诊断报告",
   "about.diagnostics.save.title": "导出诊断报告",

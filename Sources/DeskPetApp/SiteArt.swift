@@ -16,11 +16,12 @@ import PetStudio
         var variant = 0
     }
 
-    static let shots: [Shot] = [
+    /// 画进图里的字跟着语言（TUFTY_LANG=en 画英语那份，放 site/img/en/）
+    static var shots: [Shot] { [
         Shot(name: "wave", style: .hoodie, mode: .happy, modeTime: 0.3),
         Shot(name: "perched", style: .hoodie, mode: .sitting, perched: true, modeTime: 1),
-        Shot(name: "file", style: .hoodie, mode: .idle, prop: .file(name: "旅行照片.zip", path: "/tmp/x")),
-        Shot(name: "sign", style: .hoodie, mode: .idle, prop: .sign("10:30\n周会")),
+        Shot(name: "file", style: .hoodie, mode: .idle, prop: .file(name: Tr.s("site.art.file"), path: "/tmp/x")),
+        Shot(name: "sign", style: .hoodie, mode: .idle, prop: .sign(Tr.s("site.art.sign"))),
         Shot(name: "fan", style: .hoodie, mode: .idle, prop: .fan),
         Shot(name: "typing", style: .hoodie, mode: .sitting, prop: .keyboard),
         Shot(name: "sleep", style: .hoodie, mode: .sleeping, modeTime: 3),
@@ -29,7 +30,7 @@ import PetStudio
         Shot(name: "suit", style: .suit, mode: .idle),
         Shot(name: "lying", style: .hoodie, mode: .lying, modeTime: 1.5),
         Shot(name: "walk", style: .hoodie, mode: .walking, modeTime: 0.5),
-    ]
+    ] }
 
     static func renderCommand(outDir: String) {
         let dir = URL(fileURLWithPath: outDir, isDirectory: true)

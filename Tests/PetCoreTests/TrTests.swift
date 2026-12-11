@@ -171,13 +171,27 @@ private func matches(_ re: NSRegularExpression, _ s: String) -> Bool {
         #expect(dead.isEmpty, "对不上任何键：\n\(dead.joined(separator: "\n"))")
     }
 
+    /// 下载页三种语言都是按文字表最新生成的（改了 site.json 或 page.html 要跑 python3 site/build.py）
+    @Test func sitePagesAreBuilt() throws {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        p.arguments = ["python3", repo.appendingPathComponent("site/build.py").path, "--check"]
+        let out = Pipe(); p.standardOutput = out; p.standardError = out
+        try p.run(); p.waitUntilExit()
+        let text = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        #expect(p.terminationStatus == 0, "\(text)")
+    }
+
     /// 文字表里的每个键 Mac 版都有人用（win. 开头的是只有 Windows 用的）
     @Test func everyKeyIsUsed() {
         let us = usages()
         let fixed = Set(us.filter { !$0.dynamic }.map(\.key))
         let pats = us.filter(\.dynamic).map { pattern($0.key) }
+        // 下载页的字（site.）在 site/page.html 里用（site/build.py 填；htmlLang、lang.label 是 build.py 自己用）
+        let page = (try? String(contentsOf: repo.appendingPathComponent("site/page.html"), encoding: .utf8)) ?? ""
         let unused = zh.entries.keys.filter { k in
             !k.hasPrefix("win.") && !fixed.contains(k) && !pats.contains { matches($0, k) }
+                && !(k.hasPrefix("site.") && (page.contains("{{\(k)}}") || page.contains("{{list:\(k)}}") || ["site.htmlLang", "site.lang.label"].contains(k)))
         }.sorted()
         #expect(unused.isEmpty, "没人用（删掉，或者是只有 Windows 用的就改成 win. 开头）：\n\(unused.joined(separator: "\n"))")
     }

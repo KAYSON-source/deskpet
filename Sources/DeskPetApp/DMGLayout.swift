@@ -304,9 +304,16 @@ enum DMGArt {
         c.addLine(to: CGPoint(x: to.x - len * cos(dir + spread), y: to.y - len * sin(dir + spread)))
         c.strokePath()
 
-        text(c, Tr.s("dmg.title"), y: 56, size: 21, weight: .semibold, alpha: 0.92)
-        text(c, Tr.s("dmg.hint"), y: 318, size: 12.5, weight: .regular, alpha: 0.55)
+        // 一个安装包通用：三种语言叠着写（标题在上，提示在下），顺序固定
+        for (i, lang) in languages.enumerated() {
+            text(c, Tr.s("dmg.title", language: lang), y: 44 + CGFloat(i) * 25, size: i == 0 ? 18 : 15,
+                 weight: .semibold, alpha: i == 0 ? 0.9 : 0.72)
+            text(c, Tr.s("dmg.hint", language: lang), y: 306 + CGFloat(i) * 20, size: 12, weight: .regular, alpha: 0.55)
+        }
     }
+
+    /// 背景上写哪几种语言（文字表里有的，按这个顺序）
+    static let languages = ["zh-Hans", "en", "ko"].filter { Tr.available.contains($0) }
 
     /// 一行居中的字；y 是从上面算的基线位置
     private static func text(_ c: CGContext, _ s: String, y: CGFloat, size: CGFloat, weight: NSFont.Weight, alpha: CGFloat) {
