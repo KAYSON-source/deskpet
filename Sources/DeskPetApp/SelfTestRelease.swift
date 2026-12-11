@@ -102,6 +102,15 @@ import Security
         let ents = (sig[kSecCodeInfoEntitlementsDict as String] as? [String: Any]) ?? [:]
         check("声明了日历权限（加固运行时下读日历要它）", ents["com.apple.security.personal-information.calendars"] as? Bool == true, "\(ents.keys)")
         check("没有多余的权限声明", Set(ents.keys) == ["com.apple.security.personal-information.calendars"], "\(ents.keys)")
+
+        // 文字表：从 App 包自己的 Resources/text 读（不是开发时的仓库），读得出、没有问题、界面上的字取得到
+        let inApp = Bundle.main.resourceURL?.appendingPathComponent("text").standardizedFileURL.path
+        check("文字表从 App 包里读", Tr.folder?.standardizedFileURL.path == inApp, Tr.folder?.path ?? "没找到")
+        let t = Tr.load(language: Tr.language)
+        check("文字表读得出、没有问题", t.problems.isEmpty && t.duplicates.isEmpty && t.entries.count > 900,
+              "\(t.entries.count) 条；\(t.problems + t.duplicates)")
+        check("取得到界面上的字", Tr.s("settings.title") == "设置" && !Tr.s("menu.status.tooltip.hidden").hasPrefix("⟦"),
+              Tr.s("settings.title"))
     }
 
     private func calendar() {

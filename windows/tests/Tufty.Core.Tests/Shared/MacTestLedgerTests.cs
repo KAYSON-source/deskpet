@@ -27,12 +27,22 @@ public partial class MacTestLedgerTests
         ["moveFromOldNameCopiesEverything"] = "只在 Mac 上：从旧名字 DeskPet 的文件夹搬过来",
         ["moveFromOldNameNothingToMove"] = "只在 Mac 上：从旧名字 DeskPet 的文件夹搬过来",
         ["moveFromOldNameFailureLeavesNothingHalfDone"] = "只在 Mac 上：从旧名字 DeskPet 的文件夹搬过来",
+        ["zhHansLoadsCleanly"] = "只在 Mac 上：查 Mac 代码怎么用共用文字表（TrTests）；Windows 这边的在 TextTests、MacTextTests",
+        ["noEmptyLines"] = "只在 Mac 上：查 Mac 代码怎么用共用文字表（TrTests）；Windows 这边的在 TextTests、MacTextTests",
+        ["everyKeyInCodeExists"] = "只在 Mac 上：查 Mac 代码怎么用共用文字表（TrTests）；Windows 这边的在 TextTests、MacTextTests",
+        ["everyKeyPatternMatchesSomething"] = "只在 Mac 上：查 Mac 代码怎么用共用文字表（TrTests）；Windows 这边的在 TextTests、MacTextTests",
+        ["everyKeyIsUsed"] = "只在 Mac 上：查 Mac 代码怎么用共用文字表（TrTests）；Windows 这边的在 TextTests、MacTextTests",
+        ["noUserFacingChineseInCode"] = "只在 Mac 上：查 Mac 代码怎么用共用文字表（TrTests）；Windows 这边的在 TextTests、MacTextTests",
+        ["fillAndMissing"] = "只在 Mac 上：查 Mac 代码怎么用共用文字表（TrTests）；Windows 这边的在 TextTests、MacTextTests",
+        ["platformOverrideAndDuplicates"] = "只在 Mac 上：查 Mac 代码怎么用共用文字表（TrTests）；Windows 这边的在 TextTests、MacTextTests",
     };
 
     /// Windows 这边名字不一样的：Mac 测试名 → Windows 测试名
     static readonly Dictionary<string, string> Renamed = new()
     {
         ["lineBookPrompt"] = "LineBookPromptText",
+        ["everyEnumValueHasItsText"] = "KeysMatchCode",
+        ["filledLinesLookTheSame"] = "FilledLinesReadRight",
     };
 
     [GeneratedRegex(@"@Test(?:\([^)]*\))?\s+func\s+(\w+)")]
