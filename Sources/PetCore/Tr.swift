@@ -212,7 +212,9 @@ package enum Tr {
         return lines.first ?? "⟦\(key)⟧"
     }
 
-    /// 填空。除了 {名字}，还认单复数的写法 {个数|pet|pets}：填进来的数是 1 用前一个，否则用后一个（英语用；中文、韩语不需要）
+    /// 填空。除了 {名字}，还认：
+    /// - 单复数 {个数|pet|pets}：填进来的数是 1 用前一个，否则用后一个（英语）
+    /// - 韩语助词 {名字:이/가}：名字后面接按收音选的助词（见 Josa）
     package static func fill(_ line: String, _ fill: [String: String]) -> String {
         var out = line
         if out.contains("|") {
@@ -223,6 +225,16 @@ package enum Tr {
                     let forms = out[open.upperBound..<close.lowerBound].split(separator: "|", omittingEmptySubsequences: false)
                     let pick = forms.count == 2 ? String(one ? forms[0] : forms[1]) : String(forms.first ?? "")
                     out.replaceSubrange(open.lowerBound..<close.upperBound, with: pick)
+                }
+            }
+        }
+        // 韩语助词 {名字:이/가}：名字 + 按名字选的助词
+        if out.contains(":") {
+            for (name, value) in fill {
+                while let open = out.range(of: "{\(name):") {
+                    guard let close = out.range(of: "}", range: open.upperBound..<out.endIndex) else { break }
+                    let pair = String(out[open.upperBound..<close.lowerBound])
+                    out.replaceSubrange(open.lowerBound..<close.upperBound, with: value + Josa.pick(value, pair))
                 }
             }
         }

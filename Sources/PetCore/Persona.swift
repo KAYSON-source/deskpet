@@ -64,7 +64,7 @@ package enum PersonaFlavor {
     package static let catchphraseChance = 0.2
     /// 加上口头禅后最多多长（气泡别太宽）。英语同样的意思字母多，放宽一些
     package static var maxLength: Int { maxLength(Tr.language) }
-    package static func maxLength(_ language: String) -> Int { language == "en" ? 60 : 30 }
+    package static func maxLength(_ language: String) -> Int { language == "en" ? 60 : language == "ko" ? 40 : 30 }
 
     package static func apply<R: RandomNumberGenerator>(_ line: String, _ p: PetPersona, language: String = Tr.language,
                                                         using rng: inout R) -> String {
@@ -75,6 +75,14 @@ package enum PersonaFlavor {
             if !p.nickname.isEmpty, !out.contains(p.nickname), ChatFallback.English.has(ChatFallback.English.words(out), ["you", "your", "you're", "you’re", "you'll", "you’ll"]),
                Double.random(in: 0..<1, using: &rng) < nicknameChance {
                 out = addressed(out, p.nickname)
+            }
+        } else if language == "ko" {
+            // 韩语：说到「你」（너、네가、니가、당신）时，有时在句首叫一声（「사장님, 너 오늘 피곤해 보여」）。
+            // 不换 너：助词会跟着变（너는 → 사장님은）；也不自动加 아/야：称呼常是 사장님、자기 这种
+            if !p.nickname.isEmpty, !out.contains(p.nickname),
+               out.contains(#/너(?!무)|네가|니가|당신/#),
+               Double.random(in: 0..<1, using: &rng) < nicknameChance {
+                out = p.nickname + ", " + out
             }
         } else if !p.nickname.isEmpty, let r = out.range(of: "你"), !out.contains(p.nickname),  // tr:keep 中文台词里换称呼的规则（找「你」），L2 按语言另写
            !out[r.upperBound...].hasPrefix("们"), Double.random(in: 0..<1, using: &rng) < nicknameChance {  // tr:keep 同上（「你们」不换）

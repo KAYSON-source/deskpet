@@ -128,6 +128,22 @@ public static class Text
                 }
             }
         }
+        // 韩语助词 {名字:이/가}：名字 + 按名字选的助词
+        if (line.Contains(':'))
+        {
+            foreach (var (name, value) in fill)
+            {
+                string open = "{" + name + ":";
+                int i;
+                while ((i = line.IndexOf(open, StringComparison.Ordinal)) >= 0)
+                {
+                    int close = line.IndexOf('}', i + open.Length);
+                    if (close < 0) break;
+                    string pair = line[(i + open.Length)..close];
+                    line = line[..i] + value + Josa.Pick(value, pair) + line[(close + 1)..];
+                }
+            }
+        }
         foreach (var (name, value) in fill) line = line.Replace("{" + name + "}", value);
         return line;
     }

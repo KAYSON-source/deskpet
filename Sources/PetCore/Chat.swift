@@ -109,6 +109,7 @@ package struct DayTally: Codable, Equatable, Sendable {
 package enum ChatFallback {
     package static func reply(to message: String, personality: PetPersonality, language: String = Tr.language,
                               using rng: inout some RandomNumberGenerator) -> String {
+        if language == "ko" { return korean(message, personality: personality, using: &rng) }
         if language == "en" { return english(message, personality: personality, using: &rng) }
         let m = message
         if m.contains("晚安") || m.contains("睡了") || m.contains("去睡") || m.contains("早点睡") || m.contains("睡觉") {  // tr:keep 认用户说的话的中文关键词，L2 按语言另写
@@ -150,6 +151,37 @@ package enum ChatFallback {
         }
 
         static func has(_ w: String, _ list: [String]) -> Bool { list.contains { w.contains(" \($0) ") } }
+    }
+
+    /// 韩语：去掉空格后按片段认（「잘 자」「잘자」都算）。片段挑得长一点，免得「잘했어」「자료」误认成晚安
+    enum Korean {
+        static let goodnight = ["잘자", "자러", "잘게", "잘께", "자야겠", "자야지", "자야돼", "굿나잇", "굿밤", "좋은꿈",
+                                "안녕히주무", "주무세요", "꿀잠", "이만잘", "먼저잘", "gn"]
+        static let morning = ["좋은아침", "굿모닝", "모닝", "일어났", "기상", "잘잤", "안녕히주무셨"]
+        static let thanks = ["고마", "고맙", "감사", "땡큐", "땡규", "thx", "ㄱㅅ", "ㄳ"]
+        static let down = ["피곤", "힘들", "힘드", "지쳤", "지친", "지쳐", "졸려", "짜증", "빡쳐", "빡치", "열받", "우울",
+                           "속상", "서러", "슬퍼", "슬프", "스트레스", "멘붕", "현타", "아프", "아파", "죽겠", "하기싫",
+                           "ㅠㅠ", "ㅜㅜ", "퇴근하고싶", "야근"]
+        static let questionEnds = ["까", "니", "냐", "나요", "가요", "까요", "죠", "어때", "뭐야", "뭐지", "왜"]
+
+        /// 空格去掉、末尾的 ~ ㅋ ㅎ . ! 去掉
+        static func squeezed(_ s: String) -> String {
+            var t = s.lowercased().filter { !$0.isWhitespace }
+            while let c = t.last, "~ㅋㅎ.!…".contains(c) { t.removeLast() }
+            return t
+        }
+    }
+
+    private static func korean(_ message: String, personality: PetPersonality, using rng: inout some RandomNumberGenerator) -> String {
+        let m = Korean.squeezed(message)
+        if Korean.goodnight.contains(where: m.contains) && !m.contains("잘잤") { return pick(Tr.list("chat.goodnight"), &rng) }
+        if Korean.morning.contains(where: m.contains) { return pick(Tr.list("chat.morning"), &rng) }
+        if Korean.thanks.contains(where: m.contains) { return pick(Tr.list("chat.thanks"), &rng) }
+        if Korean.down.contains(where: m.contains) { return pick(Tr.list("chat.tired"), &rng) }
+        if m.hasSuffix("?") || m.hasSuffix("？") || Korean.questionEnds.contains(where: m.hasSuffix) {   // tr:keep 认用户打的全角问号（不是给用户看的字）
+            return pick(Tr.list("chat.question"), &rng)
+        }
+        return pick(lines(personality), &rng)
     }
 
     private static func english(_ message: String, personality: PetPersonality, using rng: inout some RandomNumberGenerator) -> String {

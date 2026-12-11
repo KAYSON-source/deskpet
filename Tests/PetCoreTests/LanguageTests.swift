@@ -15,7 +15,7 @@ import Testing
         var rest = s[...]
         while let o = rest.firstIndex(of: "{"), let c = rest[o...].firstIndex(of: "}") {
             let inner = rest[rest.index(after: o)..<c]
-            out.insert(String(inner.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false).first ?? ""))
+            out.insert(String(inner.split(whereSeparator: { $0 == "|" || $0 == ":" }).first ?? ""))
             rest = rest[rest.index(after: c)...]
         }
         return out
@@ -92,6 +92,22 @@ import Testing
         }
     }
 
+    /// 韩语表里不能有汉字、中文标点（「中文」这个语言名字除外）；助词写法要对
+    @Test func koreanHasNoChinese() throws {
+        guard Tr.available.contains("ko") else { return }
+        let ko = Tr.load(language: "ko")
+        let pairs: Set<String> = ["이/가", "은/는", "을/를", "과/와", "아/야", "이랑/랑", "이에요/예요", "으로/로", "이나/나", "이라고/라고", "이라서/라서", "이면/면", "이야/야"]
+        for (k, lines) in ko.entries where k != "language.name.zh-Hans" {
+            for l in lines {
+                let text = l.replacingOccurrences(of: #"\{[^{}]*\}"#, with: "", options: .regularExpression)
+                #expect(!Self.hasHan(text), "ko \(k)：\(l)")
+                for m in l.matches(of: #/\{[^{}:]+:([^{}]+)\}/#) {
+                    #expect(pairs.contains(String(m.1)), "ko \(k)：助词写法 \(m.1) 认不出（应该是 이/가 这样：有收音/没收音）")
+                }
+            }
+        }
+    }
+
     /// 语言自己的名字在每种语言里都一样（菜单里看到的是这种语言自己的写法）
     @Test func languageNamesAreTheSameEverywhere() {
         for lang in Self.others {
@@ -163,5 +179,94 @@ import Testing
         #expect(PersonaFlavor.apply("Snack time!", p, language: "en", using: &r) == "Snack time!")   // 没说到 you：不喊
         #expect(PersonaFlavor.addressed("hello", "Sam") == "hello, Sam")
         #expect(PersonaFlavor.maxLength("en") > PersonaFlavor.maxLength("zh-Hans"))
+    }
+}
+
+@Suite struct JosaTests {
+    @Test func hangulNames() {
+        #expect(Tr.fill("{名字:이/가} 배고파", ["名字": "모찌"]) == "모찌가 배고파")
+        #expect(Tr.fill("{名字:이/가} 배고파", ["名字": "사장님"]) == "사장님이 배고파")
+        #expect(Tr.fill("{名字:은/는}", ["名字": "모찌"]) == "모찌는")
+        #expect(Tr.fill("{名字:을/를}", ["名字": "곰"]) == "곰을")
+        #expect(Tr.fill("{名字:과/와}", ["名字": "모찌"]) == "모찌와")
+        #expect(Tr.fill("{名字:아/야}", ["名字": "민준"]) == "민준아")
+        #expect(Tr.fill("{名字:아/야}", ["名字": "지우"]) == "지우야")
+        #expect(Tr.fill("{名字:이에요/예요}", ["名字": "모찌"]) == "모찌예요")
+    }
+
+    @Test func rieulAndEuro() {
+        #expect(Josa.pick("서울", "으로/로") == "로")    // ㄹ 收音也用 로
+        #expect(Josa.pick("집", "으로/로") == "으로")
+        #expect(Josa.pick("모찌", "으로/로") == "로")
+        #expect(Josa.pick("서울", "이/가") == "이")
+    }
+
+    @Test func otherNames() {
+        #expect(Josa.pick("Sam", "이/가") == "이")       // 샘
+        #expect(Josa.pick("Mike", "이/가") == "가")      // 마이크
+        #expect(Josa.pick("Bill", "으로/로") == "로")    // 빌
+        #expect(Josa.pick("ytl", "은/는") == "은")
+        #expect(Josa.pick("Dango", "은/는") == "는")
+        #expect(Josa.pick("桌宠 2", "이/가") == "가")    // 2 = 이
+        #expect(Josa.pick("No.3", "이/가") == "이")      // 3 = 삼
+        #expect(Josa.pick("모찌!", "이/가") == "가")     // 末尾的标点不算
+        #expect(Josa.pick("我的桌宠", "이/가") == "이(가)")   // 汉字认不出：两个都写
+        #expect(Josa.pick("阿呆", "으로/로") == "(으)로")
+        #expect(Josa.pick("", "을/를") == "을(를)")
+    }
+
+    @Test func pluralAndJosaTogether() {
+        #expect(Tr.fill("{名字:이/가} {个数}개", ["名字": "모찌", "个数": "3"]) == "모찌가 3개")
+        #expect(Tr.fill("{名字} {名字:이/가}", ["名字": "곰"]) == "곰 곰이")
+    }
+}
+
+@Suite struct KoreanRulesTests {
+    struct Fixed: RandomNumberGenerator { mutating func next() -> UInt64 { 0 } }
+
+    @Test func koreanChatKeywords() {
+        var r = Fixed()
+        func kind(_ m: String) -> String {
+            let reply = ChatFallback.reply(to: m, personality: .easygoing, language: "ko", using: &r)
+            for k in ["chat.goodnight", "chat.morning", "chat.thanks", "chat.tired", "chat.question"] where Tr.list(k).contains(reply) { return k }
+            return "personality"
+        }
+        // 这里只看规则挑中了哪一组（台词本身是哪种语言不要紧）
+        #expect(kind("잘 자~") == "chat.goodnight")
+        #expect(kind("나 이제 자러 갈게") == "chat.goodnight")
+        #expect(kind("잘했어!") == "personality")
+        #expect(kind("굿모닝ㅎㅎ") == "chat.morning")
+        #expect(kind("잘 잤어?") == "chat.morning")
+        #expect(kind("고마워!!") == "chat.thanks")
+        #expect(kind("오늘 너무 피곤해ㅠㅠ") == "chat.tired")
+        #expect(kind("밥 먹었니") == "chat.question")
+        #expect(kind("배고파?") == "chat.question")
+        #expect(kind("안녕") == "personality")
+    }
+
+    @Test func koreanNickname() {
+        var r = Fixed()
+        var p = PetPersona(); p.nickname = "사장님"
+        #expect(PersonaFlavor.apply("너 오늘 피곤해 보여", p, language: "ko", using: &r) == "사장님, 너 오늘 피곤해 보여")
+        #expect(PersonaFlavor.apply("너무 졸려…", p, language: "ko", using: &r) == "너무 졸려…")   // 「너무」不是「你」
+        #expect(PersonaFlavor.maxLength("ko") == 40)
+    }
+
+    @Test func promptsFollowLanguage() {
+        #expect(VoicePrompt.speakRule("ko").contains("韩语"))
+        #expect(VoicePrompt.speakRule("en").contains("英语"))
+        #expect(VoicePrompt.speakRule("zh-Hans").contains("中文"))
+        #expect(VoicePrompt.replyLimit("en") > VoicePrompt.replyLimit("zh-Hans"))
+        #expect(LineBook.maxLength("ko") == 40)
+    }
+
+    @Test func lineBookOnlyInItsLanguage() {
+        let now = Date()
+        let zh = LineBook(lines: [:], createdAt: now, fingerprint: "x", author: "a", language: nil)
+        let ko = LineBook(lines: [:], createdAt: now, fingerprint: "x", author: "a", language: "ko")
+        #expect(zh.isUsable(now: now, language: "zh-Hans") && !zh.isUsable(now: now, language: "ko"))
+        #expect(ko.isUsable(now: now, language: "ko") && !ko.isUsable(now: now, language: "en"))
+        let old = try! JSONDecoder().decode(LineBook.self, from: Data(#"{"lines":{},"createdAt":0,"fingerprint":"x","author":"a"}"#.utf8))
+        #expect(old.language == nil && old.isUsable(now: Date(timeIntervalSinceReferenceDate: 10), language: "zh-Hans"))
     }
 }

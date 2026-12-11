@@ -1,0 +1,23 @@
+{
+  "说明": "AI 대화의 ‘입’(PetVoice): Apple 기기 내 모델을 쓸 수 있는지, 오류가 났을 때 보여 주는 이유, 키체인에 저장된 Key",
+  "engine.apple.status.ok": "사용 가능: 이 Mac에서 바로 만들어서 인터넷도 비용도 필요 없어요",
+  "engine.apple.status.not_enabled": "먼저 Apple Intelligence를 켜 주세요: 시스템 설정 → Apple Intelligence 및 Siri",
+  "engine.apple.status.not_ready": "기기 내 모델이 아직 준비되지 않았어요(보통 다운로드 중이에요). 잠시 후 다시 확인해 주세요",
+  "engine.apple.status.not_eligible": "이 Mac은 Apple Intelligence를 지원하지 않아요",
+  "engine.apple.status.unavailable": "지금은 기기 내 모델을 쓸 수 없어요",
+  "engine.apple.status.old_macos": "기기 내 모델은 macOS 26 이상에서 쓸 수 있어요",
+  "engine.error.no_key": "API Key를 아직 넣지 않았어요",
+  "engine.error.bad_key": "API Key가 맞지 않아요(또는 삭제됐어요)",
+  "engine.error.no_credit": "Claude 계정 잔액이 부족해요",
+  "engine.error.rate_limited": "너무 빨리 말하고 있어요. 잠시 후 다시 시도해 주세요",
+  "engine.error.overloaded": "Claude가 지금 너무 바빠요. 잠시 후 다시 시도해 주세요",
+  "engine.error.refused": "모델이 이 말에는 대답하지 않았어요",
+  "engine.error.offline": "인터넷에 연결할 수 없어요",
+  "engine.error.timeout": "너무 오래 응답이 없어요",
+  "engine.error.server": "오류가 났어요({代码})",
+  "engine.error.server.detail": "오류가 났어요({代码}): {原因}",
+  "engine.error.silent": "아무 말도 하지 않았어요",
+  "engine.error.cancelled": "취소됐어요",
+  "engine.key.saved": "저장됨",
+  "engine.key.keychain_label": "Tufty: Claude API Key"
+}
