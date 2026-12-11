@@ -25,10 +25,10 @@ struct DPPersonaEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("人设").font(DP.caption).foregroundStyle(DP.ink3)
+            Text(Tr.s("pets.persona.title")).font(DP.caption).foregroundStyle(DP.ink3)
             VStack(alignment: .leading, spacing: 14) {
-                row("怎么称呼你") {
-                    TextField("", text: $draft.nickname, prompt: Text("老板、宝、小王…（空着就说「你」）"))
+                row(Tr.s("pets.persona.nickname")) {
+                    TextField("", text: $draft.nickname, prompt: Text(Tr.s("pets.persona.nickname.placeholder")))
                         .textFieldStyle(.plain)
                         .focused($focus, equals: .nickname)
                         .onSubmit(commit)
@@ -36,29 +36,29 @@ struct DPPersonaEditor: View {
                         .modifier(FieldBox(focused: focus == .nickname))
                         .frame(maxWidth: 220)
                 }
-                row("口头禅") { phrases }
-                row("说话风格") {
+                row(Tr.s("pets.persona.catchphrases")) { phrases }
+                row(Tr.s("pets.persona.style")) {
                     editor($draft.style, field: .style, height: 52,
-                           placeholder: "比如：东北口音，爱抬杠，但很照顾人；说话短，爱用「绝了」")
+                           placeholder: Tr.s("pets.persona.style.placeholder"))
                         .onChange(of: draft.style) { _, v in clip(&draft.style, v, PetPersona.maxStyle) }
                 }
-                row("你们的关系") {
-                    TextField("", text: $draft.relationship, prompt: Text("比如：大学室友，一起熬过很多夜"))
+                row(Tr.s("pets.persona.relationship")) {
+                    TextField("", text: $draft.relationship, prompt: Text(Tr.s("pets.persona.relationship.placeholder")))
                         .textFieldStyle(.plain)
                         .focused($focus, equals: .relationship)
                         .onSubmit(commit)
                         .onChange(of: draft.relationship) { _, v in clip(&draft.relationship, v, PetPersona.maxRelationship) }
                         .modifier(FieldBox(focused: focus == .relationship))
                 }
-                row("他会说的话") {
+                row(Tr.s("pets.persona.examples")) {
                     editor($examplesText, field: .examples, height: 62,
-                           placeholder: "一行一句，比如：\n你又熬夜？明天别喊困啊")
+                           placeholder: Tr.s("pets.persona.examples.placeholder"))
                 }
                 HStack(spacing: 10) {
-                    Button { commit(); tryIt() } label: { Label("让它说一句", systemImage: "text.bubble") }
+                    Button { commit(); tryIt() } label: { Label(Tr.s("pets.persona.try"), systemImage: "text.bubble") }
                         .dpButton(.secondary, size: .small)
                         .disabled(!canTry)
-                        .help(canTry ? "桌面上的它按人设说一句（带上称呼和口头禅）" : "它不在桌面上")
+                        .help(canTry ? Tr.s("pets.persona.try.help") : Tr.s("pets.persona.try.help.notOnDesk"))
                     Text(hint).font(DP.caption).foregroundStyle(DP.ink3).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -76,11 +76,11 @@ struct DPPersonaEditor: View {
         }
         .onDisappear(perform: commit)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("人设")
+        .accessibilityLabel(Tr.s("pets.persona.title"))
     }
 
     private var hint: String {
-        "称呼、口头禅现在就会偶尔混进它说的话里；风格、关系、例句留给以后的「会说话」（只发文字，不发照片）"
+        Tr.s("pets.persona.hint")
     }
 
     // MARK: 口头禅：一个个小标签，点 × 删掉；最后一个输入框回车加一句
@@ -97,15 +97,15 @@ struct DPPersonaEditor: View {
                         Image(systemName: "xmark").font(.system(size: 8, weight: .bold)).foregroundStyle(DP.ink3)
                     }
                     .buttonStyle(.plain)
-                    .help("删掉「\(c)」")
-                    .accessibilityLabel("删掉口头禅\(c)")
+                    .help(Tr.s("pets.persona.catchphrase.remove.help", ["口头禅": c]))
+                    .accessibilityLabel(Tr.s("pets.persona.catchphrase.remove.a11y", ["口头禅": c]))
                 }
                 .padding(.leading, 9).padding(.trailing, 7)
                 .frame(height: 24)
                 .background(DP.accentSoft, in: Capsule())
             }
             if draft.catchphrases.count < PetPersona.maxCatchphrases {
-                TextField("", text: $newPhrase, prompt: Text(draft.catchphrases.isEmpty ? "比如「绝了」，回车加上" : "再加一句"))
+                TextField("", text: $newPhrase, prompt: Text(draft.catchphrases.isEmpty ? Tr.s("pets.persona.catchphrase.placeholder.first") : Tr.s("pets.persona.catchphrase.placeholder.more")))
                     .textFieldStyle(.plain)
                     .font(DP.text(12))
                     .focused($focus, equals: .phrase)

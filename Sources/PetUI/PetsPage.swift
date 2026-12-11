@@ -71,11 +71,11 @@ import PetCore
     /// 卡片墙标题下面那行：「3 只 · 2 只在桌面上」
     nonisolated package static func summary(_ pets: [DPPetInfo], concealed: Bool) -> String {
         let n = pets.count
-        guard n > 0 else { return "还没有桌宠" }
-        if concealed { return "\(n) 只 · 全部隐藏中" }
+        guard n > 0 else { return Tr.s("pets.summary.none") }
+        if concealed { return Tr.s("pets.summary.concealed", ["个数": "\(n)"]) }
         let desk = onDeskCount(pets)
-        if desk == n { return n == 1 ? "1 只，在桌面上" : "\(n) 只，都在桌面上" }
-        return "\(n) 只 · \(desk) 只在桌面上"
+        if desk == n { return n == 1 ? Tr.s("pets.summary.one") : Tr.s("pets.summary.allOnDesk", ["个数": "\(n)"]) }
+        return Tr.s("pets.summary.someOnDesk", ["个数": "\(n)", "桌面上个数": "\(desk)"])
     }
 
     /// 名字最长几个字（气泡里会说「换 XX 上场啦」，太长不好看）
@@ -159,15 +159,15 @@ private struct DPPetsGrid: View {
             VStack(alignment: .leading, spacing: DP.Space.l + 4) {
                 HStack(alignment: .lastTextBaseline) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("我的桌宠").font(DP.display).foregroundStyle(DP.ink)
+                        Text(Tr.s("pets.grid.title")).font(DP.display).foregroundStyle(DP.ink)
                         Text(DPPetsModel.summary(model.pets, concealed: model.concealed))
                             .font(DP.callout).foregroundStyle(DP.ink2)
                     }
                     Spacer()
-                    Button { model.perform(.importPack) } label: { Label("导入…", systemImage: "tray.and.arrow.down") }
+                    Button { model.perform(.importPack) } label: { Label(Tr.s("pets.grid.import"), systemImage: "tray.and.arrow.down") }
                         .dpButton(.secondary)
-                        .help("导入朋友发来的桌宠（.tufty 文件），也可以直接拖进这个窗口")
-                    Button { model.perform(.newPet) } label: { Label("新建一只", systemImage: "plus") }
+                        .help(Tr.s("pets.grid.import.help"))
+                    Button { model.perform(.newPet) } label: { Label(Tr.s("pets.grid.new"), systemImage: "plus") }
                         .dpButton(.primary)
                 }
                 showHideBar
@@ -188,9 +188,9 @@ private struct DPPetsGrid: View {
         HStack(spacing: 10) {
             Image(systemName: model.concealed ? "eye.slash.fill" : "eye.fill").foregroundStyle(DP.ink2).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(model.concealed ? "全部桌宠隐藏中" : "全部桌宠显示中").font(DP.headline).foregroundStyle(DP.ink)
-                Text(model.concealed ? "隐藏的时候它们不动、不说话，也饿得很慢"
-                                     : "隐藏后桌面上一只都不露，只剩菜单栏的 🐾；开会、录屏时用")
+                Text(model.concealed ? Tr.s("pets.showHide.title.hidden") : Tr.s("pets.showHide.title.shown")).font(DP.headline).foregroundStyle(DP.ink)
+                Text(model.concealed ? Tr.s("pets.showHide.detail.hidden")
+                                     : Tr.s("pets.showHide.detail.shown"))
                     .font(DP.caption).foregroundStyle(DP.ink3)
             }
             Spacer()
@@ -218,8 +218,8 @@ private struct DPPetCard: View {
                     .opacity(stored ? 0.75 : 1)
                 Spacer()
                 DPChip("Lv \(pet.level)", symbol: "star.fill", tone: .accent)
-                    .help("亲密等级：\(pet.bondTitle)")
-                    .accessibilityRepresentation { Text("亲密等级 \(pet.level) 级，\(pet.bondTitle)") }
+                    .help(Tr.s("pets.card.level.help", ["等级": pet.bondTitle]))
+                    .accessibilityRepresentation { Text(Tr.s("pets.card.level.a11y", ["级数": "\(pet.level)", "等级": pet.bondTitle])) }
             }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
@@ -234,7 +234,7 @@ private struct DPPetCard: View {
                 primaryButton
                 Spacer(minLength: 0)
                 Button { model.open(pet.id) } label: {
-                    HStack(spacing: 2) { Text("详情"); Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).accessibilityHidden(true) }
+                    HStack(spacing: 2) { Text(Tr.s("pets.card.detail")); Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).accessibilityHidden(true) }
                 }
                 .dpButton(.ghost, size: .small)
             }
@@ -252,22 +252,22 @@ private struct DPPetCard: View {
         .animation(.easeOut(duration: 0.15), value: hover)
         .contextMenu { DPPetMenuItems(model: model, pet: pet, showDetail: true) }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(pet.name)，\(pet.moodLine)")
+        .accessibilityLabel(Tr.s("pets.card.a11y", ["名字": pet.name, "心情": pet.moodLine]))
     }
 
     @ViewBuilder private var primaryButton: some View {
         if pet.isDefault {
-            Button { model.perform(.newPet) } label: { Text("换成朋友") }
+            Button { model.perform(.newPet) } label: { Text(Tr.s("pets.card.replace")) }
                 .dpButton(.secondary, size: .small)
-                .help("上传一张朋友的照片，做一只属于你的桌宠")
+                .help(Tr.s("pets.card.replace.help"))
         } else if pet.status == .stored {
-            Button { model.perform(.putOnDesk(pet.id)) } label: { Text("放到桌面上") }
+            Button { model.perform(.putOnDesk(pet.id)) } label: { Text(Tr.s("pets.card.putOnDesk")) }
                 .dpButton(.secondary, size: .small)
         } else {
-            Button { model.perform(.putAway(pet.id)) } label: { Text("收起") }
+            Button { model.perform(.putAway(pet.id)) } label: { Text(Tr.s("pets.card.putAway")) }
                 .dpButton(.secondary, size: .small)
                 .disabled(!DPPetsModel.canPutAway(pet, in: model.pets))
-                .help(DPPetsModel.canPutAway(pet, in: model.pets) ? "从桌面上拿走，在这里还能找到它" : "桌面上至少要留一只")
+                .help(DPPetsModel.canPutAway(pet, in: model.pets) ? Tr.s("pets.card.putAway.help") : Tr.s("pets.card.putAway.lastOne"))
         }
     }
 }
@@ -287,8 +287,8 @@ private struct NewPetCard: View {
                     .foregroundStyle(DP.accentText)
                     .frame(width: 44, height: 44)
                     .background(DP.accentSoft, in: Circle())
-                Text("新建一只").font(DP.headline).foregroundStyle(DP.ink)
-                Text("上传一张朋友的照片").font(DP.caption).foregroundStyle(DP.ink3)
+                Text(Tr.s("pets.newCard.title")).font(DP.headline).foregroundStyle(DP.ink)
+                Text(Tr.s("pets.newCard.detail")).font(DP.caption).foregroundStyle(DP.ink3)
             }
             .frame(maxWidth: .infinity, minHeight: 208)
             .background(DP.ink.color(scheme).opacity(hover ? 0.05 : 0.025), in: shape)
@@ -312,11 +312,11 @@ private struct DPPetMenuItems: View {
 
     var body: some View {
         Text(pet.name)
-        if showDetail { Button("详情") { model.open(pet.id) } }
+        if showDetail { Button(Tr.s("pets.menu.detail")) { model.open(pet.id) } }
         if pet.status == .stored {
-            Button("放到桌面上") { model.perform(.putOnDesk(pet.id)) }
+            Button(Tr.s("pets.menu.putOnDesk")) { model.perform(.putOnDesk(pet.id)) }
         } else if !pet.isDefault {
-            Button("收起（从桌面拿走）") { model.perform(.putAway(pet.id)) }
+            Button(Tr.s("pets.menu.putAway")) { model.perform(.putAway(pet.id)) }
                 .disabled(!DPPetsModel.canPutAway(pet, in: model.pets))
         }
         Divider()
@@ -324,9 +324,9 @@ private struct DPPetMenuItems: View {
         if !pet.isDefault {
             DPOutfitMenu(pet: pet) { model.perform(.setOutfit(pet.id, $0)) }
             Divider()
-            Button("分享…") { model.startShare(pet.id) }
+            Button(Tr.s("pets.menu.share")) { model.startShare(pet.id) }
             Divider()
-            Button("删除「\(pet.name)」…", role: .destructive) { model.perform(.delete(pet.id)) }
+            Button(Tr.s("pets.menu.delete", ["名字": pet.name]), role: .destructive) { model.perform(.delete(pet.id)) }
         }
     }
 }
@@ -345,7 +345,7 @@ private struct DPPetDetail: View {
         ScrollView {
             VStack(alignment: .leading, spacing: DP.Space.l) {
                 Button { model.open(nil) } label: {
-                    Label("全部桌宠", systemImage: "chevron.left")
+                    Label(Tr.s("pets.detail.back"), systemImage: "chevron.left")
                 }
                 .dpButton(.ghost, size: .small)
                 .padding(.leading, -8)
@@ -425,7 +425,7 @@ private struct DPPetDetail: View {
 
     private var outfits: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("造型").font(DP.caption).foregroundStyle(DP.ink3)
+            Text(Tr.s("pets.detail.style")).font(DP.caption).foregroundStyle(DP.ink3)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
                 ForEach(BodyCatalog.all) { t in
                     OutfitTile(title: t.name, image: model.portrait(pet.id, t.id), selected: pet.style == t.id) {
@@ -434,10 +434,10 @@ private struct DPPetDetail: View {
                 }
             }
             if pet.canEditCutout {
-                Button { model.perform(.editCutout(pet.id)) } label: { Label("调整抠图…", systemImage: "scissors") }
+                Button { model.perform(.editCutout(pet.id)) } label: { Label(Tr.s("pets.detail.editCutout"), systemImage: "scissors") }
                     .dpButton(.ghost, size: .small)
                     .padding(.leading, -8)
-                    .help("擦掉抠多的背景、补回抠少的头发，重新框头")
+                    .help(Tr.s("pets.detail.editCutout.help"))
             }
         }
     }
@@ -445,15 +445,15 @@ private struct DPPetDetail: View {
     /// 装扮：帽子 / 眼镜 / 脖子上的，每样一排小按钮，第一个是「不戴」
     private var dressUp: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("装扮").font(DP.caption).foregroundStyle(DP.ink3)
-            DressRow(title: "帽子", all: HatKind.allCases, current: pet.outfit.hat, name: \.name) {
+            Text(Tr.s("pets.detail.dressUp")).font(DP.caption).foregroundStyle(DP.ink3)
+            DressRow(title: Tr.s("pets.detail.dressUp.hat"), all: HatKind.allCases, current: pet.outfit.hat, name: \.name) {
                 var o = pet.outfit; o.hat = $0; model.perform(.setOutfit(pet.id, o))
             }
-            DressRow(title: "眼镜", all: GlassesKind.allCases, current: pet.outfit.glasses, name: \.name,
-                     disabledHint: pet.canWearGlasses ? nil : "照片上没找到眼睛，戴不上眼镜") {
+            DressRow(title: Tr.s("pets.detail.dressUp.glasses"), all: GlassesKind.allCases, current: pet.outfit.glasses, name: \.name,
+                     disabledHint: pet.canWearGlasses ? nil : Tr.s("pets.detail.dressUp.glasses.noEyes")) {
                 var o = pet.outfit; o.glasses = $0; model.perform(.setOutfit(pet.id, o))
             }
-            DressRow(title: "脖子", all: NeckKind.allCases, current: pet.outfit.neck, name: \.name) {
+            DressRow(title: Tr.s("pets.detail.dressUp.neck"), all: NeckKind.allCases, current: pet.outfit.neck, name: \.name) {
                 var o = pet.outfit; o.neck = $0; model.perform(.setOutfit(pet.id, o))
             }
         }
@@ -465,7 +465,7 @@ private struct DPPetDetail: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
                 if editing {
-                    TextField("名字", text: $draft)
+                    TextField(Tr.s("pets.detail.name.placeholder"), text: $draft)
                         .textFieldStyle(.plain)
                         .font(DP.display)
                         .foregroundStyle(DP.ink)
@@ -483,20 +483,20 @@ private struct DPPetDetail: View {
                             RoundedRectangle(cornerRadius: DP.Radius.s, style: .continuous).strokeBorder(DP.accent, lineWidth: 1.5)
                         }
                         .frame(maxWidth: 320)
-                    Button("好") { commitName() }.dpButton(.primary, size: .small)
+                    Button(Tr.s("pets.detail.name.ok")) { commitName() }.dpButton(.primary, size: .small)
                 } else {
                     Text(pet.name).font(DP.display).foregroundStyle(DP.ink).lineLimit(1)
                         .onTapGesture(count: 2) { startEditing() }
                     if !pet.isDefault {
-                        DPIconButton("pencil", help: "改名", size: 26) { startEditing() }
+                        DPIconButton("pencil", help: Tr.s("pets.detail.rename"), size: 26) { startEditing() }
                         Spacer(minLength: 8)
-                        Button { model.startShare(pet.id) } label: { Label("分享…", systemImage: "square.and.arrow.up") }
+                        Button { model.startShare(pet.id) } label: { Label(Tr.s("pets.detail.share"), systemImage: "square.and.arrow.up") }
                             .dpButton(.secondary, size: .small)
-                            .help("存成 .tufty 文件发给朋友")
+                            .help(Tr.s("pets.detail.share.help"))
                     }
                 }
             }
-            Text(pet.isDefault ? "还没有上传照片时陪着你的团子" : pet.moodLine)
+            Text(pet.isDefault ? Tr.s("pets.detail.defaultMood") : pet.moodLine)
                 .font(DP.body).foregroundStyle(DP.ink2)
         }
     }
@@ -518,7 +518,7 @@ private struct DPPetDetail: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
                 DPChip("Lv \(pet.level) · \(pet.bondTitle)", symbol: "star.fill", tone: .accent)
-                if let d = pet.dayCount() { DPChip("认识第 \(d) 天", symbol: "calendar") }
+                if let d = pet.dayCount() { DPChip(Tr.s("pets.detail.dayCount", ["天数": "\(d)"]), symbol: "calendar") }
                 if !pet.isDefault { PersonalityMenu(model: model, pet: pet) }
             }
             VStack(alignment: .leading, spacing: 10) {
@@ -531,17 +531,17 @@ private struct DPPetDetail: View {
     }
 
     private var bondHint: String {
-        guard let n = DPBond.toNext(pet.affection) else { return "已经是最高等级「\(DPBond.title(DPBond.maxLevel))」啦" }
-        return "再亲近 \(n) 点升到 Lv \(pet.level + 1)「\(DPBond.title(pet.level + 1))」· 摸摸头、喂它吃东西都会涨"
+        guard let n = DPBond.toNext(pet.affection) else { return Tr.s("pets.detail.bond.max", ["等级": DPBond.title(DPBond.maxLevel)]) }
+        return Tr.s("pets.detail.bond.next", ["点数": "\(n)", "级数": "\(pet.level + 1)", "等级": DPBond.title(pet.level + 1)])
     }
 
     @ViewBuilder private var actions: some View {
         switch DPMenuModel.body(for: pet, concealed: model.concealed) {
         case .stored:
             HStack(spacing: 10) {
-                Button { model.perform(.putOnDesk(pet.id)) } label: { Label("放到桌面上", systemImage: "arrow.down.to.line") }
+                Button { model.perform(.putOnDesk(pet.id)) } label: { Label(Tr.s("pets.detail.putOnDesk"), systemImage: "arrow.down.to.line") }
                     .dpButton(.primary)
-                Text("它会从屏幕上方掉下来").font(DP.caption).foregroundStyle(DP.ink3)
+                Text(Tr.s("pets.detail.putOnDesk.hint")).font(DP.caption).foregroundStyle(DP.ink3)
             }
         case .concealed, .actions:
             // 和菜单栏面板同一组按钮；全部隐藏时灰掉，旁边就是「显示 | 隐藏」
@@ -553,7 +553,7 @@ private struct DPPetDetail: View {
                     .frame(maxWidth: 360)
                 if model.concealed {
                     HStack(spacing: 10) {
-                        Text("全部桌宠隐藏中，切回「显示」才能投喂、哄睡").font(DP.caption).foregroundStyle(DP.ink3)
+                        Text(Tr.s("pets.detail.concealedHint")).font(DP.caption).foregroundStyle(DP.ink3)
                         DPShowHideSwitch(concealed: true, keys: model.hideKeys) { model.perform(.toggleConcealed) }
                     }
                 }
@@ -563,12 +563,12 @@ private struct DPPetDetail: View {
 
     private var record: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("小档案").font(DP.caption).foregroundStyle(DP.ink3)
+            Text(Tr.s("pets.record.title")).font(DP.caption).foregroundStyle(DP.ink3)
             HStack(spacing: 0) {
-                RecordItem(value: "\(pet.timesPetted)", unit: "次", label: "摸头")
-                RecordItem(value: "\(pet.foodsEaten)", unit: "份", label: "吃零食")
-                RecordItem(value: "\(pet.filesEaten)", unit: "个", label: "吃文件")
-                RecordItem(value: pet.createdAt.map { Self.dateText($0) } ?? "—", unit: "", label: "来的那天")
+                RecordItem(value: "\(pet.timesPetted)", unit: Tr.s("pets.record.petted.unit"), label: Tr.s("pets.record.petted"))
+                RecordItem(value: "\(pet.foodsEaten)", unit: Tr.s("pets.record.foods.unit"), label: Tr.s("pets.record.foods"))
+                RecordItem(value: "\(pet.filesEaten)", unit: Tr.s("pets.record.files.unit"), label: Tr.s("pets.record.files"))
+                RecordItem(value: pet.createdAt.map { Self.dateText($0) } ?? "—", unit: "", label: Tr.s("pets.record.arrived"))
             }
             .padding(.vertical, DP.Space.m)
             .background(DP.surface, in: RoundedRectangle(cornerRadius: DP.Radius.m, style: .continuous))
@@ -581,20 +581,20 @@ private struct DPPetDetail: View {
         let f = DateFormatter()
         f.locale = Locale(identifier: "zh_CN")
         // 不是今年的写成 2025.3.4：小档案一格放不下「2025年3月4日」
-        f.dateFormat = Calendar.current.isDate(d, equalTo: Date(), toGranularity: .year) ? "M月d日" : "yyyy.M.d"
+        f.dateFormat = Calendar.current.isDate(d, equalTo: Date(), toGranularity: .year) ? Tr.s("pets.record.arrived.dateFormat.thisYear") : Tr.s("pets.record.arrived.dateFormat.otherYear")
         return f.string(from: d)
     }
 
     @ViewBuilder private var footer: some View {
         if pet.isDefault {
             // 上面已经有「换成朋友」了，这里只说一句会发生什么
-            Label("上传一张朋友的照片，团子就会把位置让给新朋友", systemImage: "info.circle")
+            Label(Tr.s("pets.detail.defaultFooter"), systemImage: "info.circle")
                 .font(DP.caption).foregroundStyle(DP.ink3)
         } else {
-            Button { model.perform(.delete(pet.id)) } label: { Label("删除「\(pet.name)」…", systemImage: "trash") }
+            Button { model.perform(.delete(pet.id)) } label: { Label(Tr.s("pets.detail.delete", ["名字": pet.name]), systemImage: "trash") }
                 .dpButton(.destructive, size: .small)
                 .padding(.leading, -8)
-                .help("照片和素材会移到废纸篓，可以找回")
+                .help(Tr.s("pets.detail.delete.help"))
         }
     }
 }
@@ -631,8 +631,8 @@ private struct PersonalityMenu: View {
         .menuIndicator(.hidden)
         .fixedSize()
         .onHover { hover = $0 }
-        .help("性格：\(pet.personality.blurb)。点一下可以换")
-        .accessibilityLabel("性格：\(pet.personality.title)")
+        .help(Tr.s("pets.personality.help", ["说明": pet.personality.blurb]))
+        .accessibilityLabel(Tr.s("pets.personality.a11y", ["性格": pet.personality.title]))
     }
 }
 
@@ -669,7 +669,7 @@ private struct DressRow<T: Hashable>: View {
         VStack(alignment: .leading, spacing: 5) {
             Text(title).font(DP.text(11, .medium)).foregroundStyle(DP.ink2)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), alignment: .leading, spacing: 6) {
-                DressChip(title: "不戴", selected: current == nil) { pick(nil) }
+                DressChip(title: Tr.s("pets.detail.dressUp.none"), selected: current == nil) { pick(nil) }
                 ForEach(all, id: \.self) { k in
                     DressChip(title: k[keyPath: name], selected: k == current) { pick(k) }
                 }
@@ -795,7 +795,7 @@ private struct OutfitTile: View {
         window = Window(contentRect: NSRect(x: 0, y: 0, width: 760, height: 600),
                         styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                         backing: .buffered, defer: true)
-        window.title = "我的桌宠"
+        window.title = Tr.s("pets.window.title")
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.isReleasedWhenClosed = false

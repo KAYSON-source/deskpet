@@ -67,7 +67,7 @@ package enum DPShare {
         var s = String(name.unicodeScalars.map { bad.contains($0) ? "-" : Character($0) })
             .trimmingCharacters(in: .whitespaces)
         while s.hasPrefix(".") { s.removeFirst() }
-        if s.isEmpty { s = "桌宠" }
+        if s.isEmpty { s = Tr.s("share.fileName.fallback") }
         return s + "." + PetPack.fileExtension
     }
 
@@ -160,19 +160,19 @@ struct DPShareCard: View {
                 HStack(alignment: .top, spacing: DP.Space.l) {
                     MiniStage(image: model.portrait(draft.petID, draft.style), head: pet?.head)
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("分享「\(draft.name)」").font(DP.title).foregroundStyle(DP.ink)
-                        Text("存成一个 .tufty 文件发给朋友，对方双击就能把它放到自己的桌面上。")
+                        Text(Tr.s("share.title", ["名字": draft.name])).font(DP.title).foregroundStyle(DP.ink)
+                        Text(Tr.s("share.detail"))
                             .font(DP.callout).foregroundStyle(DP.ink2).fixedSize(horizontal: false, vertical: true)
                     }
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text("留一句话").font(DP.caption).foregroundStyle(DP.ink3)
+                        Text(Tr.s("share.note")).font(DP.caption).foregroundStyle(DP.ink3)
                         Spacer()
                         Text("\(note.count)/\(PetPack.maxNote)").font(DP.caption).foregroundStyle(DP.ink3).monospacedDigit()
                     }
-                    TextField("比如：这是你！", text: $note)
+                    TextField(Tr.s("share.note.placeholder"), text: $note)
                         .textFieldStyle(.plain)
                         .font(DP.body)
                         .focused($noteFocused)
@@ -184,36 +184,36 @@ struct DPShareCard: View {
                             RoundedRectangle(cornerRadius: DP.Radius.s, style: .continuous)
                                 .strokeBorder(noteFocused ? DP.accent : DP.hairline, lineWidth: noteFocused ? 1.5 : 0.5)
                         }
-                        .accessibilityLabel("留一句话")
+                        .accessibilityLabel(Tr.s("share.note"))
                 }
 
                 HStack(alignment: .top, spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("带上人设").font(DP.headline).foregroundStyle(draft.canShareVoice ? DP.ink : DP.ink3)
-                        Text(draft.canShareVoice ? "口头禅、说话风格、例句。怎么称呼你、你们的关系不带"
-                                                 : "还没写人设（在详情页的「人设」里写）")
+                        Text(Tr.s("share.persona")).font(DP.headline).foregroundStyle(draft.canShareVoice ? DP.ink : DP.ink3)
+                        Text(draft.canShareVoice ? Tr.s("share.persona.detail")
+                                                 : Tr.s("share.persona.none"))
                             .font(DP.caption).foregroundStyle(DP.ink3).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer()
-                    DPToggle("带上人设", isOn: $withPersona).disabled(!draft.canShareVoice)
+                    DPToggle(Tr.s("share.persona"), isOn: $withPersona).disabled(!draft.canShareVoice)
                 }
 
                 VStack(alignment: .leading, spacing: 5) {
-                    HintLine(symbol: "person.crop.circle.badge.questionmark", text: "照片里是你的朋友，发之前问问本人愿不愿意", tint: DP.accentText)
-                    HintLine(symbol: "lock", text: "不会带上：原照片、聊天记录、饿不饿这些属性")
+                    HintLine(symbol: "person.crop.circle.badge.questionmark", text: Tr.s("share.hint.consent"), tint: DP.accentText)
+                    HintLine(symbol: "lock", text: Tr.s("share.hint.notIncluded"))
                 }
 
                 HStack(spacing: 8) {
-                    Button("取消") { model.share = nil }
+                    Button(Tr.s("share.cancel")) { model.share = nil }
                         .dpButton(.ghost)
                         .keyboardShortcut(.cancelAction)
                     Spacer()
-                    Button { send() } label: { Label("发送…", systemImage: "square.and.arrow.up") }
+                    Button { send() } label: { Label(Tr.s("share.send"), systemImage: "square.and.arrow.up") }
                         .dpButton(.secondary)
                         .background(DPAnchorView(box: anchor))
-                        .help("隔空投送、信息、邮件……")
+                        .help(Tr.s("share.send.help"))
                     Button { model.perform(.savePack(draft.petID, note: note, persona: withPersona && draft.canShareVoice)) } label: {
-                        Text("存成文件…")
+                        Text(Tr.s("share.save"))
                     }
                     .dpButton(.primary)
                     .keyboardShortcut(.defaultAction)
@@ -259,7 +259,7 @@ struct DPImportCard: View {
     var body: some View {
         DPOverlayCard {
             VStack(alignment: .leading, spacing: DP.Space.l) {
-                Text(draft.sameNames.isEmpty ? "朋友送来一只桌宠" : "又收到一只「\(draft.name)」")
+                Text(draft.sameNames.isEmpty ? Tr.s("share.import.title") : Tr.s("share.import.title.again", ["名字": draft.name]))
                     .font(DP.title).foregroundStyle(DP.ink)
 
                 HStack(alignment: .top, spacing: DP.Space.l) {
@@ -268,15 +268,15 @@ struct DPImportCard: View {
                         Text(draft.name).font(DP.name).foregroundStyle(DP.ink).lineLimit(1)
                         Text(draft.summary).font(DP.callout).foregroundStyle(DP.ink2)
                         if !draft.note.isEmpty {
-                            Text("「\(draft.note)」")
+                            Text(Tr.s("share.import.note", ["留言": draft.note]))
                                 .font(DP.body).foregroundStyle(DP.ink)
                                 .padding(.horizontal, 10).padding(.vertical, 6)
                                 .background(DP.accentSoft, in: RoundedRectangle(cornerRadius: DP.Radius.s, style: .continuous))
                                 .fixedSize(horizontal: false, vertical: true)
-                                .accessibilityLabel("对方留言：\(draft.note)")
+                                .accessibilityLabel(Tr.s("share.import.note.a11y", ["留言": draft.note]))
                         }
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("包里有").font(DP.caption).foregroundStyle(DP.ink3)
+                            Text(Tr.s("share.import.contents")).font(DP.caption).foregroundStyle(DP.ink3)
                             ForEach(draft.contents, id: \.self) { c in
                                 HintLine(symbol: "checkmark", text: c, tint: DP.ink2)
                             }
@@ -287,25 +287,25 @@ struct DPImportCard: View {
 
                 if !draft.sameNames.isEmpty {
                     HintLine(symbol: "exclamationmark.circle",
-                             text: "你已经有" + draft.sameNames.map { "「\($0)」" }.joined(separator: "、")
-                                + "了，是同一只。再导入会多一只一样的", tint: DP.brick)
+                             text: Tr.s("share.import.duplicate", ["名字列表": draft.sameNames.map { Tr.s("share.import.duplicate.name", ["名字": $0]) }
+                                    .joined(separator: Tr.s("share.import.duplicate.separator"))]), tint: DP.brick)
                 }
 
                 Toggle(isOn: $agreed) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("我确认照片里的人同意我把 TA 做成桌宠").font(DP.body).foregroundStyle(DP.ink)
-                        Text("桌宠是用真人照片做的，导入前请确认本人知道并同意").font(DP.caption).foregroundStyle(DP.ink3)
+                        Text(Tr.s("share.import.consent")).font(DP.body).foregroundStyle(DP.ink)
+                        Text(Tr.s("share.import.consent.detail")).font(DP.caption).foregroundStyle(DP.ink3)
                     }
                 }
                 .toggleStyle(.checkbox)
                 .tint(DP.accent.color(.light))
 
                 HStack(spacing: 8) {
-                    Button("取消") { model.importing = nil }
+                    Button(Tr.s("share.cancel")) { model.importing = nil }
                         .dpButton(.ghost)
                         .keyboardShortcut(.cancelAction)
                     Spacer()
-                    Button(draft.sameNames.isEmpty ? "导入" : "再导入一只") {
+                    Button(draft.sameNames.isEmpty ? Tr.s("share.import.confirm") : Tr.s("share.import.confirm.again")) {
                         model.perform(.confirmImport(draft.id, consented: agreed))
                     }
                     .dpButton(.primary)
@@ -331,9 +331,9 @@ struct DPNoticeBar: View {
                 .accessibilityHidden(true)
             Text(notice.text).font(DP.callout).foregroundStyle(DP.ink).lineLimit(2)
             if let u = notice.reveal {
-                Button("在访达中显示") { model.perform(.revealFile(u)) }.dpButton(.ghost, size: .small)
+                Button(Tr.s("share.notice.reveal")) { model.perform(.revealFile(u)) }.dpButton(.ghost, size: .small)
             }
-            DPIconButton("xmark", help: "关掉提示", size: 22) { model.notice = nil }
+            DPIconButton("xmark", help: Tr.s("share.notice.close"), size: 22) { model.notice = nil }
         }
         .padding(.leading, 14).padding(.trailing, 8).padding(.vertical, 8)
         .dpGlass(cornerRadius: DP.Radius.l)
@@ -356,8 +356,8 @@ struct DPDropHint: View {
             VStack(spacing: 10) {
                 Image(systemName: "tray.and.arrow.down.fill").font(.system(size: 34, weight: .semibold))
                     .foregroundStyle(DP.accentText).accessibilityHidden(true)
-                Text("松手导入桌宠").font(DP.title).foregroundStyle(DP.ink)
-                Text(".tufty 文件").font(DP.callout).foregroundStyle(DP.ink3)
+                Text(Tr.s("share.drop.title")).font(DP.title).foregroundStyle(DP.ink)
+                Text(Tr.s("share.drop.detail")).font(DP.callout).foregroundStyle(DP.ink3)
             }
         }
         .overlay { shape.strokeBorder(DP.accent.color(scheme), style: StrokeStyle(lineWidth: 2, dash: [8, 6])).padding(12) }

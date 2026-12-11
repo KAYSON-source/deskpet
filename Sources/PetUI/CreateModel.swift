@@ -9,22 +9,22 @@ package enum DPCreateStep: Int, CaseIterable, Sendable {
 
     package var title: String {
         switch self {
-        case .photo: return "照片"
-        case .touchUp: return "修图"
-        case .head: return "头部"
-        case .outfit: return "造型"
-        case .identity: return "名字和性格"
+        case .photo: return Tr.s("create.step.photo")
+        case .touchUp: return Tr.s("create.step.touchUp")
+        case .head: return Tr.s("create.step.head")
+        case .outfit: return Tr.s("create.step.outfit")
+        case .identity: return Tr.s("create.step.identity")
         }
     }
 
     /// 每一步页脚的一句提示
     package var hint: String {
         switch self {
-        case .photo: return "照片只在这台电脑上处理，不会上传到任何地方"
-        case .touchUp: return "擦掉抠多的背景，补回抠少的头发和手"
-        case .head: return "框住头和头发，除了纸片人，造型都用框里的这一块当头"
-        case .outfit: return "以后在「我的桌宠」里随时可以换"
-        case .identity: return "名字和性格以后都能改"
+        case .photo: return Tr.s("create.step.photo.hint")
+        case .touchUp: return Tr.s("create.step.touchUp.hint")
+        case .head: return Tr.s("create.step.head.hint")
+        case .outfit: return Tr.s("create.step.outfit.hint")
+        case .identity: return Tr.s("create.step.identity.hint")
         }
     }
 }
@@ -105,7 +105,7 @@ package struct DPNewPet: @unchecked Sendable {
     /// 头部框最小（相对照片）
     nonisolated package static let minHeadSide: CGFloat = 0.04
 
-    package init(mode: Mode = .create, defaultName: String = "桌宠 1",
+    package init(mode: Mode = .create, defaultName: String = Tr.s("create.name.default"),
                  analyze: @escaping @MainActor (URL) async throws -> any CutoutEditing,
                  portrait: @escaping (PetAssets, PetStyle) -> CGImage? = { _, _ in nil }) {
         self.mode = mode
@@ -135,17 +135,17 @@ package struct DPNewPet: @unchecked Sendable {
     package var blocker: String? {
         switch step {
         case .photo:
-            if analyzing { return "正在抠图…" }
-            return editor == nil ? "先选一张照片" : nil
+            if analyzing { return Tr.s("create.blocker.analyzing") }
+            return editor == nil ? Tr.s("create.blocker.noPhoto") : nil
         case .touchUp:
-            if editor == nil { return analyzing ? "正在抠图…" : "照片还没准备好" }
-            return remaining < 0.02 ? "人都被擦光了，补回来一点吧" : nil
+            if editor == nil { return analyzing ? Tr.s("create.blocker.analyzing") : Tr.s("create.blocker.photoNotReady") }
+            return remaining < 0.02 ? Tr.s("create.blocker.erasedAll") : nil
         case .head:
             return nil
         case .outfit:
             return nil
         case .identity:
-            return DPPetsModel.cleanName(name) == nil ? "给它起个名字吧" : nil
+            return DPPetsModel.cleanName(name) == nil ? Tr.s("create.blocker.noName") : nil
         }
     }
 
@@ -195,7 +195,7 @@ package struct DPNewPet: @unchecked Sendable {
                 if step == .photo { go(.touchUp) }
             } catch {
                 guard photo == url else { return }
-                self.error = (error as? LocalizedError)?.errorDescription ?? "这张照片抠不出来，换一张试试"
+                self.error = (error as? LocalizedError)?.errorDescription ?? Tr.s("create.error.analyzeFailed")
             }
             if photo == url { analyzing = false }
         }
@@ -354,7 +354,7 @@ package struct DPNewPet: @unchecked Sendable {
         Task { @MainActor in
             guard let a = await freshAssets() else {
                 finishing = false
-                error = "出图失败了，再试一次"
+                error = Tr.s("create.error.renderFailed")
                 return
             }
             switch mode {
