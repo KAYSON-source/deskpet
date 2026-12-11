@@ -1,4 +1,5 @@
 import SwiftUI
+import PetCore
 
 // MARK: - 按钮
 
@@ -174,9 +175,9 @@ package struct DPStat: Sendable {
         self.name = name; self.symbol = symbol; self.tint = tint; self.low = low; self.lowText = lowText
     }
 
-    package static let hunger = DPStat(name: "饱食", symbol: "fork.knife", tint: DP.amber, low: 25, lowText: "饿了")
-    package static let affection = DPStat(name: "亲密", symbol: "heart.fill", tint: DP.rose)
-    package static let mood = DPStat(name: "心情", symbol: "face.smiling", tint: DP.sage, low: 25, lowText: "不开心")
+    package static let hunger = DPStat(name: Tr.s("ui.stat.hunger.name"), symbol: "fork.knife", tint: DP.amber, low: 25, lowText: Tr.s("ui.stat.hunger.low"))
+    package static let affection = DPStat(name: Tr.s("ui.stat.affection.name"), symbol: "heart.fill", tint: DP.rose)
+    package static let mood = DPStat(name: Tr.s("ui.stat.mood.name"), symbol: "face.smiling", tint: DP.sage, low: 25, lowText: Tr.s("ui.stat.mood.low"))
 }
 
 /// 属性条：图标 + 名字 …… 数值，下面一根圆头进度条
@@ -289,12 +290,12 @@ package enum DPPetStatus: Sendable {
 
     var chip: (String, String, DPChipTone) {
         switch self {
-        case .onDesk: return ("在桌面上", "circle.fill", .good)
-        case .sleeping: return ("睡觉中", "moon.fill", .neutral)
-        case .docked: return ("躲在边上", "rectangle.righthalf.inset.filled", .neutral)
-        case .hidden: return ("隐藏中", "eye.slash.fill", .neutral)
-        case .stored: return ("收起来了", "archivebox.fill", .neutral)
-        case .following: return ("当跟班中", "cursorarrow.motionlines", .good)
+        case .onDesk: return (Tr.s("ui.petStatus.onDesk"), "circle.fill", .good)
+        case .sleeping: return (Tr.s("ui.petStatus.sleeping"), "moon.fill", .neutral)
+        case .docked: return (Tr.s("ui.petStatus.docked"), "rectangle.righthalf.inset.filled", .neutral)
+        case .hidden: return (Tr.s("ui.petStatus.hidden"), "eye.slash.fill", .neutral)
+        case .stored: return (Tr.s("ui.petStatus.stored"), "archivebox.fill", .neutral)
+        case .following: return (Tr.s("ui.petStatus.following"), "cursorarrow.motionlines", .good)
         }
     }
 
@@ -557,9 +558,14 @@ package struct DPFollowSwitch: View {
         self.toggle = toggle
     }
 
-    private enum Choice: String, CaseIterable, Hashable {
-        case desk = "在桌面", follow = "跟鼠标"
-        var title: String { rawValue }
+    private enum Choice: CaseIterable, Hashable {
+        case desk, follow
+        var title: String {
+            switch self {
+            case .desk: Tr.s("ui.followSwitch.desk")
+            case .follow: Tr.s("ui.followSwitch.follow")
+            }
+        }
     }
 
     package var body: some View {
@@ -567,8 +573,8 @@ package struct DPFollowSwitch: View {
             if (c == .follow) != following { toggle() }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("鼠标跟班")
-        .accessibilityValue(following ? "跟着鼠标" : "在桌面上")
+        .accessibilityLabel(Tr.s("ui.followSwitch.label"))
+        .accessibilityValue(following ? Tr.s("ui.followSwitch.value.following") : Tr.s("ui.followSwitch.value.desk"))
     }
 }
 
@@ -587,9 +593,9 @@ package struct DPFollowRow: View {
         let on = pet.status == .following
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("鼠标跟班").font(DP.text(12, .medium)).foregroundStyle(DP.ink)
-                Text(on ? "缩小了跟着鼠标跑，点不到、不挡东西"
-                        : follower.map { "现在是「\($0)」在跟" } ?? "缩小了跟着鼠标跑")
+                Text(Tr.s("ui.followRow.title")).font(DP.text(12, .medium)).foregroundStyle(DP.ink)
+                Text(on ? Tr.s("ui.followRow.on")
+                        : follower.map { Tr.s("ui.followRow.other", ["名字": $0]) } ?? Tr.s("ui.followRow.off"))
                     .font(DP.caption).foregroundStyle(DP.ink3).lineLimit(2).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 4)
@@ -614,9 +620,14 @@ package struct DPShowHideSwitch: View {
         self.toggle = toggle
     }
 
-    private enum Choice: String, CaseIterable, Hashable {
-        case show = "显示", hide = "隐藏"
-        var title: String { rawValue }
+    private enum Choice: CaseIterable, Hashable {
+        case show, hide
+        var title: String {
+            switch self {
+            case .show: Tr.s("ui.showHide.show")
+            case .hide: Tr.s("ui.showHide.hide")
+            }
+        }
     }
 
     package var body: some View {
@@ -625,12 +636,12 @@ package struct DPShowHideSwitch: View {
                 if (c == .hide) != concealed { toggle() }
             }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("全部桌宠")
-            .accessibilityValue(concealed ? "隐藏中" : "显示中")
+            .accessibilityLabel(Tr.s("ui.showHide.label"))
+            .accessibilityValue(concealed ? Tr.s("ui.showHide.value.hidden") : Tr.s("ui.showHide.value.shown"))
             if let keys {
                 Text(keys.joined()).font(DP.text(11, .medium)).foregroundStyle(DP.ink3)
-                    .help("快捷键：在哪个 App 里都能按，随时隐藏 / 显示全部桌宠")
-                    .accessibilityLabel("快捷键 \(keys.joined())")
+                    .help(Tr.s("ui.showHide.keysHelp"))
+                    .accessibilityLabel(Tr.s("ui.showHide.keysLabel", ["按键": keys.joined()]))
             }
         }
         .fixedSize()

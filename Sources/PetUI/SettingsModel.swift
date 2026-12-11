@@ -195,8 +195,8 @@ package struct DPSettingsState: Equatable, Sendable {
     /// 快捷键那一行下面的说明
     package var hotKeyDetail: String {
         switch hotKeyState {
-        case .active: return "在任何 App 里按 \(hotKey.display) 都能把桌宠藏起来 / 叫出来"
-        case .off: return "关掉了。想藏起来时用菜单栏的爪印里的「隐藏桌宠」"
+        case .active: return Tr.s("settings.hotKey.detail.active", ["快捷键": hotKey.display])
+        case .off: return Tr.s("settings.hotKey.detail.off")
         case .unavailable(let why): return why
         }
     }
@@ -416,8 +416,8 @@ extension DPSettingsState {
     /// 预览用的一份
     package static var sample: DPSettingsState {
         DPSettingsState(themeID: DP.theme.id, sensors: [
-            DPSensorInfo(id: "idle", name: "离开时睡觉", detail: "你离开电脑一会儿它就睡着，回来时醒来打招呼", symbol: "zzz", isOn: true),
-            DPSensorInfo(id: "lateNight", name: "深夜催你睡觉", detail: "凌晨还在用电脑时，它会催你早点睡", symbol: "moon.stars.fill", isOn: true),
+            DPSensorInfo(id: "idle", name: "离开时睡觉", detail: "你离开电脑一会儿它就睡着，回来时醒来打招呼", symbol: "zzz", isOn: true),  // tr:keep 预览、单元测试用的样例数据（真的名字和说明来自 PetSensors）
+            DPSensorInfo(id: "lateNight", name: "深夜催你睡觉", detail: "凌晨还在用电脑时，它会催你早点睡", symbol: "moon.stars.fill", isOn: true),  // tr:keep 预览、单元测试用的样例数据（真的名字和说明来自 PetSensors）
         ], version: "0.1.0").withLinks
     }
 }
@@ -470,7 +470,7 @@ package enum DPHotKeyRecorder {
     private static let modifierKeyCodes: Set<Int> = [54, 55, 56, 57, 58, 59, 60, 61, 62, 63]
 
     private static let specialNames: [Int: String] = [
-        49: "空格", 36: "↩", 76: "⌤", 48: "⇥", 51: "⌫", 117: "⌦",
+        49: "空格", 36: "↩", 76: "⌤", 48: "⇥", 51: "⌫", 117: "⌦",  // tr:keep 键名存进设置文件、PetCore 拿它比较（systemCommandKeys），是数据
         123: "←", 124: "→", 125: "↓", 126: "↑",
         115: "↖", 119: "↘", 116: "⇞", 121: "⇟",
         122: "F1", 120: "F2", 99: "F3", 118: "F4", 96: "F5", 97: "F6", 98: "F7", 100: "F8",

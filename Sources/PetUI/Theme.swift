@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import PetCore
 
 /// DeskPet 的设计基础（颜色、字体、间距、圆角）。所有界面只用这里的值，不在页面里写死颜色和尺寸。
 ///
@@ -75,8 +76,8 @@ extension DP {
 /// 一整套风格：颜色（浅色 / 深色）、标题字体、圆角大小。换主题 = 所有页面一起换
 package struct DPTheme: Sendable, Identifiable {
     package let id: String
-    package let name: String
-    package let summary: String
+    package var name: String { Tr.s("ui.theme.\(id).name") }
+    package var summary: String { Tr.s("ui.theme.\(id).summary") }
     package let canvas, surface, raised: DPColor
     package let ink, ink2, ink3: DPColor
     package let accent, accentPressed, accentText, onAccent: DPColor
@@ -95,7 +96,7 @@ package struct DPTheme: Sendable, Identifiable {
     static let brick0 = DPColor(0xB4483A, 0xE06E62)
 
     package static let clay = DPTheme(
-        id: "clay", name: "陶土", summary: "米色纸面 + 陶土橙 · 衬线标题 · 安静温暖",
+        id: "clay",
         canvas: DPColor(0xF4EFE7, 0x1C1A17), surface: DPColor(0xFBF8F3, 0x282521), raised: DPColor(0xFFFFFF, 0x34302B),
         ink: DPColor(0x2B2621, 0xF3EDE5), ink2: DPColor(0x6E645A, 0xB5AA9E), ink3: DPColor(0x908579, 0x7F756B),
         accent: DPColor(0xB4583A, 0xE07F5C), accentPressed: DPColor(0x9C4A2F, 0xC96A48),
@@ -104,7 +105,7 @@ package struct DPTheme: Sendable, Identifiable {
         titleDesign: .serif, bodyDesign: .default, roundness: 1)
 
     package static let candy = DPTheme(
-        id: "candy", name: "奶糖", summary: "奶油白 + 珊瑚橘 · 圆体 · 软萌可爱",
+        id: "candy",
         canvas: DPColor(0xFFF6EE, 0x1F1917), surface: DPColor(0xFFFCF8, 0x2B2320), raised: DPColor(0xFFFFFF, 0x372D29),
         ink: DPColor(0x3A2A24, 0xFBEDE6), ink2: DPColor(0x7A6258, 0xC7AFA5), ink3: DPColor(0x9A8479, 0x8C7A72),
         accent: DPColor(0xF2896A, 0xF29A7E), accentPressed: DPColor(0xE9805F, 0xE0856A),
@@ -113,7 +114,7 @@ package struct DPTheme: Sendable, Identifiable {
         titleDesign: .rounded, bodyDesign: .rounded, roundness: 1.25)
 
     package static let matcha = DPTheme(
-        id: "matcha", name: "抹茶", summary: "米白 + 抹茶绿 · 圆体标题 · 清新自然",
+        id: "matcha",
         canvas: DPColor(0xF3F2EA, 0x171A16), surface: DPColor(0xFAFAF5, 0x22261F), raised: DPColor(0xFFFFFF, 0x2D3229),
         ink: DPColor(0x252A22, 0xEAEFE5), ink2: DPColor(0x5E6658, 0xAAB4A2), ink3: DPColor(0x838B7C, 0x76806E),
         accent: DPColor(0x4F7B3D, 0x9CC487), accentPressed: DPColor(0x426833, 0x88B072),
@@ -122,7 +123,7 @@ package struct DPTheme: Sendable, Identifiable {
         titleDesign: .rounded, bodyDesign: .default, roundness: 1.1)
 
     package static let mist = DPTheme(
-        id: "mist", name: "雾蓝", summary: "冷灰 + 雾蓝 · 系统字体 · 简洁现代",
+        id: "mist",
         canvas: DPColor(0xF1F3F6, 0x15181C), surface: DPColor(0xFAFBFC, 0x1F2329), raised: DPColor(0xFFFFFF, 0x2A2F36),
         ink: DPColor(0x1E2329, 0xECEFF3), ink2: DPColor(0x5A636E, 0xA9B1BC), ink3: DPColor(0x7E8792, 0x747D88),
         accent: DPColor(0x3F5FE0, 0x8AA2FF), accentPressed: DPColor(0x334FC4, 0x7189F0),
@@ -131,7 +132,7 @@ package struct DPTheme: Sendable, Identifiable {
         titleDesign: .default, bodyDesign: .default, roundness: 0.8)
 
     package static let sakura = DPTheme(
-        id: "sakura", name: "樱花", summary: "粉白 + 樱花粉 · 圆体 · 甜美",
+        id: "sakura",
         canvas: DPColor(0xFBF1F2, 0x1D1719), surface: DPColor(0xFFF9FA, 0x2A2125), raised: DPColor(0xFFFFFF, 0x352B30),
         ink: DPColor(0x33252A, 0xF8EAEE), ink2: DPColor(0x735D64, 0xC5ABB3), ink3: DPColor(0x958088, 0x8A767D),
         accent: DPColor(0xBF4569, 0xF08DAA), accentPressed: DPColor(0xA63A5A, 0xDD7896),
@@ -149,10 +150,10 @@ package struct DPTheme: Sendable, Identifiable {
     /// 字体风格的中文叫法（样板页里的说明用）
     package static func label(_ d: Font.Design, short: Bool = false) -> String {
         switch d {
-        case .serif: short ? "衬线" : "衬线体"
-        case .rounded: short ? "圆体" : "圆体"
-        case .monospaced: short ? "等宽" : "等宽字体"
-        default: short ? "系统" : "系统字体"
+        case .serif: short ? Tr.s("ui.theme.font.serifShort") : Tr.s("ui.theme.font.serif")
+        case .rounded: short ? Tr.s("ui.theme.font.roundedShort") : Tr.s("ui.theme.font.rounded")
+        case .monospaced: short ? Tr.s("ui.theme.font.monospacedShort") : Tr.s("ui.theme.font.monospaced")
+        default: short ? Tr.s("ui.theme.font.systemShort") : Tr.s("ui.theme.font.system")
         }
     }
 }

@@ -42,16 +42,16 @@ package struct DPChatBox: View {
     package var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                TextField("", text: $model.text, prompt: Text("跟\(model.petName)说点什么…").foregroundStyle(DP.ink3))
+                TextField("", text: $model.text, prompt: Text(Tr.s("talk.chatBox.placeholder", ["名字": model.petName])).foregroundStyle(DP.ink3))
                     .textFieldStyle(.plain)
                     .font(DP.body)
                     .foregroundStyle(DP.ink)
                     .focused($focused)
                     .onSubmit { model.send() }
-                    .accessibilityLabel("跟\(model.petName)说的话")
+                    .accessibilityLabel(Tr.s("talk.chatBox.fieldLabel", ["名字": model.petName]))
                 if model.waiting {
                     ProgressView().controlSize(.small).frame(width: 22, height: 22)
-                        .accessibilityLabel("\(model.petName)在想")
+                        .accessibilityLabel(Tr.s("talk.chatBox.thinking", ["名字": model.petName]))
                 } else {
                     Button { model.send() } label: {
                         Image(systemName: "arrow.up.circle.fill")
@@ -61,8 +61,8 @@ package struct DPChatBox: View {
                     }
                     .buttonStyle(.plain)
                     .disabled(!model.canSend)
-                    .help("发送（回车）")
-                    .accessibilityLabel("发送")
+                    .help(Tr.s("talk.chatBox.sendHelp"))
+                    .accessibilityLabel(Tr.s("talk.chatBox.send"))
                 }
             }
             .padding(.leading, 12)
