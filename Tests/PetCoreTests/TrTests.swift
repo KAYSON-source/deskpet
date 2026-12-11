@@ -21,7 +21,11 @@ private func devOnly(_ file: String) -> Bool {
 /// 写日志、断言这类：给开发看的，留在代码里
 private let logCalls = ["logDiag(", "NSLog(", "print(", "fatalError(", "precondition(", "assert(", "assertionFailure("]
 
-private struct Literal { let file: String; let line: Int; let text: String; let lineText: String }
+private struct Literal {
+    let file: String; let line: Int; let text: String; let lineText: String
+    /// 字典的键：前面是「[」或「,」、后面紧跟「:」（比如 Tr.s("…", ["名字": name]) 里填空的名字），不是给人看的
+    var dictKey = false
+}
 
 /// 一个 Swift 文件里的字符串字面量（跳过注释；插值 \( … ) 里套的字符串算在外面那个里）
 private func literals(in src: String, file: String) -> [Literal] {
@@ -73,7 +77,13 @@ private func literals(in src: String, file: String) -> [Literal] {
                 if s[j] == "\"" || s[j] == "\n" { break }
                 j += 1
             }
-            out.append(Literal(file: file, line: line, text: text(i, j + 1), lineText: lines[line - 1]))
+            var lit = Literal(file: file, line: line, text: text(i, j + 1), lineText: lines[line - 1])
+            var before = i - 1
+            while before >= 0 && (s[before] == " " || s[before] == "\n" || s[before] == "\t") { before -= 1 }
+            var after = j + 1
+            while after < s.count && (s[after] == " " || s[after] == "\t") { after += 1 }
+            lit.dictKey = before >= 0 && (s[before] == "[" || s[before] == ",") && after < s.count && s[after] == ":"
+            out.append(lit)
             i = j + 1; continue
         }
         i += 1
@@ -178,7 +188,7 @@ private func matches(_ re: NSRegularExpression, _ s: String) -> Bool {
         var left: [String] = []
         for (file, src) in swiftFiles() where !devOnly(file) {
             for lit in literals(in: src, file: file) where hasChinese(lit.text) {
-                if lit.lineText.contains("tr:keep") { continue }
+                if lit.dictKey || lit.lineText.contains("tr:keep") { continue }
                 if logCalls.contains(where: { lit.lineText.contains($0) }) { continue }
                 left.append("\(file):\(lit.line): \(lit.text.prefix(60))")
             }
