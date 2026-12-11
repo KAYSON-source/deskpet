@@ -9,7 +9,7 @@
     "Smart Talk is off by default. With the Apple on-device model, text never leaves this Mac either. Only with Claude is chat text sent to Anthropic (using your own Key). Photos are never sent."
   ],
   "dmg.title": "Drag Tufty into Applications",
-  "dmg.hint": "That’s it: it’s installed. Then double-click it in the Applications folder to open.",
+  "dmg.hint": "Then double-click it in the Applications folder",
   "about.diagnostics.os": "{系统} ({构建号})",
   "about.diagnostics.crash_notice": "Looks like I took a tumble last time…\nYou can export a diagnostic report from the menu",
   "about.diagnostics.save.title": "Export Diagnostic Report",

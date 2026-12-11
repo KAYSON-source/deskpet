@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tufty：朋友照片做成的桌宠</title>
 <meta name="description" content="把朋友的照片变成 Mac 桌面上的小家伙。照片只在你的 Mac 上处理，不上传。">
+<link rel="alternate" hreflang="zh-Hans" href="./">
+<link rel="alternate" hreflang="en" href="en/">
+<link rel="alternate" hreflang="ko" href="ko/">
 <link rel="icon" href="img/favicon.png">
 <style>
   /* 颜色：白、雾灰、墨（图标的颜色）、雾蓝（App 默认风格）、线 */
@@ -41,6 +44,16 @@
   .top nav { display: flex; gap: 22px; font-size: 15px; }
   .top nav a { color: var(--ink-2); text-decoration: none; }
   .top nav a:hover { color: var(--ink); }
+  .top .right { display: flex; align-items: center; gap: 22px; }
+  /* 语言切换：右上角，当前语言加粗、不是链接 */
+  .langs { display: flex; gap: 2px; font-size: 14px; border: 1px solid var(--line); border-radius: 999px; padding: 3px; background: var(--white); }
+  .langs a, .langs span { padding: 3px 10px; border-radius: 999px; line-height: 1.5; text-decoration: none; color: var(--ink-2); white-space: nowrap; }
+  .langs a:hover { color: var(--ink); background: var(--page); }
+  .langs span { background: var(--ink); color: var(--white); font-weight: 600; }
+  /* 韩语页：韩文字体放前面 */
+  :lang(ko) { --text: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+              --round: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  :lang(ko) body { word-break: keep-all; }
 
   /* 开头：图标上的「探头」放大成真的——头从一根粗横杠后面探出来，眼睛跟着鼠标 */
   .hero { text-align: center; padding: clamp(28px, 5vw, 64px) 0 0; }
@@ -180,11 +193,18 @@
   @media (max-width: 720px) {
     body { font-size: 16px; }
     .top nav { gap: 16px; font-size: 14px; }
+    .top .right { gap: 12px; }
+    .langs { font-size: 13px; }
+    .langs a, .langs span { padding: 2px 8px; }
     .top nav a.hide-sm { display: none; }
     .privacy { grid-template-columns: 1fr; border-radius: 22px; }
     .scenes { gap: 48px; }
     .steps li { grid-template-columns: 38px 1fr; gap: 14px; }
     .steps li::before { width: 38px; height: 38px; line-height: 38px; font-size: 19px; }
+  }
+  /* 手机竖着：只留 Tufty 和语言切换（页面内的跳转链接收起来，往下滑就到） */
+  @media (max-width: 480px) {
+    .top nav { display: none; }
   }
   @media (prefers-reduced-motion: reduce) {
     .blink { animation: none !important; }
@@ -192,16 +212,30 @@
   .blink { transform-box: fill-box; transform-origin: center; animation: blink 6s infinite; }
   @keyframes blink { 0%, 96%, 100% { transform: scaleY(1); } 98% { transform: scaleY(0.12); } }
 </style>
+<script>
+  (() => {
+    try {
+      if (localStorage.getItem('tufty-lang')) return;
+      const l = (navigator.languages && navigator.languages[0] || navigator.language || '').toLowerCase();
+      if (l.startsWith('zh')) return;
+      location.replace(l.startsWith('ko') ? 'ko/' : 'en/');
+    } catch (e) {}
+  })();
+  addEventListener('click', e => { const a = e.target.closest('[data-lang]'); if (a) try { localStorage.setItem('tufty-lang', a.dataset.lang); } catch (_) {} });
+</script>
 </head>
 <body>
 
 <header class="wrap top">
   <a class="brand" href="#"><img src="img/icon.png" alt="" width="30" height="30">Tufty</a>
+  <div class="right">
   <nav aria-label="页面导航">
     <a class="hide-sm" href="#what">能做什么</a>
     <a class="hide-sm" href="#privacy">隐私</a>
     <a href="#install">怎么装</a>
   </nav>
+  <div class="langs" role="group" aria-label="语言"><span lang="zh-Hans" aria-current="true">中文</span><a lang="en" hreflang="en" href="en/" data-lang="en">English</a><a lang="ko" hreflang="ko" href="ko/" data-lang="ko">한국어</a></div>
+  </div>
 </header>
 
 <main>
