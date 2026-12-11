@@ -29,7 +29,7 @@ extension AppDelegate {
         } else if isTestCopy {
             hotKeyState = .unavailable(Tr.s("app.settings.hot_key.test_copy"))
         } else if hideKey == nil && !hotKeyPaused {
-            hotKeyState = .unavailable(Tr.s("app.settings.hot_key.taken", ["快捷键": settings.hideHotKey.display]))   // tr:keep 填空
+            hotKeyState = .unavailable(Tr.s("app.settings.hot_key.taken", ["快捷键": settings.hideHotKey.display]))
         } else {
             hotKeyState = .active
         }
@@ -143,7 +143,7 @@ extension AppDelegate {
         settings.hideHotKeyOn = true
         applyHotKey()
         if !isTestCopy && hideKey == nil && k != old {
-            hotKeyNote = Tr.s("app.settings.hot_key.taken_kept", ["快捷键": k.display, "原来的快捷键": old.display])   // tr:keep 填空
+            hotKeyNote = Tr.s("app.settings.hot_key.taken_kept", ["快捷键": k.display, "原来的快捷键": old.display])
             settings.hideHotKey = old
             applyHotKey()
         }

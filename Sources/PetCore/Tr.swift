@@ -47,24 +47,24 @@ package enum Tr {
     /// 读一种语言的全部文件。platform：用哪个平台的「@」说法
     package static func load(language: String, platform: String = Tr.platform, from root: URL? = Tr.folder) -> Table {
         var t = Table()
-        guard let root else { t.problems.append("找不到文字表文件夹 text/"); return t }
+        guard let root else { t.problems.append("找不到文字表文件夹 text/"); return t }   // tr:keep 文字表自己的报错（给开发看）
         let dir = root.appendingPathComponent(language)
         let files = ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? [])
             .filter { $0.hasSuffix(".json") }.sorted()
-        if files.isEmpty { t.problems.append("\(language)/ 里没有 .json 文件") }
+        if files.isEmpty { t.problems.append("\(language)/ 里没有 .json 文件") }   // tr:keep 文字表自己的报错（给开发看）
         var overrides: [String: [String]] = [:]
         for f in files {
             let url = dir.appendingPathComponent(f)
             guard let data = try? Data(contentsOf: url),
                   let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                t.problems.append("\(f)：不是一个 JSON 对象"); continue
+                t.problems.append("\(f)：不是一个 JSON 对象"); continue   // tr:keep 文字表自己的报错（给开发看）
             }
             for (key, value) in obj {
-                if key == "说明" || key == "version" || key.hasPrefix("_") { continue }
+                if key == "说明" || key == "version" || key.hasPrefix("_") { continue }   // tr:keep 文字表自己的报错（给开发看）
                 let lines: [String]
                 if let s = value as? String { lines = [s] }
                 else if let a = value as? [String] { lines = a }
-                else { t.problems.append("\(f)：「\(key)」不是一句话也不是一组"); continue }
+                else { t.problems.append("\(f)：「\(key)」不是一句话也不是一组"); continue }   // tr:keep 文字表自己的报错（给开发看）
                 if let at = key.firstIndex(of: "@") {
                     let base = String(key[..<at]), p = String(key[key.index(after: at)...])
                     if p == platform { overrides[base] = lines }
@@ -72,7 +72,7 @@ package enum Tr {
                     t.fileOf[key] = f
                     continue
                 }
-                if t.fileOf[key] != nil { t.duplicates.append("\(f): \(key)（\(t.fileOf[key]!) 里也有）") }
+                if t.fileOf[key] != nil { t.duplicates.append("\(f): \(key)（\(t.fileOf[key]!) 里也有）") }   // tr:keep 文字表自己的报错（给开发看）
                 t.fileOf[key] = f
                 t.entries[key] = lines
             }
@@ -80,12 +80,12 @@ package enum Tr {
             if let text = String(data: data, encoding: .utf8) {
                 var seen = Set<String>()
                 for k in topLevelKeys(text) where !seen.insert(k).inserted {
-                    t.duplicates.append("\(f): \(k)（同一个文件里出现两次）")
+                    t.duplicates.append("\(f): \(k)（同一个文件里出现两次）")   // tr:keep 文字表自己的报错（给开发看）
                 }
             }
         }
         for (k, v) in overrides {
-            if t.entries[k] == nil { t.problems.append("「\(k)@\(platform)」没有对应的「\(k)」") }
+            if t.entries[k] == nil { t.problems.append("「\(k)@\(platform)」没有对应的「\(k)」") }   // tr:keep 文字表自己的报错（给开发看）
             t.entries[k] = v
         }
         return t
@@ -155,7 +155,7 @@ package enum Tr {
     /// 一句话
     package static func s(_ key: String, _ fill: [String: String] = [:]) -> String {
         let lines = list(key, fill)
-        if lines.count != 1 { noteMissing("\(key)（是一组，不是一句）") }
+        if lines.count != 1 { noteMissing("\(key)（是一组，不是一句）") }   // tr:keep 文字表自己的报错（给开发看）
         return lines.first ?? "⟦\(key)⟧"
     }
 

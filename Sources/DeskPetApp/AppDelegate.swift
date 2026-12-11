@@ -442,12 +442,12 @@ import PetVoice
         head.isEnabled = false
         sub.addItem(head)
         for s in TagalongSize.allCases {
-            let i = item(s == .medium ? Tr.s("menu.status.follower.size.medium", ["大小": s.title]) : s.title,   // tr:keep 填空
+            let i = item(s == .medium ? Tr.s("menu.status.follower.size.medium", ["大小": s.title]) : s.title,
                          #selector(pickTagalongSize(_:)), on: settings.tagalongSize == s)
             i.representedObject = s.rawValue
             sub.addItem(i)
         }
-        let top = NSMenuItem(title: Tr.s("menu.status.follower.title", ["名字": stage.follower?.name ?? Tr.s("menu.status.follower.title.none")]),   // tr:keep 填空
+        let top = NSMenuItem(title: Tr.s("menu.status.follower.title", ["名字": stage.follower?.name ?? Tr.s("menu.status.follower.title.none")]),
                              action: nil, keyEquivalent: "")
         top.submenu = sub
         top.toolTip = Tr.s("menu.status.follower.tip")
@@ -457,7 +457,7 @@ import PetVoice
     /// 桌面空了：放剩下的第一只，或者默认团子
     private func refillIfEmpty() {
         guard stage.actors.isEmpty else { return }
-        if let p = store.listPets().first { put(p, dropIn: true).say(Tr.s("app.say.refill", ["名字": p.name])) } else { putDefault() }   // tr:keep 填空
+        if let p = store.listPets().first { put(p, dropIn: true).say(Tr.s("app.say.refill", ["名字": p.name])) } else { putDefault() }
     }
 
     // MARK: 菜单栏 🐾（管全部）
@@ -560,7 +560,7 @@ import PetVoice
             i.representedObject = (a, t.id)
             styles.addItem(i)
         }
-        let si = NSMenuItem(title: Tr.s("menu.pet.style", ["造型": a.style.template.name]), action: nil, keyEquivalent: "")   // tr:keep 填空
+        let si = NSMenuItem(title: Tr.s("menu.pet.style", ["造型": a.style.template.name]), action: nil, keyEquivalent: "")
         si.submenu = styles
         m.addItem(si)
         if let id = a.petID {
@@ -570,7 +570,7 @@ import PetVoice
                 i.representedObject = (id, t)
                 sub.addItem(i)
             }
-            let ti = NSMenuItem(title: Tr.s("menu.pet.personality", ["性格": a.personality.title]), action: nil, keyEquivalent: "")   // tr:keep 填空
+            let ti = NSMenuItem(title: Tr.s("menu.pet.personality", ["性格": a.personality.title]), action: nil, keyEquivalent: "")
             ti.submenu = sub
             m.addItem(ti)
             m.addItem(outfitMenu(id, a.outfit, glasses: canWearGlasses(id)))
@@ -591,8 +591,8 @@ import PetVoice
         let follow = mine(Tr.s("menu.pet.follow"), #selector(followItem(_:)))
         follow.toolTip = Tr.s("menu.pet.follow.tip")
         if let f = stage.follower {
-            let back = item(Tr.s("menu.pet.follow.back", ["名字": f.name]), #selector(stopFollowing))   // tr:keep 填空
-            back.toolTip = Tr.s("menu.pet.follow.back.tip", ["名字": f.name])   // tr:keep 填空
+            let back = item(Tr.s("menu.pet.follow.back", ["名字": f.name]), #selector(stopFollowing))
+            back.toolTip = Tr.s("menu.pet.follow.back.tip", ["名字": f.name])
             m.addItem(back)
         }
         m.addItem(.separator())
@@ -603,7 +603,7 @@ import PetVoice
             let away = mine(Tr.s("menu.pet.put_away"), #selector(putAway(_:)))
             away.isEnabled = stage.actors.count > 1
             if !away.isEnabled { away.toolTip = Tr.s("menu.common.keep_one") }
-            mine(Tr.s("menu.pet.delete", ["名字": a.name]), #selector(deletePetItem(_:)))   // tr:keep 填空
+            mine(Tr.s("menu.pet.delete", ["名字": a.name]), #selector(deletePetItem(_:)))
         }
         m.addItem(.separator())
         m.addItem(item(Tr.s("menu.common.new_pet"), #selector(uploadPhoto)))
@@ -624,7 +624,7 @@ import PetVoice
                 i.representedObject = (id, n)
                 sub.addItem(i)
             }
-            let si = NSMenuItem(title: Tr.s("menu.outfit.slot", ["部位": title, "装扮": cur.map(name) ?? Tr.s("menu.outfit.none")]),   // tr:keep 填空
+            let si = NSMenuItem(title: Tr.s("menu.outfit.slot", ["部位": title, "装扮": cur.map(name) ?? Tr.s("menu.outfit.none")]),
                                 action: nil, keyEquivalent: "")
             si.submenu = sub
             si.isEnabled = enabled
@@ -640,7 +640,7 @@ import PetVoice
             i.representedObject = (id, Outfit())
             menu.addItem(i)
         }
-        let top = NSMenuItem(title: Tr.s("menu.outfit.title", ["装扮": o.summary]), action: nil, keyEquivalent: "")   // tr:keep 填空
+        let top = NSMenuItem(title: Tr.s("menu.outfit.title", ["装扮": o.summary]), action: nil, keyEquivalent: "")
         top.submenu = menu
         return top
     }
@@ -656,8 +656,8 @@ import PetVoice
         let mood = a.isConcealed ? Tr.s("menu.info.mood.hidden") : a.isFollowing ? Tr.s("menu.info.mood.following")
             : a.isHidden ? Tr.s("menu.info.mood.docked")
             : (a.mode == .sleeping ? Tr.s("menu.info.mood.sleeping") : (a.hunger < 25 ? Tr.s("menu.info.mood.hungry") : Tr.s("menu.info.mood.happy")))
-        let love = a.petID == nil ? "" : Tr.s("menu.info.affection", ["亲密度": "\(Int(a.stats.affection))"])   // tr:keep 填空
-        let i = NSMenuItem(title: Tr.s("menu.info.line", ["名字": a.name, "饱食度": "\(Int(a.hunger))", "亲密度": love, "心情": mood]),   // tr:keep 填空
+        let love = a.petID == nil ? "" : Tr.s("menu.info.affection", ["亲密度": "\(Int(a.stats.affection))"])
+        let i = NSMenuItem(title: Tr.s("menu.info.line", ["名字": a.name, "饱食度": "\(Int(a.hunger))", "亲密度": love, "心情": mood]),
                            action: nil, keyEquivalent: "")
         i.isEnabled = false
         return i
@@ -722,7 +722,7 @@ import PetVoice
             p = try store.createPet(name: n.name, style: n.style, assets: n.assets, algo: Matting.version, sourcePhoto: n.photo,
                                     personality: n.personality, edits: n.edits)
         } catch {
-            createWindow?.model.failed(Tr.s("app.create.save_failed", ["原因": error.localizedDescription]))   // tr:keep 填空
+            createWindow?.model.failed(Tr.s("app.create.save_failed", ["原因": error.localizedDescription]))
             return
         }
         createWindow?.close()
@@ -744,7 +744,7 @@ import PetVoice
         let new = put(p, dropIn: true)
         saveDesk()
         new.celebrate()
-        new.say(Tr.s("app.say.imported", ["名字": p.name]), duration: 4)   // tr:keep 填空
+        new.say(Tr.s("app.say.imported", ["名字": p.name]), duration: 4)
         return new
     }
 
@@ -754,7 +754,7 @@ import PetVoice
             try store.updateAssets(id, assets: assets, algo: Matting.version)
             try store.saveEdits(id, edits)
         } catch {
-            createWindow?.model.failed(Tr.s("app.create.save_failed", ["原因": error.localizedDescription]))   // tr:keep 填空
+            createWindow?.model.failed(Tr.s("app.create.save_failed", ["原因": error.localizedDescription]))
             return
         }
         createWindow?.close()
@@ -821,9 +821,9 @@ import PetVoice
             await MainActor.run {
                 switch result {
                 case .success(let a):
-                    do { try onSuccess(a) } catch { speaker?.say(Tr.s("app.say.rematch.save_failed", ["原因": error.localizedDescription]), duration: 4) }   // tr:keep 填空
+                    do { try onSuccess(a) } catch { speaker?.say(Tr.s("app.say.rematch.save_failed", ["原因": error.localizedDescription]), duration: 4) }
                 case .failure(let e):
-                    speaker?.say(Tr.s("app.say.rematch.failed", ["原因": e.localizedDescription]), duration: 4)   // tr:keep 填空
+                    speaker?.say(Tr.s("app.say.rematch.failed", ["原因": e.localizedDescription]), duration: 4)
                 }
             }
         }
@@ -848,7 +848,7 @@ import PetVoice
         guard stage.actor(id: p.id) == nil else { return }
         setPetsHidden(false)
         let a = put(p, dropIn: true)
-        if !rematchIfOutdated(p) { a.say(Tr.s("app.say.put_on_desk", ["名字": p.name])) }   // tr:keep 填空
+        if !rematchIfOutdated(p) { a.say(Tr.s("app.say.put_on_desk", ["名字": p.name])) }
         saveDesk()
     }
 
@@ -875,7 +875,7 @@ import PetVoice
         if ask {
             NSApp.activate()
             let alert = NSAlert()
-            alert.messageText = Tr.s("app.delete.title", ["名字": p.name])   // tr:keep 填空
+            alert.messageText = Tr.s("app.delete.title", ["名字": p.name])
             alert.informativeText = Tr.s("app.delete.text")
             alert.addButton(withTitle: Tr.s("app.delete.confirm"))
             alert.addButton(withTitle: Tr.s("app.delete.cancel"))
@@ -884,7 +884,7 @@ import PetVoice
         do {
             try store.deletePet(id, toTrash: !isTestCopy)   // 测试副本的数据直接删，不往用户的废纸篓里塞
         } catch {
-            (a ?? stage.actors.first)?.say(Tr.s("app.say.delete_failed", ["原因": error.localizedDescription]), duration: 4)   // tr:keep 填空
+            (a ?? stage.actors.first)?.say(Tr.s("app.say.delete_failed", ["原因": error.localizedDescription]), duration: 4)
             return
         }
         if let a { stage.remove(a) }
@@ -1022,8 +1022,8 @@ import PetVoice
         guard let b = statusItem?.button else { return }
         b.appearsDisabled = stage.isConcealed
         let k = hideKey?.spec.display
-        b.toolTip = stage.isConcealed ? k.map { Tr.s("menu.status.tooltip.hidden.key", ["快捷键": $0]) } ?? Tr.s("menu.status.tooltip.hidden")   // tr:keep 填空
-                                      : k.map { Tr.s("menu.status.tooltip.key", ["快捷键": $0]) } ?? "Tufty"   // tr:keep 填空
+        b.toolTip = stage.isConcealed ? k.map { Tr.s("menu.status.tooltip.hidden.key", ["快捷键": $0]) } ?? Tr.s("menu.status.tooltip.hidden")
+                                      : k.map { Tr.s("menu.status.tooltip.key", ["快捷键": $0]) } ?? "Tufty"
     }
 
     @objc private func toggleAutoHide() { setAutoHide(!stage.autoHide) }
@@ -1106,7 +1106,7 @@ import PetVoice
         saveSettings()
         Bubble.style = ThemeBubble.style(t)
         if !stage.isConcealed, let a = stage.actors.first(where: { !$0.isHidden }) ?? stage.actors.first {
-            a.say(Tr.s("app.say.theme_changed", ["风格": t.name]))   // tr:keep 填空
+            a.say(Tr.s("app.say.theme_changed", ["风格": t.name]))
         }
     }
 
@@ -1320,7 +1320,7 @@ import PetVoice
         }
         if let a = stage.actor(id: id) {
             a.name = name
-            if !stage.isConcealed { a.say(Tr.s("app.say.renamed", ["名字": name])) }   // tr:keep 填空
+            if !stage.isConcealed { a.say(Tr.s("app.say.renamed", ["名字": name])) }
         }
         scheduleBooks()
     }

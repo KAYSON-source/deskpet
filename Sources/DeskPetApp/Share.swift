@@ -59,7 +59,7 @@ extension AppDelegate {
             try writePack(id, note: note, persona: persona, to: url)
             return url
         } catch {
-            petsModel.notice = DPNotice(Tr.s("app.share.make_failed", ["原因": error.localizedDescription]), isError: true)   // tr:keep 填空
+            petsModel.notice = DPNotice(Tr.s("app.share.make_failed", ["原因": error.localizedDescription]), isError: true)
             return nil
         }
     }
@@ -80,9 +80,9 @@ extension AppDelegate {
                 do {
                     try self.writePack(id, note: note, persona: persona, to: url)
                     self.petsModel.share = nil
-                    self.petsModel.notice = DPNotice(Tr.s("app.share.save.done", ["文件名": url.lastPathComponent]), reveal: url)   // tr:keep 填空
+                    self.petsModel.notice = DPNotice(Tr.s("app.share.save.done", ["文件名": url.lastPathComponent]), reveal: url)
                 } catch {
-                    self.petsModel.notice = DPNotice(Tr.s("app.share.save.failed", ["原因": error.localizedDescription]), isError: true)   // tr:keep 填空
+                    self.petsModel.notice = DPNotice(Tr.s("app.share.save.failed", ["原因": error.localizedDescription]), isError: true)
                 }
             }
         }
@@ -115,7 +115,7 @@ extension AppDelegate {
             pack = try PetPack.read(contentsOf: url)
         } catch {
             petsModel.importing = nil
-            petsModel.notice = DPNotice(Tr.s("app.share.import.bad_file", ["文件名": url.lastPathComponent, "原因": error.message]), isError: true)   // tr:keep 填空
+            petsModel.notice = DPNotice(Tr.s("app.share.import.bad_file", ["文件名": url.lastPathComponent, "原因": error.message]), isError: true)
             return
         }
         let draftID = UUID()
@@ -146,7 +146,7 @@ extension AppDelegate {
         do {
             p = try store.importPet(pack)
         } catch {
-            petsModel.notice = DPNotice(Tr.s("app.share.import.failed", ["原因": error.localizedDescription]), isError: true)   // tr:keep 填空
+            petsModel.notice = DPNotice(Tr.s("app.share.import.failed", ["原因": error.localizedDescription]), isError: true)
             return nil
         }
         pendingPacks = [:]
@@ -154,7 +154,7 @@ extension AppDelegate {
         welcomeImported(p)
         refreshUI()
         petsModel.open(p.id)
-        petsModel.notice = DPNotice(Tr.s("app.share.import.done", ["名字": p.name]))   // tr:keep 填空
+        petsModel.notice = DPNotice(Tr.s("app.share.import.done", ["名字": p.name]))
         return p
     }
 

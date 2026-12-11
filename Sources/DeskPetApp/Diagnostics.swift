@@ -24,7 +24,7 @@ extension AppDelegate {
         let raw = ProcessInfo.processInfo.operatingSystemVersionString
         let build = raw.range(of: "Build ").map { String(raw[$0.upperBound...].prefix { $0 != ")" }) }
         let base = "macOS \(v.majorVersion).\(v.minorVersion).\(v.patchVersion)"
-        return build.map { Tr.s("about.diagnostics.os", ["系统": base, "构建号": $0]) } ?? base   // tr:keep 填空
+        return build.map { Tr.s("about.diagnostics.os", ["系统": base, "构建号": $0]) } ?? base
     }
 
     /// 打开时：记一笔版本；看看上次之后有没有新的崩溃记录，有就让桌宠提一句

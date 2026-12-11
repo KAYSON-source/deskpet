@@ -18,7 +18,7 @@ extension AppDelegate {
         case .claude:
             guard voiceKeys.masked() != nil else { return .failure(.noKey) }
             if settings.voiceSpend.overCap(v.dailyCap, now: Date()) {
-                return .failure(.unavailable(Tr.s("app.voice.over_cap", ["金额": VoiceLedger.money(v.dailyCap ?? 0)])))   // tr:keep 填空
+                return .failure(.unavailable(Tr.s("app.voice.over_cap", ["金额": VoiceLedger.money(v.dailyCap ?? 0)])))
             }
             if isTestCopy { return .success((FakeVoiceEngine(failWith: voiceFakeFailure), v.model)) }
             guard let key = voiceKeys.read() else { return .failure(.noKey) }
@@ -53,14 +53,14 @@ extension AppDelegate {
     func voicePreviewText() -> String {
         guard let a = voiceActor() else { return Tr.s("app.voice.preview.no_pet") }
         let v = settings.voice
-        let to = v.engine == .claude ? Tr.s("app.voice.preview.to.claude", ["型号": v.model.title])   // tr:keep 填空
+        let to = v.engine == .claude ? Tr.s("app.voice.preview.to.claude", ["型号": v.model.title])
                                      : Tr.s("app.voice.preview.to.apple")
         let turns = VoicePrompt.chat(history: [], message: Self.voiceTryMessage, today: voiceToday())
         let chat = turns.map {
-            $0.who == .you ? Tr.s("app.voice.preview.line.you", ["话": $0.text])   // tr:keep 填空
-                           : Tr.s("app.voice.preview.line.pet", ["名字": a.name, "话": $0.text])   // tr:keep 填空
+            $0.who == .you ? Tr.s("app.voice.preview.line.you", ["话": $0.text])
+                           : Tr.s("app.voice.preview.line.pet", ["名字": a.name, "话": $0.text])
         }.joined(separator: "\n")
-        return Tr.s("app.voice.preview.text", ["发给": to, "人设": voiceSystem(for: a), "聊天": chat])   // tr:keep 填空
+        return Tr.s("app.voice.preview.text", ["发给": to, "人设": voiceSystem(for: a), "聊天": chat])
     }
 
     /// 设置页「会说话」一块
@@ -198,20 +198,20 @@ extension AppDelegate {
                 let r = try await picked.engine.complete(system: system, turns: turns)
                 guard let self, !Task.isCancelled else { return }
                 let text = VoicePrompt.tidy(r.text)
-                let secs = Tr.s("app.voice.try.seconds", ["秒数": String(format: "%.1f", Date().timeIntervalSince(start))])   // tr:keep 填空
+                let secs = Tr.s("app.voice.try.seconds", ["秒数": String(format: "%.1f", Date().timeIntervalSince(start))])
                 var detail = "\(engineName) · \(secs)"
                 if let m = picked.paid {
                     let cost = m.price.cost(r.usage)
                     self.settings.voiceSpend.add(cost, now: Date())
                     self.saveSettings()
                     let inTokens = r.usage.input + r.usage.cacheRead + r.usage.cacheWrite
-                    detail += Tr.s("app.voice.try.tokens", ["输入": "\(inTokens)", "输出": "\(r.usage.output)", "费用": Self.voiceCost(cost)])   // tr:keep 填空
+                    detail += Tr.s("app.voice.try.tokens", ["输入": "\(inTokens)", "输出": "\(r.usage.output)", "费用": Self.voiceCost(cost)])
                     if self.isTestCopy { detail += Tr.s("app.voice.try.test_copy") }
                 } else {
                     detail += Tr.s("app.voice.try.free")
                 }
                 if !self.stage.isConcealed { a.say(text, duration: 6, flavored: false) }
-                self.voiceTry = DPVoiceTry(ok: true, text: Tr.s("app.voice.try.reply", ["名字": a.name, "话": text]), detail: detail)   // tr:keep 填空
+                self.voiceTry = DPVoiceTry(ok: true, text: Tr.s("app.voice.try.reply", ["名字": a.name, "话": text]), detail: detail)
             } catch {
                 guard let self, !Task.isCancelled else { return }
                 a.hush()
@@ -239,6 +239,6 @@ extension AppDelegate {
 
     /// 「约 $0.014」
     static func voiceCost(_ usd: Double) -> String {
-        usd <= 0 ? "$0" : Tr.s("app.voice.cost.about", ["金额": String(format: usd >= 0.001 ? "%.3f" : "%.4f", usd)])   // tr:keep 填空
+        usd <= 0 ? "$0" : Tr.s("app.voice.cost.about", ["金额": String(format: usd >= 0.001 ? "%.3f" : "%.4f", usd)])
     }
 }

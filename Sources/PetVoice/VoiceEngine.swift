@@ -38,8 +38,8 @@ package enum VoiceError: Error, Equatable, Sendable {
         case .timeout: return Tr.s("engine.error.timeout")
         case .unavailable(let why): return why
         case .server(let code, let msg):
-            return msg.isEmpty ? Tr.s("engine.error.server", ["代码": "\(code)"])   // tr:keep 填空
-                               : Tr.s("engine.error.server.detail", ["代码": "\(code)", "原因": msg])   // tr:keep 填空
+            return msg.isEmpty ? Tr.s("engine.error.server", ["代码": "\(code)"])
+                               : Tr.s("engine.error.server.detail", ["代码": "\(code)", "原因": msg])
         }
     }
 }

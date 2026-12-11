@@ -140,7 +140,7 @@ extension AppDelegate {
             }
             if let b {
                 info.count = b.count
-                info.written = Tr.s("app.books.written_by", ["时间": Self.bookTime(b.createdAt, now: now), "作者": b.author])   // tr:keep 填空
+                info.written = Tr.s("app.books.written_by", ["时间": Self.bookTime(b.createdAt, now: now), "作者": b.author])
                 info.usable = b.isUsable(now: now)
                 info.sample = Self.bookSample(b, persona: a.persona)
             }
@@ -156,7 +156,7 @@ extension AppDelegate {
         if c.isDate(d, inSameDayAs: now) { f.dateFormat = Tr.s("app.books.time.today") }
         else if let y = c.date(byAdding: .day, value: -1, to: now), c.isDate(d, inSameDayAs: y) { f.dateFormat = Tr.s("app.books.time.yesterday") }
         else { f.dateFormat = Tr.s("app.books.time.date") }
-        return Tr.s("app.books.time.written", ["时间": f.string(from: d)])   // tr:keep 填空
+        return Tr.s("app.books.time.written", ["时间": f.string(from: d)])
     }
 
     /// 给你看几句（占位符换成例子）

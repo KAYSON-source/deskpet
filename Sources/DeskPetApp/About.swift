@@ -13,7 +13,7 @@ extension AppDelegate {
         let v = info["CFBundleShortVersionString"] as? String ?? ""
         let b = info["CFBundleVersion"] as? String ?? ""
         if v.isEmpty { return Tr.s("about.version.dev") }
-        return b.isEmpty ? v : Tr.s("about.version.build", ["版本": v, "内部版本": b])   // tr:keep 填空
+        return b.isEmpty ? v : Tr.s("about.version.build", ["版本": v, "内部版本": b])
     }
 
     /// 关于窗口下面的说明（自测也拿它来对）

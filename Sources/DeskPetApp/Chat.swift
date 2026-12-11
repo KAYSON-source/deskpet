@@ -84,7 +84,7 @@ extension AppDelegate {
         let e: VoiceError?
         if let error { e = error } else if case .failure(let f) = voiceEngine() { e = f } else { e = nil }
         guard let e else { m.note = nil; m.noteAction = nil; return }
-        m.note = Tr.s("app.chat.note.error", ["原因": e.message])   // tr:keep 填空
+        m.note = Tr.s("app.chat.note.error", ["原因": e.message])
         switch e {
         case .noKey, .badKey, .noCredit, .unavailable: m.noteAction = Tr.s("app.chat.note.go_settings")
         default: m.noteAction = nil

@@ -102,7 +102,7 @@ extension AppDelegate {
             sub.addItem(i)
         }
         if info.phase == .idle {
-            add(Tr.s("menu.pomodoro.start", ["分钟": "\(info.focusMinutes)"]), .start)   // tr:keep 填空
+            add(Tr.s("menu.pomodoro.start", ["分钟": "\(info.focusMinutes)"]), .start)
         } else {
             add(info.paused ? Tr.s("menu.pomodoro.resume") : Tr.s("menu.pomodoro.pause"), info.paused ? .resume : .pause)
             add(info.phase == .focus ? Tr.s("menu.pomodoro.skip.focus") : Tr.s("menu.pomodoro.skip.rest"), .skip)
@@ -110,7 +110,7 @@ extension AppDelegate {
         }
         sub.addItem(.separator())
         add(info.doneText, nil)
-        let top = NSMenuItem(title: info.phase == .idle ? Tr.s("menu.pomodoro.title") : Tr.s("menu.pomodoro.title.running", ["状态": info.summary]),   // tr:keep 填空
+        let top = NSMenuItem(title: info.phase == .idle ? Tr.s("menu.pomodoro.title") : Tr.s("menu.pomodoro.title.running", ["状态": info.summary]),
                              action: nil, keyEquivalent: "")
         top.submenu = sub
         return top
