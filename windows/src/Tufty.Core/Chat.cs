@@ -90,7 +90,11 @@ public sealed class LineBook : Stored
 
     /// 每种事最多留几句、一句最长多少字（气泡放得下）
     public const int MaxPerKey = 6;
-    public const int MaxLength = 30;
+    public static int MaxLength => MaxLengthFor(Text.Language);
+    /// 一句最长多少字，按语言分（英语字母多：中 30 / 韩 40 / 英 80，和 Mac 一样）
+    public static int MaxLengthFor(string language) => language == "en" ? 80 : language == "ko" ? 40 : 30;
+    /// 用哪种语言写的（null = 中文，多语言之前写的都是中文）。和现在的语言不一样就不用，换语言后重写
+    public string? Language;
     /// 写好多久以后该重写（3 天一本；人设变了马上重写）
     public static readonly TimeSpan RefreshAfter = TimeSpan.FromDays(3);
     /// 多久以后就不用了（重写一直失败时退回内置台词）
@@ -100,15 +104,21 @@ public sealed class LineBook : Stored
 
     public LineBook() { }
 
-    public LineBook(Dictionary<string, List<string>> lines, DateTimeOffset createdAt, string fingerprint, string author)
+    /// language 不给 = 现在的语言（中文记成 null，和以前的存档一样）
+    public LineBook(Dictionary<string, List<string>> lines, DateTimeOffset createdAt, string fingerprint, string author,
+                    string? language = "")
     {
         Lines = lines; CreatedAt = createdAt; Fingerprint = fingerprint; Author = author;
+        Language = language == "" ? (Text.Language == Text.Base ? null : Text.Language) : language;
     }
 
     public bool NeedsRefresh(DateTimeOffset now, string fingerprint) =>
         fingerprint != Fingerprint || now - CreatedAt > RefreshAfter || now < CreatedAt;
 
-    public bool IsUsable(DateTimeOffset now) => now - CreatedAt < ExpireAfter && now >= CreatedAt.AddSeconds(-60);
+    /// 能不能用：是这种语言写的（language 是 null = 现在的语言）、没过期
+    public bool IsUsable(DateTimeOffset now, string? language = null) =>
+        (Language ?? Text.Base) == (language ?? Text.Language)
+        && now - CreatedAt < ExpireAfter && now >= CreatedAt.AddSeconds(-60);
 
     /// 发生这件事时挑一句、填好占位符。没有能用的（没写这种事、要的值没有、不让带具体内容）就是 null → 用内置台词。
     /// 同一次派出去的几只按 cue 错开；avoid = 上次说的那句，尽量不重样
@@ -182,19 +192,25 @@ public sealed class LineBook : Stored
     {
         var p = persona.Cleaned();
         string text = string.Join("\u001F", name, Raw.Of(personality), p.Nickname, string.Join("|", p.Catchphrases), p.Style,
-                                  p.Relationship, string.Join("|", p.Examples), details ? "1" : "0");
+                                  p.Relationship, string.Join("|", p.Examples), details ? "1" : "0")
+                      + (Text.Language == Text.Base ? "" : "\u001F" + Text.Language);   // 换了语言要重写（中文的和以前一样）
         ulong h = 0xcbf29ce484222325;
         foreach (byte b in System.Text.Encoding.UTF8.GetBytes(text)) h = unchecked((h ^ b) * 0x100000001b3);
         return h.ToString("x");
     }
 
-    public override JsonNode ToJson() => new JsonObject
+    public override JsonNode ToJson()
     {
-        ["lines"] = new JsonObject(Lines.Select(p => KeyValuePair.Create(p.Key, (JsonNode?)SwiftJson.Array(p.Value, s => JsonValue.Create(s))))),
-        ["createdAt"] = SwiftJson.Date(CreatedAt),
-        ["fingerprint"] = Fingerprint,
-        ["author"] = Author,
-    };
+        var o = new JsonObject
+        {
+            ["lines"] = new JsonObject(Lines.Select(p => KeyValuePair.Create(p.Key, (JsonNode?)SwiftJson.Array(p.Value, s => JsonValue.Create(s))))),
+            ["createdAt"] = SwiftJson.Date(CreatedAt),
+            ["fingerprint"] = Fingerprint,
+            ["author"] = Author,
+        };
+        if (Language is { } l) o["language"] = l;
+        return o;
+    }
 
     public static LineBook From(JsonNode n)
     {
@@ -205,6 +221,7 @@ public sealed class LineBook : Stored
             CreatedAt = o.Required("createdAt", SwiftJson.Date),
             Fingerprint = o.Required("fingerprint", SwiftJson.String),
             Author = o.Required("author", SwiftJson.String),
+            Language = o.StrictRef("language", SwiftJson.String),
         };
     }
 }

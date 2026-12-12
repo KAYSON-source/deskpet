@@ -54,4 +54,28 @@ public static class SwiftText
         }
         return s;
     }
+
+    /// 一个一个字拆开（一个表情符号、一个带声调的字算一个）
+    public static List<string> Graphemes(string s)
+    {
+        var e = System.Globalization.StringInfo.GetTextElementEnumerator(s);
+        var output = new List<string>();
+        while (e.MoveNext()) output.Add((string)e.Current);
+        return output;
+    }
+
+    /// 变小写（Swift 的 lowercased()：不看系统语言）
+    public static string Lower(string s) => s.ToLowerInvariant();
+
+    static System.Text.Rune First(string g) => System.Text.Rune.GetRuneAt(g, 0);
+
+    /// 是字母（Swift 的 Character.isLetter：看第一个码位）。韩文、汉字、拉丁字母都算
+    public static bool IsLetter(string g) => g.Length > 0 && System.Text.Rune.IsLetter(First(g));
+
+    /// 是数字（Swift 的 Character.isNumber：各种数字都算，包括 ½、①）
+    public static bool IsNumber(string g) => g.Length > 0 && System.Text.Rune.IsNumber(First(g));
+
+    /// 是空白（Swift 的 Character.isWhitespace：空格、换行、制表符都算）
+    public static bool IsWhitespace(string g) => g.Length > 0 && (System.Text.Rune.IsWhiteSpace(First(g)) || g == "\r\n");
 }
+

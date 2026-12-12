@@ -275,6 +275,29 @@ enum Runners {
             }
             return hits.isEmpty ? "-" : hits.map(String.init).joined(separator: ",")
         case "clock": return Pomodoro.clock(Answer.d(c, "seconds"))
+        // 发给模型的提示词（按现在的语言，TUFTY_LANG 定）
+        case "promptSystem":
+            return Answer.str(VoicePrompt.system(name: Answer.s(c, "name")!, personality: Answer.personality(Answer.s(c, "personality")!),
+                                                 persona: Answer.readPersona(c["persona"] as? J)))
+        case "promptBook":
+            return Answer.str(LineBookPrompt.system(name: Answer.s(c, "name")!, personality: Answer.personality(Answer.s(c, "personality")!),
+                                                    persona: Answer.readPersona(c["persona"] as? J)))
+        case "promptRequest": return Answer.str(LineBookPrompt.request(details: Answer.b(c, "details")))
+        case "promptChat":
+            let history = Answer.a(c, "history").map { item -> VoiceTurn in
+                let a = item as! [String]
+                return VoiceTurn(a[0] == "you" ? .you : .pet, a[1])
+            }
+            let turns = VoicePrompt.chat(history: history, message: Answer.s(c, "message")!, today: (c["today"] as? [String]) ?? [])
+            return turns.map { ($0.who == .you ? "you:" : "pet:") + Answer.str($0.text) }.joined(separator: " | ")
+        case "fingerprint":
+            return LineBook.fingerprint(name: Answer.s(c, "name")!, personality: Answer.personality(Answer.s(c, "personality")!),
+                                        persona: Answer.readPersona(c["persona"] as? J), details: Answer.b(c, "details"))
+        case "bookUsable":
+            let now = Date(timeIntervalSince1970: 1_800_000_000)
+            let book = LineBook(lines: [:], createdAt: now, fingerprint: "x", author: "a", language: Answer.s(c, "language"))
+            let made = LineBook(lines: [:], createdAt: now, fingerprint: "x", author: "a")   // 不给语言：记下现在的语言
+            return "usable=\(Answer.bool(book.isUsable(now: now))) made=\(made.language ?? "nil")"
         default: fatalError("不认识的规则：\(fn)")
         }
     }

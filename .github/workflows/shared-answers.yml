@@ -36,14 +36,17 @@ jobs:
         working-directory: windows/shared-tests/mac-runner
         run: swift build -c release
 
-      - name: 算答案
+      - name: 算答案（中文、英语、韩语各一套）
         working-directory: windows/shared-tests/mac-runner
-        # PetCore 的文字都在仓库根目录的 text/ 里（复制出来的代码找不到它，要告诉它在哪）
+        # PetCore 的文字都在仓库根目录的 text/ 里（复制出来的代码找不到它，要告诉它在哪）。
+        # TUFTY_LANG 指定这一套用哪种语言（GitHub 的 Mac 系统语言是英语，不指定就会按英语算）
         env:
           TUFTY_TEXT_DIR: ${{ github.workspace }}/text
-          # 共用答案用中文算（GitHub 的 Mac 系统语言是英语，不指定就会按英语算）
-          TUFTY_LANG: zh-Hans
-        run: swift run -c release MacAnswers ../questions ../answers 2> "$RUNNER_TEMP/progress.txt" || { tail -5 "$RUNNER_TEMP/progress.txt"; exit 1; }
+        run: |
+          for lang in zh-Hans en ko; do
+            TUFTY_LANG=$lang swift run -c release MacAnswers ../questions "../answers/$lang" 2> "$RUNNER_TEMP/progress.txt" \
+              || { tail -5 "$RUNNER_TEMP/progress.txt"; exit 1; }
+          done
 
       - name: 和仓库里的答案比
         id: diff

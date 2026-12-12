@@ -41,15 +41,8 @@ public partial class MacTestLedgerTests
         ["samePlaceholders"] = "共用文字表本身的检查（同一份数据），Mac 的 LanguageTests 查过",
         ["englishHasNoChineseOrKorean"] = "共用文字表本身的检查（同一份数据），Mac 的 LanguageTests 查过",
         ["languageNamesAreTheSameEverywhere"] = "共用文字表本身的检查（同一份数据），Mac 的 LanguageTests 查过",
-        ["englishChatKeywords"] = "多语言 L2：英语聊天认关键词（Chat.cs 的 ChatFallback 要按 Mac 的 Chat.swift 补英语分支）——Windows 切英语之前补上",
-        ["englishNicknameAndCatchphrase"] = "多语言 L2：英语台词喊称呼、口头禅长度（Persona 规则按 Mac 的 Persona.swift 补）——Windows 切英语之前补上",
         ["koreanHasNoChinese"] = "共用文字表本身的检查（同一份数据），Mac 的 LanguageTests 查过",
-        ["koreanChatKeywords"] = "多语言 L3：韩语聊天认关键词（Chat.cs 按 Mac 的 Chat.swift 补韩语分支）——Windows 切韩语之前补上",
-        ["koreanNickname"] = "多语言 L3：韩语台词句首叫称呼（Persona 规则按 Mac 的 Persona.swift 补）——Windows 切韩语之前补上",
-        ["promptsFollowLanguage"] = "多语言：提示词按语言（Voice.cs 按 Mac 的 Voice.swift、LineBook.swift 补）——Windows 切语言之前补上",
-        ["lineBookOnlyInItsLanguage"] = "多语言：台词本记下语言、换语言后不用（存档字段 language；Windows 读写台词本时补上）",
         ["sitePagesAreBuilt"] = "多语言 L5：下载页（site/）三种语言是按文字表最新生成的；网页 Mac、Windows 共用，只在 Mac 这边查一次",
-        ["chinesePromptsUnchanged"] = "多语言 L4：Mac 的提示词搬进文字表（prompt.json）时中文一字不差的快照；Windows 的提示词还在 Voice.cs，切到文字表时照这个做",
     };
 
     /// Windows 这边名字不一样的：Mac 测试名 → Windows 测试名

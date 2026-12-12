@@ -288,6 +288,29 @@ static class Runners
                 return hits.Count == 0 ? "-" : string.Join(",", hits);
             }
             case "clock": return Pomodoro.Clock(D(c, "seconds"));
+            // 发给模型的提示词（按现在的语言）
+            case "promptSystem":
+                return Str(VoicePrompt.System(S(c, "name")!, Enum<PetPersonality>(S(c, "personality")!), ReadPersona(c["persona"])));
+            case "promptBook":
+                return Str(LineBookPrompt.System(S(c, "name")!, Enum<PetPersonality>(S(c, "personality")!), ReadPersona(c["persona"])));
+            case "promptRequest": return Str(LineBookPrompt.Request(B(c, "details")));
+            case "promptChat":
+            {
+                var history = A(c, "history").Select(h => new VoiceTurn(h![0]!.GetValue<string>() == "you" ? ChatWho.You : ChatWho.Pet,
+                                                                         h[1]!.GetValue<string>())).ToList();
+                var today = c["today"]?.AsArray().Select(x => x!.GetValue<string>()).ToList() ?? [];
+                var turns = VoicePrompt.Chat(history, S(c, "message")!, today);
+                return string.Join(" | ", turns.Select(t => (t.Who == ChatWho.You ? "you:" : "pet:") + Str(t.Text)));
+            }
+            case "fingerprint":
+                return LineBook.MakeFingerprint(S(c, "name")!, Enum<PetPersonality>(S(c, "personality")!), ReadPersona(c["persona"]), B(c, "details"));
+            case "bookUsable":
+            {
+                var now = DateTimeOffset.FromUnixTimeSeconds(1_800_000_000);
+                var book = new LineBook([], now, "x", "a", language: S(c, "language"));
+                var made = new LineBook([], now, "x", "a");   // 不给语言：记下现在的语言
+                return $"usable={Bool(book.IsUsable(now))} made={made.Language ?? "nil"}";
+            }
             default: throw new ArgumentException(fn);
         }
     }

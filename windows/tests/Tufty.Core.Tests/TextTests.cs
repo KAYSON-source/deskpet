@@ -64,7 +64,9 @@ public class TextTests
     public void PlaceholdersAreKnown()
     {
         AskEverything();
-        string[] known = ["名字", "个数", "百分比", "App", "文件名", "时间", "会议"];
+        string[] known = ["名字", "个数", "百分比", "App", "文件名", "时间", "会议",
+                          // 提示词、试听那句里的（填人设、字数，不是给台词本的）
+                          "字数", "性格", "说明", "关系", "风格", "口头禅", "称呼", "小事", "键", "占位符", "台词"];
         foreach (var k in Text.Asked.Keys.Where(Text.Keys.Contains).ToList())
             foreach (var line in Text.Lines(k))
             {
