@@ -79,6 +79,140 @@
 77 然后呢？
 78 哼，知道了
 79 好耶~
+80 然后呢？
+81 (打了个哈欠) 你说~
+82 然后然后？
+83 我在呢~
+84 (打了个哈欠) 你说~
+85 才、才没有在听呢
+86 我在呢~
+87 (点点头)
+88 所以呢？
+89 哇真的吗！
+90 然后呢？
+91 听着呢…
+92 好耶~
+93 多跟我说说嘛
+94 (打了个哈欠) 你说~
+95 哼，知道了
+96 然后呢然后呢
+97 (点点头)
+98 哼，知道了
+99 哇真的吗！
+100 (点点头)
+101 嗯…
+102 哇真的吗！
+103 多跟我说说嘛
+104 好哒…
+105 嗯…还行吧
+106 嘿嘿 最喜欢听你说话
+107 嗯嗯，我在听
+108 嗯…让我想想
+109 你猜~
+110 嗯嗯，我在听
+111 嗯…
+112 好耶~
+113 多跟我说说嘛
+114 (打了个哈欠) 你说~
+115 嗯…还行吧
+116 嘿嘿 最喜欢听你说话
+117 嗯嗯，我在听
+118 哼，知道了
+119 好耶~
+120 (点点头)
+121 嗯…
+122 然后然后？
+123 嘿嘿 最喜欢听你说话
+124 好哒…
+125 才、才没有在听呢
+126 多跟我说说嘛
+127 嗯嗯，我在听
+128 所以呢？
+129 哇真的吗！
+130 这样啊~
+131 听着呢…
+132 嗯…让我想想
+133 你猜~
+134 嗯…
+135 才、才没有在听呢
+136 这个我也不知道诶
+137 这个我也不知道诶
+138 所以呢？
+139 然后然后？
+140 (点点头)
+141 好哒…
+142 好耶~
+143 嘿嘿 最喜欢听你说话
+144 好哒…
+145 哼，知道了
+146 然后呢然后呢
+147 然后呢？
+148 这个我也不知道诶
+149 你猜~
+150 嗯嗯，我在听
+151 嗯…
+152 哈哈哈哈
+153 然后呢然后呢
+154 (打了个哈欠) 你说~
+155 才、才没有在听呢
+156 我在呢~
+157 嗯嗯，我在听
+158 所以呢？
+159 好耶~
+160 (点点头)
+161 嗯…
+162 你猜~
+163 嗯…让我想想
+164 嗯…
+165 才、才没有在听呢
+166 多跟我说说嘛
+167 (点点头)
+168 嗯…还行吧
+169 哈哈哈哈
+170 嗯嗯，我在听
+171 好哒…
+172 然后然后？
+173 我在呢~
+174 好哒…
+175 所以呢？
+176 然后呢然后呢
+177 然后呢？
+178 嗯…还行吧
+179 然后然后？
+180 然后呢？
+181 (打了个哈欠) 你说~
+182 哈哈哈哈
+183 多跟我说说嘛
+184 听着呢…
+185 哼，知道了
+186 然后呢然后呢
+187 这样啊~
+188 所以呢？
+189 哇真的吗！
+190 嗯嗯，我在听
+191 (打了个哈欠) 你说~
+192 然后然后？
+193 然后呢然后呢
+194 (打了个哈欠) 你说~
+195 才、才没有在听呢
+196 多跟我说说嘛
+197 然后呢？
+198 所以呢？
+199 然后然后？
+200 嗯嗯，我在听
+201 (打了个哈欠) 你说~
+202 好耶~
+203 我在呢~
+204 嗯…
+205 哼，知道了
+206 我在呢~
+207 然后呢？
+208 嗯…还行吧
+209 然后然后？
+210 (点点头)
+211 嗯…
+212 哈哈哈哈
+213 我在呢~
 == 整理模型的回答
 0 
 1 
@@ -120,7 +254,74 @@
 37 {时间
 38 有{
 39 }
-40 长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长…
+40 Good night!
+41 ok I'm going to bed
+42 see you tonight
+43 Morning!
+44 morning everyone
+45 good morning :)
+46 I was busy this morning
+47 GM
+48 thanks buddy
+49 Thank you!!
+50 ty
+51 so tired today
+52 ugh, rough day
+53 are you hungry
+54 lunch?
+55 What's up
+56 hi there
+57 night
+58 Nite nite
+59 I'm burnt-out
+60 you're the best
+61 Your file’s here!
+62 Missed you…
+63 See you soon!
+64 Snack time!
+65 hello
+66 You?
+67 …you
+68 (yawns) you there?
+69 잘 자~
+70 나 이제 자러 갈게
+71 잘했어!
+72 자료 보냈어
+73 굿모닝ㅎㅎ
+74 잘 잤어?
+75 좋은 아침!
+76 고마워!!
+77 ㄱㅅ
+78 오늘 너무 피곤해ㅠㅠ
+79 야근 중…
+80 밥 먹었니
+81 배고파?
+82 뭐 해
+83 어때
+84 안녕
+85 ㅋㅋㅋㅋ
+86 너 오늘 피곤해 보여
+87 너무 졸려…
+88 네가 최고야
+89 니가 해
+90 당신 누구
+91 사장님 안녕
+92 AAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+93 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+94 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+95 BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
+96 BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
+97 CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
+98 CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
+99 CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC…
+100 한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한
+101 한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한
+102 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…
+103 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy…
+104 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy…
+105 나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나…
+106 나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나…
+107 长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长…
 == 整理你打的字
 0 nil
 1 nil
@@ -162,7 +363,74 @@
 37 {时间
 38 有{
 39 }
-40 字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字
+40 Good night!
+41 ok I'm going to bed
+42 see you tonight
+43 Morning!
+44 morning everyone
+45 good morning :)
+46 I was busy this morning
+47 GM
+48 thanks buddy
+49 Thank you!!
+50 ty
+51 so tired today
+52 ugh, rough day
+53 are you hungry
+54 lunch?
+55 What's up
+56 hi there
+57 night
+58 Nite nite
+59 I'm burnt-out
+60 you're the best
+61 Your file’s here!
+62 Missed you…
+63 See you soon!
+64 Snack time!
+65 hello
+66 You?
+67 …you
+68 (yawns) you there?
+69 잘 자~
+70 나 이제 자러 갈게
+71 잘했어!
+72 자료 보냈어
+73 굿모닝ㅎㅎ
+74 잘 잤어?
+75 좋은 아침!
+76 고마워!!
+77 ㄱㅅ
+78 오늘 너무 피곤해ㅠㅠ
+79 야근 중…
+80 밥 먹었니
+81 배고파?
+82 뭐 해
+83 어때
+84 안녕
+85 ㅋㅋㅋㅋ
+86 너 오늘 피곤해 보여
+87 너무 졸려…
+88 네가 최고야
+89 니가 해
+90 당신 누구
+91 사장님 안녕
+92 AAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+93 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+94 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+95 BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
+96 BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
+97 CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
+98 CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
+99 CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
+100 한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한
+101 한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한
+102 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx!
+103 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
+104 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
+105 나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나
+106 나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나
+107 字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字
 == 台词合不合格
 0 nil
 1 nil
@@ -484,6 +752,542 @@
 317 nil
 318 nil
 319 nil
+320 Good night!
+321 Good night!
+322 Good night!
+323 Good night!
+324 Good night!
+325 Good night!
+326 Good night!
+327 Good night!
+328 ok I'm going to bed
+329 ok I'm going to bed
+330 ok I'm going to bed
+331 ok I'm going to bed
+332 ok I'm going to bed
+333 ok I'm going to bed
+334 ok I'm going to bed
+335 ok I'm going to bed
+336 see you tonight
+337 see you tonight
+338 see you tonight
+339 see you tonight
+340 see you tonight
+341 see you tonight
+342 see you tonight
+343 see you tonight
+344 Morning!
+345 Morning!
+346 Morning!
+347 Morning!
+348 Morning!
+349 Morning!
+350 Morning!
+351 Morning!
+352 morning everyone
+353 morning everyone
+354 morning everyone
+355 morning everyone
+356 morning everyone
+357 morning everyone
+358 morning everyone
+359 morning everyone
+360 good morning :)
+361 good morning :)
+362 good morning :)
+363 good morning :)
+364 good morning :)
+365 good morning :)
+366 good morning :)
+367 good morning :)
+368 I was busy this morning
+369 I was busy this morning
+370 I was busy this morning
+371 I was busy this morning
+372 I was busy this morning
+373 I was busy this morning
+374 I was busy this morning
+375 I was busy this morning
+376 GM
+377 GM
+378 GM
+379 GM
+380 GM
+381 GM
+382 GM
+383 GM
+384 thanks buddy
+385 thanks buddy
+386 thanks buddy
+387 thanks buddy
+388 thanks buddy
+389 thanks buddy
+390 thanks buddy
+391 thanks buddy
+392 Thank you!!
+393 Thank you!!
+394 Thank you!!
+395 Thank you!!
+396 Thank you!!
+397 Thank you!!
+398 Thank you!!
+399 Thank you!!
+400 ty
+401 ty
+402 ty
+403 ty
+404 ty
+405 ty
+406 ty
+407 ty
+408 so tired today
+409 so tired today
+410 so tired today
+411 so tired today
+412 so tired today
+413 so tired today
+414 so tired today
+415 so tired today
+416 ugh, rough day
+417 ugh, rough day
+418 ugh, rough day
+419 ugh, rough day
+420 ugh, rough day
+421 ugh, rough day
+422 ugh, rough day
+423 ugh, rough day
+424 are you hungry
+425 are you hungry
+426 are you hungry
+427 are you hungry
+428 are you hungry
+429 are you hungry
+430 are you hungry
+431 are you hungry
+432 lunch?
+433 lunch?
+434 lunch?
+435 lunch?
+436 lunch?
+437 lunch?
+438 lunch?
+439 lunch?
+440 What's up
+441 What's up
+442 What's up
+443 What's up
+444 What's up
+445 What's up
+446 What's up
+447 What's up
+448 hi there
+449 hi there
+450 hi there
+451 hi there
+452 hi there
+453 hi there
+454 hi there
+455 hi there
+456 night
+457 night
+458 night
+459 night
+460 night
+461 night
+462 night
+463 night
+464 Nite nite
+465 Nite nite
+466 Nite nite
+467 Nite nite
+468 Nite nite
+469 Nite nite
+470 Nite nite
+471 Nite nite
+472 I'm burnt-out
+473 I'm burnt-out
+474 I'm burnt-out
+475 I'm burnt-out
+476 I'm burnt-out
+477 I'm burnt-out
+478 I'm burnt-out
+479 I'm burnt-out
+480 you're the best
+481 you're the best
+482 you're the best
+483 you're the best
+484 you're the best
+485 you're the best
+486 you're the best
+487 you're the best
+488 Your file’s here!
+489 Your file’s here!
+490 Your file’s here!
+491 Your file’s here!
+492 Your file’s here!
+493 Your file’s here!
+494 Your file’s here!
+495 Your file’s here!
+496 Missed you…
+497 Missed you…
+498 Missed you…
+499 Missed you…
+500 Missed you…
+501 Missed you…
+502 Missed you…
+503 Missed you…
+504 See you soon!
+505 See you soon!
+506 See you soon!
+507 See you soon!
+508 See you soon!
+509 See you soon!
+510 See you soon!
+511 See you soon!
+512 Snack time!
+513 Snack time!
+514 Snack time!
+515 Snack time!
+516 Snack time!
+517 Snack time!
+518 Snack time!
+519 Snack time!
+520 hello
+521 hello
+522 hello
+523 hello
+524 hello
+525 hello
+526 hello
+527 hello
+528 You?
+529 You?
+530 You?
+531 You?
+532 You?
+533 You?
+534 You?
+535 You?
+536 …you
+537 …you
+538 …you
+539 …you
+540 …you
+541 …you
+542 …you
+543 …you
+544 (yawns) you there?
+545 (yawns) you there?
+546 (yawns) you there?
+547 (yawns) you there?
+548 (yawns) you there?
+549 (yawns) you there?
+550 (yawns) you there?
+551 (yawns) you there?
+552 잘 자~
+553 잘 자~
+554 잘 자~
+555 잘 자~
+556 잘 자~
+557 잘 자~
+558 잘 자~
+559 잘 자~
+560 나 이제 자러 갈게
+561 나 이제 자러 갈게
+562 나 이제 자러 갈게
+563 나 이제 자러 갈게
+564 나 이제 자러 갈게
+565 나 이제 자러 갈게
+566 나 이제 자러 갈게
+567 나 이제 자러 갈게
+568 잘했어!
+569 잘했어!
+570 잘했어!
+571 잘했어!
+572 잘했어!
+573 잘했어!
+574 잘했어!
+575 잘했어!
+576 자료 보냈어
+577 자료 보냈어
+578 자료 보냈어
+579 자료 보냈어
+580 자료 보냈어
+581 자료 보냈어
+582 자료 보냈어
+583 자료 보냈어
+584 굿모닝ㅎㅎ
+585 굿모닝ㅎㅎ
+586 굿모닝ㅎㅎ
+587 굿모닝ㅎㅎ
+588 굿모닝ㅎㅎ
+589 굿모닝ㅎㅎ
+590 굿모닝ㅎㅎ
+591 굿모닝ㅎㅎ
+592 잘 잤어?
+593 잘 잤어?
+594 잘 잤어?
+595 잘 잤어?
+596 잘 잤어?
+597 잘 잤어?
+598 잘 잤어?
+599 잘 잤어?
+600 좋은 아침!
+601 좋은 아침!
+602 좋은 아침!
+603 좋은 아침!
+604 좋은 아침!
+605 좋은 아침!
+606 좋은 아침!
+607 좋은 아침!
+608 고마워!!
+609 고마워!!
+610 고마워!!
+611 고마워!!
+612 고마워!!
+613 고마워!!
+614 고마워!!
+615 고마워!!
+616 ㄱㅅ
+617 ㄱㅅ
+618 ㄱㅅ
+619 ㄱㅅ
+620 ㄱㅅ
+621 ㄱㅅ
+622 ㄱㅅ
+623 ㄱㅅ
+624 오늘 너무 피곤해ㅠㅠ
+625 오늘 너무 피곤해ㅠㅠ
+626 오늘 너무 피곤해ㅠㅠ
+627 오늘 너무 피곤해ㅠㅠ
+628 오늘 너무 피곤해ㅠㅠ
+629 오늘 너무 피곤해ㅠㅠ
+630 오늘 너무 피곤해ㅠㅠ
+631 오늘 너무 피곤해ㅠㅠ
+632 야근 중…
+633 야근 중…
+634 야근 중…
+635 야근 중…
+636 야근 중…
+637 야근 중…
+638 야근 중…
+639 야근 중…
+640 밥 먹었니
+641 밥 먹었니
+642 밥 먹었니
+643 밥 먹었니
+644 밥 먹었니
+645 밥 먹었니
+646 밥 먹었니
+647 밥 먹었니
+648 배고파?
+649 배고파?
+650 배고파?
+651 배고파?
+652 배고파?
+653 배고파?
+654 배고파?
+655 배고파?
+656 뭐 해
+657 뭐 해
+658 뭐 해
+659 뭐 해
+660 뭐 해
+661 뭐 해
+662 뭐 해
+663 뭐 해
+664 어때
+665 어때
+666 어때
+667 어때
+668 어때
+669 어때
+670 어때
+671 어때
+672 안녕
+673 안녕
+674 안녕
+675 안녕
+676 안녕
+677 안녕
+678 안녕
+679 안녕
+680 ㅋㅋㅋㅋ
+681 ㅋㅋㅋㅋ
+682 ㅋㅋㅋㅋ
+683 ㅋㅋㅋㅋ
+684 ㅋㅋㅋㅋ
+685 ㅋㅋㅋㅋ
+686 ㅋㅋㅋㅋ
+687 ㅋㅋㅋㅋ
+688 너 오늘 피곤해 보여
+689 너 오늘 피곤해 보여
+690 너 오늘 피곤해 보여
+691 너 오늘 피곤해 보여
+692 너 오늘 피곤해 보여
+693 너 오늘 피곤해 보여
+694 너 오늘 피곤해 보여
+695 너 오늘 피곤해 보여
+696 너무 졸려…
+697 너무 졸려…
+698 너무 졸려…
+699 너무 졸려…
+700 너무 졸려…
+701 너무 졸려…
+702 너무 졸려…
+703 너무 졸려…
+704 네가 최고야
+705 네가 최고야
+706 네가 최고야
+707 네가 최고야
+708 네가 최고야
+709 네가 최고야
+710 네가 최고야
+711 네가 최고야
+712 니가 해
+713 니가 해
+714 니가 해
+715 니가 해
+716 니가 해
+717 니가 해
+718 니가 해
+719 니가 해
+720 당신 누구
+721 당신 누구
+722 당신 누구
+723 당신 누구
+724 당신 누구
+725 당신 누구
+726 당신 누구
+727 당신 누구
+728 사장님 안녕
+729 사장님 안녕
+730 사장님 안녕
+731 사장님 안녕
+732 사장님 안녕
+733 사장님 안녕
+734 사장님 안녕
+735 사장님 안녕
+736 AAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+737 AAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+738 AAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+739 AAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+740 AAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+741 AAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+742 AAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+743 AAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+744 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+745 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+746 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+747 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+748 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+749 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+750 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+751 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+752 nil
+753 nil
+754 nil
+755 nil
+756 nil
+757 nil
+758 nil
+759 nil
+760 nil
+761 nil
+762 nil
+763 nil
+764 nil
+765 nil
+766 nil
+767 nil
+768 nil
+769 nil
+770 nil
+771 nil
+772 nil
+773 nil
+774 nil
+775 nil
+776 nil
+777 nil
+778 nil
+779 nil
+780 nil
+781 nil
+782 nil
+783 nil
+784 nil
+785 nil
+786 nil
+787 nil
+788 nil
+789 nil
+790 nil
+791 nil
+792 nil
+793 nil
+794 nil
+795 nil
+796 nil
+797 nil
+798 nil
+799 nil
+800 nil
+801 nil
+802 nil
+803 nil
+804 nil
+805 nil
+806 nil
+807 nil
+808 nil
+809 nil
+810 nil
+811 nil
+812 nil
+813 nil
+814 nil
+815 nil
+816 nil
+817 nil
+818 nil
+819 nil
+820 nil
+821 nil
+822 nil
+823 nil
+824 nil
+825 nil
+826 nil
+827 nil
+828 nil
+829 nil
+830 nil
+831 nil
+832 nil
+833 nil
+834 nil
+835 nil
+836 nil
+837 nil
+838 nil
+839 nil
+840 nil
+841 nil
+842 nil
+843 nil
+844 nil
+845 nil
+846 nil
+847 nil
+848 nil
+849 nil
+850 nil
+851 nil
+852 nil
+853 nil
+854 nil
+855 nil
 == 读模型写的台词本
 0 busy=[busy的第0句][busy的第1句][busy的第2句][busy的第3句][busy的第4句][busy的第5句]; overheated=[overheated的第0句][overheated的第1句][overheated的第2句][overheated的第3句][overheated的第4句][overheated的第5句]; cooled=[cooled的第0句][cooled的第1句][cooled的第2句][cooled的第3句][cooled的第4句][cooled的第5句]; batteryLow=[batteryLow的第0句][batteryLow的第1句][batteryLow的第2句][batteryLow的第3句][batteryLow的第4句][batteryLow的第5句]; pluggedIn=[pluggedIn的第0句][pluggedIn的第1句][pluggedIn的第2句][pluggedIn的第3句][pluggedIn的第4句][pluggedIn的第5句]; gameOpened=[gameOpened的第0句][gameOpened的第1句][gameOpened的第2句][gameOpened的第3句][gameOpened的第4句][gameOpened的第5句]; meetingEnded=[meetingEnded的第0句][meetingEnded的第1句][meetingEnded的第2句][meetingEnded的第3句][meetingEnded的第4句][meetingEnded的第5句]; copiedBurst=[copiedBurst的第0句][copiedBurst的第1句][copiedBurst的第2句][copiedBurst的第3句][copiedBurst的第4句][copiedBurst的第5句]; screenshot=[screenshot的第0句][screenshot的第1句][screenshot的第2句][screenshot的第3句][screenshot的第4句][screenshot的第5句]
 1 busy=[busy的第0句][busy的第1句][busy的第2句][busy的第3句][busy的第4句][busy的第5句]; overheated=[overheated的第0句][overheated的第1句][overheated的第2句][overheated的第3句][overheated的第4句][overheated的第5句]; cooled=[cooled的第0句][cooled的第1句][cooled的第2句][cooled的第3句][cooled的第4句][cooled的第5句]; batteryLow=[batteryLow的第0句][batteryLow的第1句][batteryLow的第2句][batteryLow的第3句][batteryLow的第4句][batteryLow的第5句]; pluggedIn=[pluggedIn的第0句][pluggedIn的第1句][pluggedIn的第2句][pluggedIn的第3句][pluggedIn的第4句][pluggedIn的第5句]; gameOpened=[gameOpened的第0句][gameOpened的第1句][gameOpened的第2句][gameOpened的第3句][gameOpened的第4句][gameOpened的第5句]; meetingEnded=[meetingEnded的第0句][meetingEnded的第1句][meetingEnded的第2句][meetingEnded的第3句][meetingEnded的第4句][meetingEnded的第5句]; copiedBurst=[copiedBurst的第0句][copiedBurst的第1句][copiedBurst的第2句][copiedBurst的第3句][copiedBurst的第4句][copiedBurst的第5句]; screenshot=[screenshot的第0句][screenshot的第1句][screenshot的第2句][screenshot的第3句][screenshot的第4句][screenshot的第5句]
@@ -3134,6 +3938,2059 @@
 2597 一句很长很长很长很长很长很长很长很长的话啊啊
 2598 一句很长很长很长很长很长很长很长很长的话啊啊
 2599 一句很长很长很长很长很长很长很长很长的话啊啊
+== 人设混进台词（英语、韩语的句子）
+0 Your file’s here!
+1 Your file’s here! 冲鸭
+2 Your file’s here!
+3 Your file’s here!
+4 Your file’s here!
+5 Your file’s here!
+6 Your file’s here!
+7 Your file’s here!
+8 Your file’s here!
+9 Your file’s here!
+10 Your file’s here! 冲鸭
+11 Your file’s here! 绝了
+12 Your file’s here!
+13 Your file’s here!
+14 Your file’s here!
+15 Your file’s here!
+16 Your file’s here!
+17 Your file’s here!
+18 Your file’s here!
+19 Your file’s here!
+20 Your file’s here!
+21 Your file’s here!
+22 Your file’s here!
+23 Your file’s here!
+24 Your file’s here!
+25 Your file’s here!
+26 Your file’s here!
+27 Your file’s here!
+28 Your file’s here!
+29 Your file’s here!
+30 Your file’s here!
+31 Your file’s here! 哈哈
+32 Your file’s here! 哈哈
+33 Your file’s here!
+34 Your file’s here!
+35 Your file’s here!
+36 Your file’s here!
+37 Your file’s here!
+38 Your file’s here!
+39 Your file’s here!
+40 Your file’s here!
+41 Your file’s here!
+42 Your file’s here!
+43 Your file’s here!
+44 Your file’s here!
+45 Your file’s here!
+46 Your file’s here!
+47 Your file’s here!
+48 Your file’s here!
+49 Your file’s here!
+50 Your file’s here!
+51 Your file’s here!
+52 Your file’s here!
+53 Your file’s here!
+54 Your file’s here!
+55 Your file’s here!
+56 Your file’s here!
+57 Your file’s here!
+58 Your file’s here!
+59 Your file’s here!
+60 Your file’s here!
+61 Your file’s here!
+62 Your file’s here!
+63 Your file’s here!
+64 Your file’s here!
+65 Your file’s here!
+66 Your file’s here!
+67 Your file’s here!
+68 Your file’s here! let's go
+69 Your file’s here!
+70 Your file’s here!
+71 Your file’s here! no way
+72 Your file’s here! 대박
+73 Your file’s here!
+74 Your file’s here! 대박
+75 Your file’s here!
+76 Your file’s here!
+77 Your file’s here!
+78 Your file’s here! 대박
+79 Your file’s here!
+80 Your file’s here! 대박
+81 Your file’s here!
+82 Your file’s here!
+83 Your file’s here!
+84 Your file’s here!
+85 Your file’s here!
+86 Your file’s here!
+87 Your file’s here!
+88 Your file’s here!
+89 Your file’s here!
+90 Your file’s here!
+91 Your file’s here!
+92 Your file’s here!
+93 Your file’s here!
+94 Your file’s here!
+95 Your file’s here!
+96 Your file’s here!
+97 Your file’s here!
+98 Your file’s here! ㅋㅋ
+99 Your file’s here!
+100 Your file’s here!
+101 Your file’s here!
+102 Your file’s here!
+103 Your file’s here!
+104 Your file’s here!
+105 Your file’s here! ㅋㅋ
+106 Your file’s here! ㅋㅋ
+107 Your file’s here!
+108 Missed you…
+109 Missed you…
+110 Missed you… 冲鸭
+111 Missed you…
+112 Missed you… 绝了
+113 Missed you…
+114 Missed you…
+115 Missed you…
+116 Missed you…
+117 Missed you…
+118 Missed you…
+119 Missed you… 冲鸭
+120 Missed you…
+121 Missed you…
+122 Missed you…
+123 Missed you…
+124 Missed you…
+125 Missed you…
+126 Missed you…
+127 Missed you…
+128 Missed you…
+129 Missed you…
+130 Missed you…
+131 Missed you…
+132 Missed you… 哈哈
+133 Missed you…
+134 Missed you…
+135 Missed you…
+136 Missed you…
+137 Missed you…
+138 Missed you…
+139 Missed you…
+140 Missed you…
+141 Missed you… 哈哈
+142 Missed you…
+143 Missed you…
+144 Missed you…
+145 Missed you…
+146 Missed you…
+147 Missed you…
+148 Missed you…
+149 Missed you…
+150 Missed you…
+151 Missed you…
+152 Missed you…
+153 Missed you…
+154 Missed you…
+155 Missed you…
+156 Missed you…
+157 Missed you… 一句非常非常非常长的口头禅啊
+158 Missed you…
+159 Missed you…
+160 Missed you…
+161 Missed you…
+162 Missed you…
+163 Missed you…
+164 Missed you…
+165 Missed you…
+166 Missed you…
+167 Missed you…
+168 Missed you… no way
+169 Missed you…
+170 Missed you…
+171 Missed you…
+172 Missed you…
+173 Missed you…
+174 Missed you…
+175 Missed you… no way
+176 Missed you…
+177 Missed you…
+178 Missed you… let's go
+179 Missed you…
+180 Missed you…
+181 Missed you… 대박
+182 Missed you…
+183 Missed you…
+184 Missed you…
+185 Missed you…
+186 Missed you…
+187 Missed you…
+188 Missed you…
+189 Missed you… 대박
+190 Missed you…
+191 Missed you… 대박
+192 Missed you…
+193 Missed you…
+194 Missed you…
+195 Missed you…
+196 Missed you…
+197 Missed you…
+198 Missed you…
+199 Missed you…
+200 Missed you…
+201 Missed you…
+202 Missed you…
+203 Missed you…
+204 Missed you…
+205 Missed you…
+206 Missed you…
+207 Missed you…
+208 Missed you…
+209 Missed you…
+210 Missed you…
+211 Missed you…
+212 Missed you… ㅋㅋ
+213 Missed you…
+214 Missed you…
+215 Missed you… ㅋㅋ
+216 See you soon! 冲鸭
+217 See you soon!
+218 See you soon! 冲鸭
+219 See you soon!
+220 See you soon!
+221 See you soon!
+222 See you soon!
+223 See you soon! 冲鸭
+224 See you soon!
+225 See you soon! 绝了
+226 See you soon!
+227 See you soon!
+228 See you soon!
+229 See you soon!
+230 See you soon!
+231 See you soon!
+232 See you soon!
+233 See you soon!
+234 See you soon!
+235 See you soon!
+236 See you soon!
+237 See you soon!
+238 See you soon!
+239 See you soon!
+240 See you soon! 哈哈
+241 See you soon!
+242 See you soon! 哈哈
+243 See you soon!
+244 See you soon!
+245 See you soon! 哈哈
+246 See you soon!
+247 See you soon!
+248 See you soon! 哈哈
+249 See you soon!
+250 See you soon!
+251 See you soon!
+252 See you soon!
+253 See you soon!
+254 See you soon!
+255 See you soon!
+256 See you soon!
+257 See you soon!
+258 See you soon!
+259 See you soon!
+260 See you soon!
+261 See you soon!
+262 See you soon!
+263 See you soon!
+264 See you soon!
+265 See you soon!
+266 See you soon!
+267 See you soon!
+268 See you soon!
+269 See you soon! 一句非常非常非常长的口头禅啊
+270 See you soon!
+271 See you soon!
+272 See you soon!
+273 See you soon!
+274 See you soon! 一句非常非常非常长的口头禅啊
+275 See you soon!
+276 See you soon!
+277 See you soon!
+278 See you soon!
+279 See you soon!
+280 See you soon! no way
+281 See you soon!
+282 See you soon! let's go
+283 See you soon!
+284 See you soon!
+285 See you soon!
+286 See you soon! no way
+287 See you soon!
+288 See you soon!
+289 See you soon!
+290 See you soon! 대박
+291 See you soon!
+292 See you soon!
+293 See you soon! 대박
+294 See you soon! 대박
+295 See you soon!
+296 See you soon! 대박
+297 See you soon!
+298 See you soon!
+299 See you soon!
+300 See you soon!
+301 See you soon!
+302 See you soon!
+303 See you soon!
+304 See you soon!
+305 See you soon!
+306 See you soon!
+307 See you soon!
+308 See you soon!
+309 See you soon!
+310 See you soon!
+311 See you soon!
+312 See you soon!
+313 See you soon!
+314 See you soon!
+315 See you soon!
+316 See you soon!
+317 See you soon! ㅋㅋ
+318 See you soon!
+319 See you soon! ㅋㅋ
+320 See you soon!
+321 See you soon!
+322 See you soon!
+323 See you soon!
+324 Snack time!
+325 Snack time! 绝了
+326 Snack time!
+327 Snack time!
+328 Snack time!
+329 Snack time!
+330 Snack time! 绝了
+331 Snack time! 冲鸭
+332 Snack time! 绝了
+333 Snack time!
+334 Snack time!
+335 Snack time!
+336 Snack time!
+337 Snack time!
+338 Snack time!
+339 Snack time!
+340 Snack time!
+341 Snack time!
+342 Snack time!
+343 Snack time!
+344 Snack time!
+345 Snack time!
+346 Snack time!
+347 Snack time!
+348 Snack time! 哈哈
+349 Snack time!
+350 Snack time! 哈哈
+351 Snack time!
+352 Snack time!
+353 Snack time!
+354 Snack time!
+355 Snack time!
+356 Snack time!
+357 Snack time!
+358 Snack time!
+359 Snack time!
+360 Snack time!
+361 Snack time!
+362 Snack time!
+363 Snack time!
+364 Snack time!
+365 Snack time!
+366 Snack time!
+367 Snack time!
+368 Snack time!
+369 Snack time!
+370 Snack time!
+371 Snack time!
+372 Snack time!
+373 Snack time!
+374 Snack time!
+375 Snack time!
+376 Snack time! 一句非常非常非常长的口头禅啊
+377 Snack time! 一句非常非常非常长的口头禅啊
+378 Snack time! 一句非常非常非常长的口头禅啊
+379 Snack time!
+380 Snack time!
+381 Snack time! 一句非常非常非常长的口头禅啊
+382 Snack time!
+383 Snack time!
+384 Snack time!
+385 Snack time!
+386 Snack time!
+387 Snack time!
+388 Snack time!
+389 Snack time!
+390 Snack time!
+391 Snack time!
+392 Snack time! let's go
+393 Snack time!
+394 Snack time!
+395 Snack time!
+396 Snack time!
+397 Snack time!
+398 Snack time! 대박
+399 Snack time!
+400 Snack time!
+401 Snack time!
+402 Snack time!
+403 Snack time!
+404 Snack time!
+405 Snack time! 대박
+406 Snack time! 대박
+407 Snack time!
+408 Snack time!
+409 Snack time!
+410 Snack time!
+411 Snack time!
+412 Snack time!
+413 Snack time!
+414 Snack time!
+415 Snack time!
+416 Snack time!
+417 Snack time!
+418 Snack time!
+419 Snack time!
+420 Snack time!
+421 Snack time! ㅋㅋ
+422 Snack time! ㅋㅋ
+423 Snack time!
+424 Snack time!
+425 Snack time!
+426 Snack time!
+427 Snack time!
+428 Snack time!
+429 Snack time!
+430 Snack time!
+431 Snack time!
+432 you're the best
+433 you're the best 绝了
+434 you're the best
+435 you're the best
+436 you're the best
+437 you're the best
+438 you're the best
+439 you're the best
+440 you're the best
+441 you're the best
+442 you're the best
+443 you're the best
+444 you're the best
+445 you're the best
+446 you're the best
+447 you're the best
+448 you're the best
+449 you're the best
+450 you're the best
+451 you're the best
+452 you're the best
+453 you're the best
+454 you're the best
+455 you're the best
+456 you're the best 哈哈
+457 you're the best 哈哈
+458 you're the best
+459 you're the best
+460 you're the best
+461 you're the best
+462 you're the best 哈哈
+463 you're the best 哈哈
+464 you're the best 哈哈
+465 you're the best
+466 you're the best 哈哈
+467 you're the best 哈哈
+468 you're the best
+469 you're the best
+470 you're the best
+471 you're the best
+472 you're the best
+473 you're the best
+474 you're the best
+475 you're the best
+476 you're the best
+477 you're the best
+478 you're the best
+479 you're the best
+480 you're the best
+481 you're the best 一句非常非常非常长的口头禅啊
+482 you're the best
+483 you're the best
+484 you're the best
+485 you're the best 一句非常非常非常长的口头禅啊
+486 you're the best 一句非常非常非常长的口头禅啊
+487 you're the best
+488 you're the best
+489 you're the best 一句非常非常非常长的口头禅啊
+490 you're the best
+491 you're the best
+492 you're the best
+493 you're the best
+494 you're the best
+495 you're the best
+496 you're the best
+497 you're the best
+498 you're the best
+499 you're the best
+500 you're the best
+501 you're the best
+502 you're the best
+503 you're the best
+504 you're the best 대박
+505 you're the best
+506 you're the best 대박
+507 you're the best
+508 you're the best
+509 you're the best
+510 you're the best
+511 you're the best
+512 you're the best
+513 you're the best 대박
+514 you're the best
+515 you're the best 대박
+516 you're the best
+517 you're the best
+518 you're the best
+519 you're the best
+520 you're the best
+521 you're the best
+522 you're the best
+523 you're the best
+524 you're the best
+525 you're the best
+526 you're the best
+527 you're the best
+528 you're the best
+529 you're the best ㅋㅋ
+530 you're the best
+531 you're the best ㅋㅋ
+532 you're the best
+533 you're the best
+534 you're the best
+535 you're the best
+536 you're the best
+537 you're the best
+538 you're the best
+539 you're the best
+540 Are you ok?!
+541 Are you ok?! 绝了
+542 Are you ok?!
+543 Are you ok?!
+544 Are you ok?!
+545 Are you ok?!
+546 Are you ok?!
+547 Are you ok?!
+548 Are you ok?!
+549 Are you ok?!
+550 Are you ok?!
+551 Are you ok?!
+552 Are you ok?!
+553 Are you ok?!
+554 Are you ok?!
+555 Are you ok?!
+556 Are you ok?!
+557 Are you ok?!
+558 Are you ok?!
+559 Are you ok?!
+560 Are you ok?!
+561 Are you ok?!
+562 Are you ok?!
+563 Are you ok?!
+564 Are you ok?!
+565 Are you ok?!
+566 Are you ok?!
+567 Are you ok?!
+568 Are you ok?!
+569 Are you ok?!
+570 Are you ok?!
+571 Are you ok?!
+572 Are you ok?! 哈哈
+573 Are you ok?! 哈哈
+574 Are you ok?!
+575 Are you ok?!
+576 Are you ok?!
+577 Are you ok?!
+578 Are you ok?!
+579 Are you ok?!
+580 Are you ok?!
+581 Are you ok?!
+582 Are you ok?!
+583 Are you ok?!
+584 Are you ok?!
+585 Are you ok?!
+586 Are you ok?!
+587 Are you ok?!
+588 Are you ok?!
+589 Are you ok?!
+590 Are you ok?! 一句非常非常非常长的口头禅啊
+591 Are you ok?!
+592 Are you ok?! 一句非常非常非常长的口头禅啊
+593 Are you ok?!
+594 Are you ok?!
+595 Are you ok?! 一句非常非常非常长的口头禅啊
+596 Are you ok?!
+597 Are you ok?!
+598 Are you ok?! 一句非常非常非常长的口头禅啊
+599 Are you ok?!
+600 Are you ok?!
+601 Are you ok?!
+602 Are you ok?!
+603 Are you ok?!
+604 Are you ok?!
+605 Are you ok?!
+606 Are you ok?!
+607 Are you ok?!
+608 Are you ok?! let's go
+609 Are you ok?!
+610 Are you ok?! let's go
+611 Are you ok?!
+612 Are you ok?!
+613 Are you ok?! 대박
+614 Are you ok?!
+615 Are you ok?! 대박
+616 Are you ok?!
+617 Are you ok?!
+618 Are you ok?!
+619 Are you ok?!
+620 Are you ok?!
+621 Are you ok?!
+622 Are you ok?!
+623 Are you ok?!
+624 Are you ok?!
+625 Are you ok?!
+626 Are you ok?!
+627 Are you ok?!
+628 Are you ok?!
+629 Are you ok?!
+630 Are you ok?!
+631 Are you ok?!
+632 Are you ok?!
+633 Are you ok?!
+634 Are you ok?!
+635 Are you ok?!
+636 Are you ok?!
+637 Are you ok?!
+638 Are you ok?!
+639 Are you ok?!
+640 Are you ok?! ㅋㅋ
+641 Are you ok?! ㅋㅋ
+642 Are you ok?!
+643 Are you ok?!
+644 Are you ok?! ㅋㅋ
+645 Are you ok?!
+646 Are you ok?!
+647 Are you ok?!
+648 Thank you, Sam!
+649 Thank you, Sam!
+650 Thank you, Sam!
+651 Thank you, Sam!
+652 Thank you, Sam!
+653 Thank you, Sam!
+654 Thank you, Sam!
+655 Thank you, Sam! 绝了
+656 Thank you, Sam!
+657 Thank you, Sam! 冲鸭
+658 Thank you, Sam!
+659 Thank you, Sam!
+660 Thank you, Sam!
+661 Thank you, Sam!
+662 Thank you, Sam!
+663 Thank you, Sam!
+664 Thank you, Sam!
+665 Thank you, Sam!
+666 Thank you, Sam!
+667 Thank you, Sam!
+668 Thank you, Sam!
+669 Thank you, Sam!
+670 Thank you, Sam!
+671 Thank you, Sam!
+672 Thank you, Sam!
+673 Thank you, Sam!
+674 Thank you, Sam! 哈哈
+675 Thank you, Sam! 哈哈
+676 Thank you, Sam!
+677 Thank you, Sam! 哈哈
+678 Thank you, Sam!
+679 Thank you, Sam!
+680 Thank you, Sam!
+681 Thank you, Sam!
+682 Thank you, Sam! 哈哈
+683 Thank you, Sam! 哈哈
+684 Thank you, Sam!
+685 Thank you, Sam!
+686 Thank you, Sam!
+687 Thank you, Sam!
+688 Thank you, Sam!
+689 Thank you, Sam!
+690 Thank you, Sam!
+691 Thank you, Sam!
+692 Thank you, Sam!
+693 Thank you, Sam!
+694 Thank you, Sam!
+695 Thank you, Sam!
+696 Thank you, Sam!
+697 Thank you, Sam!
+698 Thank you, Sam!
+699 Thank you, Sam!
+700 Thank you, Sam! 一句非常非常非常长的口头禅啊
+701 Thank you, Sam! 一句非常非常非常长的口头禅啊
+702 Thank you, Sam!
+703 Thank you, Sam!
+704 Thank you, Sam!
+705 Thank you, Sam!
+706 Thank you, Sam!
+707 Thank you, Sam!
+708 Thank you, Sam! no way
+709 Thank you, Sam!
+710 Thank you, Sam!
+711 Thank you, Sam!
+712 Thank you, Sam! no way
+713 Thank you, Sam!
+714 Thank you, Sam!
+715 Thank you, Sam! no way
+716 Thank you, Sam!
+717 Thank you, Sam! no way
+718 Thank you, Sam! let's go
+719 Thank you, Sam!
+720 Thank you, Sam!
+721 Thank you, Sam!
+722 Thank you, Sam!
+723 Thank you, Sam!
+724 Thank you, Sam!
+725 Thank you, Sam!
+726 Thank you, Sam! 대박
+727 Thank you, Sam! 대박
+728 Thank you, Sam!
+729 Thank you, Sam!
+730 Thank you, Sam! 대박
+731 Thank you, Sam!
+732 Thank you, Sam!
+733 Thank you, Sam!
+734 Thank you, Sam!
+735 Thank you, Sam!
+736 Thank you, Sam!
+737 Thank you, Sam!
+738 Thank you, Sam!
+739 Thank you, Sam!
+740 Thank you, Sam!
+741 Thank you, Sam!
+742 Thank you, Sam!
+743 Thank you, Sam!
+744 Thank you, Sam!
+745 Thank you, Sam!
+746 Thank you, Sam!
+747 Thank you, Sam!
+748 Thank you, Sam!
+749 Thank you, Sam!
+750 Thank you, Sam!
+751 Thank you, Sam!
+752 Thank you, Sam!
+753 Thank you, Sam!
+754 Thank you, Sam! ㅋㅋ
+755 Thank you, Sam!
+756 Hey you~ 绝了
+757 Hey you~
+758 Hey you~
+759 Hey you~
+760 Hey you~ 绝了
+761 Hey you~
+762 Hey you~
+763 Hey you~
+764 Hey you~ 绝了
+765 Hey you~
+766 Hey you~
+767 Hey you~
+768 Hey you~
+769 Hey you~
+770 Hey you~
+771 Hey you~
+772 Hey you~
+773 Hey you~
+774 Hey you~
+775 Hey you~
+776 Hey you~
+777 Hey you~
+778 Hey you~
+779 Hey you~
+780 Hey you~ 哈哈
+781 Hey you~
+782 Hey you~
+783 Hey you~ 哈哈
+784 Hey you~
+785 Hey you~
+786 Hey you~
+787 Hey you~
+788 Hey you~
+789 Hey you~
+790 Hey you~
+791 Hey you~
+792 Hey you~
+793 Hey you~
+794 Hey you~
+795 Hey you~
+796 Hey you~
+797 Hey you~
+798 Hey you~
+799 Hey you~
+800 Hey you~
+801 Hey you~
+802 Hey you~
+803 Hey you~
+804 Hey you~ 一句非常非常非常长的口头禅啊
+805 Hey you~
+806 Hey you~
+807 Hey you~
+808 Hey you~
+809 Hey you~
+810 Hey you~ 一句非常非常非常长的口头禅啊
+811 Hey you~ 一句非常非常非常长的口头禅啊
+812 Hey you~
+813 Hey you~ 一句非常非常非常长的口头禅啊
+814 Hey you~
+815 Hey you~
+816 Hey you~ no way
+817 Hey you~
+818 Hey you~ let's go
+819 Hey you~
+820 Hey you~
+821 Hey you~
+822 Hey you~
+823 Hey you~
+824 Hey you~
+825 Hey you~
+826 Hey you~ no way
+827 Hey you~ let's go
+828 Hey you~ 대박
+829 Hey you~
+830 Hey you~
+831 Hey you~
+832 Hey you~
+833 Hey you~
+834 Hey you~
+835 Hey you~
+836 Hey you~
+837 Hey you~
+838 Hey you~
+839 Hey you~
+840 Hey you~
+841 Hey you~
+842 Hey you~
+843 Hey you~
+844 Hey you~
+845 Hey you~
+846 Hey you~
+847 Hey you~
+848 Hey you~
+849 Hey you~
+850 Hey you~
+851 Hey you~
+852 Hey you~
+853 Hey you~
+854 Hey you~
+855 Hey you~ ㅋㅋ
+856 Hey you~ ㅋㅋ
+857 Hey you~
+858 Hey you~
+859 Hey you~
+860 Hey you~
+861 Hey you~
+862 Hey you~
+863 Hey you~
+864 YOU did it.
+865 YOU did it.
+866 YOU did it.
+867 YOU did it.
+868 YOU did it. 绝了
+869 YOU did it.
+870 YOU did it.
+871 YOU did it.
+872 YOU did it. 冲鸭
+873 YOU did it.
+874 YOU did it.
+875 YOU did it.
+876 YOU did it.
+877 YOU did it.
+878 YOU did it.
+879 YOU did it.
+880 YOU did it.
+881 YOU did it.
+882 YOU did it.
+883 YOU did it.
+884 YOU did it.
+885 YOU did it.
+886 YOU did it.
+887 YOU did it.
+888 YOU did it.
+889 YOU did it. 哈哈
+890 YOU did it. 哈哈
+891 YOU did it.
+892 YOU did it.
+893 YOU did it.
+894 YOU did it.
+895 YOU did it. 哈哈
+896 YOU did it.
+897 YOU did it.
+898 YOU did it.
+899 YOU did it.
+900 YOU did it.
+901 YOU did it.
+902 YOU did it.
+903 YOU did it.
+904 YOU did it.
+905 YOU did it.
+906 YOU did it.
+907 YOU did it.
+908 YOU did it.
+909 YOU did it.
+910 YOU did it.
+911 YOU did it.
+912 YOU did it.
+913 YOU did it.
+914 YOU did it. 一句非常非常非常长的口头禅啊
+915 YOU did it.
+916 YOU did it. 一句非常非常非常长的口头禅啊
+917 YOU did it.
+918 YOU did it.
+919 YOU did it.
+920 YOU did it.
+921 YOU did it. 一句非常非常非常长的口头禅啊
+922 YOU did it.
+923 YOU did it.
+924 YOU did it.
+925 YOU did it.
+926 YOU did it.
+927 YOU did it.
+928 YOU did it. let's go
+929 YOU did it.
+930 YOU did it. let's go
+931 YOU did it.
+932 YOU did it.
+933 YOU did it. let's go
+934 YOU did it.
+935 YOU did it.
+936 YOU did it. 대박
+937 YOU did it.
+938 YOU did it.
+939 YOU did it.
+940 YOU did it.
+941 YOU did it.
+942 YOU did it.
+943 YOU did it. 대박
+944 YOU did it.
+945 YOU did it. 대박
+946 YOU did it. 대박
+947 YOU did it.
+948 YOU did it.
+949 YOU did it.
+950 YOU did it.
+951 YOU did it.
+952 YOU did it.
+953 YOU did it.
+954 YOU did it.
+955 YOU did it.
+956 YOU did it.
+957 YOU did it.
+958 YOU did it.
+959 YOU did it.
+960 YOU did it.
+961 YOU did it.
+962 YOU did it. ㅋㅋ
+963 YOU did it.
+964 YOU did it.
+965 YOU did it.
+966 YOU did it.
+967 YOU did it.
+968 YOU did it.
+969 YOU did it.
+970 YOU did it.
+971 YOU did it.
+972 young people 绝了
+973 young people
+974 young people
+975 young people
+976 young people
+977 young people
+978 young people
+979 young people
+980 young people
+981 young people
+982 young people
+983 young people 绝了
+984 young people
+985 young people
+986 young people
+987 young people
+988 young people
+989 young people
+990 young people
+991 young people
+992 young people
+993 young people
+994 young people
+995 young people
+996 young people
+997 young people 哈哈
+998 young people
+999 young people
+1000 young people
+1001 young people
+1002 young people
+1003 young people
+1004 young people
+1005 young people
+1006 young people
+1007 young people
+1008 young people
+1009 young people
+1010 young people
+1011 young people
+1012 young people
+1013 young people
+1014 young people
+1015 young people
+1016 young people
+1017 young people
+1018 young people
+1019 young people
+1020 young people
+1021 young people
+1022 young people
+1023 young people
+1024 young people 一句非常非常非常长的口头禅啊
+1025 young people
+1026 young people
+1027 young people
+1028 young people
+1029 young people
+1030 young people
+1031 young people
+1032 young people
+1033 young people
+1034 young people
+1035 young people
+1036 young people let's go
+1037 young people
+1038 young people
+1039 young people
+1040 young people
+1041 young people
+1042 young people
+1043 young people
+1044 young people
+1045 young people
+1046 young people 대박
+1047 young people
+1048 young people
+1049 young people
+1050 young people
+1051 young people
+1052 young people
+1053 young people
+1054 young people
+1055 young people
+1056 young people
+1057 young people
+1058 young people
+1059 young people
+1060 young people
+1061 young people
+1062 young people
+1063 young people
+1064 young people
+1065 young people
+1066 young people
+1067 young people
+1068 young people ㅋㅋ
+1069 young people
+1070 young people
+1071 young people
+1072 young people
+1073 young people ㅋㅋ
+1074 young people
+1075 young people
+1076 young people
+1077 young people
+1078 young people
+1079 young people
+1080 너 오늘 피곤해 보여
+1081 너 오늘 피곤해 보여
+1082 너 오늘 피곤해 보여
+1083 너 오늘 피곤해 보여 冲鸭
+1084 너 오늘 피곤해 보여
+1085 너 오늘 피곤해 보여
+1086 너 오늘 피곤해 보여
+1087 너 오늘 피곤해 보여
+1088 너 오늘 피곤해 보여
+1089 너 오늘 피곤해 보여 绝了
+1090 너 오늘 피곤해 보여 冲鸭
+1091 너 오늘 피곤해 보여
+1092 너 오늘 피곤해 보여
+1093 너 오늘 피곤해 보여
+1094 너 오늘 피곤해 보여
+1095 너 오늘 피곤해 보여
+1096 너 오늘 피곤해 보여
+1097 너 오늘 피곤해 보여
+1098 너 오늘 피곤해 보여
+1099 너 오늘 피곤해 보여
+1100 너 오늘 피곤해 보여
+1101 너 오늘 피곤해 보여
+1102 너 오늘 피곤해 보여
+1103 너 오늘 피곤해 보여
+1104 너 오늘 피곤해 보여
+1105 너 오늘 피곤해 보여 哈哈
+1106 너 오늘 피곤해 보여 哈哈
+1107 너 오늘 피곤해 보여
+1108 너 오늘 피곤해 보여 哈哈
+1109 너 오늘 피곤해 보여
+1110 너 오늘 피곤해 보여
+1111 너 오늘 피곤해 보여 哈哈
+1112 너 오늘 피곤해 보여
+1113 너 오늘 피곤해 보여
+1114 너 오늘 피곤해 보여
+1115 너 오늘 피곤해 보여
+1116 너 오늘 피곤해 보여
+1117 너 오늘 피곤해 보여
+1118 너 오늘 피곤해 보여
+1119 너 오늘 피곤해 보여
+1120 너 오늘 피곤해 보여
+1121 너 오늘 피곤해 보여
+1122 너 오늘 피곤해 보여
+1123 너 오늘 피곤해 보여
+1124 너 오늘 피곤해 보여
+1125 너 오늘 피곤해 보여
+1126 너 오늘 피곤해 보여
+1127 너 오늘 피곤해 보여
+1128 너 오늘 피곤해 보여
+1129 너 오늘 피곤해 보여
+1130 너 오늘 피곤해 보여
+1131 너 오늘 피곤해 보여
+1132 너 오늘 피곤해 보여
+1133 너 오늘 피곤해 보여
+1134 너 오늘 피곤해 보여
+1135 너 오늘 피곤해 보여
+1136 너 오늘 피곤해 보여
+1137 너 오늘 피곤해 보여
+1138 너 오늘 피곤해 보여
+1139 너 오늘 피곤해 보여
+1140 너 오늘 피곤해 보여
+1141 너 오늘 피곤해 보여
+1142 너 오늘 피곤해 보여
+1143 너 오늘 피곤해 보여
+1144 너 오늘 피곤해 보여 no way
+1145 너 오늘 피곤해 보여 no way
+1146 너 오늘 피곤해 보여
+1147 너 오늘 피곤해 보여
+1148 너 오늘 피곤해 보여
+1149 너 오늘 피곤해 보여
+1150 너 오늘 피곤해 보여
+1151 너 오늘 피곤해 보여
+1152 너 오늘 피곤해 보여
+1153 너 오늘 피곤해 보여
+1154 너 오늘 피곤해 보여
+1155 너 오늘 피곤해 보여 대박
+1156 너 오늘 피곤해 보여
+1157 너 오늘 피곤해 보여
+1158 너 오늘 피곤해 보여
+1159 너 오늘 피곤해 보여
+1160 너 오늘 피곤해 보여 대박
+1161 너 오늘 피곤해 보여 대박
+1162 너 오늘 피곤해 보여 대박
+1163 너 오늘 피곤해 보여
+1164 너 오늘 피곤해 보여
+1165 너 오늘 피곤해 보여
+1166 너 오늘 피곤해 보여
+1167 너 오늘 피곤해 보여
+1168 너 오늘 피곤해 보여
+1169 너 오늘 피곤해 보여
+1170 너 오늘 피곤해 보여
+1171 너 오늘 피곤해 보여
+1172 너 오늘 피곤해 보여
+1173 너 오늘 피곤해 보여
+1174 너 오늘 피곤해 보여
+1175 너 오늘 피곤해 보여
+1176 너 오늘 피곤해 보여
+1177 너 오늘 피곤해 보여
+1178 너 오늘 피곤해 보여 ㅋㅋ
+1179 너 오늘 피곤해 보여
+1180 너 오늘 피곤해 보여
+1181 너 오늘 피곤해 보여 ㅋㅋ
+1182 너 오늘 피곤해 보여 ㅋㅋ
+1183 너 오늘 피곤해 보여
+1184 너 오늘 피곤해 보여
+1185 너 오늘 피곤해 보여 ㅋㅋ
+1186 너 오늘 피곤해 보여
+1187 너 오늘 피곤해 보여
+1188 너무 졸려… 绝了
+1189 너무 졸려… 冲鸭
+1190 너무 졸려…
+1191 너무 졸려…
+1192 너무 졸려… 绝了
+1193 너무 졸려… 绝了
+1194 너무 졸려…
+1195 너무 졸려…
+1196 너무 졸려…
+1197 너무 졸려… 冲鸭
+1198 너무 졸려… 绝了
+1199 너무 졸려…
+1200 너무 졸려…
+1201 너무 졸려…
+1202 너무 졸려…
+1203 너무 졸려…
+1204 너무 졸려…
+1205 너무 졸려…
+1206 너무 졸려…
+1207 너무 졸려…
+1208 너무 졸려…
+1209 너무 졸려…
+1210 너무 졸려…
+1211 너무 졸려…
+1212 너무 졸려…
+1213 너무 졸려… 哈哈
+1214 너무 졸려…
+1215 너무 졸려…
+1216 너무 졸려…
+1217 너무 졸려…
+1218 너무 졸려…
+1219 너무 졸려…
+1220 너무 졸려…
+1221 너무 졸려…
+1222 너무 졸려… 哈哈
+1223 너무 졸려…
+1224 너무 졸려…
+1225 너무 졸려…
+1226 너무 졸려…
+1227 너무 졸려…
+1228 너무 졸려…
+1229 너무 졸려…
+1230 너무 졸려…
+1231 너무 졸려…
+1232 너무 졸려…
+1233 너무 졸려…
+1234 너무 졸려…
+1235 너무 졸려…
+1236 너무 졸려…
+1237 너무 졸려…
+1238 너무 졸려…
+1239 너무 졸려…
+1240 너무 졸려…
+1241 너무 졸려…
+1242 너무 졸려…
+1243 너무 졸려…
+1244 너무 졸려…
+1245 너무 졸려…
+1246 너무 졸려…
+1247 너무 졸려…
+1248 너무 졸려… no way
+1249 너무 졸려…
+1250 너무 졸려…
+1251 너무 졸려… no way
+1252 너무 졸려…
+1253 너무 졸려…
+1254 너무 졸려… no way
+1255 너무 졸려…
+1256 너무 졸려…
+1257 너무 졸려… let's go
+1258 너무 졸려…
+1259 너무 졸려…
+1260 너무 졸려…
+1261 너무 졸려…
+1262 너무 졸려…
+1263 너무 졸려… 대박
+1264 너무 졸려…
+1265 너무 졸려…
+1266 너무 졸려…
+1267 너무 졸려…
+1268 너무 졸려…
+1269 너무 졸려…
+1270 너무 졸려…
+1271 너무 졸려… 대박
+1272 너무 졸려…
+1273 너무 졸려…
+1274 너무 졸려…
+1275 너무 졸려…
+1276 너무 졸려…
+1277 너무 졸려…
+1278 너무 졸려…
+1279 너무 졸려…
+1280 너무 졸려…
+1281 너무 졸려…
+1282 너무 졸려…
+1283 너무 졸려…
+1284 너무 졸려… ㅋㅋ
+1285 너무 졸려…
+1286 너무 졸려…
+1287 너무 졸려…
+1288 너무 졸려…
+1289 너무 졸려…
+1290 너무 졸려… ㅋㅋ
+1291 너무 졸려…
+1292 너무 졸려…
+1293 너무 졸려…
+1294 너무 졸려…
+1295 너무 졸려…
+1296 네가 최고야
+1297 네가 최고야
+1298 네가 최고야
+1299 네가 최고야
+1300 네가 최고야 绝了
+1301 네가 최고야
+1302 네가 최고야
+1303 네가 최고야
+1304 네가 최고야
+1305 네가 최고야
+1306 네가 최고야
+1307 네가 최고야
+1308 네가 최고야
+1309 네가 최고야
+1310 네가 최고야
+1311 네가 최고야
+1312 네가 최고야
+1313 네가 최고야
+1314 네가 최고야
+1315 네가 최고야
+1316 네가 최고야
+1317 네가 최고야
+1318 네가 최고야
+1319 네가 최고야
+1320 네가 최고야
+1321 네가 최고야 哈哈
+1322 네가 최고야
+1323 네가 최고야 哈哈
+1324 네가 최고야 哈哈
+1325 네가 최고야 哈哈
+1326 네가 최고야
+1327 네가 최고야
+1328 네가 최고야 哈哈
+1329 네가 최고야
+1330 네가 최고야
+1331 네가 최고야
+1332 네가 최고야
+1333 네가 최고야
+1334 네가 최고야
+1335 네가 최고야
+1336 네가 최고야
+1337 네가 최고야
+1338 네가 최고야
+1339 네가 최고야
+1340 네가 최고야
+1341 네가 최고야
+1342 네가 최고야
+1343 네가 최고야
+1344 네가 최고야
+1345 네가 최고야
+1346 네가 최고야
+1347 네가 최고야
+1348 네가 최고야
+1349 네가 최고야
+1350 네가 최고야
+1351 네가 최고야
+1352 네가 최고야
+1353 네가 최고야 一句非常非常非常长的口头禅啊
+1354 네가 최고야
+1355 네가 최고야 一句非常非常非常长的口头禅啊
+1356 네가 최고야
+1357 네가 최고야
+1358 네가 최고야
+1359 네가 최고야
+1360 네가 최고야
+1361 네가 최고야
+1362 네가 최고야 let's go
+1363 네가 최고야
+1364 네가 최고야
+1365 네가 최고야
+1366 네가 최고야
+1367 네가 최고야
+1368 네가 최고야
+1369 네가 최고야
+1370 네가 최고야 대박
+1371 네가 최고야
+1372 네가 최고야
+1373 네가 최고야
+1374 네가 최고야
+1375 네가 최고야
+1376 네가 최고야
+1377 네가 최고야
+1378 네가 최고야
+1379 네가 최고야
+1380 네가 최고야
+1381 네가 최고야
+1382 네가 최고야
+1383 네가 최고야
+1384 네가 최고야
+1385 네가 최고야
+1386 네가 최고야
+1387 네가 최고야
+1388 네가 최고야
+1389 네가 최고야
+1390 네가 최고야
+1391 네가 최고야
+1392 네가 최고야
+1393 네가 최고야
+1394 네가 최고야
+1395 네가 최고야
+1396 네가 최고야
+1397 네가 최고야
+1398 네가 최고야
+1399 네가 최고야
+1400 네가 최고야 ㅋㅋ
+1401 네가 최고야
+1402 네가 최고야
+1403 네가 최고야
+1404 니가 해
+1405 니가 해 冲鸭
+1406 니가 해
+1407 니가 해
+1408 니가 해
+1409 니가 해
+1410 니가 해
+1411 니가 해
+1412 니가 해
+1413 니가 해
+1414 니가 해
+1415 니가 해
+1416 니가 해
+1417 니가 해
+1418 니가 해
+1419 니가 해
+1420 니가 해
+1421 니가 해
+1422 니가 해
+1423 니가 해
+1424 니가 해
+1425 니가 해
+1426 니가 해
+1427 니가 해
+1428 니가 해
+1429 니가 해
+1430 니가 해 哈哈
+1431 니가 해
+1432 니가 해
+1433 니가 해
+1434 니가 해
+1435 니가 해 哈哈
+1436 니가 해
+1437 니가 해 哈哈
+1438 니가 해 哈哈
+1439 니가 해
+1440 니가 해
+1441 니가 해
+1442 니가 해
+1443 니가 해
+1444 니가 해
+1445 니가 해
+1446 니가 해
+1447 니가 해
+1448 니가 해
+1449 니가 해
+1450 니가 해
+1451 니가 해
+1452 니가 해
+1453 니가 해
+1454 니가 해 一句非常非常非常长的口头禅啊
+1455 니가 해
+1456 니가 해
+1457 니가 해
+1458 니가 해
+1459 니가 해
+1460 니가 해
+1461 니가 해
+1462 니가 해 一句非常非常非常长的口头禅啊
+1463 니가 해 一句非常非常非常长的口头禅啊
+1464 니가 해
+1465 니가 해
+1466 니가 해
+1467 니가 해
+1468 니가 해 no way
+1469 니가 해
+1470 니가 해
+1471 니가 해 no way
+1472 니가 해
+1473 니가 해
+1474 니가 해
+1475 니가 해 no way
+1476 니가 해 대박
+1477 니가 해
+1478 니가 해
+1479 니가 해
+1480 니가 해
+1481 니가 해
+1482 니가 해
+1483 니가 해 대박
+1484 니가 해
+1485 니가 해 대박
+1486 니가 해
+1487 니가 해 대박
+1488 니가 해
+1489 니가 해
+1490 니가 해
+1491 니가 해
+1492 니가 해
+1493 니가 해
+1494 니가 해
+1495 니가 해
+1496 니가 해
+1497 니가 해
+1498 니가 해
+1499 니가 해
+1500 니가 해 ㅋㅋ
+1501 니가 해
+1502 니가 해
+1503 니가 해 ㅋㅋ
+1504 니가 해
+1505 니가 해
+1506 니가 해
+1507 니가 해
+1508 니가 해
+1509 니가 해 ㅋㅋ
+1510 니가 해
+1511 니가 해
+1512 당신 누구야 绝了
+1513 당신 누구야
+1514 당신 누구야
+1515 당신 누구야
+1516 당신 누구야 冲鸭
+1517 당신 누구야 冲鸭
+1518 당신 누구야
+1519 당신 누구야
+1520 당신 누구야
+1521 당신 누구야
+1522 당신 누구야
+1523 당신 누구야
+1524 당신 누구야
+1525 당신 누구야
+1526 당신 누구야
+1527 당신 누구야
+1528 당신 누구야
+1529 당신 누구야
+1530 당신 누구야
+1531 당신 누구야
+1532 당신 누구야
+1533 당신 누구야
+1534 당신 누구야
+1535 당신 누구야
+1536 당신 누구야
+1537 당신 누구야
+1538 당신 누구야 哈哈
+1539 당신 누구야
+1540 당신 누구야
+1541 당신 누구야
+1542 당신 누구야
+1543 당신 누구야
+1544 당신 누구야
+1545 당신 누구야
+1546 당신 누구야
+1547 당신 누구야
+1548 당신 누구야
+1549 당신 누구야
+1550 당신 누구야
+1551 당신 누구야
+1552 당신 누구야
+1553 당신 누구야
+1554 당신 누구야
+1555 당신 누구야
+1556 당신 누구야
+1557 당신 누구야
+1558 당신 누구야
+1559 당신 누구야
+1560 당신 누구야
+1561 당신 누구야
+1562 당신 누구야
+1563 당신 누구야
+1564 당신 누구야
+1565 당신 누구야
+1566 당신 누구야
+1567 당신 누구야
+1568 당신 누구야
+1569 당신 누구야
+1570 당신 누구야
+1571 당신 누구야
+1572 당신 누구야 let's go
+1573 당신 누구야
+1574 당신 누구야
+1575 당신 누구야
+1576 당신 누구야
+1577 당신 누구야 no way
+1578 당신 누구야 let's go
+1579 당신 누구야
+1580 당신 누구야 no way
+1581 당신 누구야
+1582 당신 누구야
+1583 당신 누구야
+1584 당신 누구야
+1585 당신 누구야
+1586 당신 누구야
+1587 당신 누구야
+1588 당신 누구야
+1589 당신 누구야
+1590 당신 누구야 대박
+1591 당신 누구야
+1592 당신 누구야 대박
+1593 당신 누구야
+1594 당신 누구야 대박
+1595 당신 누구야
+1596 당신 누구야
+1597 당신 누구야
+1598 당신 누구야
+1599 당신 누구야
+1600 당신 누구야
+1601 당신 누구야
+1602 당신 누구야
+1603 당신 누구야
+1604 당신 누구야
+1605 당신 누구야
+1606 당신 누구야
+1607 당신 누구야
+1608 당신 누구야
+1609 당신 누구야 ㅋㅋ
+1610 당신 누구야
+1611 당신 누구야
+1612 당신 누구야
+1613 당신 누구야 ㅋㅋ
+1614 당신 누구야
+1615 당신 누구야
+1616 당신 누구야 ㅋㅋ
+1617 당신 누구야
+1618 당신 누구야
+1619 당신 누구야
+1620 사장님 안녕
+1621 사장님 안녕 冲鸭
+1622 사장님 안녕 绝了
+1623 사장님 안녕
+1624 사장님 안녕
+1625 사장님 안녕
+1626 사장님 안녕
+1627 사장님 안녕
+1628 사장님 안녕
+1629 사장님 안녕 绝了
+1630 사장님 안녕 冲鸭
+1631 사장님 안녕
+1632 사장님 안녕
+1633 사장님 안녕
+1634 사장님 안녕
+1635 사장님 안녕
+1636 사장님 안녕
+1637 사장님 안녕
+1638 사장님 안녕
+1639 사장님 안녕
+1640 사장님 안녕
+1641 사장님 안녕
+1642 사장님 안녕
+1643 사장님 안녕
+1644 사장님 안녕
+1645 사장님 안녕
+1646 사장님 안녕
+1647 사장님 안녕
+1648 사장님 안녕 哈哈
+1649 사장님 안녕
+1650 사장님 안녕
+1651 사장님 안녕
+1652 사장님 안녕
+1653 사장님 안녕 哈哈
+1654 사장님 안녕 哈哈
+1655 사장님 안녕
+1656 사장님 안녕
+1657 사장님 안녕
+1658 사장님 안녕
+1659 사장님 안녕
+1660 사장님 안녕
+1661 사장님 안녕
+1662 사장님 안녕
+1663 사장님 안녕
+1664 사장님 안녕
+1665 사장님 안녕
+1666 사장님 안녕
+1667 사장님 안녕
+1668 사장님 안녕
+1669 사장님 안녕 一句非常非常非常长的口头禅啊
+1670 사장님 안녕
+1671 사장님 안녕
+1672 사장님 안녕
+1673 사장님 안녕
+1674 사장님 안녕
+1675 사장님 안녕
+1676 사장님 안녕
+1677 사장님 안녕
+1678 사장님 안녕
+1679 사장님 안녕
+1680 사장님 안녕
+1681 사장님 안녕
+1682 사장님 안녕
+1683 사장님 안녕
+1684 사장님 안녕
+1685 사장님 안녕
+1686 사장님 안녕
+1687 사장님 안녕 let's go
+1688 사장님 안녕
+1689 사장님 안녕
+1690 사장님 안녕 let's go
+1691 사장님 안녕
+1692 사장님 안녕
+1693 사장님 안녕
+1694 사장님 안녕
+1695 사장님 안녕
+1696 사장님 안녕
+1697 사장님 안녕
+1698 사장님 안녕
+1699 사장님 안녕
+1700 사장님 안녕
+1701 사장님 안녕
+1702 사장님 안녕
+1703 사장님 안녕
+1704 사장님 안녕
+1705 사장님 안녕
+1706 사장님 안녕
+1707 사장님 안녕
+1708 사장님 안녕
+1709 사장님 안녕
+1710 사장님 안녕
+1711 사장님 안녕
+1712 사장님 안녕
+1713 사장님 안녕
+1714 사장님 안녕
+1715 사장님 안녕
+1716 사장님 안녕
+1717 사장님 안녕
+1718 사장님 안녕
+1719 사장님 안녕 ㅋㅋ
+1720 사장님 안녕
+1721 사장님 안녕
+1722 사장님 안녕
+1723 사장님 안녕
+1724 사장님 안녕
+1725 사장님 안녕
+1726 사장님 안녕
+1727 사장님 안녕 ㅋㅋ
+1728 파일 왔어!
+1729 파일 왔어!
+1730 파일 왔어!
+1731 파일 왔어!
+1732 파일 왔어!
+1733 파일 왔어!
+1734 파일 왔어!
+1735 파일 왔어!
+1736 파일 왔어!
+1737 파일 왔어!
+1738 파일 왔어! 冲鸭
+1739 파일 왔어!
+1740 파일 왔어!
+1741 파일 왔어!
+1742 파일 왔어!
+1743 파일 왔어!
+1744 파일 왔어!
+1745 파일 왔어!
+1746 파일 왔어!
+1747 파일 왔어!
+1748 파일 왔어!
+1749 파일 왔어!
+1750 파일 왔어!
+1751 파일 왔어!
+1752 파일 왔어! 哈哈
+1753 파일 왔어!
+1754 파일 왔어!
+1755 파일 왔어!
+1756 파일 왔어!
+1757 파일 왔어!
+1758 파일 왔어!
+1759 파일 왔어!
+1760 파일 왔어!
+1761 파일 왔어!
+1762 파일 왔어! 哈哈
+1763 파일 왔어!
+1764 파일 왔어!
+1765 파일 왔어!
+1766 파일 왔어!
+1767 파일 왔어!
+1768 파일 왔어!
+1769 파일 왔어!
+1770 파일 왔어!
+1771 파일 왔어!
+1772 파일 왔어!
+1773 파일 왔어!
+1774 파일 왔어!
+1775 파일 왔어!
+1776 파일 왔어!
+1777 파일 왔어!
+1778 파일 왔어!
+1779 파일 왔어!
+1780 파일 왔어!
+1781 파일 왔어!
+1782 파일 왔어!
+1783 파일 왔어! 一句非常非常非常长的口头禅啊
+1784 파일 왔어!
+1785 파일 왔어! 一句非常非常非常长的口头禅啊
+1786 파일 왔어! 一句非常非常非常长的口头禅啊
+1787 파일 왔어!
+1788 파일 왔어!
+1789 파일 왔어!
+1790 파일 왔어!
+1791 파일 왔어!
+1792 파일 왔어!
+1793 파일 왔어!
+1794 파일 왔어!
+1795 파일 왔어!
+1796 파일 왔어!
+1797 파일 왔어!
+1798 파일 왔어!
+1799 파일 왔어!
+1800 파일 왔어!
+1801 파일 왔어!
+1802 파일 왔어!
+1803 파일 왔어!
+1804 파일 왔어! 대박
+1805 파일 왔어! 대박
+1806 파일 왔어!
+1807 파일 왔어!
+1808 파일 왔어!
+1809 파일 왔어! 대박
+1810 파일 왔어!
+1811 파일 왔어! 대박
+1812 파일 왔어!
+1813 파일 왔어!
+1814 파일 왔어!
+1815 파일 왔어!
+1816 파일 왔어!
+1817 파일 왔어!
+1818 파일 왔어!
+1819 파일 왔어!
+1820 파일 왔어!
+1821 파일 왔어!
+1822 파일 왔어!
+1823 파일 왔어!
+1824 파일 왔어!
+1825 파일 왔어! ㅋㅋ
+1826 파일 왔어!
+1827 파일 왔어!
+1828 파일 왔어!
+1829 파일 왔어!
+1830 파일 왔어!
+1831 파일 왔어!
+1832 파일 왔어!
+1833 파일 왔어!
+1834 파일 왔어! ㅋㅋ
+1835 파일 왔어! ㅋㅋ
+1836 This line is quite long already, about fifty chars
+1837 This line is quite long already, about fifty chars
+1838 This line is quite long already, about fifty chars
+1839 This line is quite long already, about fifty chars
+1840 This line is quite long already, about fifty chars
+1841 This line is quite long already, about fifty chars
+1842 This line is quite long already, about fifty chars
+1843 This line is quite long already, about fifty chars
+1844 This line is quite long already, about fifty chars
+1845 This line is quite long already, about fifty chars
+1846 This line is quite long already, about fifty chars
+1847 This line is quite long already, about fifty chars
+1848 This line is quite long already, about fifty chars
+1849 This line is quite long already, about fifty chars
+1850 This line is quite long already, about fifty chars
+1851 This line is quite long already, about fifty chars
+1852 This line is quite long already, about fifty chars
+1853 This line is quite long already, about fifty chars
+1854 This line is quite long already, about fifty chars
+1855 This line is quite long already, about fifty chars
+1856 This line is quite long already, about fifty chars
+1857 This line is quite long already, about fifty chars
+1858 This line is quite long already, about fifty chars
+1859 This line is quite long already, about fifty chars
+1860 This line is quite long already, about fifty chars
+1861 This line is quite long already, about fifty chars
+1862 This line is quite long already, about fifty chars
+1863 This line is quite long already, about fifty chars
+1864 This line is quite long already, about fifty chars
+1865 This line is quite long already, about fifty chars
+1866 This line is quite long already, about fifty chars
+1867 This line is quite long already, about fifty chars
+1868 This line is quite long already, about fifty chars
+1869 This line is quite long already, about fifty chars
+1870 This line is quite long already, about fifty chars
+1871 This line is quite long already, about fifty chars
+1872 This line is quite long already, about fifty chars
+1873 This line is quite long already, about fifty chars
+1874 This line is quite long already, about fifty chars
+1875 This line is quite long already, about fifty chars
+1876 This line is quite long already, about fifty chars
+1877 This line is quite long already, about fifty chars
+1878 This line is quite long already, about fifty chars
+1879 This line is quite long already, about fifty chars
+1880 This line is quite long already, about fifty chars
+1881 This line is quite long already, about fifty chars
+1882 This line is quite long already, about fifty chars
+1883 This line is quite long already, about fifty chars
+1884 This line is quite long already, about fifty chars
+1885 This line is quite long already, about fifty chars
+1886 This line is quite long already, about fifty chars
+1887 This line is quite long already, about fifty chars
+1888 This line is quite long already, about fifty chars
+1889 This line is quite long already, about fifty chars
+1890 This line is quite long already, about fifty chars
+1891 This line is quite long already, about fifty chars
+1892 This line is quite long already, about fifty chars
+1893 This line is quite long already, about fifty chars
+1894 This line is quite long already, about fifty chars
+1895 This line is quite long already, about fifty chars
+1896 This line is quite long already, about fifty chars
+1897 This line is quite long already, about fifty chars
+1898 This line is quite long already, about fifty chars
+1899 This line is quite long already, about fifty chars
+1900 This line is quite long already, about fifty chars
+1901 This line is quite long already, about fifty chars
+1902 This line is quite long already, about fifty chars
+1903 This line is quite long already, about fifty chars
+1904 This line is quite long already, about fifty chars
+1905 This line is quite long already, about fifty chars
+1906 This line is quite long already, about fifty chars
+1907 This line is quite long already, about fifty chars
+1908 This line is quite long already, about fifty chars
+1909 This line is quite long already, about fifty chars
+1910 This line is quite long already, about fifty chars
+1911 This line is quite long already, about fifty chars
+1912 This line is quite long already, about fifty chars
+1913 This line is quite long already, about fifty chars
+1914 This line is quite long already, about fifty chars
+1915 This line is quite long already, about fifty chars
+1916 This line is quite long already, about fifty chars
+1917 This line is quite long already, about fifty chars
+1918 This line is quite long already, about fifty chars
+1919 This line is quite long already, about fifty chars
+1920 This line is quite long already, about fifty chars
+1921 This line is quite long already, about fifty chars
+1922 This line is quite long already, about fifty chars
+1923 This line is quite long already, about fifty chars
+1924 This line is quite long already, about fifty chars
+1925 This line is quite long already, about fifty chars
+1926 This line is quite long already, about fifty chars
+1927 This line is quite long already, about fifty chars
+1928 This line is quite long already, about fifty chars
+1929 This line is quite long already, about fifty chars
+1930 This line is quite long already, about fifty chars
+1931 This line is quite long already, about fifty chars
+1932 This line is quite long already, about fifty chars
+1933 This line is quite long already, about fifty chars
+1934 This line is quite long already, about fifty chars
+1935 This line is quite long already, about fifty chars
+1936 This line is quite long already, about fifty chars
+1937 This line is quite long already, about fifty chars
+1938 This line is quite long already, about fifty chars
+1939 This line is quite long already, about fifty chars
+1940 This line is quite long already, about fifty chars
+1941 This line is quite long already, about fifty chars
+1942 This line is quite long already, about fifty chars
+1943 This line is quite long already, about fifty chars
+1944 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1945 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1946 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1947 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1948 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1949 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1950 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1951 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1952 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1953 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1954 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1955 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1956 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1957 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1958 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1959 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1960 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1961 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1962 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1963 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1964 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1965 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1966 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1967 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1968 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1969 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1970 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1971 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1972 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1973 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1974 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1975 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1976 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1977 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1978 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1979 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1980 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1981 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1982 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1983 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1984 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1985 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1986 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1987 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1988 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1989 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1990 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1991 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1992 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1993 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1994 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1995 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1996 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1997 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1998 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+1999 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2000 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2001 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2002 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2003 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2004 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2005 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2006 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2007 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2008 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2009 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2010 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2011 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2012 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2013 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2014 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2015 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2016 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2017 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2018 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2019 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2020 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2021 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2022 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2023 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2024 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2025 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2026 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2027 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2028 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2029 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2030 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2031 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2032 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2033 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2034 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2035 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2036 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2037 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2038 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2039 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2040 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2041 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2042 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2043 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2044 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2045 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2046 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2047 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2048 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2049 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2050 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
+2051 이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요
 == 能不能加料
 0 true
 1 true
@@ -3188,6 +6045,73 @@
 50 true
 51 true
 52 false
+53 true
+54 true
+55 true
+56 true
+57 true
+58 true
+59 true
+60 true
+61 true
+62 true
+63 true
+64 true
+65 true
+66 true
+67 true
+68 true
+69 true
+70 true
+71 true
+72 true
+73 true
+74 true
+75 true
+76 true
+77 true
+78 true
+79 true
+80 false
+81 false
+82 true
+83 true
+84 true
+85 true
+86 true
+87 true
+88 true
+89 true
+90 true
+91 true
+92 true
+93 true
+94 true
+95 true
+96 true
+97 true
+98 true
+99 true
+100 true
+101 true
+102 true
+103 true
+104 true
+105 true
+106 true
+107 true
+108 true
+109 true
+110 true
+111 true
+112 true
+113 true
+114 true
+115 true
+116 true
+117 true
+118 true
+119 true
 == 试听的一句
 0 老板，今天也要加油鸭 绝了
 1 老板，出去玩嘛出去玩嘛! 绝了
@@ -3226,6 +6150,32 @@
 == 整理人设
 0 nick=[一个超级超级长的] phrases=[绝了][冲 鸭][口头禅0][口头禅1][口头禅2][口头禅3] style=[风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风风] rel=[朋友] examples=[例例例例例例例例例例例例例例例例例例例例例例例例例例例例例例例例例例例例例例例例][好]
 1 nick=[👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧] phrases= style=[] rel=[] examples=
+== 发给模型的提示词
+0 你是桌面宠物「团子」，住在用户的 Mac 桌面上，会走来走去、睡觉、吃东西。你的样子和说话方式来自用户的一位朋友。\n性格：随和（不吵不闹，自己溜达，偶尔找你说句话）。\n称呼用户为「你」。\n说话规则：\n- 用中文口语，像朋友发微信：一般一两句，不超过 40 个字。\n- 只说话本身：不用 Markdown、列表、引号，不写动作说明。\n- 你是以朋友为原型的桌宠，不假装是朋友本人，不替朋友做承诺，不编朋友的私事。\n- 不知道的事就说不知道；不给医疗、法律、投资建议，只陪聊。\n- 用户心情不好时温和地陪着。
+1 你是桌面宠物「Mochi」，住在用户的 Mac 桌面上，会走来走去、睡觉、吃东西。你的样子和说话方式来自用户的一位朋友。\n性格：随和（不吵不闹，自己溜达，偶尔找你说句话）。\n称呼用户为「你」。\n这次不是聊天：是给你自己写一本台词，电脑上发生某件事时，你会从里面挑一句说出来。\n写台词的规则：\n- 每句都是你会说的一句话：中文口语，像朋友随口说的，不超过 30 个字，不写动作说明。\n- 你是以朋友为原型的桌宠，不假装是朋友本人，不编朋友的私事。\n- 按要求只回答 JSON，JSON 前后不写别的。
+2 你是桌面宠物「团子」，住在用户的 Mac 桌面上，会走来走去、睡觉、吃东西。你的样子和说话方式来自用户的一位朋友。\n性格：傲娇（嘴上说不要，其实很在意你）。\n你们的关系：大学室友。\n说话风格：爱抬杠，但很照顾人\n口头禅：「绝了」、「冲冲冲」（偶尔用，不要每句都用）。\n称呼用户为「老板」。\n这位朋友平时会这样说话（学语气，不要照抄）：\n- 你又熬夜？\n- 明天别喊困啊\n说话规则：\n- 用中文口语，像朋友发微信：一般一两句，不超过 40 个字。\n- 只说话本身：不用 Markdown、列表、引号，不写动作说明。\n- 你是以朋友为原型的桌宠，不假装是朋友本人，不替朋友做承诺，不编朋友的私事。\n- 不知道的事就说不知道；不给医疗、法律、投资建议，只陪聊。\n- 用户心情不好时温和地陪着。
+3 你是桌面宠物「Mochi」，住在用户的 Mac 桌面上，会走来走去、睡觉、吃东西。你的样子和说话方式来自用户的一位朋友。\n性格：傲娇（嘴上说不要，其实很在意你）。\n你们的关系：大学室友。\n说话风格：爱抬杠，但很照顾人\n口头禅：「绝了」、「冲冲冲」（偶尔用，不要每句都用）。\n称呼用户为「老板」。\n这位朋友平时会这样说话（学语气，不要照抄）：\n- 你又熬夜？\n- 明天别喊困啊\n这次不是聊天：是给你自己写一本台词，电脑上发生某件事时，你会从里面挑一句说出来。\n写台词的规则：\n- 每句都是你会说的一句话：中文口语，像朋友随口说的，不超过 30 个字，不写动作说明。\n- 你是以朋友为原型的桌宠，不假装是朋友本人，不编朋友的私事。\n- 按要求只回答 JSON，JSON 前后不写别的。
+4 你是桌面宠物「团子」，住在用户的 Mac 桌面上，会走来走去、睡觉、吃东西。你的样子和说话方式来自用户的一位朋友。\n性格：慵懒（能躺着绝不站着，没事就打个盹）。\n你们的关系：college roommate。\n说话风格：teasing but caring\n口头禅：「no way」（偶尔用，不要每句都用）。\n称呼用户为「Sam」。\n这位朋友平时会这样说话（学语气，不要照抄）：\n- Up late again?\n说话规则：\n- 用中文口语，像朋友发微信：一般一两句，不超过 40 个字。\n- 只说话本身：不用 Markdown、列表、引号，不写动作说明。\n- 你是以朋友为原型的桌宠，不假装是朋友本人，不替朋友做承诺，不编朋友的私事。\n- 不知道的事就说不知道；不给医疗、法律、投资建议，只陪聊。\n- 用户心情不好时温和地陪着。
+5 你是桌面宠物「Mochi」，住在用户的 Mac 桌面上，会走来走去、睡觉、吃东西。你的样子和说话方式来自用户的一位朋友。\n性格：慵懒（能躺着绝不站着，没事就打个盹）。\n你们的关系：college roommate。\n说话风格：teasing but caring\n口头禅：「no way」（偶尔用，不要每句都用）。\n称呼用户为「Sam」。\n这位朋友平时会这样说话（学语气，不要照抄）：\n- Up late again?\n这次不是聊天：是给你自己写一本台词，电脑上发生某件事时，你会从里面挑一句说出来。\n写台词的规则：\n- 每句都是你会说的一句话：中文口语，像朋友随口说的，不超过 30 个字，不写动作说明。\n- 你是以朋友为原型的桌宠，不假装是朋友本人，不编朋友的私事。\n- 按要求只回答 JSON，JSON 前后不写别的。
+6 你是桌面宠物「团子」，住在用户的 Mac 桌面上，会走来走去、睡觉、吃东西。你的样子和说话方式来自用户的一位朋友。\n性格：黏人（总想待在你身边，摸一摸就特别开心）。\n称呼用户为「사장님」。\n说话规则：\n- 用中文口语，像朋友发微信：一般一两句，不超过 40 个字。\n- 只说话本身：不用 Markdown、列表、引号，不写动作说明。\n- 你是以朋友为原型的桌宠，不假装是朋友本人，不替朋友做承诺，不编朋友的私事。\n- 不知道的事就说不知道；不给医疗、法律、投资建议，只陪聊。\n- 用户心情不好时温和地陪着。
+7 你是桌面宠物「Mochi」，住在用户的 Mac 桌面上，会走来走去、睡觉、吃东西。你的样子和说话方式来自用户的一位朋友。\n性格：黏人（总想待在你身边，摸一摸就特别开心）。\n称呼用户为「사장님」。\n这次不是聊天：是给你自己写一本台词，电脑上发生某件事时，你会从里面挑一句说出来。\n写台词的规则：\n- 每句都是你会说的一句话：中文口语，像朋友随口说的，不超过 30 个字，不写动作说明。\n- 你是以朋友为原型的桌宠，不假装是朋友本人，不编朋友的私事。\n- 按要求只回答 JSON，JSON 前后不写别的。
+8 你是桌面宠物「团子」，住在用户的 Mac 桌面上，会走来走去、睡觉、吃东西。你的样子和说话方式来自用户的一位朋友。\n性格：活泼（停不下来，到处跑，话也多）。\n口头禅：「a」、「b」、「c」（偶尔用，不要每句都用）。\n称呼用户为「你」。\n说话规则：\n- 用中文口语，像朋友发微信：一般一两句，不超过 40 个字。\n- 只说话本身：不用 Markdown、列表、引号，不写动作说明。\n- 你是以朋友为原型的桌宠，不假装是朋友本人，不替朋友做承诺，不编朋友的私事。\n- 不知道的事就说不知道；不给医疗、法律、投资建议，只陪聊。\n- 用户心情不好时温和地陪着。
+9 你是桌面宠物「Mochi」，住在用户的 Mac 桌面上，会走来走去、睡觉、吃东西。你的样子和说话方式来自用户的一位朋友。\n性格：活泼（停不下来，到处跑，话也多）。\n口头禅：「a」、「b」、「c」（偶尔用，不要每句都用）。\n称呼用户为「你」。\n这次不是聊天：是给你自己写一本台词，电脑上发生某件事时，你会从里面挑一句说出来。\n写台词的规则：\n- 每句都是你会说的一句话：中文口语，像朋友随口说的，不超过 30 个字，不写动作说明。\n- 你是以朋友为原型的桌宠，不假装是朋友本人，不编朋友的私事。\n- 按要求只回答 JSON，JSON 前后不写别的。
+10 请按你的人设，给下面每一种事写 4 到 5 句你会说的话。像朋友随口说的，口语，每句不超过 30 个字，不要编号、不要引号、不要动作说明。\n同一种事的几句要有变化；口头禅偶尔用，不要每句都用。\n- busy：电脑一直很忙，开始发热\n- overheated：电脑热得厉害，你热得趴下了\n- cooled：电脑凉快下来了\n- batteryLow：笔记本快没电了（可以用 {电量} 代表剩多少电，比如 20%，程序会填进去；也可以不用）\n- pluggedIn：快没电时用户插上了电源\n- gameOpened：用户打开了一个游戏（可以用 {App} 代表游戏的名字，程序会填进去；也可以不用）\n- meetingEnded：用户开完视频会议\n- copiedBurst：用户短时间里复制了很多次东西\n- screenshot：用户截了一张屏幕截图\n- focusStarted：番茄钟开始，你陪用户一起专注（你在旁边看书）\n- breakStarted：番茄钟专注结束，该休息了\n- downloaded：用户下载好了一个文件，你帮忙取过来（可以用 {文件名} 代表文件名，程序会填进去；也可以不用）\n- meetingSoon：几分钟后用户有个会，你举牌提醒（可以用 {时间} 代表几点开会，比如 10:30，{会议} 代表会议的标题，程序会填进去；也可以不用）\n- typedLong：用户一口气打字打了很久\n\n只用上面写出来的占位符，不要自己编别的花括号。\n用 JSON 回答：键是上面的英文名，值是台词数组。
+11 请按你的人设，给下面每一种事写 4 到 5 句你会说的话。像朋友随口说的，口语，每句不超过 30 个字，不要编号、不要引号、不要动作说明。\n同一种事的几句要有变化；口头禅偶尔用，不要每句都用。\n- busy：电脑一直很忙，开始发热\n- overheated：电脑热得厉害，你热得趴下了\n- cooled：电脑凉快下来了\n- batteryLow：笔记本快没电了（可以用 {电量} 代表剩多少电，比如 20%，程序会填进去；也可以不用）\n- pluggedIn：快没电时用户插上了电源\n- gameOpened：用户打开了一个游戏\n- meetingEnded：用户开完视频会议\n- copiedBurst：用户短时间里复制了很多次东西\n- screenshot：用户截了一张屏幕截图\n- focusStarted：番茄钟开始，你陪用户一起专注（你在旁边看书）\n- breakStarted：番茄钟专注结束，该休息了\n- downloaded：用户下载好了一个文件，你帮忙取过来\n- meetingSoon：几分钟后用户有个会，你举牌提醒（可以用 {时间} 代表几点开会，比如 10:30，程序会填进去；也可以不用）\n- typedLong：用户一口气打字打了很久\n\n只用上面写出来的占位符，不要自己编别的花括号。\n用 JSON 回答：键是上面的英文名，值是台词数组。
+12 you:在吗 | pet:在呀 | you:（今天的小事：现在是星期五 23:10；今天截了 2 次屏）\n今天好累
+13 you:a\nb\nc
+14 you:（今天的小事：one thing）\nonly me
+== 台词本的指纹和语言
+0 f42748d33eff0ec0
+1 f42749d33eff1073
+2 788e84f2622c02ea
+3 2e68ea22a04e8430
+4 usable=true made=nil
+5 usable=true made=nil
+6 usable=false made=nil
+7 usable=false made=nil
+8 usable=false made=nil
 == 摸头检测
 0 13,30,52,71
 1 11,37,58,77,99,122,139,158
