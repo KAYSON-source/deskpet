@@ -315,6 +315,16 @@ def text_questions():
              "你吃饭了吗", "你吃饭了吗？", "真的?", "今天天气不错", "👍🏻👍🏻", "家人👨‍👩‍👧", "「你好」", "“你好”", "\"你好\"",
              "「」", "「a」", "很长" * 40, "第一行\n第二行", "\t制表\t", "🇨🇳中国", "é́", "abc**粗体**", "- 列表",
              "# 标题", "{时间}开会", "{文件名}到啦", "{会议}要开始了", "{电量}", "{App}", "{别的}", "{时间", "有{", "}"]
+    # 英语、韩语用户会打的（W1.6：三种语言的规则都要过一遍，每种语言都拿全部题来做）
+    weird += ["Good night!", "ok I'm going to bed", "see you tonight", "Morning!", "morning everyone", "good morning :)",
+              "I was busy this morning", "GM", "thanks buddy", "Thank you!!", "ty", "so tired today", "ugh, rough day",
+              "are you hungry", "lunch?", "What's up", "hi there", "night", "Nite nite", "I'm burnt-out", "you're the best",
+              "Your file’s here!", "Missed you…", "See you soon!", "Snack time!", "hello", "You?", "…you", "(yawns) you there?",
+              "잘 자~", "나 이제 자러 갈게", "잘했어!", "자료 보냈어", "굿모닝ㅎㅎ", "잘 잤어?", "잘 잤어? 난 이제 자러 갈게", "좋은 아침!", "고마워!!", "ㄱㅅ",
+              "오늘 너무 피곤해ㅠㅠ", "야근 중…", "밥 먹었니", "배고파?", "뭐 해", "어때", "안녕", "ㅋㅋㅋㅋ", "너 오늘 피곤해 보여",
+              "너무 졸려…", "네가 최고야", "니가 해", "당신 누구", "사장님 안녕",
+              "A" * 29, "A" * 30, "A" * 31, "B" * 40, "B" * 41, "C" * 79, "C" * 80, "C" * 81, "한" * 40, "한" * 41,
+              "x" * 119 + "!", "y" * 240, "y" * 241, "나" * 100, "나" * 101]
 
     cases.append({"name": "没有模型时怎么回你",
                   "calls": [{"fn": "chatFallback", "message": m, "personality": p, "seed": s}
@@ -359,6 +369,17 @@ def text_questions():
     cases.append({"name": "人设混进台词", "calls": [
         {"fn": "personaApply", "line": l, "persona": p, "seed": 100000 * li + 1000 * pi + s}
         for li, l in enumerate(flavor_lines) for pi, p in enumerate(personas) for s in range(40)]})
+    # 英语、韩语的台词和称呼（英语在句末喊、韩语在句首叫；口头禅的长度上限按语言）
+    personas_more = [{"nickname": "Sam", "catchphrases": ["no way", "let's go"]}, {"nickname": "사장님", "catchphrases": ["대박"]},
+                     {"nickname": "Sam", "catchphrases": ["a really really really long catchphrase, honestly"]},
+                     {"nickname": "", "catchphrases": ["ㅋㅋ"]}]
+    flavor_more = ["Your file’s here!", "Missed you…", "See you soon!", "Snack time!", "you're the best", "Are you ok?!",
+                   "Thank you, Sam!", "Hey you~", "YOU did it.", "young people", "너 오늘 피곤해 보여", "너무 졸려…",
+                   "네가 최고야", "니가 해", "당신 누구야", "사장님 안녕", "파일 왔어!",
+                   "This line is quite long already, about fifty chars", "이 줄은 꽤 길어서 서른 자가 훨씬 넘는 아주 긴 문장이에요 정말로요"]
+    cases.append({"name": "人设混进台词（英语、韩语的句子）", "calls": [
+        {"fn": "personaApply", "line": l, "persona": p, "seed": 200000 + 100000 * li + 1000 * pi + s}
+        for li, l in enumerate(flavor_more) for pi, p in enumerate(personas + personas_more) for s in range(12)]})
     cases.append({"name": "能不能加料", "calls": [{"fn": "personaCanFlavor", "line": l} for l in flavor_lines + weird]})
     cases.append({"name": "试听的一句", "calls": [{"fn": "personaSample", "persona": p, "personality": q}
                                              for p in personas for q in PERSONALITIES]})
@@ -369,6 +390,27 @@ def text_questions():
                                              "style": "风" * 300, "relationship": "\n朋友\n", "examples": ["例" * 50, "", "好"]}},
         {"fn": "personaCleaned", "persona": {"nickname": "👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧"}},
     ]})
+    # 发给模型的提示词（W1.6：按语言从 prompt.json 拼。Mac 说「Mac 桌面」、Windows 说「Windows 桌面」，比的时候换过来）
+    full = {"nickname": "老板", "catchphrases": ["绝了", "冲冲冲"], "style": "爱抬杠，但很照顾人", "relationship": "大学室友",
+            "examples": ["你又熬夜？", "明天别喊困啊"]}
+    english = {"nickname": "Sam", "catchphrases": ["no way"], "style": "teasing but caring", "relationship": "college roommate",
+               "examples": ["Up late again?"]}
+    prompts = []
+    for q, persona in [("easygoing", {}), ("tsundere", full), ("lazy", english), ("clingy", {"nickname": "사장님"}), ("lively", {"catchphrases": ["a", "b", "c"]})]:
+        prompts.append({"fn": "promptSystem", "name": "团子", "personality": q, "persona": persona})
+        prompts.append({"fn": "promptBook", "name": "Mochi", "personality": q, "persona": persona})
+    prompts += [{"fn": "promptRequest", "details": d} for d in [True, False]]
+    prompts += [{"fn": "promptChat", "history": h, "message": m, "today": t} for h, m, t in [
+        ([["you", "在吗"], ["pet", "在呀"]], "今天好累", ["现在是星期五 23:10", "今天截了 2 次屏"]),
+        ([["pet", "hi"], ["you", "a"], ["you", "b"]], "c", []),
+        ([], "only me", ["one thing"]),
+    ]]
+    cases.append({"name": "发给模型的提示词", "calls": prompts})
+    cases.append({"name": "台词本的指纹和语言", "calls": [
+        {"fn": "fingerprint", "name": n, "personality": q, "persona": p, "details": d}
+        for n, q, p, d in [("团子", "easygoing", {}, False), ("团子", "easygoing", {}, True), ("Mochi", "tsundere", full, False),
+                           ("모찌", "lazy", english, True)]
+    ] + [{"fn": "bookUsable", "language": l} for l in [None, "zh-Hans", "en", "ko", "fr"]]})
     rubs = []
     for n in range(10):
         r = random.Random(5000 + n)

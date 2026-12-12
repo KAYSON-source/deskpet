@@ -9,6 +9,10 @@ public sealed class PetRandom
 
     public PetRandom(ulong seed) { state = seed; }
 
+    /// 测试用：永远给 0（取小数永远是 0、挑永远挑第一个），和 Mac 测试里的 Fixed 一样
+    internal static PetRandom AlwaysZero() => new(0) { zero = true };
+    bool zero;
+
     public PetRandom()
     {
         Span<byte> b = stackalloc byte[8];
@@ -19,6 +23,7 @@ public sealed class PetRandom
     /// SplitMix64
     public ulong Next()
     {
+        if (zero) return 0;
         unchecked
         {
             state += 0x9E3779B97F4A7C15;

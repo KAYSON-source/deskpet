@@ -5,7 +5,7 @@ Mac 版和 Windows 版做同一套题，答案必须一字不差。题目是「�
 | 文件夹 / 文件 | 是什么 |
 |---|---|
 | `questions/*.json` | 题目，由 `make_questions.py` 生成（别手改）。改了题目就重新生成、提交 |
-| `answers/*.txt` | 答案，由 **Mac 版的代码**算出来（别手改） |
+| `answers/<语言>/*.txt` | 答案，由 **Mac 版的代码**算出来（别手改）。中文（zh-Hans）、英语（en）、韩语（ko）各一套：Mac 用 `TUFTY_LANG` 指定语言，Windows 测试里临时换成同一种语言再做 |
 | `mac-runner/` | 用 Mac 版代码答题的小程序。GitHub 的 macOS 电脑把 `Sources/PetCore/*.swift` 原样复制进来编译，不改 Mac 版 |
 | `windows/tests/Tufty.Core.Tests/Shared/` | Windows 版答题，和 `answers` 逐行比（`dotnet test` 里的 `SharedQuestionTests`） |
 

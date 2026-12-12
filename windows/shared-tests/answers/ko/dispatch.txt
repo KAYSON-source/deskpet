@@ -1,0 +1,1420 @@
+== 随机 1
+> plan focusStarted @0.5
+  id=1 delay=0 cue=0,854,false
+  id=2 delay=0.9 cue=1,854,false
+  id=3 delay=1.8 cue=2,854,false
+> plan overheated @700.5
+  id=2 delay=0 cue=0,963,false
+  id=3 delay=0.9 cue=1,963,false
+  id=1 delay=1.8 cue=2,963,false
+> plan typingStopped @700.5
+  id=1 delay=0 cue=0,479,true
+  id=2 delay=0.9 cue=1,479,true
+  id=3 delay=1.8 cue=2,479,true
+> reset
+> plan typingStopped @700.5
+  id=3 delay=0 cue=0,201,false
+  id=2 delay=0.9 cue=1,201,false
+  id=1 delay=1.8 cue=2,201,false
+> reset
+> plan typingStopped @900.5
+  id=1 delay=0 cue=0,131,false
+  id=2 delay=0.9 cue=1,131,false
+  id=3 delay=1.8 cue=2,131,false
+> plan downloaded(报告.pdf,/下载/报告.pdf) @900.5
+  (nobody)
+> plan copied(false) @961.5
+  id=3 delay=0 cue=0,616,false
+> plan meetingEnded @1161.5
+  id=2 delay=0 cue=0,959,true
+  id=3 delay=0.9 cue=1,959,true
+  id=1 delay=1.8 cue=2,959,true
+> plan downloaded(报告.pdf,/下载/报告.pdf) @1861.5
+  (nobody)
+> plan pluggedIn @1922.5
+  id=1 delay=0 cue=0,788,false
+  id=2 delay=0.9 cue=1,788,false
+  id=3 delay=1.8 cue=2,788,false
+> plan busy @1922.5
+  id=1 delay=0 cue=0,667,false
+  id=2 delay=0.9 cue=1,667,false
+  id=3 delay=1.8 cue=2,667,false
+== 随机 2
+> plan typingStarted @200
+  id=2 delay=0 cue=0,308,false
+> plan downloaded(旅行照片.zip,/下载/旅行照片.zip) @205
+  (nobody)
+> plan typedLong @905
+  id=1 delay=0 cue=0,507,false
+> plan meetingStarted(Minecraft) @966
+  id=1 delay=0 cue=0,166,true
+  id=2 delay=0.9 cue=1,166,true
+  id=4 delay=1.8 cue=2,166,true
+  id=3 delay=2.7 cue=3,166,true
+> plan focusStarted @966.5
+  id=4 delay=0 cue=0,84,false
+  id=3 delay=0.9 cue=1,84,false
+  id=1 delay=1.8 cue=2,84,false
+  id=2 delay=2.7 cue=3,84,false
+> plan typedLong @1666.5
+  (nobody)
+== 随机 3
+> plan batteryLow(10) @200
+  (nobody)
+> plan overheated @200
+  (nobody)
+> plan focusEnded @261
+  (nobody)
+> plan typedLong @291
+  (nobody)
+> plan busy @321
+  (nobody)
+> plan meetingSoon(周会,10:30) @326
+  (nobody)
+> plan pluggedIn @387
+  (nobody)
+> plan meetingEnded @387.5
+  (nobody)
+> reset
+> reset
+> plan focusStarted @587.5
+  (nobody)
+> plan cooled @787.5
+  (nobody)
+> plan meetingSoon(和小王对一下,15:00) @787.5
+  (nobody)
+> plan breakStarted @848.5
+  (nobody)
+> plan pluggedIn @849
+  (nobody)
+> plan batteryLow(5) @910
+  (nobody)
+> plan typingStarted @910.5
+  (nobody)
+> plan busy @911
+  (nobody)
+> plan typingStarted @941
+  (nobody)
+> plan focusEnded @946
+  (nobody)
+> plan meetingStarted(腾讯会议) @1146
+  (nobody)
+== 随机 4
+> plan screenshot @5
+  (nobody)
+> plan batteryLow(5) @705
+  (nobody)
+> plan typingStopped @705.5
+  (nobody)
+> plan focusStarted @766.5
+  (nobody)
+> plan busy @827.5
+  (nobody)
+> plan screenshot @827.5
+  (nobody)
+> reset
+> plan cooled @1027.5
+  (nobody)
+> plan typedLong @1227.5
+  (nobody)
+> plan cooled @1257.5
+  (nobody)
+> plan focusEnded @1257.5
+  (nobody)
+> plan busy @1957.5
+  (nobody)
+> plan pluggedIn @2157.5
+  (nobody)
+> plan typingStopped @2357.5
+  (nobody)
+> plan overheated @2387.5
+  (nobody)
+> plan typedLong @2417.5
+  (nobody)
+> plan focusStarted @2422.5
+  (nobody)
+> plan busy @3122.5
+  (nobody)
+> plan typingStopped @3127.5
+  (nobody)
+> plan downloaded(报告.pdf,/下载/报告.pdf) @3157.5
+  (nobody)
+> reset
+> plan overheated @3162.5
+  (nobody)
+== 随机 5
+> plan overheated @30
+  id=4 delay=0 cue=0,587,false
+  id=1 delay=0.9 cue=1,587,false
+  id=3 delay=1.8 cue=2,587,false
+  id=2 delay=2.7 cue=3,587,false
+> plan screenshot @730
+  id=3 delay=0 cue=0,69,false
+> plan typingStopped @791
+  id=1 delay=0 cue=0,653,true
+  id=2 delay=0.9 cue=1,653,true
+  id=3 delay=1.8 cue=2,653,true
+  id=4 delay=2.7 cue=3,653,true
+> plan meetingSoon(和小王对一下,15:00) @821
+  id=3 delay=0 cue=0,206,false
+> plan meetingEnded @821.5
+  id=2 delay=0 cue=0,109,true
+  id=1 delay=0.9 cue=1,109,true
+  id=3 delay=1.8 cue=2,109,true
+  id=4 delay=2.7 cue=3,109,true
+> plan gameOpened(Zoom) @851.5
+  id=2 delay=0 cue=0,76,false
+> plan focusStarted @1551.5
+  id=4 delay=0 cue=0,699,false
+  id=1 delay=0.9 cue=1,699,false
+  id=3 delay=1.8 cue=2,699,false
+  id=2 delay=2.7 cue=3,699,false
+> plan pluggedIn @1556.5
+  id=1 delay=0 cue=0,730,false
+  id=2 delay=0.9 cue=1,730,false
+  id=3 delay=1.8 cue=2,730,false
+  id=4 delay=2.7 cue=3,730,false
+> plan copied(false) @1756.5
+  id=3 delay=0 cue=0,863,false
+> plan overheated @1786.5
+  id=2 delay=0 cue=0,684,false
+  id=3 delay=0.9 cue=1,684,false
+  id=4 delay=1.8 cue=2,684,false
+  id=1 delay=2.7 cue=3,684,false
+> plan focusEnded @2486.5
+  id=1 delay=0 cue=0,416,false
+  id=2 delay=0.9 cue=1,416,false
+  id=3 delay=1.8 cue=2,416,false
+  id=4 delay=2.7 cue=3,416,false
+> plan cooled @2491.5
+  id=3 delay=0 cue=0,580,false
+  id=2 delay=0.9 cue=1,580,false
+  id=4 delay=1.8 cue=2,580,false
+  id=1 delay=2.7 cue=3,580,false
+> plan batteryLow(20) @3191.5
+  id=2 delay=0 cue=0,658,true
+  id=4 delay=0.9 cue=1,658,true
+  id=3 delay=1.8 cue=2,658,true
+  id=1 delay=2.7 cue=3,658,true
+> plan focusEnded @3221.5
+  id=2 delay=0 cue=0,279,true
+  id=4 delay=0.9 cue=1,279,true
+  id=1 delay=1.8 cue=2,279,true
+  id=3 delay=2.7 cue=3,279,true
+> plan gameOpened(Zoom) @3421.5
+  id=3 delay=0 cue=0,500,false
+> plan typedLong @3426.5
+  id=4 delay=0 cue=0,938,false
+> plan batteryLow(5) @3487.5
+  id=1 delay=0 cue=0,916,false
+  id=2 delay=0.9 cue=1,916,false
+  id=3 delay=1.8 cue=2,916,false
+  id=4 delay=2.7 cue=3,916,false
+> plan meetingSoon(周会,10:30) @4187.5
+  id=2 delay=0 cue=0,943,false
+> plan screenshot @4248.5
+  id=3 delay=0 cue=0,227,false
+> plan breakStarted @4278.5
+  id=1 delay=0 cue=0,142,true
+  id=2 delay=0.9 cue=1,142,true
+  id=3 delay=1.8 cue=2,142,true
+  id=4 delay=2.7 cue=3,142,true
+> plan screenshot @4308.5
+  id=4 delay=0 cue=0,593,false
+== 随机 6
+> plan copied(true) @700
+  (nobody)
+> plan copied(true) @700
+  id=2 delay=0 cue=0,824,false
+> plan focusStarted @1400
+  id=3 delay=0 cue=0,160,false
+  id=2 delay=0.9 cue=1,160,false
+  id=1 delay=1.8 cue=2,160,false
+> plan focusEnded @1400.5
+  id=3 delay=0 cue=0,74,true
+  id=2 delay=0.9 cue=1,74,true
+  id=1 delay=1.8 cue=2,74,true
+> plan meetingEnded @1430.5
+  id=3 delay=0 cue=0,348,true
+  id=1 delay=0.9 cue=1,348,true
+  id=2 delay=1.8 cue=2,348,true
+> plan downloaded(报告.pdf,/下载/报告.pdf) @1431
+  id=2 delay=0 cue=0,366,false
+> plan cooled @2131
+  id=2 delay=0 cue=0,270,false
+  id=3 delay=0.9 cue=1,270,false
+  id=1 delay=1.8 cue=2,270,false
+> plan cooled @2131.5
+  id=2 delay=0 cue=0,679,false
+  id=3 delay=0.9 cue=1,679,false
+  id=1 delay=1.8 cue=2,679,false
+> plan gameOpened(腾讯会议) @2161.5
+  (nobody)
+> plan breakStarted @2222.5
+  id=3 delay=0 cue=0,492,false
+  id=1 delay=0.9 cue=1,492,false
+  id=2 delay=1.8 cue=2,492,false
+> plan typedLong @2422.5
+  id=2 delay=0 cue=0,475,false
+> plan downloaded(报告.pdf,/下载/报告.pdf) @2427.5
+  id=1 delay=0 cue=0,222,false
+== 随机 7
+> plan screenshot @30
+  (nobody)
+> plan focusEnded @730
+  id=1 delay=0 cue=0,539,false
+  id=2 delay=0.9 cue=1,539,false
+  id=3 delay=1.8 cue=2,539,false
+  id=4 delay=2.7 cue=3,539,false
+> plan downloaded(旅行照片.zip,/下载/旅行照片.zip) @791
+  id=2 delay=0 cue=0,725,false
+> plan cooled @852
+  id=1 delay=0 cue=0,874,false
+  id=2 delay=0.9 cue=1,874,false
+  id=4 delay=1.8 cue=2,874,false
+  id=3 delay=2.7 cue=3,874,false
+> plan breakStarted @857
+  id=1 delay=0 cue=0,682,false
+  id=3 delay=0.9 cue=1,682,false
+  id=2 delay=1.8 cue=2,682,false
+  id=4 delay=2.7 cue=3,682,false
+> plan overheated @862
+  id=1 delay=0 cue=0,345,false
+  id=2 delay=0.9 cue=1,345,false
+  id=3 delay=1.8 cue=2,345,false
+  id=4 delay=2.7 cue=3,345,false
+> plan focusEnded @892
+  id=3 delay=0 cue=0,162,false
+  id=1 delay=0.9 cue=1,162,false
+  id=2 delay=1.8 cue=2,162,false
+  id=4 delay=2.7 cue=3,162,false
+> plan copied(false) @922
+  id=3 delay=0 cue=0,926,false
+> plan breakStarted @983
+  id=4 delay=0 cue=0,692,false
+  id=1 delay=0.9 cue=1,692,false
+  id=2 delay=1.8 cue=2,692,false
+  id=3 delay=2.7 cue=3,692,false
+> plan focusEnded @1683
+  id=3 delay=0 cue=0,92,false
+  id=2 delay=0.9 cue=1,92,false
+  id=4 delay=1.8 cue=2,92,false
+  id=1 delay=2.7 cue=3,92,false
+> plan typingStopped @1883
+  id=1 delay=0 cue=0,267,false
+  id=4 delay=0.9 cue=1,267,false
+  id=2 delay=1.8 cue=2,267,false
+  id=3 delay=2.7 cue=3,267,false
+> plan cooled @2083
+  id=1 delay=0 cue=0,174,false
+  id=2 delay=0.9 cue=1,174,false
+  id=3 delay=1.8 cue=2,174,false
+  id=4 delay=2.7 cue=3,174,false
+> plan typedLong @2113
+  id=1 delay=0 cue=0,691,false
+> plan typingStopped @2313
+  id=2 delay=0 cue=0,512,false
+  id=3 delay=0.9 cue=1,512,false
+  id=4 delay=1.8 cue=2,512,false
+  id=1 delay=2.7 cue=3,512,false
+> plan breakStarted @2374
+  id=1 delay=0 cue=0,379,false
+  id=2 delay=0.9 cue=1,379,false
+  id=3 delay=1.8 cue=2,379,false
+  id=4 delay=2.7 cue=3,379,false
+> plan overheated @2404
+  id=3 delay=0 cue=0,953,false
+  id=1 delay=0.9 cue=1,953,false
+  id=2 delay=1.8 cue=2,953,false
+  id=4 delay=2.7 cue=3,953,false
+> plan typingStopped @3104
+  id=1 delay=0 cue=0,224,false
+  id=2 delay=0.9 cue=1,224,false
+  id=4 delay=1.8 cue=2,224,false
+  id=3 delay=2.7 cue=3,224,false
+> plan overheated @3109
+  id=1 delay=0 cue=0,54,false
+  id=3 delay=0.9 cue=1,54,false
+  id=4 delay=1.8 cue=2,54,false
+  id=2 delay=2.7 cue=3,54,false
+> plan typingStopped @3139
+  id=1 delay=0 cue=0,931,true
+  id=3 delay=0.9 cue=1,931,true
+  id=2 delay=1.8 cue=2,931,true
+  id=4 delay=2.7 cue=3,931,true
+> plan pluggedIn @3144
+  id=4 delay=0 cue=0,916,false
+  id=2 delay=0.9 cue=1,916,false
+  id=1 delay=1.8 cue=2,916,false
+  id=3 delay=2.7 cue=3,916,false
+> plan copied(false) @3205
+  id=2 delay=0 cue=0,148,false
+> plan batteryLow(10) @3266
+  id=1 delay=0 cue=0,769,true
+  id=2 delay=0.9 cue=1,769,true
+  id=4 delay=1.8 cue=2,769,true
+  id=3 delay=2.7 cue=3,769,true
+> plan typedLong @3266
+  (nobody)
+> plan focusStarted @3296
+  id=2 delay=0 cue=0,208,false
+  id=4 delay=0.9 cue=1,208,false
+  id=3 delay=1.8 cue=2,208,false
+  id=1 delay=2.7 cue=3,208,false
+> plan focusEnded @3996
+  id=3 delay=0 cue=0,754,true
+  id=1 delay=0.9 cue=1,754,true
+  id=2 delay=1.8 cue=2,754,true
+  id=4 delay=2.7 cue=3,754,true
+== 随机 8
+> plan breakStarted @700
+  id=1 delay=0 cue=0,186,true
+> plan screenshot @700
+  (nobody)
+> plan focusStarted @900
+  id=1 delay=0 cue=0,486,false
+> plan breakStarted @1600
+  id=1 delay=0 cue=0,249,false
+> plan typedLong @1600.5
+  (nobody)
+> plan cooled @1661.5
+  id=1 delay=0 cue=0,804,true
+> plan downloaded(报告.pdf,/下载/报告.pdf) @1722.5
+  id=1 delay=0 cue=0,231,false
+== 随机 9
+> plan pluggedIn @700
+  id=1 delay=0 cue=0,239,false
+> plan pluggedIn @761
+  id=1 delay=0 cue=0,807,false
+> plan copied(false) @761.5
+  id=1 delay=0 cue=0,643,false
+> plan busy @1461.5
+  id=1 delay=0 cue=0,436,true
+> plan pluggedIn @1522.5
+  id=1 delay=0 cue=0,401,false
+> plan screenshot @1522.5
+  id=1 delay=0 cue=0,699,false
+> reset
+> plan breakStarted @1552.5
+  id=1 delay=0 cue=0,485,false
+> plan cooled @1553
+  id=1 delay=0 cue=0,839,false
+> plan screenshot @1558
+  id=1 delay=0 cue=0,809,false
+> plan copied(false) @1563
+  (nobody)
+> plan meetingEnded @1563
+  id=1 delay=0 cue=0,234,true
+> plan breakStarted @1763
+  id=1 delay=0 cue=0,871,false
+> plan batteryLow(5) @1824
+  id=1 delay=0 cue=0,337,false
+> plan cooled @2024
+  id=1 delay=0 cue=0,879,false
+> plan meetingEnded @2085
+  id=1 delay=0 cue=0,828,false
+> plan screenshot @2785
+  id=1 delay=0 cue=0,788,false
+== 随机 10
+> plan meetingEnded @200
+  id=1 delay=0 cue=0,928,true
+  id=2 delay=0.9 cue=1,928,true
+> plan typingStarted @261
+  id=2 delay=0 cue=0,635,false
+> plan meetingEnded @261
+  id=1 delay=0 cue=0,5,true
+  id=2 delay=0.9 cue=1,5,true
+> plan focusEnded @291
+  id=1 delay=0 cue=0,607,false
+  id=2 delay=0.9 cue=1,607,false
+> plan focusStarted @491
+  id=2 delay=0 cue=0,425,false
+  id=1 delay=0.9 cue=1,425,false
+> plan meetingSoon(和小王对一下,15:00) @552
+  id=1 delay=0 cue=0,242,false
+> plan copied(false) @552
+  id=1 delay=0 cue=0,599,false
+> plan overheated @552.5
+  id=2 delay=0 cue=0,750,false
+  id=1 delay=0.9 cue=1,750,false
+> plan typingStopped @557.5
+  id=2 delay=0 cue=0,446,false
+  id=1 delay=0.9 cue=1,446,false
+> plan typingStarted @557.5
+  id=1 delay=0 cue=0,773,true
+== 随机 11
+> plan copied(false) @61
+  (nobody)
+> plan copied(false) @91
+  (nobody)
+> plan gameOpened(Minecraft) @291
+  id=1 delay=0 cue=0,990,false
+> plan breakStarted @291
+  id=1 delay=0 cue=0,374,true
+> plan screenshot @296
+  (nobody)
+> plan overheated @296.5
+  id=1 delay=0 cue=0,335,false
+> plan focusStarted @357.5
+  id=1 delay=0 cue=0,965,false
+> plan focusStarted @387.5
+  id=1 delay=0 cue=0,30,true
+> plan typedLong @587.5
+  (nobody)
+> plan meetingEnded @648.5
+  id=1 delay=0 cue=0,551,false
+> reset
+> plan meetingSoon(和小王对一下,15:00) @678.5
+  (nobody)
+> reset
+> plan breakStarted @708.5
+  id=1 delay=0 cue=0,481,false
+> plan cooled @908.5
+  id=1 delay=0 cue=0,661,false
+> plan typedLong @913.5
+  id=1 delay=0 cue=0,550,false
+> plan meetingStarted(Minecraft) @914
+  id=1 delay=0 cue=0,722,false
+> plan batteryLow(10) @914.5
+  id=1 delay=0 cue=0,726,false
+> plan batteryLow(5) @914.5
+  id=1 delay=0 cue=0,947,false
+== 随机 12
+> plan busy @5
+  id=2 delay=0 cue=0,948,true
+  id=3 delay=0.9 cue=1,948,true
+  id=4 delay=1.8 cue=2,948,true
+  id=1 delay=2.7 cue=3,948,true
+> plan overheated @5.5
+  id=1 delay=0 cue=0,892,false
+  id=3 delay=0.9 cue=1,892,false
+  id=4 delay=1.8 cue=2,892,false
+  id=2 delay=2.7 cue=3,892,false
+> plan typingStarted @5.5
+  id=1 delay=0 cue=0,821,false
+> plan typedLong @35.5
+  id=1 delay=0 cue=0,742,false
+> plan focusEnded @96.5
+  id=2 delay=0 cue=0,85,false
+  id=4 delay=0.9 cue=1,85,false
+  id=3 delay=1.8 cue=2,85,false
+  id=1 delay=2.7 cue=3,85,false
+> plan pluggedIn @101.5
+  id=1 delay=0 cue=0,432,false
+  id=2 delay=0.9 cue=1,432,false
+  id=3 delay=1.8 cue=2,432,false
+  id=4 delay=2.7 cue=3,432,false
+> plan typedLong @162.5
+  (nobody)
+> plan breakStarted @163
+  id=4 delay=0 cue=0,754,false
+  id=1 delay=0.9 cue=1,754,false
+  id=3 delay=1.8 cue=2,754,false
+  id=2 delay=2.7 cue=3,754,false
+> plan focusStarted @863
+  id=1 delay=0 cue=0,969,false
+  id=4 delay=0.9 cue=1,969,false
+  id=2 delay=1.8 cue=2,969,false
+  id=3 delay=2.7 cue=3,969,false
+> plan downloaded(报告.pdf,/下载/报告.pdf) @1563
+  id=3 delay=0 cue=0,394,false
+> plan batteryLow(20) @1763
+  id=1 delay=0 cue=0,950,false
+  id=2 delay=0.9 cue=1,950,false
+  id=3 delay=1.8 cue=2,950,false
+  id=4 delay=2.7 cue=3,950,false
+> plan typingStopped @2463
+  id=2 delay=0 cue=0,268,false
+  id=3 delay=0.9 cue=1,268,false
+  id=4 delay=1.8 cue=2,268,false
+  id=1 delay=2.7 cue=3,268,false
+> plan meetingSoon(周会,10:30) @3163
+  id=2 delay=0 cue=0,752,false
+> plan typingStopped @3193
+  id=1 delay=0 cue=0,953,false
+  id=3 delay=0.9 cue=1,953,false
+  id=2 delay=1.8 cue=2,953,false
+  id=4 delay=2.7 cue=3,953,false
+> plan overheated @3193.5
+  id=3 delay=0 cue=0,790,false
+  id=4 delay=0.9 cue=1,790,false
+  id=1 delay=1.8 cue=2,790,false
+  id=2 delay=2.7 cue=3,790,false
+> plan focusStarted @3193.5
+  id=1 delay=0 cue=0,950,false
+  id=2 delay=0.9 cue=1,950,false
+  id=3 delay=1.8 cue=2,950,false
+  id=4 delay=2.7 cue=3,950,false
+> plan overheated @3223.5
+  id=1 delay=0 cue=0,724,false
+  id=3 delay=0.9 cue=1,724,false
+  id=2 delay=1.8 cue=2,724,false
+  id=4 delay=2.7 cue=3,724,false
+> plan typingStarted @3223.5
+  id=2 delay=0 cue=0,806,false
+> plan meetingStarted(腾讯会议) @3423.5
+  id=2 delay=0 cue=0,756,false
+  id=1 delay=0.9 cue=1,756,false
+  id=3 delay=1.8 cue=2,756,false
+  id=4 delay=2.7 cue=3,756,false
+> plan typedLong @3424
+  (nobody)
+> plan focusStarted @3624
+  id=1 delay=0 cue=0,109,false
+  id=2 delay=0.9 cue=1,109,false
+  id=4 delay=1.8 cue=2,109,false
+  id=3 delay=2.7 cue=3,109,false
+> plan busy @3824
+  id=3 delay=0 cue=0,686,false
+  id=2 delay=0.9 cue=1,686,false
+  id=1 delay=1.8 cue=2,686,false
+  id=4 delay=2.7 cue=3,686,false
+> plan overheated @3824.5
+  id=4 delay=0 cue=0,827,false
+  id=1 delay=0.9 cue=1,827,false
+  id=2 delay=1.8 cue=2,827,false
+  id=3 delay=2.7 cue=3,827,false
+> plan focusEnded @3854.5
+  id=1 delay=0 cue=0,66,false
+  id=2 delay=0.9 cue=1,66,false
+  id=3 delay=1.8 cue=2,66,false
+  id=4 delay=2.7 cue=3,66,false
+> plan cooled @4054.5
+  id=1 delay=0 cue=0,8,false
+  id=2 delay=0.9 cue=1,8,false
+  id=4 delay=1.8 cue=2,8,false
+  id=3 delay=2.7 cue=3,8,false
+== 随机 13
+> plan busy @5
+  (nobody)
+> plan copied(false) @5
+  (nobody)
+> plan screenshot @66
+  (nobody)
+> reset
+> plan downloaded(旅行照片.zip,/下载/旅行照片.zip) @766
+  (nobody)
+> plan batteryLow(5) @796
+  (nobody)
+> plan pluggedIn @1496
+  (nobody)
+> plan meetingSoon(和小王对一下,15:00) @1526
+  (nobody)
+> plan overheated @1526.5
+  (nobody)
+> plan overheated @1587.5
+  (nobody)
+> plan downloaded(旅行照片.zip,/下载/旅行照片.zip) @1787.5
+  (nobody)
+> plan breakStarted @1987.5
+  (nobody)
+> plan pluggedIn @2187.5
+  (nobody)
+> plan cooled @2387.5
+  (nobody)
+> plan pluggedIn @2387.5
+  (nobody)
+> plan overheated @2387.5
+  (nobody)
+> plan pluggedIn @2388
+  (nobody)
+> plan typingStopped @2388.5
+  (nobody)
+> plan gameOpened(腾讯会议) @2449.5
+  (nobody)
+> plan gameOpened(Minecraft) @2479.5
+  (nobody)
+== 随机 14
+> plan focusEnded @30
+  id=1 delay=0 cue=0,717,false
+  id=2 delay=0.9 cue=1,717,false
+  id=3 delay=1.8 cue=2,717,false
+> plan meetingStarted(原神) @35
+  id=1 delay=0 cue=0,572,true
+  id=2 delay=0.9 cue=1,572,true
+  id=3 delay=1.8 cue=2,572,true
+> plan typingStopped @235
+  id=1 delay=0 cue=0,841,false
+  id=2 delay=0.9 cue=1,841,false
+  id=3 delay=1.8 cue=2,841,false
+> plan screenshot @235.5
+  (nobody)
+> plan pluggedIn @935.5
+  id=3 delay=0 cue=0,527,false
+  id=1 delay=0.9 cue=1,527,false
+  id=2 delay=1.8 cue=2,527,false
+> plan meetingStarted(腾讯会议) @935.5
+  id=1 delay=0 cue=0,55,false
+  id=2 delay=0.9 cue=1,55,false
+  id=3 delay=1.8 cue=2,55,false
+> plan breakStarted @1135.5
+  id=1 delay=0 cue=0,567,true
+  id=2 delay=0.9 cue=1,567,true
+  id=3 delay=1.8 cue=2,567,true
+> plan typedLong @1135.5
+  id=1 delay=0 cue=0,653,false
+> plan breakStarted @1136
+  id=1 delay=0 cue=0,537,false
+  id=2 delay=0.9 cue=1,537,false
+  id=3 delay=1.8 cue=2,537,false
+> plan meetingStarted(Zoom) @1166
+  id=3 delay=0 cue=0,827,false
+  id=1 delay=0.9 cue=1,827,false
+  id=2 delay=1.8 cue=2,827,false
+> plan pluggedIn @1866
+  id=2 delay=0 cue=0,931,false
+  id=1 delay=0.9 cue=1,931,false
+  id=3 delay=1.8 cue=2,931,false
+> plan batteryLow(5) @1866.5
+  id=1 delay=0 cue=0,892,false
+  id=2 delay=0.9 cue=1,892,false
+  id=3 delay=1.8 cue=2,892,false
+> plan copied(false) @1866.5
+  id=1 delay=0 cue=0,998,false
+> plan typingStopped @2566.5
+  id=2 delay=0 cue=0,85,false
+  id=3 delay=0.9 cue=1,85,false
+  id=1 delay=1.8 cue=2,85,false
+> plan pluggedIn @2571.5
+  id=3 delay=0 cue=0,757,true
+  id=1 delay=0.9 cue=1,757,true
+  id=2 delay=1.8 cue=2,757,true
+> plan typingStarted @2571.5
+  id=1 delay=0 cue=0,483,false
+> plan screenshot @2601.5
+  id=1 delay=0 cue=0,289,false
+== 随机 15
+> plan meetingSoon(周会,10:30) @200
+  id=1 delay=0 cue=0,28,false
+> plan gameOpened(Minecraft) @205
+  id=2 delay=0 cue=0,714,false
+> plan typedLong @405
+  id=2 delay=0 cue=0,316,false
+> plan batteryLow(5) @405.5
+  id=1 delay=0 cue=0,37,false
+  id=2 delay=0.9 cue=1,37,false
+> plan focusEnded @406
+  id=1 delay=0 cue=0,940,false
+  id=2 delay=0.9 cue=1,940,false
+> plan breakStarted @406.5
+  id=1 delay=0 cue=0,988,false
+  id=2 delay=0.9 cue=1,988,false
+> plan focusEnded @436.5
+  id=2 delay=0 cue=0,424,true
+  id=1 delay=0.9 cue=1,424,true
+> plan meetingSoon(和小王对一下,15:00) @466.5
+  id=2 delay=0 cue=0,69,false
+> reset
+> plan gameOpened(原神) @471.5
+  (nobody)
+> plan focusEnded @1171.5
+  id=2 delay=0 cue=0,710,false
+  id=1 delay=0.9 cue=1,710,false
+== 随机 16
+> plan pluggedIn @0
+  (nobody)
+> plan pluggedIn @700
+  (nobody)
+> reset
+> plan screenshot @700
+  (nobody)
+> plan focusEnded @730
+  (nobody)
+> plan batteryLow(5) @760
+  (nobody)
+> plan copied(false) @765
+  (nobody)
+> plan batteryLow(5) @965
+  (nobody)
+> plan screenshot @965
+  (nobody)
+> plan focusEnded @1165
+  (nobody)
+> plan breakStarted @1195
+  (nobody)
+> plan meetingStarted(Zoom) @1395
+  (nobody)
+> plan copied(true) @1400
+  (nobody)
+> plan cooled @2100
+  (nobody)
+> plan batteryLow(20) @2800
+  (nobody)
+> reset
+> plan typingStopped @2830
+  (nobody)
+> plan breakStarted @2830
+  (nobody)
+> plan focusStarted @2830
+  (nobody)
+> reset
+> plan breakStarted @2830
+  (nobody)
+> plan copied(false) @3530
+  (nobody)
+> plan focusStarted @3530.5
+  (nobody)
+> plan meetingEnded @3531
+  (nobody)
+> plan typingStarted @3536
+  (nobody)
+== 随机 17
+> plan meetingStarted(Zoom) @0.5
+  id=1 delay=0 cue=0,946,true
+  id=2 delay=0.9 cue=1,946,true
+  id=3 delay=1.8 cue=2,946,true
+> plan meetingStarted(腾讯会议) @200.5
+  id=3 delay=0 cue=0,385,false
+  id=1 delay=0.9 cue=1,385,false
+  id=2 delay=1.8 cue=2,385,false
+> plan overheated @261.5
+  id=3 delay=0 cue=0,63,false
+  id=2 delay=0.9 cue=1,63,false
+  id=1 delay=1.8 cue=2,63,false
+> plan typingStarted @961.5
+  id=2 delay=0 cue=0,226,false
+> plan typingStopped @961.5
+  id=1 delay=0 cue=0,351,false
+  id=2 delay=0.9 cue=1,351,false
+  id=3 delay=1.8 cue=2,351,false
+> plan focusEnded @1661.5
+  id=3 delay=0 cue=0,677,true
+  id=1 delay=0.9 cue=1,677,true
+  id=2 delay=1.8 cue=2,677,true
+> plan busy @1666.5
+  id=2 delay=0 cue=0,175,false
+  id=3 delay=0.9 cue=1,175,false
+  id=1 delay=1.8 cue=2,175,false
+== 随机 18
+> plan meetingSoon(周会,10:30) @0.5
+  id=1 delay=0 cue=0,400,false
+> plan copied(true) @1
+  id=1 delay=0 cue=0,140,false
+> plan batteryLow(10) @201
+  id=1 delay=0 cue=0,805,false
+> plan breakStarted @231
+  id=1 delay=0 cue=0,666,false
+> plan typedLong @292
+  id=1 delay=0 cue=0,71,false
+> plan copied(true) @992
+  id=1 delay=0 cue=0,636,false
+> plan copied(true) @1692
+  id=1 delay=0 cue=0,709,false
+> plan gameOpened(原神) @1753
+  id=1 delay=0 cue=0,378,false
+> plan typedLong @1953
+  (nobody)
+> plan typingStopped @1953
+  id=1 delay=0 cue=0,693,false
+> plan overheated @1953
+  id=1 delay=0 cue=0,763,false
+> plan gameOpened(腾讯会议) @1958
+  (nobody)
+> plan breakStarted @1958
+  id=1 delay=0 cue=0,97,false
+> plan meetingEnded @2158
+  id=1 delay=0 cue=0,720,true
+> plan downloaded(报告.pdf,/下载/报告.pdf) @2358
+  id=1 delay=0 cue=0,939,false
+== 随机 19
+> plan meetingEnded @0
+  id=4 delay=0 cue=0,694,true
+  id=2 delay=0.9 cue=1,694,true
+  id=1 delay=1.8 cue=2,694,true
+  id=3 delay=2.7 cue=3,694,true
+> plan meetingSoon(和小王对一下,15:00) @30
+  id=1 delay=0 cue=0,660,false
+> plan overheated @230
+  id=1 delay=0 cue=0,343,false
+  id=2 delay=0.9 cue=1,343,false
+  id=3 delay=1.8 cue=2,343,false
+  id=4 delay=2.7 cue=3,343,false
+> plan typedLong @430
+  id=4 delay=0 cue=0,841,false
+> plan cooled @491
+  id=2 delay=0 cue=0,801,false
+  id=1 delay=0.9 cue=1,801,false
+  id=3 delay=1.8 cue=2,801,false
+  id=4 delay=2.7 cue=3,801,false
+> plan copied(true) @496
+  (nobody)
+> plan meetingStarted(Zoom) @501
+  id=1 delay=0 cue=0,591,false
+  id=4 delay=0.9 cue=1,591,false
+  id=2 delay=1.8 cue=2,591,false
+  id=3 delay=2.7 cue=3,591,false
+> plan busy @501.5
+  id=1 delay=0 cue=0,598,true
+  id=2 delay=0.9 cue=1,598,true
+  id=3 delay=1.8 cue=2,598,true
+  id=4 delay=2.7 cue=3,598,true
+> reset
+> plan focusEnded @562.5
+  id=4 delay=0 cue=0,81,false
+  id=1 delay=0.9 cue=1,81,false
+  id=3 delay=1.8 cue=2,81,false
+  id=2 delay=2.7 cue=3,81,false
+> plan meetingSoon(周会,10:30) @592.5
+  id=2 delay=0 cue=0,659,false
+> plan typedLong @622.5
+  id=1 delay=0 cue=0,962,false
+> plan gameOpened(Minecraft) @623
+  id=2 delay=0 cue=0,778,false
+> plan gameOpened(Zoom) @1323
+  id=3 delay=0 cue=0,882,false
+> plan gameOpened(原神) @1384
+  (nobody)
+> plan cooled @1414
+  id=1 delay=0 cue=0,26,false
+  id=2 delay=0.9 cue=1,26,false
+  id=3 delay=1.8 cue=2,26,false
+  id=4 delay=2.7 cue=3,26,false
+> plan busy @1475
+  id=3 delay=0 cue=0,887,true
+  id=2 delay=0.9 cue=1,887,true
+  id=1 delay=1.8 cue=2,887,true
+  id=4 delay=2.7 cue=3,887,true
+> plan typingStopped @1536
+  id=1 delay=0 cue=0,967,false
+  id=2 delay=0.9 cue=1,967,false
+  id=3 delay=1.8 cue=2,967,false
+  id=4 delay=2.7 cue=3,967,false
+> plan downloaded(旅行照片.zip,/下载/旅行照片.zip) @2236
+  id=3 delay=0 cue=0,44,false
+> plan cooled @2236
+  id=1 delay=0 cue=0,303,false
+  id=4 delay=0.9 cue=1,303,false
+  id=2 delay=1.8 cue=2,303,false
+  id=3 delay=2.7 cue=3,303,false
+> plan copied(false) @2936
+  id=2 delay=0 cue=0,180,false
+> plan overheated @3136
+  id=1 delay=0 cue=0,752,false
+  id=3 delay=0.9 cue=1,752,false
+  id=4 delay=1.8 cue=2,752,false
+  id=2 delay=2.7 cue=3,752,false
+== 随机 20
+> plan focusStarted @200
+  id=1 delay=0 cue=0,770,false
+> plan downloaded(报告.pdf,/下载/报告.pdf) @230
+  (nobody)
+> plan typingStarted @235
+  id=1 delay=0 cue=0,574,false
+> plan overheated @235.5
+  id=1 delay=0 cue=0,331,true
+> plan screenshot @265.5
+  id=1 delay=0 cue=0,761,false
+> plan screenshot @326.5
+  (nobody)
+> plan typingStopped @327
+  id=1 delay=0 cue=0,774,false
+> plan gameOpened(腾讯会议) @527
+  id=1 delay=0 cue=0,537,false
+> plan screenshot @557
+  id=1 delay=0 cue=0,422,false
+> plan screenshot @557.5
+  (nobody)
+> plan typedLong @562.5
+  id=1 delay=0 cue=0,72,false
+> plan pluggedIn @762.5
+  id=1 delay=0 cue=0,409,false
+> plan downloaded(报告.pdf,/下载/报告.pdf) @962.5
+  id=1 delay=0 cue=0,266,false
+> plan overheated @992.5
+  id=1 delay=0 cue=0,232,false
+> plan downloaded(旅行照片.zip,/下载/旅行照片.zip) @993
+  (nobody)
+> plan typingStopped @993
+  id=1 delay=0 cue=0,873,false
+> plan cooled @1693
+  id=1 delay=0 cue=0,878,true
+> plan overheated @1693.5
+  id=1 delay=0 cue=0,928,false
+> plan screenshot @1698.5
+  (nobody)
+> plan pluggedIn @1703.5
+  id=1 delay=0 cue=0,689,false
+== 随机 21
+> plan gameOpened(腾讯会议) @61
+  id=1 delay=0 cue=0,550,false
+> plan copied(false) @91
+  (nobody)
+> plan screenshot @291
+  id=2 delay=0 cue=0,433,false
+> plan overheated @291.5
+  id=1 delay=0 cue=0,59,false
+  id=2 delay=0.9 cue=1,59,false
+  id=3 delay=1.8 cue=2,59,false
+  id=4 delay=2.7 cue=3,59,false
+> plan meetingSoon(周会,10:30) @352.5
+  id=2 delay=0 cue=0,29,false
+> plan cooled @1052.5
+  id=3 delay=0 cue=0,913,false
+  id=1 delay=0.9 cue=1,913,false
+  id=2 delay=1.8 cue=2,913,false
+  id=4 delay=2.7 cue=3,913,false
+> plan typingStopped @1057.5
+  id=3 delay=0 cue=0,421,true
+  id=4 delay=0.9 cue=1,421,true
+  id=1 delay=1.8 cue=2,421,true
+  id=2 delay=2.7 cue=3,421,true
+> plan meetingEnded @1087.5
+  id=1 delay=0 cue=0,461,false
+  id=2 delay=0.9 cue=1,461,false
+  id=3 delay=1.8 cue=2,461,false
+  id=4 delay=2.7 cue=3,461,false
+> plan typingStarted @1148.5
+  id=1 delay=0 cue=0,230,false
+> plan downloaded(报告.pdf,/下载/报告.pdf) @1209.5
+  id=1 delay=0 cue=0,381,false
+> plan typedLong @1239.5
+  id=3 delay=0 cue=0,88,false
+> plan meetingSoon(周会,10:30) @1439.5
+  id=1 delay=0 cue=0,242,false
+> plan typedLong @1469.5
+  (nobody)
+> plan downloaded(报告.pdf,/下载/报告.pdf) @1530.5
+  id=2 delay=0 cue=0,847,false
+> plan batteryLow(5) @1730.5
+  id=4 delay=0 cue=0,233,true
+  id=3 delay=0.9 cue=1,233,true
+  id=2 delay=1.8 cue=2,233,true
+  id=1 delay=2.7 cue=3,233,true
+> plan breakStarted @2430.5
+  id=4 delay=0 cue=0,264,false
+  id=1 delay=0.9 cue=1,264,false
+  id=2 delay=1.8 cue=2,264,false
+  id=3 delay=2.7 cue=3,264,false
+> plan focusEnded @2435.5
+  id=4 delay=0 cue=0,177,false
+  id=3 delay=0.9 cue=1,177,false
+  id=1 delay=1.8 cue=2,177,false
+  id=2 delay=2.7 cue=3,177,false
+> plan breakStarted @2635.5
+  id=3 delay=0 cue=0,586,true
+  id=1 delay=0.9 cue=1,586,true
+  id=4 delay=1.8 cue=2,586,true
+  id=2 delay=2.7 cue=3,586,true
+== 随机 22
+> plan batteryLow(5) @0
+  id=2 delay=0 cue=0,52,false
+  id=1 delay=0.9 cue=1,52,false
+  id=3 delay=1.8 cue=2,52,false
+> plan breakStarted @61
+  id=3 delay=0 cue=0,115,false
+  id=1 delay=0.9 cue=1,115,false
+  id=2 delay=1.8 cue=2,115,false
+> plan busy @91
+  id=1 delay=0 cue=0,199,true
+  id=2 delay=0.9 cue=1,199,true
+  id=3 delay=1.8 cue=2,199,true
+> plan gameOpened(腾讯会议) @91.5
+  id=1 delay=0 cue=0,140,false
+> plan screenshot @121.5
+  (nobody)
+> plan gameOpened(腾讯会议) @321.5
+  (nobody)
+> plan downloaded(旅行照片.zip,/下载/旅行照片.zip) @326.5
+  id=3 delay=0 cue=0,39,false
+> plan downloaded(报告.pdf,/下载/报告.pdf) @387.5
+  id=3 delay=0 cue=0,548,false
+> reset
+> plan focusStarted @388
+  id=1 delay=0 cue=0,881,false
+  id=2 delay=0.9 cue=1,881,false
+  id=3 delay=1.8 cue=2,881,false
+> plan typingStarted @388
+  id=2 delay=0 cue=0,809,true
+> plan meetingEnded @418
+  id=2 delay=0 cue=0,661,false
+  id=1 delay=0.9 cue=1,661,false
+  id=3 delay=1.8 cue=2,661,false
+> plan typedLong @448
+  id=1 delay=0 cue=0,137,false
+> plan copied(true) @453
+  id=2 delay=0 cue=0,23,false
+> plan pluggedIn @514
+  id=1 delay=0 cue=0,277,false
+  id=2 delay=0.9 cue=1,277,false
+  id=3 delay=1.8 cue=2,277,false
+> plan pluggedIn @519
+  id=1 delay=0 cue=0,173,false
+  id=2 delay=0.9 cue=1,173,false
+  id=3 delay=1.8 cue=2,173,false
+> plan typedLong @524
+  (nobody)
+> plan meetingSoon(和小王对一下,15:00) @724
+  id=1 delay=0 cue=0,6,false
+> plan pluggedIn @754
+  id=1 delay=0 cue=0,899,true
+  id=3 delay=0.9 cue=1,899,true
+  id=2 delay=1.8 cue=2,899,true
+== 随机 23
+> plan copied(true) @5
+  id=4 delay=0 cue=0,295,false
+> plan meetingSoon(和小王对一下,15:00) @35
+  id=3 delay=0 cue=0,647,false
+> plan cooled @35
+  id=1 delay=0 cue=0,187,false
+  id=2 delay=0.9 cue=1,187,false
+  id=3 delay=1.8 cue=2,187,false
+  id=4 delay=2.7 cue=3,187,false
+> plan pluggedIn @65
+  id=1 delay=0 cue=0,130,false
+  id=4 delay=0.9 cue=1,130,false
+  id=2 delay=1.8 cue=2,130,false
+  id=3 delay=2.7 cue=3,130,false
+> plan focusStarted @126
+  id=1 delay=0 cue=0,512,false
+  id=3 delay=0.9 cue=1,512,false
+  id=4 delay=1.8 cue=2,512,false
+  id=2 delay=2.7 cue=3,512,false
+> plan meetingSoon(和小王对一下,15:00) @326
+  id=2 delay=0 cue=0,264,false
+> plan meetingStarted(原神) @326.5
+  id=3 delay=0 cue=0,658,true
+  id=4 delay=0.9 cue=1,658,true
+  id=1 delay=1.8 cue=2,658,true
+  id=2 delay=2.7 cue=3,658,true
+> plan meetingStarted(Zoom) @326.5
+  id=4 delay=0 cue=0,840,false
+  id=2 delay=0.9 cue=1,840,false
+  id=3 delay=1.8 cue=2,840,false
+  id=1 delay=2.7 cue=3,840,false
+> plan meetingEnded @1026.5
+  id=1 delay=0 cue=0,29,false
+  id=4 delay=0.9 cue=1,29,false
+  id=2 delay=1.8 cue=2,29,false
+  id=3 delay=2.7 cue=3,29,false
+> plan copied(true) @1027
+  id=1 delay=0 cue=0,968,false
+> plan meetingEnded @1088
+  id=3 delay=0 cue=0,485,true
+  id=2 delay=0.9 cue=1,485,true
+  id=4 delay=1.8 cue=2,485,true
+  id=1 delay=2.7 cue=3,485,true
+> plan downloaded(旅行照片.zip,/下载/旅行照片.zip) @1288
+  id=3 delay=0 cue=0,907,false
+> plan screenshot @1293
+  id=2 delay=0 cue=0,682,false
+> plan meetingStarted(腾讯会议) @1293
+  id=1 delay=0 cue=0,788,false
+  id=2 delay=0.9 cue=1,788,false
+  id=3 delay=1.8 cue=2,788,false
+  id=4 delay=2.7 cue=3,788,false
+> plan pluggedIn @1293.5
+  id=4 delay=0 cue=0,699,false
+  id=2 delay=0.9 cue=1,699,false
+  id=3 delay=1.8 cue=2,699,false
+  id=1 delay=2.7 cue=3,699,false
+> plan focusEnded @1323.5
+  id=2 delay=0 cue=0,968,true
+  id=4 delay=0.9 cue=1,968,true
+  id=3 delay=1.8 cue=2,968,true
+  id=1 delay=2.7 cue=3,968,true
+> plan downloaded(报告.pdf,/下载/报告.pdf) @2023.5
+  id=1 delay=0 cue=0,464,false
+> plan overheated @2053.5
+  id=1 delay=0 cue=0,487,false
+  id=2 delay=0.9 cue=1,487,false
+  id=3 delay=1.8 cue=2,487,false
+  id=4 delay=2.7 cue=3,487,false
+== 随机 24
+> plan gameOpened(原神) @700
+  (nobody)
+> reset
+> plan batteryLow(5) @730
+  id=2 delay=0 cue=0,652,true
+  id=1 delay=0.9 cue=1,652,true
+  id=3 delay=1.8 cue=2,652,true
+> plan screenshot @730
+  id=2 delay=0 cue=0,734,false
+> plan focusStarted @730.5
+  id=3 delay=0 cue=0,163,false
+  id=1 delay=0.9 cue=1,163,false
+  id=2 delay=1.8 cue=2,163,false
+> plan gameOpened(原神) @930.5
+  id=2 delay=0 cue=0,205,false
+> plan focusStarted @991.5
+  id=1 delay=0 cue=0,988,false
+  id=2 delay=0.9 cue=1,988,false
+  id=3 delay=1.8 cue=2,988,false
+> plan overheated @1052.5
+  id=3 delay=0 cue=0,673,true
+  id=2 delay=0.9 cue=1,673,true
+  id=1 delay=1.8 cue=2,673,true
+> plan focusStarted @1113.5
+  id=1 delay=0 cue=0,674,false
+  id=2 delay=0.9 cue=1,674,false
+  id=3 delay=1.8 cue=2,674,false
+> plan screenshot @1118.5
+  (nobody)
+> plan pluggedIn @1119
+  id=2 delay=0 cue=0,436,false
+  id=3 delay=0.9 cue=1,436,false
+  id=1 delay=1.8 cue=2,436,false
+> plan typingStarted @1149
+  id=1 delay=0 cue=0,331,true
+> plan meetingSoon(周会,10:30) @1349
+  id=1 delay=0 cue=0,97,false
+> plan typingStarted @1354
+  id=2 delay=0 cue=0,302,false
+> plan meetingSoon(和小王对一下,15:00) @1354.5
+  id=1 delay=0 cue=0,539,false
+== 随机 25
+> plan focusStarted @200
+  id=2 delay=0 cue=0,792,false
+  id=1 delay=0.9 cue=1,792,false
+  id=3 delay=1.8 cue=2,792,false
+> plan overheated @900
+  id=3 delay=0 cue=0,426,false
+  id=1 delay=0.9 cue=1,426,false
+  id=2 delay=1.8 cue=2,426,false
+> plan downloaded(旅行照片.zip,/下载/旅行照片.zip) @905
+  (nobody)
+> plan meetingEnded @910
+  id=3 delay=0 cue=0,374,true
+  id=1 delay=0.9 cue=1,374,true
+  id=2 delay=1.8 cue=2,374,true
+> plan gameOpened(Zoom) @1110
+  id=1 delay=0 cue=0,594,false
+> plan screenshot @1810
+  (nobody)
+> plan batteryLow(10) @1840
+  id=2 delay=0 cue=0,803,true
+  id=3 delay=0.9 cue=1,803,true
+  id=1 delay=1.8 cue=2,803,true
+> plan cooled @1845
+  id=2 delay=0 cue=0,530,true
+  id=3 delay=0.9 cue=1,530,true
+  id=1 delay=1.8 cue=2,530,true
+> plan cooled @1906
+  id=2 delay=0 cue=0,830,true
+  id=3 delay=0.9 cue=1,830,true
+  id=1 delay=1.8 cue=2,830,true
+> plan busy @1967
+  id=1 delay=0 cue=0,650,true
+  id=2 delay=0.9 cue=1,650,true
+  id=3 delay=1.8 cue=2,650,true
+> plan meetingSoon(周会,10:30) @2167
+  id=2 delay=0 cue=0,884,false
+> plan busy @2167.5
+  id=1 delay=0 cue=0,429,false
+  id=2 delay=0.9 cue=1,429,false
+  id=3 delay=1.8 cue=2,429,false
+> reset
+== 随机 26
+> plan cooled @0
+  id=2 delay=0 cue=0,788,false
+  id=4 delay=0.9 cue=1,788,false
+  id=3 delay=1.8 cue=2,788,false
+  id=1 delay=2.7 cue=3,788,false
+> plan overheated @700
+  id=1 delay=0 cue=0,565,true
+  id=2 delay=0.9 cue=1,565,true
+  id=3 delay=1.8 cue=2,565,true
+  id=4 delay=2.7 cue=3,565,true
+> plan meetingSoon(和小王对一下,15:00) @761
+  id=4 delay=0 cue=0,576,false
+> reset
+> plan typedLong @822
+  (nobody)
+> plan typingStopped @827
+  id=2 delay=0 cue=0,25,true
+  id=3 delay=0.9 cue=1,25,true
+  id=4 delay=1.8 cue=2,25,true
+  id=1 delay=2.7 cue=3,25,true
+> plan downloaded(旅行照片.zip,/下载/旅行照片.zip) @827.5
+  id=1 delay=0 cue=0,877,false
+> plan meetingSoon(周会,10:30) @832.5
+  id=2 delay=0 cue=0,156,false
+> plan typingStopped @1532.5
+  id=3 delay=0 cue=0,976,false
+  id=2 delay=0.9 cue=1,976,false
+  id=4 delay=1.8 cue=2,976,false
+  id=1 delay=2.7 cue=3,976,false
+> plan pluggedIn @1593.5
+  id=1 delay=0 cue=0,342,false
+  id=4 delay=0.9 cue=1,342,false
+  id=2 delay=1.8 cue=2,342,false
+  id=3 delay=2.7 cue=3,342,false
+> plan batteryLow(5) @1793.5
+  id=2 delay=0 cue=0,775,false
+  id=3 delay=0.9 cue=1,775,false
+  id=1 delay=1.8 cue=2,775,false
+  id=4 delay=2.7 cue=3,775,false
+> plan copied(true) @1794
+  id=2 delay=0 cue=0,55,false
+> plan downloaded(旅行照片.zip,/下载/旅行照片.zip) @1994
+  id=1 delay=0 cue=0,90,false
+> plan pluggedIn @2055
+  id=4 delay=0 cue=0,936,false
+  id=1 delay=0.9 cue=1,936,false
+  id=3 delay=1.8 cue=2,936,false
+  id=2 delay=2.7 cue=3,936,false
+> plan screenshot @2255
+  id=1 delay=0 cue=0,174,false
+> plan typingStarted @2316
+  id=2 delay=0 cue=0,206,false
+> plan meetingStarted(Zoom) @2516
+  id=2 delay=0 cue=0,329,true
+  id=3 delay=0.9 cue=1,329,true
+  id=4 delay=1.8 cue=2,329,true
+  id=1 delay=2.7 cue=3,329,true
+== 随机 27
+> plan batteryLow(20) @61
+  (nobody)
+> plan typingStarted @761
+  (nobody)
+> plan batteryLow(10) @1461
+  (nobody)
+> plan breakStarted @1466
+  (nobody)
+> plan focusStarted @1666
+  (nobody)
+> plan screenshot @1866
+  (nobody)
+> plan typedLong @1927
+  (nobody)
+> plan focusEnded @1957
+  (nobody)
+> plan busy @2018
+  (nobody)
+> plan downloaded(报告.pdf,/下载/报告.pdf) @2018
+  (nobody)
+> plan typingStarted @2048
+  (nobody)
+> plan typingStopped @2748
+  (nobody)
+> reset
+> plan meetingSoon(和小王对一下,15:00) @2809
+  (nobody)
+> plan typingStarted @3509
+  (nobody)
+== 随机 28
+> plan focusStarted @200
+  (nobody)
+> plan gameOpened(Minecraft) @205
+  (nobody)
+> plan copied(false) @205
+  (nobody)
+> plan breakStarted @210
+  (nobody)
+> plan focusStarted @410
+  (nobody)
+> plan overheated @1110
+  (nobody)
+> plan cooled @1140
+  (nobody)
+> plan typingStopped @1340
+  (nobody)
+> plan typingStopped @2040
+  (nobody)
+> plan busy @2070
+  (nobody)
+> plan typingStarted @2100
+  (nobody)
+> plan typingStarted @2100
+  (nobody)
+> plan meetingStarted(Minecraft) @2100.5
+  (nobody)
+> plan copied(true) @2101
+  (nobody)
+> plan meetingEnded @2106
+  (nobody)
+> plan meetingStarted(腾讯会议) @2106
+  (nobody)
+> plan breakStarted @2111
+  (nobody)
+> plan batteryLow(20) @2111.5
+  (nobody)
+> plan focusEnded @2111.5
+  (nobody)
+== 随机 29
+> plan typingStopped @200
+  id=1 delay=0 cue=0,58,false
+  id=2 delay=0.9 cue=1,58,false
+> plan meetingEnded @200
+  id=1 delay=0 cue=0,690,false
+  id=2 delay=0.9 cue=1,690,false
+> plan meetingEnded @200
+  id=2 delay=0 cue=0,568,false
+  id=1 delay=0.9 cue=1,568,false
+> plan typingStarted @400
+  id=2 delay=0 cue=0,531,true
+> plan copied(false) @600
+  id=1 delay=0 cue=0,793,false
+> plan downloaded(旅行照片.zip,/下载/旅行照片.zip) @600.5
+  id=1 delay=0 cue=0,600,false
+> plan batteryLow(20) @630.5
+  id=2 delay=0 cue=0,755,false
+  id=1 delay=0.9 cue=1,755,false
+> plan focusEnded @1330.5
+  id=2 delay=0 cue=0,749,false
+  id=1 delay=0.9 cue=1,749,false
+> plan meetingStarted(Zoom) @2030.5
+  id=2 delay=0 cue=0,27,false
+  id=1 delay=0.9 cue=1,27,false
+> plan typingStarted @2031
+  id=2 delay=0 cue=0,800,false
+> plan pluggedIn @2231
+  id=1 delay=0 cue=0,958,false
+  id=2 delay=0.9 cue=1,958,false
+> plan batteryLow(10) @2231.5
+  id=1 delay=0 cue=0,292,false
+  id=2 delay=0.9 cue=1,292,false
+> plan typedLong @2236.5
+  id=2 delay=0 cue=0,567,false
+== 随机 30
+> plan typingStarted @61
+  id=3 delay=0 cue=0,664,false
+> plan copied(false) @61.5
+  id=1 delay=0 cue=0,299,false
+> plan typingStarted @61.5
+  id=1 delay=0 cue=0,32,true
+> plan meetingStarted(原神) @761.5
+  id=1 delay=0 cue=0,973,false
+  id=3 delay=0.9 cue=1,973,false
+  id=2 delay=1.8 cue=2,973,false
+> plan meetingEnded @766.5
+  id=3 delay=0 cue=0,700,false
+  id=2 delay=0.9 cue=1,700,false
+  id=1 delay=1.8 cue=2,700,false
+> plan gameOpened(Minecraft) @827.5
+  id=2 delay=0 cue=0,736,false
+> plan typedLong @1527.5
+  id=1 delay=0 cue=0,86,false
+> plan batteryLow(5) @1528
+  id=3 delay=0 cue=0,764,false
+  id=1 delay=0.9 cue=1,764,false
+  id=2 delay=1.8 cue=2,764,false
+> plan breakStarted @1558
+  id=1 delay=0 cue=0,154,false
+  id=2 delay=0.9 cue=1,154,false
+  id=3 delay=1.8 cue=2,154,false
+> plan meetingStarted(Minecraft) @1563
+  id=1 delay=0 cue=0,516,false
+  id=3 delay=0.9 cue=1,516,false
+  id=2 delay=1.8 cue=2,516,false
+> plan typingStarted @1593
+  id=1 delay=0 cue=0,577,false
+> plan typingStarted @1593
+  id=3 delay=0 cue=0,893,false
+> reset
+> plan focusEnded @1793
+  id=1 delay=0 cue=0,670,false
+  id=3 delay=0.9 cue=1,670,false
+  id=2 delay=1.8 cue=2,670,false
+> reset
+> plan meetingStarted(原神) @1793
+  id=1 delay=0 cue=0,610,false
+  id=3 delay=0.9 cue=1,610,false
+  id=2 delay=1.8 cue=2,610,false
+> plan focusEnded @1793.5
+  id=3 delay=0 cue=0,286,true
+  id=2 delay=0.9 cue=1,286,true
+  id=1 delay=1.8 cue=2,286,true
+> plan batteryLow(20) @2493.5
+  id=1 delay=0 cue=0,749,true
+  id=2 delay=0.9 cue=1,749,true
+  id=3 delay=1.8 cue=2,749,true

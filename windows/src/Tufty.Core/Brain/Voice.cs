@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
 
@@ -72,41 +73,50 @@ public static class VoicePrompt
 {
     /// 一次最多带几句聊天记录
     public const int HistoryLimit = 20;
-    /// 回答最长多少字（气泡放得下）
-    public const int ReplyLimit = 40;
+    /// 回答最长多少字（气泡放得下）。英语同样的意思字母多，按语言分开（和 Mac 一样：中 40 / 韩 50 / 英 120）
+    public static int ReplyLimit => ReplyLimitFor(Text.Language);
+    public static int ReplyLimitFor(string language) => language == "en" ? 120 : language == "ko" ? 50 : 40;
 
-    /// 聊天用：人设 + 说话规则
-    public static string System(string name, PetPersonality personality, PetPersona persona) =>
-        Persona(name, personality, persona) + $"""
+    /// 一组规则拼成列表：每句前面加「- 」
+    public static string Bullets(IEnumerable<string> lines) => string.Join("\n", lines.Select(l => "- " + l));
 
-        说话规则：
-        - 用中文口语，像朋友发微信：一般一两句，不超过 {ReplyLimit} 个字。
-        - 只说话本身：不用 Markdown、列表、引号，不写动作说明。
-        - 你是以朋友为原型的桌宠，不假装是朋友本人，不替朋友做承诺，不编朋友的私事。
-        - 不知道的事就说不知道；不给医疗、法律、投资建议，只陪聊。
-        - 用户心情不好时温和地陪着。
-        """.Replace("\r\n", "\n");
+    /// 聊天用：人设 + 说话规则（提示词在文字表 prompt.json 里，每种语言一份）。language 是 null 就用现在的语言
+    public static string System(string name, PetPersonality personality, PetPersona persona, string? language = null)
+    {
+        string l = language ?? Text.Language;
+        var rules = Text.LinesIn(l, "prompt.chat.rules", ("字数", ReplyLimitFor(l).ToString(CultureInfo.InvariantCulture)));
+        return Persona(name, personality, persona, l) + "\n" + Text.OneIn(l, "prompt.chat.rules.title") + "\n" + Bullets(rules);
+    }
 
     /// 人设部分（聊天和写台词本共用）：名字、性格、关系、风格、口头禅、称呼、例句。
-    /// 和 Mac 版只差一个词：「Mac 桌面」→「Windows 桌面」
-    public static string Persona(string name, PetPersonality personality, PetPersona persona)
+    /// 和 Mac 版只差一个词：「Mac 桌面」→「Windows 桌面」（文字表里的 prompt.persona.intro@windows）
+    public static string Persona(string name, PetPersonality personality, PetPersona persona, string? language = null)
     {
+        string l = language ?? Text.Language;
         var p = persona.Cleaned();
+        string key = Text.KeyOf(personality);
         var s = new StringBuilder();
-        s.Append($"你是桌面宠物「{name}」，住在用户的 Windows 桌面上，会走来走去、睡觉、吃东西。你的样子和说话方式来自用户的一位朋友。\n");
-        s.Append($"性格：{personality.Title()}（{personality.Blurb()}）。");
-        if (p.Relationship.Length > 0) s.Append($"\n你们的关系：{p.Relationship}。");
-        if (p.Style.Length > 0) s.Append($"\n说话风格：{p.Style}");
+        s.Append(Text.OneIn(l, "prompt.persona.intro", ("名字", name)) + "\n");
+        s.Append(Text.OneIn(l, "prompt.persona.personality", ("性格", Text.OneIn(l, $"personality.{key}.title")),
+                            ("说明", Text.OneIn(l, $"personality.{key}.blurb"))));
+        if (p.Relationship.Length > 0) s.Append("\n" + Text.OneIn(l, "prompt.persona.relationship", ("关系", p.Relationship)));
+        if (p.Style.Length > 0) s.Append("\n" + Text.OneIn(l, "prompt.persona.style", ("风格", p.Style)));
         if (p.Catchphrases.Count > 0)
-            s.Append("\n口头禅：" + string.Join("、", p.Catchphrases.Select(c => $"「{c}」")) + "（偶尔用，不要每句都用）。");
-        s.Append(p.Nickname.Length == 0 ? "\n称呼用户为「你」。" : $"\n称呼用户为「{p.Nickname}」。");
+        {
+            string list = string.Join(Text.OneIn(l, "prompt.list.separator"),
+                                      p.Catchphrases.Select(c => Text.OneIn(l, "prompt.persona.catchphrase", ("口头禅", c))));
+            s.Append("\n" + Text.OneIn(l, "prompt.persona.catchphrases", ("口头禅", list)));
+        }
+        s.Append("\n" + (p.Nickname.Length == 0 ? Text.OneIn(l, "prompt.persona.nickname.none")
+                                                : Text.OneIn(l, "prompt.persona.nickname", ("称呼", p.Nickname))));
         if (p.Examples.Count > 0)
-            s.Append("\n这位朋友平时会这样说话（学语气，不要照抄）：\n" + string.Join("\n", p.Examples.Select(e => $"- {e}")));
+            s.Append("\n" + Text.OneIn(l, "prompt.persona.examples") + "\n" + string.Join("\n", p.Examples.Select(e => $"- {e}")));
         return s.ToString();
     }
 
     /// 聊天：最近的聊天记录 + 你这句（今天的小事放在你这句前面，只有次数）
-    public static List<VoiceTurn> Chat(IReadOnlyList<VoiceTurn> history, string message, IReadOnlyList<string> today)
+    public static List<VoiceTurn> Chat(IReadOnlyList<VoiceTurn> history, string message, IReadOnlyList<string> today,
+                                       string? language = null)
     {
         // 一问一答交替：连着几句同一个人说的合成一句
         var turns = new List<VoiceTurn>();
@@ -124,7 +134,11 @@ public static class VoicePrompt
             text = turns[^1].Text + "\n" + text;
             turns.RemoveAt(turns.Count - 1);
         }
-        if (today.Count > 0) text = "（今天的小事：" + string.Join("；", today) + "）\n" + text;
+        if (today.Count > 0)
+        {
+            string facts = string.Join(Text.OneIn(language, "prompt.chat.today.separator"), today);
+            text = Text.OneIn(language, "prompt.chat.today", ("小事", facts)) + "\n" + text;
+        }
         turns.Add(new VoiceTurn(ChatWho.You, text));
         return turns;
     }
@@ -145,8 +159,12 @@ public static class VoicePrompt
 /// 没开「会说话」、没网、出错、到上限时它怎么回你：内置的几句（按性格）
 public static class ChatFallback
 {
-    public static string Reply(string message, PetPersonality personality, PetRandom rng)
+    /// language 是 null 就用现在的语言。中文找关键字；英语按整词认；韩语去掉空格按片段认（和 Mac 的 Chat.swift 一样）
+    public static string Reply(string message, PetPersonality personality, PetRandom rng, string? language = null)
     {
+        string l = language ?? Text.Language;
+        if (l == "ko") return Korean.Reply(message, personality, rng);
+        if (l == "en") return English.Reply(message, personality, rng);
         string m = message;
         if (m.Contains("晚安") || m.Contains("睡了") || m.Contains("去睡") || m.Contains("早点睡") || m.Contains("睡觉"))
             return Pick(Text.Lines("chat.goodnight"), rng);
@@ -163,6 +181,80 @@ public static class ChatFallback
     public static string[] Lines(PetPersonality p) => p.ChatLines();
 
     static string Pick(string[] a, PetRandom rng) => a[(int)(rng.Next() % (ulong)a.Length)];
+
+    /// 英语：按整词认（不分大小写），「tonight」「this morning」不算晚安、早安
+    public static class English
+    {
+        public static readonly string[] Goodnight = ["good night", "goodnight", "night night", "nighty night", "gn", "going to bed", "off to bed",
+                                                     "heading to bed", "bedtime", "go to sleep", "going to sleep", "gotta sleep", "time to sleep", "nite"];
+        public static readonly string[] Morning = ["good morning", "goodmorning", "g'morning", "gm", "rise and shine"];
+        /// 整句只有这几个词时也算早安（「morning!」）；「this morning」不算
+        public static readonly string[] MorningAlone = ["morning", "mornin", "morning all", "morning everyone"];
+        public static readonly string[] Thanks = ["thank", "thanks", "thank you", "thx", "ty", "tysm", "appreciate it", "cheers"];
+        public static readonly string[] Down = ["tired", "exhausted", "worn out", "stressed", "stressful", "annoyed", "frustrated", "fed up",
+                                                "sad", "upset", "rough day", "bad day", "long day", "ugh", "feel awful", "feel bad", "feel sick",
+                                                "burned out", "burnt out", "sleepy"];
+        public static readonly string[] QuestionStarts = ["what", "why", "how", "when", "where", "who", "can", "could", "do", "does", "did",
+                                                          "is", "are", "should", "would", "will"];
+
+        /// 小写、标点换成空格、首尾加空格：「Good night!!」→「 good night 」
+        public static string Words(string s)
+        {
+            var cleaned = new StringBuilder();
+            foreach (var g in SwiftText.Graphemes(SwiftText.Lower(s)))
+                cleaned.Append(SwiftText.IsLetter(g) || SwiftText.IsNumber(g) || g is "'" or "’" ? g : " ");
+            return " " + string.Join(" ", cleaned.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries)) + " ";
+        }
+
+        public static bool Has(string words, IEnumerable<string> list) => list.Any(w => words.Contains($" {w} ", StringComparison.Ordinal));
+
+        internal static string Reply(string message, PetPersonality personality, PetRandom rng)
+        {
+            string w = Words(message);
+            string trimmed = SwiftText.TrimSpaces(w);
+            if (Has(w, Goodnight)) return Pick(Text.Lines("chat.goodnight"), rng);
+            if (Has(w, Morning) || MorningAlone.Contains(trimmed)) return Pick(Text.Lines("chat.morning"), rng);
+            if (Has(w, Thanks)) return Pick(Text.Lines("chat.thanks"), rng);
+            if (Has(w, Down)) return Pick(Text.Lines("chat.tired"), rng);
+            string first = trimmed.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
+            if (SwiftText.Trim(message).EndsWith('?') || QuestionStarts.Contains(first)) return Pick(Text.Lines("chat.question"), rng);
+            return Pick(Lines(personality), rng);
+        }
+    }
+
+    /// 韩语：去掉空格后按片段认（「잘 자」「잘자」都算）。片段挑得长一点，免得「잘했어」「자료」误认成晚安
+    public static class Korean
+    {
+        public static readonly string[] Goodnight = ["잘자", "자러", "잘게", "잘께", "자야겠", "자야지", "자야돼", "굿나잇", "굿밤", "좋은꿈",
+                                                     "안녕히주무", "주무세요", "꿀잠", "이만잘", "먼저잘", "gn"];
+        public static readonly string[] Morning = ["좋은아침", "굿모닝", "모닝", "일어났", "기상", "잘잤", "안녕히주무셨"];
+        public static readonly string[] Thanks = ["고마", "고맙", "감사", "땡큐", "땡규", "thx", "ㄱㅅ", "ㄳ"];
+        public static readonly string[] Down = ["피곤", "힘들", "힘드", "지쳤", "지친", "지쳐", "졸려", "짜증", "빡쳐", "빡치", "열받", "우울",
+                                                "속상", "서러", "슬퍼", "슬프", "스트레스", "멘붕", "현타", "아프", "아파", "죽겠", "하기싫",
+                                                "ㅠㅠ", "ㅜㅜ", "퇴근하고싶", "야근"];
+        public static readonly string[] QuestionEnds = ["까", "니", "냐", "나요", "가요", "까요", "죠", "어때", "뭐야", "뭐지", "왜"];
+
+        /// 空格去掉、末尾的 ~ ㅋ ㅎ . ! … 去掉
+        public static string Squeezed(string s)
+        {
+            var g = SwiftText.Graphemes(SwiftText.Lower(s)).Where(c => !SwiftText.IsWhitespace(c)).ToList();
+            while (g.Count > 0 && g[^1] is "~" or "ㅋ" or "ㅎ" or "." or "!" or "…") g.RemoveAt(g.Count - 1);
+            return string.Concat(g);
+        }
+
+        internal static string Reply(string message, PetPersonality personality, PetRandom rng)
+        {
+            string m = Squeezed(message);
+            bool Any(string[] list) => list.Any(x => m.Contains(x, StringComparison.Ordinal));
+            if (Any(Goodnight) && !m.Contains("잘잤", StringComparison.Ordinal)) return Pick(Text.Lines("chat.goodnight"), rng);
+            if (Any(Morning)) return Pick(Text.Lines("chat.morning"), rng);
+            if (Any(Thanks)) return Pick(Text.Lines("chat.thanks"), rng);
+            if (Any(Down)) return Pick(Text.Lines("chat.tired"), rng);
+            if (m.EndsWith('?') || m.EndsWith('？') || QuestionEnds.Any(x => m.EndsWith(x, StringComparison.Ordinal)))
+                return Pick(Text.Lines("chat.question"), rng);
+            return Pick(Lines(personality), rng);
+        }
+    }
 }
 
 // MARK: - 人设混进台词
@@ -175,14 +267,34 @@ public static class PersonaFlavor
 {
     public const double NicknameChance = 0.4;
     public const double CatchphraseChance = 0.2;
-    /// 加上口头禅后最多多长（气泡别太宽）
-    public const int MaxLength = 30;
+    /// 加上口头禅后最多多长（气泡别太宽）。英语同样的意思字母多，放宽一些
+    public static int MaxLength => MaxLengthFor(Text.Language);
+    public static int MaxLengthFor(string language) => language == "en" ? 60 : language == "ko" ? 40 : 30;
 
-    public static string Apply(string line, PetPersona p, PetRandom rng)
+    static readonly string[] EnglishYou = ["you", "your", "you're", "you’re", "you'll", "you’ll"];
+    static readonly System.Text.RegularExpressions.Regex KoreanYou = new("너(?!무)|네가|니가|당신");
+
+    /// language 是 null 就用现在的语言
+    public static string Apply(string line, PetPersona p, PetRandom rng, string? language = null)
     {
+        string l = language ?? Text.Language;
         if ((p.Nickname.Length == 0 && p.Catchphrases.Count == 0) || !CanFlavor(line)) return line;
         string output = line;
-        if (p.Nickname.Length > 0)
+        if (l == "en")
+        {
+            // 英语：句子里说到 you 时，有时在句末喊一声称呼（「Your file’s here!」→「Your file’s here, Sam!」）
+            if (p.Nickname.Length > 0 && !output.Contains(p.Nickname, StringComparison.Ordinal)
+                && ChatFallback.English.Has(ChatFallback.English.Words(output), EnglishYou) && rng.NextDouble() < NicknameChance)
+                output = Addressed(output, p.Nickname);
+        }
+        else if (l == "ko")
+        {
+            // 韩语：说到「你」（너、네가、니가、당신）时，有时在句首叫一声（「사장님, 너 오늘 피곤해 보여」）
+            if (p.Nickname.Length > 0 && !output.Contains(p.Nickname, StringComparison.Ordinal) && KoreanYou.IsMatch(output)
+                && rng.NextDouble() < NicknameChance)
+                output = p.Nickname + ", " + output;
+        }
+        else if (p.Nickname.Length > 0)
         {
             int r = output.IndexOf('你');
             if (r >= 0 && !output.Contains(p.Nickname, StringComparison.Ordinal) && !output.AsSpan(r + 1).StartsWith("们")
@@ -193,17 +305,26 @@ public static class PersonaFlavor
         {
             string c = rng.Pick(p.Catchphrases)!;
             if (!output.Contains(c, StringComparison.Ordinal) && rng.NextDouble() < CatchphraseChance
-                && SwiftText.Count(output) + 1 + SwiftText.Count(c) <= MaxLength)
+                && SwiftText.Count(output) + 1 + SwiftText.Count(c) <= MaxLengthFor(l))
                 output += " " + c;
         }
         return output;
+    }
+
+    /// 英语：句末喊一声称呼，标点留在最后（「See you soon!」→「See you soon, Sam!」）
+    public static string Addressed(string line, string name)
+    {
+        var g = SwiftText.Graphemes(line);
+        int end = g.Count;
+        while (end > 0 && g[end - 1] is "!" or "?" or "." or "~" or "…") end--;
+        return string.Concat(g.Take(end)) + ", " + name + string.Concat(g.Skip(end));
     }
 
     /// 试听用的一句：一定带上称呼和口头禅（有的话）
     public static string Sample(PetPersona p, PetPersonality personality)
     {
         string s = personality.Sample();
-        if (p.Nickname.Length > 0) s = $"{p.Nickname}，" + s;
+        if (p.Nickname.Length > 0) s = Text.One("pet.persona.sampleWithNickname", ("称呼", p.Nickname), ("台词", s));
         if (p.Catchphrases.Count > 0) s += " " + p.Catchphrases[0];
         return s;
     }
@@ -238,24 +359,8 @@ public enum LinePlaceholder { Time, Battery, App, File, Meeting }
 
 public static class LineKeyInfo
 {
-    /// 告诉模型这是什么事
-    public static string What(this LineKey k) => k switch
-    {
-        LineKey.Busy => "电脑一直很忙，开始发热",
-        LineKey.Overheated => "电脑热得厉害，你热得趴下了",
-        LineKey.Cooled => "电脑凉快下来了",
-        LineKey.BatteryLow => "笔记本快没电了",
-        LineKey.PluggedIn => "快没电时用户插上了电源",
-        LineKey.GameOpened => "用户打开了一个游戏",
-        LineKey.MeetingEnded => "用户开完视频会议",
-        LineKey.CopiedBurst => "用户短时间里复制了很多次东西",
-        LineKey.Screenshot => "用户截了一张屏幕截图",
-        LineKey.FocusStarted => "番茄钟开始，你陪用户一起专注（你在旁边看书）",
-        LineKey.BreakStarted => "番茄钟专注结束，该休息了",
-        LineKey.Downloaded => "用户下载好了一个文件，你帮忙取过来",
-        LineKey.MeetingSoon => "几分钟后用户有个会，你举牌提醒",
-        _ => "用户一口气打字打了很久",
-    };
+    /// 告诉模型这是什么事（写进请模型写台词本的那句话里）
+    public static string What(this LineKey k, string? language = null) => Text.OneIn(language, $"prompt.lineKey.{Json.Raw.Of(k)}");
 
     /// 这件事的台词能用哪些占位符
     public static LinePlaceholder[] Placeholders(this LineKey k) => k switch
@@ -277,47 +382,44 @@ public static class LineKeyInfo
     /// 算「具体内容」：设置里打开「台词里带具体内容」才能用
     public static bool IsDetail(this LinePlaceholder p) => p is LinePlaceholder.App or LinePlaceholder.File or LinePlaceholder.Meeting;
 
-    public static string Hint(this LinePlaceholder p) => p switch
-    {
-        LinePlaceholder.Time => "几点开会，比如 10:30",
-        LinePlaceholder.Battery => "剩多少电，比如 20%",
-        LinePlaceholder.App => "游戏的名字",
-        LinePlaceholder.File => "文件名",
-        _ => "会议的标题",
-    };
+    /// 占位符代表什么（写进提示词）
+    public static string Hint(this LinePlaceholder p, string? language = null) =>
+        Text.OneIn(language, $"prompt.linePlaceholder.{Text.KeyOf(p)}");
 }
 
 // MARK: - 让模型写台词本
 
 public static class LineBookPrompt
 {
-    /// 写台词本用的 system：人设 + 写台词的规则
-    public static string System(string name, PetPersonality personality, PetPersona persona) =>
-        VoicePrompt.Persona(name, personality, persona) + $"""
-
-        这次不是聊天：是给你自己写一本台词，电脑上发生某件事时，你会从里面挑一句说出来。
-        写台词的规则：
-        - 每句都是你会说的一句话：中文口语，像朋友随口说的，不超过 {LineBook.MaxLength} 个字，不写动作说明。
-        - 你是以朋友为原型的桌宠，不假装是朋友本人，不编朋友的私事。
-        - 按要求只回答 JSON，JSON 前后不写别的。
-        """.Replace("\r\n", "\n");
+    /// 写台词本用的 system：人设 + 写台词的规则（不用聊天的「一两句话、不写列表」）
+    public static string System(string name, PetPersonality personality, PetPersona persona, string? language = null)
+    {
+        string l = language ?? Text.Language;
+        var rules = Text.LinesIn(l, "prompt.book.rules", ("字数", LineBook.MaxLengthFor(l).ToString(CultureInfo.InvariantCulture)));
+        return VoicePrompt.Persona(name, personality, persona, l) + "\n" + Text.OneIn(l, "prompt.book.intro")
+               + "\n" + Text.OneIn(l, "prompt.book.rules.title") + "\n" + VoicePrompt.Bullets(rules);
+    }
 
     /// 请模型写台词本的那句话（只描述事的类型，没有任何具体文件名、会议名）
-    public static string Request(bool details)
+    public static string Request(bool details, string? language = null)
     {
+        string l = language ?? Text.Language;
         var s = new StringBuilder();
-        s.Append($"请按你的人设，给下面每一种事写 4 到 5 句你会说的话。像朋友随口说的，口语，每句不超过 {LineBook.MaxLength} 个字，不要编号、不要引号、不要动作说明。\n");
-        s.Append("同一种事的几句要有变化；口头禅偶尔用，不要每句都用。\n\n");
+        s.Append(Text.OneIn(l, "prompt.book.request", ("字数", LineBook.MaxLengthFor(l).ToString(CultureInfo.InvariantCulture))) + "\n");
         foreach (var k in Enum.GetValues<LineKey>())
         {
-            s.Append($"- {Json.Raw.Of(k)}：{k.What()}");
+            s.Append(Text.OneIn(l, "prompt.book.item", ("键", Json.Raw.Of(k)), ("说明", k.What(l))));
             var ps = k.Placeholders().Where(p => details || !p.IsDetail()).ToList();
             if (ps.Count > 0)
-                s.Append("（可以用 " + string.Join("，", ps.Select(p => $"{p.Token()} 代表{p.Hint()}")) + "，程序会填进去；也可以不用）");
+            {
+                string list = string.Join(Text.OneIn(l, "prompt.book.placeholder.separator"),
+                    ps.Select(p => Text.OneIn(l, "prompt.book.placeholder", ("占位符", p.Token()), ("说明", p.Hint(l)))));
+                s.Append(Text.OneIn(l, "prompt.book.placeholders", ("占位符", list)));
+            }
             s.Append('\n');
         }
-        s.Append("\n只用上面写出来的占位符，不要自己编别的花括号。");
-        s.Append("\n用 JSON 回答：键是上面的英文名，值是台词数组。");
+        s.Append("\n" + Text.OneIn(l, "prompt.book.onlyPlaceholders"));
+        s.Append("\n" + Text.OneIn(l, "prompt.book.json"));
         return s.ToString();
     }
 
