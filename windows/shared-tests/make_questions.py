@@ -320,7 +320,7 @@ def text_questions():
               "I was busy this morning", "GM", "thanks buddy", "Thank you!!", "ty", "so tired today", "ugh, rough day",
               "are you hungry", "lunch?", "What's up", "hi there", "night", "Nite nite", "I'm burnt-out", "you're the best",
               "Your file’s here!", "Missed you…", "See you soon!", "Snack time!", "hello", "You?", "…you", "(yawns) you there?",
-              "잘 자~", "나 이제 자러 갈게", "잘했어!", "자료 보냈어", "굿모닝ㅎㅎ", "잘 잤어?", "좋은 아침!", "고마워!!", "ㄱㅅ",
+              "잘 자~", "나 이제 자러 갈게", "잘했어!", "자료 보냈어", "굿모닝ㅎㅎ", "잘 잤어?", "잘 잤어? 난 이제 자러 갈게", "좋은 아침!", "고마워!!", "ㄱㅅ",
               "오늘 너무 피곤해ㅠㅠ", "야근 중…", "밥 먹었니", "배고파?", "뭐 해", "어때", "안녕", "ㅋㅋㅋㅋ", "너 오늘 피곤해 보여",
               "너무 졸려…", "네가 최고야", "니가 해", "당신 누구", "사장님 안녕",
               "A" * 29, "A" * 30, "A" * 31, "B" * 40, "B" * 41, "C" * 79, "C" * 80, "C" * 81, "한" * 40, "한" * 41,

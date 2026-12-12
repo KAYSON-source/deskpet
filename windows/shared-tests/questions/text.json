@@ -906,387 +906,399 @@
     },
     {
      "fn": "chatFallback",
-     "message": "좋은 아침!",
+     "message": "잘 잤어? 난 이제 자러 갈게",
      "personality": "easygoing",
      "seed": 75
     },
     {
      "fn": "chatFallback",
-     "message": "좋은 아침!",
+     "message": "잘 잤어? 난 이제 자러 갈게",
      "personality": "lazy",
      "seed": 175
     },
     {
      "fn": "chatFallback",
-     "message": "고마워!!",
+     "message": "좋은 아침!",
      "personality": "lively",
      "seed": 76
     },
     {
      "fn": "chatFallback",
-     "message": "고마워!!",
+     "message": "좋은 아침!",
      "personality": "clingy",
      "seed": 176
     },
     {
      "fn": "chatFallback",
-     "message": "ㄱㅅ",
+     "message": "고마워!!",
      "personality": "lazy",
      "seed": 77
     },
     {
      "fn": "chatFallback",
-     "message": "ㄱㅅ",
+     "message": "고마워!!",
      "personality": "tsundere",
      "seed": 177
     },
     {
      "fn": "chatFallback",
-     "message": "오늘 너무 피곤해ㅠㅠ",
+     "message": "ㄱㅅ",
      "personality": "clingy",
      "seed": 78
     },
     {
      "fn": "chatFallback",
-     "message": "오늘 너무 피곤해ㅠㅠ",
+     "message": "ㄱㅅ",
      "personality": "easygoing",
      "seed": 178
     },
     {
      "fn": "chatFallback",
-     "message": "야근 중…",
+     "message": "오늘 너무 피곤해ㅠㅠ",
      "personality": "tsundere",
      "seed": 79
     },
     {
      "fn": "chatFallback",
-     "message": "야근 중…",
+     "message": "오늘 너무 피곤해ㅠㅠ",
      "personality": "lively",
      "seed": 179
     },
     {
      "fn": "chatFallback",
-     "message": "밥 먹었니",
+     "message": "야근 중…",
      "personality": "easygoing",
      "seed": 80
     },
     {
      "fn": "chatFallback",
-     "message": "밥 먹었니",
+     "message": "야근 중…",
      "personality": "lazy",
      "seed": 180
     },
     {
      "fn": "chatFallback",
-     "message": "배고파?",
+     "message": "밥 먹었니",
      "personality": "lively",
      "seed": 81
     },
     {
      "fn": "chatFallback",
-     "message": "배고파?",
+     "message": "밥 먹었니",
      "personality": "clingy",
      "seed": 181
     },
     {
      "fn": "chatFallback",
-     "message": "뭐 해",
+     "message": "배고파?",
      "personality": "lazy",
      "seed": 82
     },
     {
      "fn": "chatFallback",
-     "message": "뭐 해",
+     "message": "배고파?",
      "personality": "tsundere",
      "seed": 182
     },
     {
      "fn": "chatFallback",
-     "message": "어때",
+     "message": "뭐 해",
      "personality": "clingy",
      "seed": 83
     },
     {
      "fn": "chatFallback",
-     "message": "어때",
+     "message": "뭐 해",
      "personality": "easygoing",
      "seed": 183
     },
     {
      "fn": "chatFallback",
-     "message": "안녕",
+     "message": "어때",
      "personality": "tsundere",
      "seed": 84
     },
     {
      "fn": "chatFallback",
-     "message": "안녕",
+     "message": "어때",
      "personality": "lively",
      "seed": 184
     },
     {
      "fn": "chatFallback",
-     "message": "ㅋㅋㅋㅋ",
+     "message": "안녕",
      "personality": "easygoing",
      "seed": 85
     },
     {
      "fn": "chatFallback",
-     "message": "ㅋㅋㅋㅋ",
+     "message": "안녕",
      "personality": "lazy",
      "seed": 185
     },
     {
      "fn": "chatFallback",
-     "message": "너 오늘 피곤해 보여",
+     "message": "ㅋㅋㅋㅋ",
      "personality": "lively",
      "seed": 86
     },
     {
      "fn": "chatFallback",
-     "message": "너 오늘 피곤해 보여",
+     "message": "ㅋㅋㅋㅋ",
      "personality": "clingy",
      "seed": 186
     },
     {
      "fn": "chatFallback",
-     "message": "너무 졸려…",
+     "message": "너 오늘 피곤해 보여",
      "personality": "lazy",
      "seed": 87
     },
     {
      "fn": "chatFallback",
-     "message": "너무 졸려…",
+     "message": "너 오늘 피곤해 보여",
      "personality": "tsundere",
      "seed": 187
     },
     {
      "fn": "chatFallback",
-     "message": "네가 최고야",
+     "message": "너무 졸려…",
      "personality": "clingy",
      "seed": 88
     },
     {
      "fn": "chatFallback",
-     "message": "네가 최고야",
+     "message": "너무 졸려…",
      "personality": "easygoing",
      "seed": 188
     },
     {
      "fn": "chatFallback",
-     "message": "니가 해",
+     "message": "네가 최고야",
      "personality": "tsundere",
      "seed": 89
     },
     {
      "fn": "chatFallback",
-     "message": "니가 해",
+     "message": "네가 최고야",
      "personality": "lively",
      "seed": 189
     },
     {
      "fn": "chatFallback",
-     "message": "당신 누구",
+     "message": "니가 해",
      "personality": "easygoing",
      "seed": 90
     },
     {
      "fn": "chatFallback",
-     "message": "당신 누구",
+     "message": "니가 해",
      "personality": "lazy",
      "seed": 190
     },
     {
      "fn": "chatFallback",
-     "message": "사장님 안녕",
+     "message": "당신 누구",
      "personality": "lively",
      "seed": 91
     },
     {
      "fn": "chatFallback",
-     "message": "사장님 안녕",
+     "message": "당신 누구",
      "personality": "clingy",
      "seed": 191
     },
     {
      "fn": "chatFallback",
-     "message": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+     "message": "사장님 안녕",
      "personality": "lazy",
      "seed": 92
     },
     {
      "fn": "chatFallback",
-     "message": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+     "message": "사장님 안녕",
      "personality": "tsundere",
      "seed": 192
     },
     {
      "fn": "chatFallback",
-     "message": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+     "message": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
      "personality": "clingy",
      "seed": 93
     },
     {
      "fn": "chatFallback",
-     "message": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+     "message": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
      "personality": "easygoing",
      "seed": 193
     },
     {
      "fn": "chatFallback",
-     "message": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+     "message": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
      "personality": "tsundere",
      "seed": 94
     },
     {
      "fn": "chatFallback",
-     "message": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+     "message": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
      "personality": "lively",
      "seed": 194
     },
     {
      "fn": "chatFallback",
-     "message": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+     "message": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
      "personality": "easygoing",
      "seed": 95
     },
     {
      "fn": "chatFallback",
-     "message": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+     "message": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
      "personality": "lazy",
      "seed": 195
     },
     {
      "fn": "chatFallback",
-     "message": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+     "message": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
      "personality": "lively",
      "seed": 96
     },
     {
      "fn": "chatFallback",
-     "message": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+     "message": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
      "personality": "clingy",
      "seed": 196
     },
     {
      "fn": "chatFallback",
-     "message": "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+     "message": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
      "personality": "lazy",
      "seed": 97
     },
     {
      "fn": "chatFallback",
-     "message": "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+     "message": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
      "personality": "tsundere",
      "seed": 197
     },
     {
      "fn": "chatFallback",
-     "message": "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+     "message": "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
      "personality": "clingy",
      "seed": 98
     },
     {
      "fn": "chatFallback",
-     "message": "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+     "message": "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
      "personality": "easygoing",
      "seed": 198
     },
     {
      "fn": "chatFallback",
-     "message": "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+     "message": "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
      "personality": "tsundere",
      "seed": 99
     },
     {
      "fn": "chatFallback",
-     "message": "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+     "message": "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
      "personality": "lively",
      "seed": 199
     },
     {
      "fn": "chatFallback",
-     "message": "한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한",
+     "message": "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
      "personality": "easygoing",
      "seed": 100
     },
     {
      "fn": "chatFallback",
-     "message": "한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한",
+     "message": "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
      "personality": "lazy",
      "seed": 200
     },
     {
      "fn": "chatFallback",
-     "message": "한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한",
+     "message": "한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한",
      "personality": "lively",
      "seed": 101
     },
     {
      "fn": "chatFallback",
-     "message": "한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한",
+     "message": "한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한",
      "personality": "clingy",
      "seed": 201
     },
     {
      "fn": "chatFallback",
-     "message": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx!",
+     "message": "한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한",
      "personality": "lazy",
      "seed": 102
     },
     {
      "fn": "chatFallback",
-     "message": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx!",
+     "message": "한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한",
      "personality": "tsundere",
      "seed": 202
     },
     {
      "fn": "chatFallback",
-     "message": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "message": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx!",
      "personality": "clingy",
      "seed": 103
     },
     {
      "fn": "chatFallback",
-     "message": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "message": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx!",
      "personality": "easygoing",
      "seed": 203
     },
     {
      "fn": "chatFallback",
-     "message": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "message": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
      "personality": "tsundere",
      "seed": 104
     },
     {
      "fn": "chatFallback",
-     "message": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "message": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
      "personality": "lively",
      "seed": 204
     },
     {
      "fn": "chatFallback",
-     "message": "나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나",
+     "message": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
      "personality": "easygoing",
      "seed": 105
     },
     {
      "fn": "chatFallback",
-     "message": "나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나",
+     "message": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
      "personality": "lazy",
      "seed": 205
     },
     {
      "fn": "chatFallback",
-     "message": "나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나",
+     "message": "나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나",
      "personality": "lively",
      "seed": 106
     },
     {
      "fn": "chatFallback",
-     "message": "나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나",
+     "message": "나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나",
      "personality": "clingy",
      "seed": 206
+    },
+    {
+     "fn": "chatFallback",
+     "message": "나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나",
+     "personality": "lazy",
+     "seed": 107
+    },
+    {
+     "fn": "chatFallback",
+     "message": "나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나",
+     "personality": "tsundere",
+     "seed": 207
     }
    ]
   },
@@ -1592,6 +1604,10 @@
     {
      "fn": "tidy",
      "text": "잘 잤어?"
+    },
+    {
+     "fn": "tidy",
+     "text": "잘 잤어? 난 이제 자러 갈게"
     },
     {
      "fn": "tidy",
@@ -2029,6 +2045,10 @@
     {
      "fn": "chatClean",
      "text": "잘 잤어?"
+    },
+    {
+     "fn": "chatClean",
+     "text": "잘 잤어? 난 이제 자러 갈게"
     },
     {
      "fn": "chatClean",
@@ -5764,6 +5784,54 @@
     {
      "fn": "lineBookClean",
      "text": "잘 잤어?",
+     "key": "busy",
+     "details": true
+    },
+    {
+     "fn": "lineBookClean",
+     "text": "잘 잤어? 난 이제 자러 갈게",
+     "key": "downloaded",
+     "details": false
+    },
+    {
+     "fn": "lineBookClean",
+     "text": "잘 잤어? 난 이제 자러 갈게",
+     "key": "downloaded",
+     "details": true
+    },
+    {
+     "fn": "lineBookClean",
+     "text": "잘 잤어? 난 이제 자러 갈게",
+     "key": "meetingSoon",
+     "details": false
+    },
+    {
+     "fn": "lineBookClean",
+     "text": "잘 잤어? 난 이제 자러 갈게",
+     "key": "meetingSoon",
+     "details": true
+    },
+    {
+     "fn": "lineBookClean",
+     "text": "잘 잤어? 난 이제 자러 갈게",
+     "key": "batteryLow",
+     "details": false
+    },
+    {
+     "fn": "lineBookClean",
+     "text": "잘 잤어? 난 이제 자러 갈게",
+     "key": "batteryLow",
+     "details": true
+    },
+    {
+     "fn": "lineBookClean",
+     "text": "잘 잤어? 난 이제 자러 갈게",
+     "key": "busy",
+     "details": false
+    },
+    {
+     "fn": "lineBookClean",
+     "text": "잘 잤어? 난 이제 자러 갈게",
      "key": "busy",
      "details": true
     },
@@ -58166,6 +58234,10 @@
     {
      "fn": "personaCanFlavor",
      "line": "잘 잤어?"
+    },
+    {
+     "fn": "personaCanFlavor",
+     "line": "잘 잤어? 난 이제 자러 갈게"
     },
     {
      "fn": "personaCanFlavor",
