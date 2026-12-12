@@ -1,7 +1,7 @@
 {
   "说明": "菜单栏面板：选中的那只、快捷按钮、全部桌宠显示 / 隐藏、底部头像；右键菜单里的造型、装扮子菜单（「我的桌宠」也用）",
   "panel.header.noPet": "还没有桌宠",
-  "panel.header.noPet.detail": "上传一张朋友的照片吧",
+  "panel.header.noPet.detail": "选一张朋友的照片吧",
   "panel.header.help": "查看「{名字}」的详情",
   "panel.header.a11yHint": "打开详情",
   "panel.header.pets": "我的桌宠",
@@ -28,7 +28,7 @@
   "panel.action.recall.help": "回到屏幕中间（找不到它的时候用）",
   "panel.action.recall.help.following": "它在跟着鼠标；下面切回「在桌面」就回来了",
   "panel.action.replace": "换成朋友",
-  "panel.action.replace.help": "上传一张朋友的照片，团子把位置让给新朋友",
+  "panel.action.replace.help": "选一张朋友的照片做成桌宠，团子把位置让给新朋友",
   "panel.action.putAway": "收起",
   "panel.action.putAway.help": "从桌面上拿走，在「我的桌宠」里还能找到它",
   "panel.action.putAway.lastOne": "桌面上至少要留一只",

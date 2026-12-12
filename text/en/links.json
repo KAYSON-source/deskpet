@@ -18,7 +18,7 @@
   "link.downloaded.go": "Delivery!",
   "link.downloaded.wake": "Hm? A delivery",
   "link.meetingSoon.wake": "Meeting soon!",
-  "link.meetingSoon.say": ["Meeting time soon!", "Meeting at {时间}!", "Don’t forget your meeting~"],
+  "link.meetingSoon.say": ["Your meeting’s coming up!", "Meeting at {时间}!", "Don’t forget your meeting~"],
   "link.typedLong.say": ["Rest your hands a bit", "Aren’t your hands tired?", "You’ve been typing forever~"],
 
   "tagalong.downloaded": "“{文件名}” downloaded",
@@ -49,7 +49,7 @@
   "link.screenshot.detail": "Flashes a peace sign when you take a screenshot: “Did you get me?”",
   "link.pomodoro.detail": "During a 25-minute focus session, your pet reads quietly in a bottom corner of the screen. When it’s break time, it reminds you to get up and move. Start a session from the menu bar panel or the right-click menu.",
   "link.pomodoro.detail@windows": "During a 25-minute focus session, your pet reads quietly in a bottom corner of the screen. When it’s break time, it reminds you to get up and move. Start a session from the system tray menu or the right-click menu.",
-  "link.downloads.detail": "When a download finishes, it runs to the screen edge and carries the file back. Click it to show the file in Finder",
+  "link.downloads.detail": "Your pet fetches new downloads. Click your pet while it’s holding a file to show that file in Finder.",
   "link.downloads.detail@windows": "When a download finishes, it runs to the screen edge and carries the file back. Click it to show the file in File Explorer",
   "link.calendar.detail": "Right before a meeting (5 minutes ahead by default), it walks to the middle of the screen holding a sign with the time and meeting. Click it to say you’ve got it",
   "link.typing.detail": "As you type, your pet sits down and taps along on a tiny keyboard. It counts keystrokes without reading what you type.",

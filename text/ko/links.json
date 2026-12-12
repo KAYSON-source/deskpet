@@ -19,7 +19,7 @@
   "link.downloaded.wake": "응? 택배 왔나",
   "link.meetingSoon.wake": "곧 회의야!",
   "link.meetingSoon.say": ["곧 회의 시작이야!", "{时间}에 회의 있어", "회의 잊지 마~"],
-  "link.typedLong.say": ["손 좀 쉬어", "손목 안 아파?", "타자 엄청 오래 쳤다~"],
+  "link.typedLong.say": ["손도 좀 쉬게 해 줘~", "손목 안 아파?", "타자 엄청 오래 쳤다~"],
 
   "tagalong.downloaded": "“{文件名}” 다운로드 끝",
   "tagalong.meetingSoon": "{时间} 회의: {会议}",
@@ -30,7 +30,7 @@
   "tagalong.focusStarted": "같이 집중!",
   "tagalong.breakStarted": "잠깐 쉬자!",
   "tagalong.meetingEnded": "회의 끝났어?",
-  "tagalong.typedLong": "손 좀 쉬어",
+  "tagalong.typedLong": "손 좀 풀자~",
   "tagalong.gameOpened": "{App} 하는구나?",
 
   "link.heat.name": "더우면 땀 흘리기",
@@ -49,7 +49,7 @@
   "link.screenshot.detail": "스크린샷을 찍으면 브이 하면서 “나도 찍혔어?” 하고 물어요",
   "link.pomodoro.detail": "25분 동안 집중할 때는 화면 아래 구석에 앉아 조용히 책을 읽고, 쉬는 시간이 되면 일어나서 몸을 움직이라고 알려 줘요. 메뉴 막대 패널이나 오른쪽 클릭 메뉴에서 시작해요",
   "link.pomodoro.detail@windows": "25분 동안 집중할 때는 화면 아래 구석에 앉아 조용히 책을 읽고, 쉬는 시간이 되면 일어나서 몸을 움직이라고 알려 줘요. 알림 영역 메뉴나 오른쪽 클릭 메뉴에서 시작해요",
-  "link.downloads.detail": "다운로드가 끝나면 화면 가장자리로 달려가 파일을 물어 와서 옆에 놓아요. 클릭하면 Finder에서 보여 줘요",
+  "link.downloads.detail": "다운로드가 끝나면 펫이 파일을 물어 와요. 파일을 들고 있는 펫을 클릭하면 Finder에서 파일을 볼 수 있어요",
   "link.downloads.detail@windows": "다운로드가 끝나면 화면 가장자리로 달려가 파일을 물어 와서 옆에 놓아요. 클릭하면 파일 탐색기에서 보여 줘요",
   "link.calendar.detail": "회의가 시작되기 전(기본 5분 전)에 화면 가운데로 걸어와서 시간과 회의 이름이 적힌 팻말을 들어요. 펫을 한 번 클릭하면 알림을 확인한 것으로 처리돼요",
   "link.typing.detail": "계속 타자를 치면 옆에 앉아 작은 키보드를 같이 두드려요. 키를 누른 횟수만 세고, 무엇을 눌렀는지는 몰라요",

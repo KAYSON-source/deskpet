@@ -8,7 +8,7 @@
   "talk.engine.title": "用谁的模型",
   "talk.engine.apple.detail": "免费，在这台 Mac 上生成，不联网、不出电脑。短句够用，聊久了语气会平一些",
   "talk.engine.claude.detail": "说话更像人。用你自己的 API Key，文字发到 Anthropic 的服务器，按用量付钱",
-  "talk.share.title": "台词里带具体内容",
+  "talk.share.title": "台词本里带具体内容",
   "talk.share.detailOn": "开着：台词本里的话可以说出文件名、会议名、游戏名（在这台 Mac 上填进去，名字不发给模型）",
   "talk.share.detailOff": "关着：台词本里只说「下载好了一个文件」「10 点半有个会」，不说名字",
   "talk.fakeNote": "这是测试用的数据副本：用假模型，不联网、不花钱",

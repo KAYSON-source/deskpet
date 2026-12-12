@@ -22,7 +22,7 @@
   "site.scene.window.text": "다른 앱 창 위에 올라가 앉아서 다리를 흔들어요. 창을 옮기면 같이 따라가고, 창을 닫으면 툭 떨어져요.",
   "site.scene.file.alt": "‘여행 사진.zip’ 파일을 안고 있는 모찌",
   "site.scene.file.title": "다운로드한 파일 물어다 주기",
-  "site.scene.file.text": "‘다운로드’에 새 파일이 오면 물고 달려와요. 클릭하면 Finder에서 그 파일을 보여 줘요.",
+  "site.scene.file.text": "‘다운로드’ 폴더에 새 파일이 오면 펫이 물어다 줘요. 파일을 들고 있는 펫을 클릭하면 Finder에서 그 파일을 볼 수 있어요",
   "site.scene.sign.alt": "‘10:30 주간 회의’라고 적힌 팻말을 든 모찌",
   "site.scene.sign.title": "회의 전에 팻말 들기",
   "site.scene.sign.text": "캘린더의 회의가 시작되기 몇 분 전에 팻말을 들고 나와요. 회의 중이거나 전체 화면으로 영상을 볼 때는 조용히 있어요.",
