@@ -22,7 +22,7 @@
   "share.import.duplicate": "이미 있는 펫({名字列表})과 같은 펫이에요. 또 가져오면 똑같은 펫이 하나 더 생겨요",
   "share.import.duplicate.name": "{名字}",
   "share.import.duplicate.separator": ", ",
-  "share.import.consent": "사진 속 본인이 펫으로 만드는 데 동의했어요",
+  "share.import.consent": "사진 속 사람이 펫으로 만드는 데 동의한 걸 확인했어요",
   "share.import.consent.detail": "펫은 실제 사람의 사진으로 만들어요. 가져오기 전에 본인이 알고 동의했는지 꼭 확인해 주세요",
   "share.import.confirm": "가져오기",
   "share.import.confirm.again": "하나 더 가져오기",

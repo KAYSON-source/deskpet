@@ -2,7 +2,7 @@
   "说明": "시스템 창에 나오는 문구(앱의 Info.plist): 권한을 요청할 때의 설명, Finder에서 .tufty 파일의 종류 이름. build_app.sh가 언어별로 앱 번들의 <언어>.lproj/InfoPlist.strings에 써 넣어요",
   "system.permission.desktop": "데스크탑에 있는 파일을 펫에게 먹이면 그 파일을 휴지통으로 옮겨요.",
   "system.permission.documents": "‘문서’ 폴더에 있는 파일을 펫에게 먹이면 그 파일을 휴지통으로 옮겨요.",
-  "system.permission.downloads": "‘다운로드 물어 오기’ 기능이 ‘다운로드’ 폴더에 새로 받은 파일이 있는지 확인해요(파일 이름만 보고, 파일은 열지 않아요). 이 폴더에서 펫에게 먹인 파일도 휴지통으로 옮겨요.",
+  "system.permission.downloads": "‘다운로드한 파일 물어 오기’ 기능이 ‘다운로드’ 폴더에 새로 받은 파일이 있는지 확인해요(파일 이름만 보고, 파일은 열지 않아요). 이 폴더에서 펫에게 먹인 파일도 휴지통으로 옮겨요.",
   "system.permission.calendars": "‘회의 전 팻말 알림’ 기능이 캘린더 일정의 제목과 시간을 읽어서 시작 몇 분 전에 알려 줘요. 이 Mac 안에서만 읽고, 수정하거나 외부로 보내지 않아요.",
   "system.filetype.pet": "Tufty 펫 파일",
   "system.filetype.petOld": "Tufty 펫 파일(이전 버전)"

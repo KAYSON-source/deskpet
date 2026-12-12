@@ -55,7 +55,7 @@
   "create.touchUp.brushSize": "Brush Size",
   "create.touchUp.undo": "Undo",
   "create.touchUp.redo": "Redo",
-  "create.touchUp.ghost": "Show removed areas",
+  "create.touchUp.ghost": "Show Removed Areas",
   "create.touchUp.reset": "Reset to Auto Cutout",
   "create.head.noFace": "No face found in the photo",
   "create.head.useBox": "Frame the head separately",
