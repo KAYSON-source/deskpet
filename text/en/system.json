@@ -4,6 +4,6 @@
   "system.permission.documents": "When you feed your pet a file from Documents, Tufty moves it to the Trash.",
   "system.permission.downloads": "“Fetches Downloads” checks your Downloads folder for newly finished downloads (file names only; files aren’t opened). Files you feed your pet from there also go to the Trash.",
   "system.permission.calendars": "“Meeting Heads-Up” reads the titles and times of your calendar events to remind you a few minutes before they start. Read only on this Mac: nothing is changed or sent anywhere.",
-  "system.filetype.pet": "Tufty Pet",
-  "system.filetype.petOld": "Tufty Pet (old format)"
+  "system.filetype.pet": "Tufty Pet File",
+  "system.filetype.petOld": "Tufty Pet File (Old Format)"
 }

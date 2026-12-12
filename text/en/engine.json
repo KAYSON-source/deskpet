@@ -13,7 +13,7 @@
   "engine.error.overloaded": "Claude is too busy right now. Try again in a bit",
   "engine.error.refused": "The model wouldn’t answer that one",
   "engine.error.offline": "Can’t connect to the internet",
-  "engine.error.timeout": "No reply for too long",
+  "engine.error.timeout": "The reply took too long",
   "engine.error.server": "Something went wrong ({代码})",
   "engine.error.server.detail": "Something went wrong ({代码}): {原因}",
   "engine.error.silent": "It didn’t say anything",

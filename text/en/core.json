@@ -3,7 +3,7 @@
 
   "pack.error.tooBig": "This file is too big to be a pet file",
   "pack.error.notAPack": "This isn’t a pet file, or the file is damaged",
-  "pack.error.tooNew": "This pet file was made by a newer Tufty. Update Tufty, then import it",
+  "pack.error.tooNew": "This pet file was made with a newer version of Tufty. Update Tufty, then import it.",
   "pack.error.badImage": "The pictures in this pet file are damaged, so it can’t be imported",
   "pack.contents.looks": "Looks (cut-out head and body)",
   "pack.contents.basics": "Name, Look, clothing color",
@@ -69,7 +69,7 @@
 
   "diag.report.title": "Tufty Diagnostic Report",
   "diag.report.time": "Created {时间}",
-  "diag.report.includes": "This report contains: app and system versions, your settings switches, recent activity log, and recent crash summaries.",
+  "diag.report.includes": "This report includes app and system versions, which settings are on or off, a recent activity log, and recent crash summaries.",
   "diag.report.excludes": "It does not contain: photos, pet names, chats, API Key, file names, or calendar details. Names and your user name have been replaced.",
   "diag.report.yourCall": "Whether to send it to the developer is up to you.",
   "diag.report.basics": "[Basics]",

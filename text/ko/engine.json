@@ -9,7 +9,7 @@
   "engine.error.no_key": "API Key를 아직 넣지 않았어요",
   "engine.error.bad_key": "API Key가 맞지 않아요(또는 삭제됐어요)",
   "engine.error.no_credit": "Claude 계정 잔액이 부족해요",
-  "engine.error.rate_limited": "너무 빨리 말하고 있어요. 잠시 후 다시 시도해 주세요",
+  "engine.error.rate_limited": "메시지를 너무 빠르게 보냈어요. 잠시 후 다시 시도해 주세요",
   "engine.error.overloaded": "Claude가 지금 너무 바빠요. 잠시 후 다시 시도해 주세요",
   "engine.error.refused": "모델이 이 말에는 대답하지 않았어요",
   "engine.error.offline": "인터넷에 연결할 수 없어요",

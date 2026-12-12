@@ -23,7 +23,7 @@
   "site.scene.file.alt": "Dango holding a file named “Trip photos.zip”",
   "site.scene.file.title": "Fetches your downloads",
   "site.scene.file.text": "When a new file lands in Downloads, it runs over carrying it. Click it to find the file in Finder.",
-  "site.scene.sign.alt": "Dango holding a sign that says “10:30 Standup”",
+  "site.scene.sign.alt": "Dango holding a sign that says “10:30 Weekly Sync”",
   "site.scene.sign.title": "Meeting heads-up",
   "site.scene.sign.text": "A few minutes before a meeting on your calendar, it steps out with a sign. During calls and full-screen videos, it keeps quiet.",
   "site.scene.work.alt1": "Dango sitting at a tiny keyboard",
@@ -45,9 +45,9 @@
   "site.privacy.title": "Your photos stay put",
   "site.privacy.intro": "Tufty is for playing with your friends, not for collecting data.",
   "site.privacy.photos": "<strong>Photos are processed only on your Mac.</strong> Cutting out the person uses what’s built into macOS. Nothing is uploaded.",
-  "site.privacy.account": "<strong>No account, no usage tracking.</strong> Everything basic works offline.",
+  "site.privacy.account": "<strong>No account, no usage tracking.</strong> All basic features work offline.",
   "site.privacy.talk": "<strong>Smart Talk is off by default.</strong> With Apple’s on-device model, even the text stays on your Mac. Only with Claude does chat text go to Anthropic, using your own Key. Photos are never sent.",
-  "site.privacy.report": "<strong>If something goes wrong, you decide what to send.</strong> You can export a diagnostic report from the menu. It has no photos, names or chats, and you can read it before deciding.",
+  "site.privacy.report": "<strong>If something goes wrong, you decide whether to send a report.</strong> You can export a diagnostic report from the menu and review it first. It contains no photos, names, or chats.",
   "site.install.title": "How to install",
   "site.install.step1": "Download <b>Tufty-1.0.dmg</b> and double-click it.",
   "site.install.step2": "In the window that opens, drag <b>Tufty</b> into the Applications folder.",
@@ -64,5 +64,5 @@
   ],
   "site.footer": "Tufty, a desktop pet for your Mac.",
   "site.art.file": "Trip photos.zip",
-  "site.art.sign": "10:30\nStandup"
+  "site.art.sign": "10:30\nWeekly Sync"
 }

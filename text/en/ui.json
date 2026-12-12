@@ -31,7 +31,7 @@
   "ui.petStatus.hidden": "Hidden",
   "ui.petStatus.stored": "Put away",
   "ui.petStatus.following": "Following cursor",
-  "ui.followSwitch.desk": "On Desk",
+  "ui.followSwitch.desk": "Desktop",
   "ui.followSwitch.follow": "Follow",
   "ui.followSwitch.label": "Cursor Buddy",
   "ui.followSwitch.value.following": "Following cursor",
