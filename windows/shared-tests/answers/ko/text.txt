@@ -151,32 +151,32 @@
 149 굿모닝~
 150 좋은 아침~
 151 좋은 아침~
-152 헤헤 별거 아냐
-153 헤헤 별거 아냐
+152 안녕! 오늘도 파이팅
+153 안녕! 오늘도 파이팅
 154 천만에~
 155 헤헤 별거 아냐
-156 토닥토닥
-157 내가 옆에 있잖아
+156 헤헤 별거 아냐
+157 당연하지
 158 내가 옆에 있잖아
 159 내가 옆에 있잖아
-160 음… 생각 좀 해 볼게
-161 음… 생각 좀 해 볼게
+160 고생했어, 좀 쉬어
+161 고생했어, 좀 쉬어
 162 맞혀 봐~
 163 음… 생각 좀 해 볼게
-164 음…
-165 드, 듣고 있던 거 아니거든
-166 그건 나도 모르겠는데
-167 그건 나도 모르겠는데
-168 음… 뭐 나쁘지 않네
-169 하하하하
+164 맞혀 봐~
+165 그건 나도 모르겠는데
+166 더 얘기해 줘~
+167 (끄덕끄덕)
+168 음… 생각 좀 해 볼게
+169 맞혀 봐~
 170 응응, 듣고 있어
 171 알겠어…
-172 고생했어, 좀 쉬어
-173 내가 옆에 있잖아
+172 그래서 그래서?
+173 나 여기 있어~
 174 고생했어, 좀 쉬어
 175 토닥토닥
-176 그래서 그래서?
-177 그래서?
+176 내가 옆에 있잖아
+177 토닥토닥
 178 음… 뭐 나쁘지 않네
 179 그래서 그래서?
 180 그래서?
@@ -213,6 +213,8 @@
 211 음…
 212 하하하하
 213 나 여기 있어~
+214 음…
+215 그래서?
 == 整理模型的回答
 0 
 1 
@@ -289,39 +291,40 @@
 72 자료 보냈어
 73 굿모닝ㅎㅎ
 74 잘 잤어?
-75 좋은 아침!
-76 고마워!!
-77 ㄱㅅ
-78 오늘 너무 피곤해ㅠㅠ
-79 야근 중…
-80 밥 먹었니
-81 배고파?
-82 뭐 해
-83 어때
-84 안녕
-85 ㅋㅋㅋㅋ
-86 너 오늘 피곤해 보여
-87 너무 졸려…
-88 네가 최고야
-89 니가 해
-90 당신 누구
-91 사장님 안녕
-92 AAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-93 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-94 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-95 BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
-96 BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
-97 CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
-98 CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
-99 CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
-100 한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한
-101 한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한
-102 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…
-103 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy…
+75 잘 잤어? 난 이제 자러 갈게
+76 좋은 아침!
+77 고마워!!
+78 ㄱㅅ
+79 오늘 너무 피곤해ㅠㅠ
+80 야근 중…
+81 밥 먹었니
+82 배고파?
+83 뭐 해
+84 어때
+85 안녕
+86 ㅋㅋㅋㅋ
+87 너 오늘 피곤해 보여
+88 너무 졸려…
+89 네가 최고야
+90 니가 해
+91 당신 누구
+92 사장님 안녕
+93 AAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+94 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+95 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+96 BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
+97 BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
+98 CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
+99 CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
+100 CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
+101 한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한
+102 한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한
+103 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…
 104 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy…
-105 나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나
-106 나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나…
-107 长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长…
+105 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy…
+106 나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나
+107 나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나…
+108 长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长…
 == 整理你打的字
 0 nil
 1 nil
@@ -398,39 +401,40 @@
 72 자료 보냈어
 73 굿모닝ㅎㅎ
 74 잘 잤어?
-75 좋은 아침!
-76 고마워!!
-77 ㄱㅅ
-78 오늘 너무 피곤해ㅠㅠ
-79 야근 중…
-80 밥 먹었니
-81 배고파?
-82 뭐 해
-83 어때
-84 안녕
-85 ㅋㅋㅋㅋ
-86 너 오늘 피곤해 보여
-87 너무 졸려…
-88 네가 최고야
-89 니가 해
-90 당신 누구
-91 사장님 안녕
-92 AAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-93 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-94 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-95 BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
-96 BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
-97 CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
-98 CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
-99 CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
-100 한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한
-101 한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한
-102 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx!
-103 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
+75 잘 잤어? 난 이제 자러 갈게
+76 좋은 아침!
+77 고마워!!
+78 ㄱㅅ
+79 오늘 너무 피곤해ㅠㅠ
+80 야근 중…
+81 밥 먹었니
+82 배고파?
+83 뭐 해
+84 어때
+85 안녕
+86 ㅋㅋㅋㅋ
+87 너 오늘 피곤해 보여
+88 너무 졸려…
+89 네가 최고야
+90 니가 해
+91 당신 누구
+92 사장님 안녕
+93 AAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+94 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+95 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+96 BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
+97 BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
+98 CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
+99 CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
+100 CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
+101 한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한
+102 한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한
+103 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx!
 104 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
-105 나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나
-106 나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나
-107 字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字
+105 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
+106 나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나
+107 나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나
+108 字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字
 == 台词合不合格
 0 nil
 1 nil
@@ -1032,182 +1036,182 @@
 597 잘 잤어?
 598 잘 잤어?
 599 잘 잤어?
-600 좋은 아침!
-601 좋은 아침!
-602 좋은 아침!
-603 좋은 아침!
-604 좋은 아침!
-605 좋은 아침!
-606 좋은 아침!
-607 좋은 아침!
-608 고마워!!
-609 고마워!!
-610 고마워!!
-611 고마워!!
-612 고마워!!
-613 고마워!!
-614 고마워!!
-615 고마워!!
-616 ㄱㅅ
-617 ㄱㅅ
-618 ㄱㅅ
-619 ㄱㅅ
-620 ㄱㅅ
-621 ㄱㅅ
-622 ㄱㅅ
-623 ㄱㅅ
-624 오늘 너무 피곤해ㅠㅠ
-625 오늘 너무 피곤해ㅠㅠ
-626 오늘 너무 피곤해ㅠㅠ
-627 오늘 너무 피곤해ㅠㅠ
-628 오늘 너무 피곤해ㅠㅠ
-629 오늘 너무 피곤해ㅠㅠ
-630 오늘 너무 피곤해ㅠㅠ
-631 오늘 너무 피곤해ㅠㅠ
-632 야근 중…
-633 야근 중…
-634 야근 중…
-635 야근 중…
-636 야근 중…
-637 야근 중…
-638 야근 중…
-639 야근 중…
-640 밥 먹었니
-641 밥 먹었니
-642 밥 먹었니
-643 밥 먹었니
-644 밥 먹었니
-645 밥 먹었니
-646 밥 먹었니
-647 밥 먹었니
-648 배고파?
-649 배고파?
-650 배고파?
-651 배고파?
-652 배고파?
-653 배고파?
-654 배고파?
-655 배고파?
-656 뭐 해
-657 뭐 해
-658 뭐 해
-659 뭐 해
-660 뭐 해
-661 뭐 해
-662 뭐 해
-663 뭐 해
-664 어때
-665 어때
-666 어때
-667 어때
-668 어때
-669 어때
-670 어때
-671 어때
-672 안녕
-673 안녕
-674 안녕
-675 안녕
-676 안녕
-677 안녕
-678 안녕
-679 안녕
-680 ㅋㅋㅋㅋ
-681 ㅋㅋㅋㅋ
-682 ㅋㅋㅋㅋ
-683 ㅋㅋㅋㅋ
-684 ㅋㅋㅋㅋ
-685 ㅋㅋㅋㅋ
-686 ㅋㅋㅋㅋ
-687 ㅋㅋㅋㅋ
-688 너 오늘 피곤해 보여
-689 너 오늘 피곤해 보여
-690 너 오늘 피곤해 보여
-691 너 오늘 피곤해 보여
-692 너 오늘 피곤해 보여
-693 너 오늘 피곤해 보여
-694 너 오늘 피곤해 보여
-695 너 오늘 피곤해 보여
-696 너무 졸려…
-697 너무 졸려…
-698 너무 졸려…
-699 너무 졸려…
-700 너무 졸려…
-701 너무 졸려…
-702 너무 졸려…
-703 너무 졸려…
-704 네가 최고야
-705 네가 최고야
-706 네가 최고야
-707 네가 최고야
-708 네가 최고야
-709 네가 최고야
-710 네가 최고야
-711 네가 최고야
-712 니가 해
-713 니가 해
-714 니가 해
-715 니가 해
-716 니가 해
-717 니가 해
-718 니가 해
-719 니가 해
-720 당신 누구
-721 당신 누구
-722 당신 누구
-723 당신 누구
-724 당신 누구
-725 당신 누구
-726 당신 누구
-727 당신 누구
-728 사장님 안녕
-729 사장님 안녕
-730 사장님 안녕
-731 사장님 안녕
-732 사장님 안녕
-733 사장님 안녕
-734 사장님 안녕
-735 사장님 안녕
-736 AAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-737 AAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-738 AAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-739 AAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-740 AAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-741 AAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-742 AAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-743 AAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-744 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-745 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-746 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-747 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-748 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-749 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-750 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-751 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-752 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-753 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-754 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-755 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-756 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-757 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-758 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-759 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-760 BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
-761 BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
-762 BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
-763 BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
-764 BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
-765 BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
-766 BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
-767 BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
-768 nil
-769 nil
-770 nil
-771 nil
-772 nil
-773 nil
-774 nil
-775 nil
+600 잘 잤어? 난 이제 자러 갈게
+601 잘 잤어? 난 이제 자러 갈게
+602 잘 잤어? 난 이제 자러 갈게
+603 잘 잤어? 난 이제 자러 갈게
+604 잘 잤어? 난 이제 자러 갈게
+605 잘 잤어? 난 이제 자러 갈게
+606 잘 잤어? 난 이제 자러 갈게
+607 잘 잤어? 난 이제 자러 갈게
+608 좋은 아침!
+609 좋은 아침!
+610 좋은 아침!
+611 좋은 아침!
+612 좋은 아침!
+613 좋은 아침!
+614 좋은 아침!
+615 좋은 아침!
+616 고마워!!
+617 고마워!!
+618 고마워!!
+619 고마워!!
+620 고마워!!
+621 고마워!!
+622 고마워!!
+623 고마워!!
+624 ㄱㅅ
+625 ㄱㅅ
+626 ㄱㅅ
+627 ㄱㅅ
+628 ㄱㅅ
+629 ㄱㅅ
+630 ㄱㅅ
+631 ㄱㅅ
+632 오늘 너무 피곤해ㅠㅠ
+633 오늘 너무 피곤해ㅠㅠ
+634 오늘 너무 피곤해ㅠㅠ
+635 오늘 너무 피곤해ㅠㅠ
+636 오늘 너무 피곤해ㅠㅠ
+637 오늘 너무 피곤해ㅠㅠ
+638 오늘 너무 피곤해ㅠㅠ
+639 오늘 너무 피곤해ㅠㅠ
+640 야근 중…
+641 야근 중…
+642 야근 중…
+643 야근 중…
+644 야근 중…
+645 야근 중…
+646 야근 중…
+647 야근 중…
+648 밥 먹었니
+649 밥 먹었니
+650 밥 먹었니
+651 밥 먹었니
+652 밥 먹었니
+653 밥 먹었니
+654 밥 먹었니
+655 밥 먹었니
+656 배고파?
+657 배고파?
+658 배고파?
+659 배고파?
+660 배고파?
+661 배고파?
+662 배고파?
+663 배고파?
+664 뭐 해
+665 뭐 해
+666 뭐 해
+667 뭐 해
+668 뭐 해
+669 뭐 해
+670 뭐 해
+671 뭐 해
+672 어때
+673 어때
+674 어때
+675 어때
+676 어때
+677 어때
+678 어때
+679 어때
+680 안녕
+681 안녕
+682 안녕
+683 안녕
+684 안녕
+685 안녕
+686 안녕
+687 안녕
+688 ㅋㅋㅋㅋ
+689 ㅋㅋㅋㅋ
+690 ㅋㅋㅋㅋ
+691 ㅋㅋㅋㅋ
+692 ㅋㅋㅋㅋ
+693 ㅋㅋㅋㅋ
+694 ㅋㅋㅋㅋ
+695 ㅋㅋㅋㅋ
+696 너 오늘 피곤해 보여
+697 너 오늘 피곤해 보여
+698 너 오늘 피곤해 보여
+699 너 오늘 피곤해 보여
+700 너 오늘 피곤해 보여
+701 너 오늘 피곤해 보여
+702 너 오늘 피곤해 보여
+703 너 오늘 피곤해 보여
+704 너무 졸려…
+705 너무 졸려…
+706 너무 졸려…
+707 너무 졸려…
+708 너무 졸려…
+709 너무 졸려…
+710 너무 졸려…
+711 너무 졸려…
+712 네가 최고야
+713 네가 최고야
+714 네가 최고야
+715 네가 최고야
+716 네가 최고야
+717 네가 최고야
+718 네가 최고야
+719 네가 최고야
+720 니가 해
+721 니가 해
+722 니가 해
+723 니가 해
+724 니가 해
+725 니가 해
+726 니가 해
+727 니가 해
+728 당신 누구
+729 당신 누구
+730 당신 누구
+731 당신 누구
+732 당신 누구
+733 당신 누구
+734 당신 누구
+735 당신 누구
+736 사장님 안녕
+737 사장님 안녕
+738 사장님 안녕
+739 사장님 안녕
+740 사장님 안녕
+741 사장님 안녕
+742 사장님 안녕
+743 사장님 안녕
+744 AAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+745 AAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+746 AAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+747 AAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+748 AAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+749 AAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+750 AAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+751 AAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+752 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+753 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+754 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+755 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+756 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+757 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+758 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+759 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+760 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+761 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+762 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+763 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+764 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+765 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+766 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+767 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+768 BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
+769 BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
+770 BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
+771 BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
+772 BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
+773 BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
+774 BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
+775 BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
 776 nil
 777 nil
 778 nil
@@ -1232,22 +1236,22 @@
 797 nil
 798 nil
 799 nil
-800 한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한
-801 한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한
-802 한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한
-803 한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한
-804 한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한
-805 한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한
-806 한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한
-807 한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한
-808 nil
-809 nil
-810 nil
-811 nil
-812 nil
-813 nil
-814 nil
-815 nil
+800 nil
+801 nil
+802 nil
+803 nil
+804 nil
+805 nil
+806 nil
+807 nil
+808 한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한
+809 한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한
+810 한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한
+811 한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한
+812 한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한
+813 한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한
+814 한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한
+815 한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한
 816 nil
 817 nil
 818 nil
@@ -1288,6 +1292,14 @@
 853 nil
 854 nil
 855 nil
+856 nil
+857 nil
+858 nil
+859 nil
+860 nil
+861 nil
+862 nil
+863 nil
 == 读模型写的台词本
 0 busy=[busy的第0句][busy的第1句][busy的第2句][busy的第3句][busy的第4句][busy的第5句]; overheated=[overheated的第0句][overheated的第1句][overheated的第2句][overheated的第3句][overheated的第4句][overheated的第5句]; cooled=[cooled的第0句][cooled的第1句][cooled的第2句][cooled的第3句][cooled的第4句][cooled的第5句]; batteryLow=[batteryLow的第0句][batteryLow的第1句][batteryLow的第2句][batteryLow的第3句][batteryLow的第4句][batteryLow的第5句]; pluggedIn=[pluggedIn的第0句][pluggedIn的第1句][pluggedIn的第2句][pluggedIn的第3句][pluggedIn的第4句][pluggedIn的第5句]; gameOpened=[gameOpened的第0句][gameOpened的第1句][gameOpened的第2句][gameOpened的第3句][gameOpened的第4句][gameOpened的第5句]; meetingEnded=[meetingEnded的第0句][meetingEnded的第1句][meetingEnded的第2句][meetingEnded的第3句][meetingEnded的第4句][meetingEnded的第5句]; copiedBurst=[copiedBurst的第0句][copiedBurst的第1句][copiedBurst的第2句][copiedBurst的第3句][copiedBurst的第4句][copiedBurst的第5句]; screenshot=[screenshot的第0句][screenshot的第1句][screenshot的第2句][screenshot的第3句][screenshot的第4句][screenshot的第5句]
 1 busy=[busy的第0句][busy的第1句][busy的第2句][busy的第3句][busy的第4句][busy的第5句]; overheated=[overheated的第0句][overheated的第1句][overheated的第2句][overheated的第3句][overheated的第4句][overheated的第5句]; cooled=[cooled的第0句][cooled的第1句][cooled的第2句][cooled的第3句][cooled的第4句][cooled的第5句]; batteryLow=[batteryLow的第0句][batteryLow的第1句][batteryLow的第2句][batteryLow的第3句][batteryLow的第4句][batteryLow的第5句]; pluggedIn=[pluggedIn的第0句][pluggedIn的第1句][pluggedIn的第2句][pluggedIn的第3句][pluggedIn的第4句][pluggedIn的第5句]; gameOpened=[gameOpened的第0句][gameOpened的第1句][gameOpened的第2句][gameOpened的第3句][gameOpened的第4句][gameOpened的第5句]; meetingEnded=[meetingEnded的第0句][meetingEnded的第1句][meetingEnded的第2句][meetingEnded的第3句][meetingEnded的第4句][meetingEnded的第5句]; copiedBurst=[copiedBurst的第0句][copiedBurst的第1句][copiedBurst的第2句][copiedBurst的第3句][copiedBurst的第4句][copiedBurst的第5句]; screenshot=[screenshot的第0句][screenshot的第1句][screenshot的第2句][screenshot的第3句][screenshot的第4句][screenshot的第5句]
@@ -6112,6 +6124,7 @@
 117 true
 118 true
 119 true
+120 true
 == 试听的一句
 0 老板, 오늘도 힘내자~ 绝了
 1 老板, 나가 놀자, 나가 놀자! 绝了
