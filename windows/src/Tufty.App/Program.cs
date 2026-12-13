@@ -16,6 +16,15 @@ for (int i = 0; i < args.Length - 1; i++) if (args[i] == "--out") outDir = args[
 
 var store = new PetStore(PetStore.DefaultRoot());
 
+// 只开一个：同一份数据只能有一个 Tufty 在跑（不同的测试副本各算各的，自测可以和你平时用的那个同时跑）
+string mutexName = "Local\\Tufty-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(store.Root.ToLowerInvariant())))[..16];
+nint mutex = AppNative.CreateMutexW(0, 1, mutexName);
+if (mutex != 0 && System.Runtime.InteropServices.Marshal.GetLastWin32Error() == AppNative.ERROR_ALREADY_EXISTS)
+{
+    Console.WriteLine("Tufty 已经在运行了（看任务栏右下角的爪印图标）");
+    return 3;
+}
+
 switch (command)
 {
     case null:

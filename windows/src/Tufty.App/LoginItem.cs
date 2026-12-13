@@ -1,0 +1,49 @@
+using Microsoft.Win32;
+
+namespace Tufty.App;
+
+/// 开机自动启动（Mac 的「登录项」）
+interface ILoginItem
+{
+    bool IsOn { get; }
+    /// 打开 / 关掉。返回是否成功
+    bool Set(bool on);
+}
+
+/// 现在（没打包的版本）：写在「当前用户登录时运行」的清单里，任务管理器的「启动应用」里也能看到、能关。
+/// W8 打包上商店后换成商店版的「启动任务」（StartupTask）
+sealed class RunKeyLoginItem : ILoginItem
+{
+    const string Key = @"Software\Microsoft\Windows\CurrentVersion\Run", Name = "Tufty";
+    static string Command => $"\"{Environment.ProcessPath}\"";
+
+    public bool IsOn
+    {
+        get
+        {
+            using var k = Registry.CurrentUser.OpenSubKey(Key);
+            return k?.GetValue(Name) is string v && v.Equals(Command, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    public bool Set(bool on)
+    {
+        try
+        {
+            using var k = Registry.CurrentUser.CreateSubKey(Key, writable: true);
+            if (on) k.SetValue(Name, Command); else k.DeleteValue(Name, throwOnMissingValue: false);
+            return IsOn == on;
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        {
+            return false;
+        }
+    }
+}
+
+/// 测试副本用：只记在内存里，不碰你电脑上真的开机启动
+sealed class MemoryLoginItem : ILoginItem
+{
+    public bool IsOn { get; private set; }
+    public bool Set(bool on) { IsOn = on; return true; }
+}
