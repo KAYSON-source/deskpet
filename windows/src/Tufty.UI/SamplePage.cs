@@ -93,7 +93,7 @@ public static class SamplePage
         _ => Text.One("ui.theme.font.system"),
     };
 
-    static FrameworkElement TypeCard()
+    internal static FrameworkElement TypeCard()
     {
         var sp = new StackPanel();
         var t = DP.Theme;
@@ -179,7 +179,7 @@ public static class SamplePage
     }
 
     /// 用组件拼一个托盘面板的样子（真的托盘面板是下一步）
-    static FrameworkElement PanelMock(ImageSource? avatar)
+    internal static FrameworkElement PanelMock(ImageSource? avatar)
     {
         var sp = new StackPanel();
         sp.Children.Add(UI.SectionHeader("托盘面板", "用上面的组件拼出来的样子"));
