@@ -1,0 +1,670 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Tufty.Core;
+
+namespace Tufty.UI;
+
+/// 「我的桌宠」（和 Mac 版 DPPetsPage 一样）：卡片墙，点一张进详情。每次内容变了整块重搭
+/// （正在改名时先不重搭，改完再搭，免得把输入框冲掉）。
+/// 详情左边 Mac 有全身照、造型、装扮：全身的画法在 W2，这里先放大头像；造型、装扮等画法好了再加
+public sealed class PetsPage
+{
+    readonly PetsModel m;
+    readonly Border root = new();
+    bool editing;
+
+    public PetsPage(PetsModel model)
+    {
+        m = model;
+        m.Changed += Rebuild;
+        Rebuild();
+    }
+
+    /// 放进窗口里的东西
+    public FrameworkElement View => root;
+
+    /// 正在改名（自测用）
+    public bool IsEditing => editing;
+
+    public void Rebuild()
+    {
+        if (editing) return;                  // 改完名 StopEditing 会再搭一次
+        root.Background = DP.B(DP.Canvas);
+        var body = m.Opened is { } p ? Detail(p) : Wall();
+        root.Child = UI.Scroll(body);
+    }
+
+    // MARK: 卡片墙
+
+    FrameworkElement Wall()
+    {
+        var sp = new StackPanel { Margin = new Thickness(28, 24, 28, 28) };
+        // 标题、几只、右边导入 / 新建
+        var head = new DockPanel();
+        var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom };
+        if (m.HasImport)
+        {
+            var imp = UI.Button(Text.One("pets.grid.import"), ButtonKind.Secondary, click: () => m.Perform(new PetAction.ImportPack()), symbol: "tray.and.arrow.down");
+            imp.ToolTip = Text.One("pets.grid.import.help");
+            right.Children.Add(imp);
+        }
+        if (m.HasCreate)
+        {
+            var add = UI.Button(Text.One("pets.grid.new"), ButtonKind.Primary, click: () => m.Perform(new PetAction.NewPet()), symbol: "plus");
+            add.Margin = new Thickness(8, 0, 0, 0);
+            right.Children.Add(add);
+        }
+        DockPanel.SetDock(right, Dock.Right);
+        head.Children.Add(right);
+        var titles = new StackPanel();
+        titles.Children.Add(UI.Label(Text.One("pets.grid.title"), DP.Display, DP.Ink));
+        var sum = UI.Label(PetsModel.Summary(m.Pets, m.Concealed), DP.Callout, DP.Ink2);
+        sum.Margin = new Thickness(0, 4, 0, 0);
+        titles.Children.Add(sum);
+        head.Children.Add(titles);
+        sp.Children.Add(head);
+
+        var bar = ShowHideBar();
+        bar.Margin = new Thickness(0, DP.Space.L + 4, 0, 0);
+        sp.Children.Add(bar);
+
+        var cards = new AdaptiveGrid { MinColumn = 200, MaxColumn = 280, Gap = DP.Space.L, Margin = new Thickness(0, DP.Space.L + 4, 0, 0) };
+        foreach (var p in m.Pets) cards.Children.Add(Card(p));
+        if (m.HasCreate) cards.Children.Add(NewCard());
+        sp.Children.Add(cards);
+        return sp;
+    }
+
+    /// 「全部桌宠 显示 | 隐藏」：一直在这里（隐藏了才冒出个「显示」按钮的话，平时就找不到隐藏在哪）
+    FrameworkElement ShowHideBar()
+    {
+        var dock = new DockPanel();
+        var sw = UI.ShowHideSwitch(m.Concealed, m.HideKeys, () => m.Perform(new PetAction.ToggleConcealed()));
+        sw.VerticalAlignment = VerticalAlignment.Center;
+        sw.Margin = new Thickness(10, 0, 0, 0);
+        DockPanel.SetDock(sw, Dock.Right);
+        dock.Children.Add(sw);
+        var ic = UI.Icon(m.Concealed ? "eye.slash.fill" : "eye.fill", 14, DP.Ink2);
+        ic.Margin = new Thickness(0, 0, 10, 0);
+        ic.VerticalAlignment = VerticalAlignment.Center;
+        DockPanel.SetDock(ic, Dock.Left);
+        dock.Children.Add(ic);
+        var t = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        t.Children.Add(UI.Label(Text.One(m.Concealed ? "pets.showHide.title.hidden" : "pets.showHide.title.shown"), DP.Headline, DP.Ink));
+        var d = UI.Label(Text.One(m.Concealed ? "pets.showHide.detail.hidden" : "pets.showHide.detail.shown"), DP.Caption, DP.Ink3, wrap: true, maxLines: 2);
+        d.Margin = new Thickness(0, 2, 0, 0);
+        t.Children.Add(d);
+        dock.Children.Add(t);
+        return new Border
+        {
+            Child = dock,
+            Padding = new Thickness(DP.Space.M),
+            CornerRadius = new CornerRadius(DP.Radius.M),
+            Background = DP.B(DP.Ink.Opacity(m.Concealed ? 0.07 : 0.035)),
+        };
+    }
+
+    /// 卡片墙里的一张：头像、等级、名字、心情、两条属性；点卡片进详情
+    FrameworkElement Card(PetInfo p)
+    {
+        bool stored = p.Status == PetStatus.Stored;
+        var sp = new StackPanel();
+        var top = new DockPanel();
+        var lv = UI.Chip($"Lv {p.Level}", "star.fill", ChipTone.Accent);
+        lv.VerticalAlignment = VerticalAlignment.Top;
+        lv.ToolTip = Text.One("pets.card.level.help", ("等级", p.BondTitle));
+        AutomationProperties.SetName(lv, Text.One("pets.card.level.a11y", ("级数", $"{p.Level}"), ("等级", p.BondTitle)));
+        DockPanel.SetDock(lv, Dock.Right);
+        top.Children.Add(lv);
+        var av = UI.Avatar(stored ? Gray(p.Head) : p.Head, 52, p.Status);
+        if (stored) av.Opacity = 0.75;
+        av.HorizontalAlignment = HorizontalAlignment.Left;
+        top.Children.Add(av);
+        sp.Children.Add(top);
+
+        var nameRow = new DockPanel { Margin = new Thickness(0, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+        if (p.Status != PetStatus.OnDesk)
+        {
+            var chip = UI.StatusChip(p.Status);
+            chip.Margin = new Thickness(6, 0, 0, 0);
+            DockPanel.SetDock(chip, Dock.Right);
+            nameRow.Children.Add(chip);
+        }
+        nameRow.Children.Add(UI.Label(p.Name, DP.Name, DP.Ink));
+        sp.Children.Add(nameRow);
+        var mood = UI.Label(p.MoodLine, DP.Callout, DP.Ink3);
+        mood.Margin = new Thickness(0, 2, 0, 0);
+        sp.Children.Add(mood);
+        var h = UI.StatBar(Stat.Hunger, p.Hunger, compact: true);
+        h.Margin = new Thickness(0, 10, 0, 0);
+        sp.Children.Add(h);
+        var a = UI.StatBar(Stat.Affection, p.Affection, compact: true);
+        a.Margin = new Thickness(0, 10, 0, 0);
+        sp.Children.Add(a);
+
+        var row = new DockPanel { Margin = new Thickness(0, 12, 0, 0) };
+        var detail = UI.Button(Text.One("pets.card.detail"), ButtonKind.Ghost, ButtonSize.Small, () => m.Open(p.Id), "chevron.right", symbolAfter: true);
+        detail.Margin = new Thickness(0, 0, -8, 0);         // 文字按钮的底只在鼠标移上去时出现：字和卡片右边对齐
+        DockPanel.SetDock(detail, Dock.Right);
+        row.Children.Add(detail);
+        if (PrimaryButton(p) is { } b) { b.HorizontalAlignment = HorizontalAlignment.Left; row.Children.Add(b); }
+        else row.Children.Add(new Border());
+        sp.Children.Add(row);
+
+        var card = new Border
+        {
+            Child = sp,
+            Padding = new Thickness(DP.Space.M + 2),
+            CornerRadius = new CornerRadius(DP.Radius.L),
+            Background = DP.B(DP.Surface),
+            BorderBrush = DP.B(DP.Hairline),
+            BorderThickness = new Thickness(0.5),
+            Effect = UI.CardShadow(1),
+            Cursor = Cursors.Hand,
+        };
+        // 鼠标移上去：强调色细边（和 Mac 一样）
+        card.MouseEnter += (_, _) => { card.BorderBrush = DP.B(DP.Accent.Opacity(0.45)); card.BorderThickness = new Thickness(1); };
+        card.MouseLeave += (_, _) => { card.BorderBrush = DP.B(DP.Hairline); card.BorderThickness = new Thickness(0.5); };
+        // 点卡片空白处进详情（读屏、键盘用卡片里的「详情」按钮）
+        card.MouseLeftButtonUp += (_, e) => { if (e.OriginalSource is not DependencyObject d || FindButton(d) == null) m.Open(p.Id); };
+        card.ContextMenu = Menu(p, showDetail: true);
+        AutomationProperties.SetName(card, Text.One("pets.card.a11y", ("名字", p.Name), ("心情", p.MoodLine)));
+        return card;
+    }
+
+    static Button? FindButton(DependencyObject d)
+    {
+        for (var x = d; x != null; x = VisualTreeHelper.GetParent(x) ?? LogicalTreeHelper.GetParent(x))
+        {
+            if (x is Button b) return b;
+            if (x is Border { Cursor: { } c } && c == Cursors.Hand) return null;
+        }
+        return null;
+    }
+
+    Button? PrimaryButton(PetInfo p)
+    {
+        if (p.IsDefault)
+        {
+            if (!m.HasCreate) return null;
+            var r = UI.Button(Text.One("pets.card.replace"), ButtonKind.Secondary, ButtonSize.Small, () => m.Perform(new PetAction.NewPet()));
+            r.ToolTip = Text.One("pets.card.replace.help");
+            return r;
+        }
+        if (p.Status == PetStatus.Stored)
+            return UI.Button(Text.One("pets.card.putOnDesk"), ButtonKind.Secondary, ButtonSize.Small, () => m.Perform(new PetAction.PutOnDesk(p.Id)));
+        bool can = PanelModel.CanPutAway(p, m.Pets);
+        var b = UI.Button(Text.One("pets.card.putAway"), ButtonKind.Secondary, ButtonSize.Small, () => m.Perform(new PetAction.PutAway(p.Id)));
+        b.IsEnabled = can;
+        b.ToolTip = Text.One(can ? "pets.card.putAway.help" : "pets.card.putAway.lastOne");
+        ToolTipService.SetShowOnDisabled(b, true);
+        return b;
+    }
+
+    /// 卡片墙最后一张：新建一只（虚线框）
+    FrameworkElement NewCard()
+    {
+        var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+        var plus = new Border
+        {
+            Width = 44, Height = 44, CornerRadius = new CornerRadius(22), Background = DP.B(DP.AccentSoft),
+            Child = UI.Icon("plus", 18, DP.AccentText), HorizontalAlignment = HorizontalAlignment.Center,
+        };
+        sp.Children.Add(plus);
+        var t = UI.Label(Text.One("pets.newCard.title"), DP.Headline, DP.Ink);
+        t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 10, 0, 0);
+        sp.Children.Add(t);
+        var d = UI.Label(Text.One("pets.newCard.detail"), DP.Caption, DP.Ink3, wrap: true, maxLines: 2);
+        d.HorizontalAlignment = HorizontalAlignment.Center; d.TextAlignment = TextAlignment.Center; d.Margin = new Thickness(12, 10, 12, 0);
+        sp.Children.Add(d);
+        var dash = new System.Windows.Shapes.Rectangle
+        {
+            RadiusX = DP.Radius.L, RadiusY = DP.Radius.L, StrokeThickness = 1.2, StrokeDashArray = [5 / 1.2, 4 / 1.2],
+            Stroke = DP.B(DP.Ink3.Opacity(0.45)), Fill = DP.B(DP.Ink.Opacity(0.025)),
+        };
+        var g = new Grid { MinHeight = 208, Cursor = Cursors.Hand, Background = Brushes.Transparent };
+        g.Children.Add(dash);
+        g.Children.Add(sp);
+        g.MouseEnter += (_, _) => { dash.Stroke = DP.B(DP.Accent.Opacity(0.6)); dash.Fill = DP.B(DP.Ink.Opacity(0.05)); };
+        g.MouseLeave += (_, _) => { dash.Stroke = DP.B(DP.Ink3.Opacity(0.45)); dash.Fill = DP.B(DP.Ink.Opacity(0.025)); };
+        var btn = new Button { Content = g, Template = Plain(), Focusable = true };
+        btn.Click += (_, _) => m.Perform(new PetAction.NewPet());
+        AutomationProperties.SetName(btn, Text.One("pets.newCard.title"));
+        return btn;
+    }
+
+    /// 右键一只（卡片、详情页的大头像）的菜单：和托盘面板头像的右键一致（造型、装扮、分享等画法和分享做好再加）
+    ContextMenu Menu(PetInfo p, bool showDetail)
+    {
+        var menu = new ContextMenu();
+        menu.Items.Add(new MenuItem { Header = p.Name, IsEnabled = false });
+        MenuItem Item(string text, Action a, bool enabled = true)
+        {
+            var i = new MenuItem { Header = text, IsEnabled = enabled };
+            i.Click += (_, _) => a();
+            return i;
+        }
+        if (showDetail) menu.Items.Add(Item(Text.One("pets.menu.detail"), () => m.Open(p.Id)));
+        if (p.Status == PetStatus.Stored) menu.Items.Add(Item(Text.One("pets.menu.putOnDesk"), () => m.Perform(new PetAction.PutOnDesk(p.Id))));
+        else if (!p.IsDefault) menu.Items.Add(Item(Text.One("pets.menu.putAway"), () => m.Perform(new PetAction.PutAway(p.Id)), PanelModel.CanPutAway(p, m.Pets)));
+        if (!p.IsDefault)
+        {
+            menu.Items.Add(new Separator());
+            menu.Items.Add(Item(Text.One("pets.menu.delete", ("名字", p.Name)), () => m.Perform(new PetAction.Delete(p.Id))));
+        }
+        return menu;
+    }
+
+    // MARK: 详情
+
+    FrameworkElement Detail(PetInfo p)
+    {
+        var sp = new StackPanel { Margin = new Thickness(28, 20, 28, 28) };
+        var back = UI.Button(Text.One("pets.detail.back"), ButtonKind.Ghost, ButtonSize.Small, () => m.Open(null), "chevron.left");
+        back.HorizontalAlignment = HorizontalAlignment.Left;
+        back.Margin = new Thickness(-8, 0, 0, 0);
+        sp.Children.Add(back);
+
+        var cols = new Grid { Margin = new Thickness(0, DP.Space.L, 0, 0) };
+        cols.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(236) });
+        cols.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(DP.Space.XL) });
+        cols.ColumnDefinitions.Add(new ColumnDefinition());
+        var stage = Stage(p);
+        stage.VerticalAlignment = VerticalAlignment.Top;
+        cols.Children.Add(stage);
+
+        var right = new StackPanel();
+        void Add(UIElement e, double gap = DP.Space.L + 2)
+        {
+            if (right.Children.Count > 0 && e is FrameworkElement fe) fe.Margin = new Thickness(fe.Margin.Left, gap, fe.Margin.Right, fe.Margin.Bottom);
+            right.Children.Add(e);
+        }
+        Add(Identity(p));
+        Add(BondBlock(p));
+        Add(Actions(p));
+        Add(Record(p));
+        Add(Footer(p));
+        System.Windows.Controls.Grid.SetColumn(right, 2);
+        cols.Children.Add(right);
+        sp.Children.Add(cols);
+        return sp;
+    }
+
+    /// 左边：站在地上的大头像（全身照在 W2 画法做好后换上）
+    FrameworkElement Stage(PetInfo p)
+    {
+        bool stored = p.Status == PetStatus.Stored;
+        var g = new Grid { Height = 272 };
+        g.Children.Add(new Border
+        {
+            CornerRadius = new CornerRadius(DP.Radius.L),
+            Background = DP.B(DP.Surface),
+            BorderBrush = DP.B(DP.Hairline),
+            BorderThickness = new Thickness(0.5),
+        });
+        // 上面是纸面，往下渐渐有一点暖色，像站在地上
+        g.Children.Add(new Border
+        {
+            CornerRadius = new CornerRadius(DP.Radius.L),
+            Background = new LinearGradientBrush(DP.C(DP.Amber.Opacity(0)), DP.C(DP.Amber.Opacity(DP.Dark ? 0.10 : 0.12)), 90),
+        });
+        // 地上的影子
+        g.Children.Add(new System.Windows.Shapes.Ellipse
+        {
+            Width = 120, Height = 14, Fill = DP.B(DP.Ink.Opacity(0.10)), VerticalAlignment = VerticalAlignment.Bottom,
+            Margin = new Thickness(0, 0, 0, 46), Effect = new System.Windows.Media.Effects.BlurEffect { Radius = 8 },
+        });
+        var av = UI.Avatar(stored ? Gray(p.Head) : p.Head, 120);
+        av.VerticalAlignment = VerticalAlignment.Bottom;
+        av.Margin = new Thickness(0, 0, 0, 56);
+        if (stored) av.Opacity = 0.8;
+        g.Children.Add(av);
+        if (p.Status != PetStatus.OnDesk)
+        {
+            var chip = UI.StatusChip(p.Status);
+            chip.HorizontalAlignment = HorizontalAlignment.Left;
+            chip.VerticalAlignment = VerticalAlignment.Top;
+            chip.Margin = new Thickness(10);
+            g.Children.Add(chip);
+        }
+        g.ContextMenu = Menu(p, showDetail: false);
+        g.Background = Brushes.Transparent;
+        return g;
+    }
+
+    FrameworkElement Identity(PetInfo p)
+    {
+        var sp = new StackPanel();
+        var row = new DockPanel();
+        if (editing && editingId == p.Id) row.Children.Add(NameEditor(p));
+        else
+        {
+            var name = UI.Label(p.Name, DP.Display, DP.Ink);
+            name.VerticalAlignment = VerticalAlignment.Center;
+            if (!p.IsDefault)
+            {
+                var pen = UI.IconButton("pencil", Text.One("pets.detail.rename"), 26, () => StartEditing(p));
+                pen.Margin = new Thickness(8, 0, 0, 0);
+                pen.VerticalAlignment = VerticalAlignment.Center;
+                DockPanel.SetDock(name, Dock.Left);
+                DockPanel.SetDock(pen, Dock.Left);
+                row.Children.Add(name);
+                row.Children.Add(pen);
+                name.MouseLeftButtonDown += (_, e) => { if (e.ClickCount == 2) StartEditing(p); };
+                row.Children.Add(new Border());
+            }
+            else row.Children.Add(name);
+        }
+        sp.Children.Add(row);
+        var mood = UI.Label(p.IsDefault ? Text.One("pets.detail.defaultMood") : p.MoodLine, DP.BodyText, DP.Ink2);
+        mood.Margin = new Thickness(0, 4, 0, 0);
+        sp.Children.Add(mood);
+        return sp;
+    }
+
+    Guid? editingId;
+    TextBox? nameBox;
+
+    void StartEditing(PetInfo p)
+    {
+        if (p.IsDefault) return;
+        editing = true;                                    // 改名时不重搭（定时刷新会把输入框冲掉）
+        editingId = p.Id;
+        root.Child = UI.Scroll(Detail(p));
+        nameBox?.Dispatcher.BeginInvoke(() => { nameBox?.Focus(); nameBox?.SelectAll(); }, System.Windows.Threading.DispatcherPriority.Input);
+    }
+
+    FrameworkElement NameEditor(PetInfo p)
+    {
+        var box = new TextBox
+        {
+            Text = p.Name,
+            MaxLength = PetsModel.MaxNameLength * 2,          // 按 char 算，emoji 占两个；真正截断在 CleanName
+            FontFamily = DP.Display.Family, FontSize = DP.Display.Size, FontWeight = DP.Display.Weight,
+            Foreground = DP.B(DP.Ink), Background = DP.B(DP.Raised), CaretBrush = DP.B(DP.Ink),
+            BorderBrush = DP.B(DP.Accent), BorderThickness = new Thickness(1.5), Padding = new Thickness(6, 0, 6, 0),
+            MinWidth = 160, MaxWidth = 320, VerticalContentAlignment = VerticalAlignment.Center,
+        };
+        AutomationProperties.SetName(box, Text.One("pets.detail.name.placeholder"));
+        nameBox = box;
+        box.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter) { Commit(); e.Handled = true; }
+            else if (e.Key == Key.Escape) { CancelEditing(); e.Handled = true; }
+        };
+        box.LostKeyboardFocus += (_, _) => { if (editing) Commit(); };
+        var ok = UI.Button(Text.One("pets.detail.name.ok"), ButtonKind.Primary, ButtonSize.Small, Commit);
+        ok.Margin = new Thickness(8, 0, 0, 0);
+        ok.VerticalAlignment = VerticalAlignment.Center;
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        row.Children.Add(box);
+        row.Children.Add(ok);
+        return row;
+
+        void Commit() => CommitName(box.Text, p);
+    }
+
+    /// 改名完成（回车、点「好」、点到别处）：整理过、和原来不一样才改
+    public void CommitName(string text, PetInfo p)
+    {
+        if (!editing) return;
+        StopEditing();
+        if (PetsModel.CleanName(text) is { } n && n != p.Name) m.Perform(new PetAction.Rename(p.Id, n));
+    }
+
+    public void CancelEditing() { if (editing) StopEditing(); }
+
+    void StopEditing()
+    {
+        editing = false;
+        editingId = null;
+        nameBox = null;
+        Rebuild();
+    }
+
+    /// 自测用：进改名（不用点铅笔）
+    public void BeginRename(Guid id) { if (m.Pets.FirstOrDefault(x => x.Id == id) is { } p) StartEditing(p); }
+
+    FrameworkElement BondBlock(PetInfo p)
+    {
+        var sp = new StackPanel();
+        var chips = new WrapPanel();
+        void Chip(FrameworkElement c) { c.Margin = new Thickness(0, 0, 6, 4); chips.Children.Add(c); }
+        Chip(UI.Chip($"Lv {p.Level} · {p.BondTitle}", "star.fill", ChipTone.Accent));
+        if (p.DayCount() is { } d) Chip(UI.Chip(Text.One("pets.detail.dayCount", ("天数", $"{d}")), "calendar"));
+        if (!p.IsDefault) Chip(PersonalityChip(p));
+        sp.Children.Add(chips);
+        var bars = new StackPanel { MaxWidth = 360, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 0) };
+        bars.Children.Add(UI.StatBar(Stat.Hunger, p.Hunger));
+        var a = UI.StatBar(Stat.Affection, p.Affection);
+        a.Margin = new Thickness(0, 10, 0, 0);
+        bars.Children.Add(a);
+        bars.Width = 360;
+        sp.Children.Add(bars);
+        var hint = UI.Label(BondHint(p), DP.Caption, DP.Ink3, wrap: true, maxLines: 2);
+        hint.Margin = new Thickness(0, 10, 0, 0);
+        sp.Children.Add(hint);
+        return sp;
+    }
+
+    public static string BondHint(PetInfo p) => Bond.ToNext(p.Affection) is not { } n
+        ? Text.One("pets.detail.bond.max", ("等级", Bond.Title(Bond.MaxLevel)))
+        : Text.One("pets.detail.bond.next", ("点数", $"{n}"), ("级数", $"{p.Level + 1}"), ("等级", Bond.Title(p.Level + 1)));
+
+    /// 性格小标签，点开换性格
+    FrameworkElement PersonalityChip(PetInfo p)
+    {
+        var tint = p.Personality.Tint();
+        var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        var ic = UI.Icon(p.Personality.Symbol(), 10, tint);
+        ic.Margin = new Thickness(0, 0, 4, 0);
+        row.Children.Add(ic);
+        row.Children.Add(UI.Label(p.Personality.Title(), Fonts.Body(11, FontWeights.Medium), tint));
+        var chev = UI.Icon("chevron.down", 7, tint);
+        chev.Margin = new Thickness(4, 1, 0, 0);
+        chev.Opacity = 0.7;
+        row.Children.Add(chev);
+        var pill = new Border { Child = row, Height = 20, Padding = new Thickness(8, 0, 8, 0), CornerRadius = new CornerRadius(10), Background = DP.B(tint.Opacity(0.13)) };
+        var btn = new Button { Content = pill, Template = Plain(), Cursor = Cursors.Hand, VerticalAlignment = VerticalAlignment.Top };
+        btn.MouseEnter += (_, _) => pill.Background = DP.B(tint.Opacity(0.2));
+        btn.MouseLeave += (_, _) => pill.Background = DP.B(tint.Opacity(0.13));
+        var menu = new ContextMenu();
+        foreach (var k in Enum.GetValues<PetPersonality>())
+        {
+            var i = new MenuItem { Header = k.Title(), IsCheckable = true, IsChecked = k == p.Personality };
+            i.Click += (_, _) => { if (k != p.Personality) m.Perform(new PetAction.SetPersonality(p.Id, k)); };
+            menu.Items.Add(i);
+        }
+        btn.ContextMenu = menu;
+        btn.Click += (_, _) => { menu.PlacementTarget = btn; menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom; menu.IsOpen = true; };
+        btn.ToolTip = Text.One("pets.personality.help", ("说明", p.Personality.Blurb()));
+        AutomationProperties.SetName(btn, Text.One("pets.personality.a11y", ("性格", p.Personality.Title())));
+        return btn;
+    }
+
+    FrameworkElement Actions(PetInfo p)
+    {
+        if (PanelModel.BodyFor(p, m.Concealed) == PanelModel.Body.Stored)
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            var put = UI.Button(Text.One("pets.detail.putOnDesk"), ButtonKind.Primary, click: () => m.Perform(new PetAction.PutOnDesk(p.Id)), symbol: "arrow.down.to.line");
+            row.Children.Add(put);
+            var hint = UI.Label(Text.One("pets.detail.putOnDesk.hint"), DP.Caption, DP.Ink3, wrap: true, maxLines: 2);
+            hint.Margin = new Thickness(10, 0, 0, 0);
+            hint.VerticalAlignment = VerticalAlignment.Center;
+            hint.MaxWidth = 240;
+            row.Children.Add(hint);
+            return row;
+        }
+        // 和托盘面板同一组按钮；全部隐藏时灰掉，旁边就是「显示 | 隐藏」
+        var sp = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left, Width = 360 };
+        var grid = PanelView.ActionGrid(p, m.Pets, m.Concealed, m.Perform, m.HasCreate);
+        sp.Children.Add(grid);
+        if (m.Concealed)
+        {
+            // 说明在左边（放不下折行），开关在右边；都在按钮那么宽里
+            var r = new DockPanel { Margin = new Thickness(0, 10, 0, 0) };
+            var sw = UI.ShowHideSwitch(true, m.HideKeys, () => m.Perform(new PetAction.ToggleConcealed()));
+            sw.VerticalAlignment = VerticalAlignment.Center;
+            sw.Margin = new Thickness(10, 0, 0, 0);
+            DockPanel.SetDock(sw, Dock.Right);
+            r.Children.Add(sw);
+            var t = UI.Label(Text.One("pets.detail.concealedHint"), DP.Caption, DP.Ink3, wrap: true, maxLines: 3);
+            t.VerticalAlignment = VerticalAlignment.Center;
+            r.Children.Add(t);
+            sp.Children.Add(r);
+        }
+        return sp;
+    }
+
+    FrameworkElement Record(PetInfo p)
+    {
+        var sp = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left };
+        sp.Children.Add(UI.Label(Text.One("pets.record.title"), DP.Caption, DP.Ink3));
+        var g = new UniformGridRow();
+        g.Children.Add(RecordItem($"{p.TimesPetted}", Text.One("pets.record.petted.unit"), Text.One("pets.record.petted")));
+        g.Children.Add(RecordItem($"{p.FoodsEaten}", Text.One("pets.record.foods.unit"), Text.One("pets.record.foods")));
+        g.Children.Add(RecordItem($"{p.FilesEaten}", Text.One("pets.record.files.unit"), Text.One("pets.record.files")));
+        g.Children.Add(RecordItem(p.CreatedAt is { } c ? DateText(c) : "—", "", Text.One("pets.record.arrived")));
+        sp.Children.Add(new Border
+        {
+            Child = g,
+            Width = 420,
+            Margin = new Thickness(0, 8, 0, 0),
+            Padding = new Thickness(0, DP.Space.M, 0, DP.Space.M),
+            CornerRadius = new CornerRadius(DP.Radius.M),
+            Background = DP.B(DP.Surface),
+            BorderBrush = DP.B(DP.Hairline),
+            BorderThickness = new Thickness(0.5),
+        });
+        return sp;
+    }
+
+    /// 来的日子：今年的不写年份；不是今年的写成 2025.3.4（一格放不下「2025年3月4日」）
+    public static string DateText(DateTime utc, DateTime? now = null)
+    {
+        var d = utc.ToLocalTime();
+        bool thisYear = d.Year == (now ?? DateTime.Now).Year;
+        var fmt = Text.One(thisYear ? "pets.record.arrived.dateFormat.thisYear" : "pets.record.arrived.dateFormat.otherYear");
+        // Mac 的日期格式和 .NET 的写法一样（M、d、yyyy、MMM、引号里的字原样）；单独一个字母的要加 % 才不被当成标准格式
+        if (fmt.Length == 1) fmt = "%" + fmt;
+        return d.ToString(fmt, CultureInfo.GetCultureInfo(Text.Language));
+    }
+
+    static FrameworkElement RecordItem(string value, string unit, string label)
+    {
+        var sp = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
+        var top = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+        var v = UI.Label(value, Fonts.Title(17, FontWeights.SemiBold), DP.Ink);
+        System.Windows.Documents.Typography.SetNumeralAlignment(v, FontNumeralAlignment.Tabular);
+        top.Children.Add(v);
+        if (unit.Length > 0)
+        {
+            var u = UI.Label(unit, DP.Caption, DP.Ink3);
+            u.Margin = new Thickness(2, 0, 0, 2);
+            u.VerticalAlignment = VerticalAlignment.Bottom;
+            top.Children.Add(u);
+        }
+        // 放不下时整体缩小一点（Mac 的 minimumScaleFactor 0.7）
+        sp.Children.Add(new Viewbox { Child = top, StretchDirection = StretchDirection.DownOnly, MaxWidth = 100, Height = 24 });
+        var l = UI.Label(label, DP.Caption, DP.Ink3);
+        l.HorizontalAlignment = HorizontalAlignment.Center;
+        l.Margin = new Thickness(0, 3, 0, 0);
+        sp.Children.Add(l);
+        return sp;
+    }
+
+    FrameworkElement Footer(PetInfo p)
+    {
+        if (p.IsDefault)
+        {
+            // 上面已经有「换成朋友」了，这里只说一句会发生什么
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            var ic = UI.Icon("info.circle", 11, DP.Ink3);
+            ic.Margin = new Thickness(0, 0, 6, 0);
+            row.Children.Add(ic);
+            row.Children.Add(UI.Label(Text.One("pets.detail.defaultFooter"), DP.Caption, DP.Ink3, wrap: true, maxLines: 2));
+            return row;
+        }
+        var del = UI.Button(Text.One("pets.detail.delete", ("名字", p.Name)), ButtonKind.Destructive, ButtonSize.Small, () => m.Perform(new PetAction.Delete(p.Id)), "trash");
+        del.HorizontalAlignment = HorizontalAlignment.Left;
+        del.Margin = new Thickness(-8, 0, 0, 0);
+        del.ToolTip = Text.One("pets.detail.delete.help");
+        return del;
+    }
+
+    // MARK: 小工具
+
+    static ControlTemplate Plain()
+    {
+        var t = new ControlTemplate(typeof(Button));
+        t.VisualTree = new FrameworkElementFactory(typeof(ContentPresenter));
+        return t;
+    }
+
+    static ImageSource? Gray(ImageSource? s) => s is BitmapSource b ? PanelView.Grayscale(b) : s;
+}
+
+/// 卡片墙的格子（Mac 的 adaptive 列）：每列至少 MinColumn 宽，放得下几列放几列，列宽撑满但不超过 MaxColumn
+public sealed class AdaptiveGrid : Panel
+{
+    public double MinColumn { get; set; } = 200;
+    public double MaxColumn { get; set; } = 280;
+    public double Gap { get; set; } = 16;
+
+    (int Cols, double W) Layout(double width)
+    {
+        if (double.IsInfinity(width)) width = MaxColumn * 3 + Gap * 2;
+        int cols = Math.Max(1, (int)((width + Gap) / (MinColumn + Gap)));
+        double w = Math.Min(MaxColumn, (width - Gap * (cols - 1)) / cols);
+        return (cols, w);
+    }
+
+    protected override Size MeasureOverride(Size available)
+    {
+        var (cols, w) = Layout(available.Width);
+        double total = 0, rowH = 0;
+        int i = 0;
+        // 一行里的卡片一样高（取最高的）
+        var heights = new List<double>();
+        foreach (UIElement c in InternalChildren)
+        {
+            c.Measure(new Size(w, double.PositiveInfinity));
+            rowH = Math.Max(rowH, c.DesiredSize.Height);
+            if (++i % cols == 0) { heights.Add(rowH); rowH = 0; }
+        }
+        if (i % cols != 0) heights.Add(rowH);
+        rows = heights;
+        total = heights.Sum() + Gap * Math.Max(0, heights.Count - 1);
+        return new Size(double.IsInfinity(available.Width) ? cols * w + Gap * (cols - 1) : available.Width, total);
+    }
+
+    List<double> rows = [];
+
+    protected override Size ArrangeOverride(Size final)
+    {
+        var (cols, w) = Layout(final.Width);
+        double y = 0;
+        int i = 0;
+        foreach (UIElement c in InternalChildren)
+        {
+            int r = i / cols, k = i % cols;
+            double h = r < rows.Count ? rows[r] : c.DesiredSize.Height;
+            if (k == 0 && r > 0) y += rows[r - 1] + Gap;
+            c.Arrange(new Rect(k * (w + Gap), y, w, h));
+            i++;
+        }
+        return final;
+    }
+}
+
+/// 小档案那一行：几格一样宽
+public sealed class UniformGridRow : System.Windows.Controls.Primitives.UniformGrid
+{
+    public UniformGridRow() { Rows = 1; }
+}

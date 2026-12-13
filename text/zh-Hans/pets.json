@@ -30,6 +30,7 @@
   "pets.showHide.title.shown": "全部桌宠显示中",
   "pets.showHide.title.hidden": "全部桌宠隐藏中",
   "pets.showHide.detail.shown": "隐藏后桌面上一只都不露，只剩菜单栏的 🐾；开会、录屏时用",
+  "pets.showHide.detail.shown@windows": "隐藏后桌面上一只都不露，只剩托盘里的 🐾；开会、录屏时用",
   "pets.showHide.detail.hidden": "隐藏的时候它们不动、不说话，也饿得很慢",
   "pets.card.level.help": "亲密等级：{等级}",
   "pets.card.level.a11y": "亲密等级 {级数} 级，{等级}",

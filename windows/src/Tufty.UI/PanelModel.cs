@@ -12,6 +12,20 @@ public sealed record PetInfo(Guid Id, string Name, ImageSource? Head, double Hun
     public string Style { get; init; } = "hoodie";
     /// 什么时候来的（默认团子没有）
     public DateTime? CreatedAt { get; init; }
+    /// 小档案：摸头次数、吃了几份零食、吃掉几个文件
+    public int TimesPetted { get; init; }
+    public int FoodsEaten { get; init; }
+    public int FilesEaten { get; init; }
+    /// 性格（默认团子是随和）
+    public PetPersonality Personality { get; init; } = PetPersonality.Easygoing;
+
+    /// 亲密等级（亲密度每 20 点一级）
+    public int Level => Bond.Level(Affection);
+    public string BondTitle => Bond.Title(Level);
+
+    /// 认识第几天（来的那天算第 1 天，按日历日算；时钟往回调了也至少是 1）；默认团子没有
+    public int? DayCount(DateTime? now = null) =>
+        CreatedAt is { } c ? Math.Max(1, ((now ?? DateTime.Now).Date - c.ToLocalTime().Date).Days + 1) : null;
 
     /// 一句话心情（和桌面上桌宠说话的口吻一致）
     public string MoodLine => Status switch
@@ -22,6 +36,49 @@ public sealed record PetInfo(Guid Id, string Name, ImageSource? Head, double Hun
         PetStatus.Stored => Text.One("pets.mood.stored"),
         PetStatus.Following => Text.One("pets.mood.following"),
         _ => Hunger < 25 ? Text.One("pets.mood.hungry") : Affection > 60 ? Text.One("pets.mood.clingy") : Text.One("pets.mood.happy"),
+    };
+}
+
+/// 亲密等级：只是把亲密度换个说法，不另外存（和 Mac 版 DPBond 一样）
+public static class Bond
+{
+    public static IReadOnlyList<string> Titles => Text.Lines("pets.bond.titles");
+    public static int MaxLevel => Titles.Count;
+
+    /// 亲密度每 20 点升一级：Lv 1（0–19）… Lv 5（80–99），满 100 是 Lv 6
+    public static int Level(double affection) => Math.Min(MaxLevel, 1 + (int)(Math.Max(0, affection) / 20));
+
+    public static string Title(int level) => Titles[Math.Clamp(level, 1, MaxLevel) - 1];
+
+    /// 还差多少亲密度升下一级（差半点也说 1）；满级 null
+    public static int? ToNext(double affection)
+    {
+        int l = Level(affection);
+        if (l >= MaxLevel) return null;
+        return Math.Max(1, (int)Math.Ceiling(l * 20 - affection));
+    }
+}
+
+/// 性格的图标和颜色（和 Mac 一样）
+public static class PersonalityLook
+{
+    public static string Title(this PetPersonality p) => Text.One($"personality.{Text.KeyOf(p)}.title");
+    public static string Blurb(this PetPersonality p) => Text.One($"personality.{Text.KeyOf(p)}.blurb");
+    public static string Symbol(this PetPersonality p) => p switch
+    {
+        PetPersonality.Lively => "bolt.fill",
+        PetPersonality.Lazy => "moon.zzz.fill",
+        PetPersonality.Clingy => "heart.fill",
+        PetPersonality.Tsundere => "crown.fill",
+        _ => "leaf.fill",
+    };
+    public static DPColor Tint(this PetPersonality p) => p switch
+    {
+        PetPersonality.Lively => DP.Amber,
+        PetPersonality.Lazy => DP.AccentText,
+        PetPersonality.Clingy => DP.Rose,
+        PetPersonality.Tsundere => DP.Brick,
+        _ => DP.Sage,
     };
 }
 
@@ -41,8 +98,14 @@ public abstract record PetAction
     /// 隐藏 / 显示全部桌宠
     public sealed record ToggleConcealed : PetAction;
     public sealed record NewPet : PetAction;
+    /// 导入桌宠包：App 弹选文件
+    public sealed record ImportPack : PetAction;
     /// 齿轮：打开设置页
     public sealed record Settings : PetAction;
+    /// 改名（已经整理过，见 PetsModel.CleanName）
+    public sealed record Rename(Guid Id, string Name) : PetAction;
+    /// 换性格
+    public sealed record SetPersonality(Guid Id, PetPersonality Personality) : PetAction;
 }
 
 /// 托盘面板的状态（和 Mac 版 DPMenuModel 一样）。App 打开面板时、面板开着时定时把最新的桌宠信息填进来

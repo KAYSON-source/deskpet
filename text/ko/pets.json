@@ -30,6 +30,7 @@
   "pets.showHide.title.shown": "모든 펫이 보여요",
   "pets.showHide.title.hidden": "모든 펫이 숨겨져 있어요",
   "pets.showHide.detail.shown": "숨기면 바탕화면에 한 마리도 안 보이고 메뉴 막대의 🐾만 남아요. 회의나 화면 녹화할 때 좋아요",
+  "pets.showHide.detail.shown@windows": "숨기면 바탕화면에 한 마리도 안 보이고 알림 영역의 🐾만 남아요. 회의나 화면 녹화할 때 좋아요",
   "pets.showHide.detail.hidden": "숨어 있는 동안에는 움직이거나 말하지 않고, 배도 아주 천천히 고파져요",
   "pets.card.level.help": "친밀도 단계: {等级}",
   "pets.card.level.a11y": "친밀도 {级数}단계, {等级}",

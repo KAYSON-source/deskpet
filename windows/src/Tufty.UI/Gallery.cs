@@ -68,6 +68,16 @@ public static class Gallery
     public static List<string> Panel(string outDir, string? avatarPng = null) =>
         RenderAll(outDir, "panel", _ => PanelSheet.Build(avatarPng is { } p && File.Exists(p) ? Load(p) : null), PanelSheet.Width);
 
+    /// 「我的桌宠」：每种情况一组
+    public static List<string> Pets(string outDir, string? avatarPng = null, string[]? cases = null, string[]? languages = null, string[]? themes = null)
+    {
+        var head = avatarPng is { } p && File.Exists(p) ? avatarPng : null;
+        var all = new List<string>();
+        foreach (var c in cases ?? PetsSheet.Cases)
+            all.AddRange(RenderAll(outDir, $"pets-{c}", _ => PetsSheet.Build(c, head != null ? Load(head) : null), PetsSheet.Width, languages, themes));
+        return all;
+    }
+
     internal static BitmapImage Load(string path)
     {
         var b = new BitmapImage();

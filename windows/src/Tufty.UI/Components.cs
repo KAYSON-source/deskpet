@@ -156,7 +156,7 @@ public static class UI
     }
 
     public static Button Button(string title, ButtonKind kind = ButtonKind.Secondary, ButtonSize size = ButtonSize.Regular,
-                                Action? click = null, string? symbol = null)
+                                Action? click = null, string? symbol = null, bool symbolAfter = false)
     {
         var fg = kind switch
         {
@@ -171,8 +171,9 @@ public static class UI
         {
             var sp = new StackPanel { Orientation = Orientation.Horizontal };
             var ic = Icon(symbol, size == ButtonSize.Small ? 11 : 12, fg);
-            ic.Margin = new Thickness(0, 0, 6, 0);
-            sp.Children.Add(ic); sp.Children.Add(label);
+            // 图标一般在字前面；「详情 ›」这种在后面
+            if (symbolAfter) { ic.Margin = new Thickness(4, 1, 0, 0); ic.VerticalAlignment = VerticalAlignment.Center; sp.Children.Add(label); sp.Children.Add(ic); }
+            else { ic.Margin = new Thickness(0, 0, 6, 0); sp.Children.Add(ic); sp.Children.Add(label); }
             content = sp;
         }
         double h = size == ButtonSize.Small ? 24 : size == ButtonSize.Large ? 36 : 30;
@@ -479,6 +480,75 @@ public static class UI
     }
 
     /// 细分隔线
+    /// 能上下滚的区域：细滚动条（和 Windows 11 自己的一样细、圆头，颜色跟风格），没有上下箭头
+    public static ScrollViewer Scroll(UIElement content)
+    {
+        var sv = new ScrollViewer
+        {
+            Content = content,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Focusable = false,
+        };
+        sv.Resources.Add(typeof(System.Windows.Controls.Primitives.ScrollBar), SlimScrollBar());
+        return sv;
+    }
+
+    static Style SlimScrollBar()
+    {
+        // 滑块：平时细细一条，鼠标移上去变粗、变深；点轨道空白处翻一页（和系统一样）；没有上下箭头
+        string Hex(DPColor c) { var x = DP.C(c); return $"#{x.A:X2}{x.R:X2}{x.G:X2}{x.B:X2}"; }
+        string xaml = $"""
+            <Style xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                   TargetType="ScrollBar">
+              <Setter Property="Width" Value="12"/>
+              <Setter Property="MinWidth" Value="12"/>
+              <Setter Property="Template">
+                <Setter.Value>
+                  <ControlTemplate TargetType="ScrollBar">
+                    <Border Background="Transparent" Padding="0,3,0,3">
+                      <Track x:Name="PART_Track" IsDirectionReversed="True">
+                        <Track.DecreaseRepeatButton>
+                          <RepeatButton Command="ScrollBar.PageUpCommand" Focusable="False">
+                            <RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate></RepeatButton.Template>
+                          </RepeatButton>
+                        </Track.DecreaseRepeatButton>
+                        <Track.Thumb>
+                          <Thumb>
+                            <Thumb.Template>
+                              <ControlTemplate TargetType="Thumb">
+                                <Border x:Name="bd" Width="4" CornerRadius="2" HorizontalAlignment="Center" Background="{Hex(DP.Ink3.Opacity(0.45))}"/>
+                                <ControlTemplate.Triggers>
+                                  <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="bd" Property="Width" Value="7"/>
+                                    <Setter TargetName="bd" Property="CornerRadius" Value="3.5"/>
+                                    <Setter TargetName="bd" Property="Background" Value="{Hex(DP.Ink3.Opacity(0.75))}"/>
+                                  </Trigger>
+                                  <Trigger Property="IsDragging" Value="True">
+                                    <Setter TargetName="bd" Property="Width" Value="7"/>
+                                    <Setter TargetName="bd" Property="CornerRadius" Value="3.5"/>
+                                    <Setter TargetName="bd" Property="Background" Value="{Hex(DP.Ink3)}"/>
+                                  </Trigger>
+                                </ControlTemplate.Triggers>
+                              </ControlTemplate>
+                            </Thumb.Template>
+                          </Thumb>
+                        </Track.Thumb>
+                        <Track.IncreaseRepeatButton>
+                          <RepeatButton Command="ScrollBar.PageDownCommand" Focusable="False">
+                            <RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate></RepeatButton.Template>
+                          </RepeatButton>
+                        </Track.IncreaseRepeatButton>
+                      </Track>
+                    </Border>
+                  </ControlTemplate>
+                </Setter.Value>
+              </Setter>
+            </Style>
+            """;
+        return (Style)System.Windows.Markup.XamlReader.Parse(xaml);
+    }
+
     public static Border Divider() => new() { Height = 0.5, Background = DP.B(DP.Hairline), SnapsToDevicePixels = true };
 
     /// 快捷操作方块（托盘面板里的「投喂」「睡觉」「叫回来」……）
