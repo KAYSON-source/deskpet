@@ -83,7 +83,7 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir)
         var c = surface.Canvas;
         c.Clear(new SKColor(219, 227, 237));
         foreach (var (img, f) in parts)
-            c.DrawImage(img, SKRect.Create((float)(f.MinX - box.MinX), (float)(box.MaxY - f.MaxY), (float)f.Width, (float)f.Height));
+            c.DrawImage(img, SKRect.Create((float)(f.MinX - box.MinX), (float)(box.MaxY - f.MaxY), (float)f.Width, (float)f.Height), new SKSamplingOptions(SKFilterMode.Linear));
         shotIndex++;
         using var png = surface.Snapshot().Encode(SKEncodedImageFormat.Png, 100);
         File.WriteAllBytes(Path.Combine(outDir, $"a{shotIndex:00}-{name}.png"), png.ToArray());
