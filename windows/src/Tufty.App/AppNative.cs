@@ -66,6 +66,7 @@ static unsafe class AppNative
     [DllImport("user32.dll")] public static extern uint GetDpiForSystem();
     [DllImport("gdi32.dll")] public static extern nint CreateBitmap(int w, int h, uint planes, uint bits, void* data);
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)] public static extern nint CreateMutexW(nint attrs, int owner, string name);
+    [DllImport("kernel32.dll")] public static extern bool CloseHandle(nint h);
     public const int ERROR_ALREADY_EXISTS = 183, ERROR_HOTKEY_ALREADY_REGISTERED = 1409;
 
     /// 把字写进定长的字符数组（多的截掉）

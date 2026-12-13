@@ -41,8 +41,18 @@ static class Program
         {
             case null:
             {
-                using var app = new TuftyApp(store);
-                app.Run();
+                bool relaunch;
+                using (var app = new TuftyApp(store))
+                {
+                    app.Run();
+                    relaunch = app.RelaunchRequested;
+                }
+                // 设置里换了语言点「现在重开」：先放开「只开一个」的锁，再开一个新的
+                if (relaunch && Environment.ProcessPath is { } exe)
+                {
+                    AppNative.CloseHandle(mutex);
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false });
+                }
                 return 0;
             }
             case "--self-test-actions":

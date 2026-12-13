@@ -94,6 +94,7 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
         foreach (var x in PanelSection()) yield return x;
         foreach (var x in PetsSection()) yield return x;
         foreach (var x in CreateSection()) yield return x;
+        foreach (var x in SettingsSection()) yield return x;
     }
 
     /// W3.2 任务栏当地面：用你电脑上真的任务栏（只读位置，不去挪它）
@@ -428,10 +429,11 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
         var pick = DPTheme.All[other];
         foreach (var p in stage.Actors) { Here(p); p.Force(PetMode.Idle, 30); }
         app.Run((TuftyApp.Cmd)(TuftyApp.ThemeBase + other));
+        var saidRightAway = stage.Actors.Select(p => p.LastSaid).ToList();   // 马上记下（过一会儿两只碰面打招呼会盖掉）
         yield return Sleep(0.2);
         r.Check($"选「{pick.Name}」：界面的风格换了", ThemeStore.Shared.Theme.Id == pick.Id && DP.Theme.Id == pick.Id);
         r.Check("记进设置（下次启动还是它）", app.Store.LoadSettings().ThemeID == pick.Id);
-        r.Check("有一只桌宠说「换成……风格啦」", stage.Actors.Any(p => p.LastSaid == Text.One("app.say.theme_changed", ("风格", pick.Name))),
+        r.Check("有一只桌宠说「换成……风格啦」", saidRightAway.Any(x => x == Text.One("app.say.theme_changed", ("风格", pick.Name))),
                 string.Join(" / ", stage.Actors.Select(p => p.LastSaid)));
         r.Check("菜单里改成它打勾", app.TrayMenu().First(i => i.Sub != null).Sub!.Single(i => i.Checked).Id == TuftyApp.ThemeBase + other);
         int saves = 0;
@@ -799,6 +801,157 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
         app.DeletePet(legacy.Id, ask: false);
         app.DeletePet(made.Id, ask: false);
         File.Delete(bad);
+    }
+
+    /// 设置页（和 Mac 的 SelfTestSettings 对应）：从面板齿轮打开，每一项改了看真的生效、存盘，再改回来。
+    /// 按钮背后就是 SettingsModel.Send，直接调；录快捷键直接把按键交给页面
+    IEnumerable<Pause> SettingsSection()
+    {
+        r.Section("设置");
+        var original = app.Settings.Copy();
+        AppSettings Saved() => app.Store.LoadSettings();
+        var m = app.SettingsModel;
+        nint before = Native.GetForegroundWindow();
+        var work = PanelWindow.PrimaryWork();
+        app.ShowPanel(work.Right - 120, work.Bottom + 10, focus: false);
+        app.PanelModel.Perform(new PetAction.Settings());
+        yield return Sleep(0.6);
+        var w = app.SettingsWin;
+        r.Check("面板上点齿轮：面板收起，设置打开", !app.Panel.IsShown && w.IsShown);
+        r.Check("不抢焦点（数据副本上只显示）", Native.GetForegroundWindow() != w.Hwnd || before == w.Hwnd);
+        var st = m.State;
+        r.Check("显示的是现在的设置", st.ThemeID == ThemeStore.Shared.Theme.Id && st.PetScale == original.PetScale && st.AutoHide == original.AutoHide
+                && st.WindowPlay == original.WindowPlay && st.Reminders == original.Reminders && st.Language == original.Language);
+        r.Check("每种电脑联动一行（现在都只能演示）", st.Links.Count == Enum.GetValues<PetLink>().Length && st.Links.All(l => !l.Ready && l.Name.Length > 0));
+        r.Check("数据文件夹是这份副本", st.DataPath.Replace("%LOCALAPPDATA%", Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)) == app.Store.Root, st.DataPath);
+        r.Check("测试副本：说明不注册全局快捷键", st.HotKeyState == HotKeyState.Unavailable && st.HotKeyDetail == Text.One("app.settings.hot_key.test_copy"), st.HotKeyDetail);
+        r.Check("开机启动的状态和系统一致", (st.Login == LoginState.On) == app.Login.IsOn);
+        r.Check("托盘菜单里也有「设置…」", app.TrayMenu().Any(i => i.Id == (int)TuftyApp.Cmd.Settings));
+        SavePng(w.Render(), "settings");
+        nint h = w.Hwnd;
+        app.Run(TuftyApp.Cmd.Settings);
+        r.Check("再打开还是同一个窗口", w.IsShown && w.Hwnd == h);
+
+        // 风格
+        var shot1 = w.Render();
+        string other = DPTheme.All.First(t => t.Id != ThemeStore.Shared.Theme.Id).Id;
+        m.Send(new SettingsAction.SetTheme(other));
+        yield return Sleep(0.3);
+        r.Check("换了风格，存下来了", ThemeStore.Shared.Theme.Id == other && m.State.ThemeID == other && Saved().ThemeID == other);
+        var shot2 = w.Render();
+        SavePng(shot2, "settings-theme");
+        r.Check("设置窗口跟着换", shot1 != null && shot2 != null && Differs(shot1, shot2));
+        m.Send(new SettingsAction.SetTheme(original.ThemeID));
+        r.Check("换回来", Saved().ThemeID == original.ThemeID);
+
+        // 大小
+        var actors = stage.Actors.ToList();
+        foreach (var p in actors) Here(p);
+        m.Send(new SettingsAction.SetPetScale(1.3, false));
+        yield return Sleep(0.3);
+        r.Check("拖滑块：桌面上的桌宠马上变大", actors.All(p => Math.Abs(p.Scale - 1.3) < 1e-6), string.Join(",", actors.Select(p => p.Scale)));
+        r.Check("还没松手：先不存", Saved().PetScale == original.PetScale);
+        m.Send(new SettingsAction.SetPetScale(1.3, true));
+        r.Check("松手：存下来了，说一句", Saved().PetScale == 1.3 && actors.Any(p => p.LastSaid == Text.One("app.say.scale.bigger")));
+        m.Send(new SettingsAction.SetPetScale(2.0, true));
+        r.Check("超出范围：夹到最大", m.State.PetScale == PetSize.Max && Saved().PetScale == PetSize.Max);
+        m.Send(new SettingsAction.SetPetScale(0.72, true));
+        yield return Sleep(0.2);
+        r.Check("对齐到 5%：0.72 → 0.7", Saved().PetScale == 0.7 && actors.All(p => Math.Abs(p.Scale - 0.7) < 1e-6));
+        r.Check("标签：小一点 · 70%", PetSize.Label(m.State.PetScale) == "小一点 · 70%", PetSize.Label(m.State.PetScale));
+        m.Send(new SettingsAction.SetPetScale(original.PetScale, true));
+        r.Check("恢复", Saved().PetScale == original.PetScale && actors.All(p => Math.Abs(p.Scale - original.PetScale) < 1e-6));
+
+        // 行为
+        m.Send(new SettingsAction.SetAutoHide(!original.AutoHide));
+        r.Check("自动躲边：改了", stage.AutoHide == !original.AutoHide && Saved().AutoHide == !original.AutoHide);
+        m.Send(new SettingsAction.SetAutoHide(original.AutoHide));
+        r.Check("自动躲边：改回来", stage.AutoHide == original.AutoHide && Saved().AutoHide == original.AutoHide);
+        m.Send(new SettingsAction.SetWindowPlay(!original.WindowPlay));
+        r.Check("在窗口上玩：改了", stage.WindowPlay == !original.WindowPlay && Saved().WindowPlay == !original.WindowPlay);
+        m.Send(new SettingsAction.SetWindowPlay(original.WindowPlay));
+        r.Check("在窗口上玩：改回来", stage.WindowPlay == original.WindowPlay && Saved().WindowPlay == original.WindowPlay);
+        m.Send(new SettingsAction.SetReminders(ReminderFrequency.More));
+        r.Check("提醒多一点：舞台知道、存下来了", stage.Reminders == ReminderFrequency.More && Saved().Reminders == ReminderFrequency.More);
+        r.Check("说明跟着变", m.State.Reminders.Detail().Contains("8 分钟"), m.State.Reminders.Detail());
+        m.Send(new SettingsAction.SetReminders(original.Reminders));
+        r.Check("提醒改回来", Saved().Reminders == original.Reminders && stage.Reminders == original.Reminders);
+
+        // 电脑联动
+        bool wasHeat = app.IsEnabled(PetLink.Heat);
+        m.Send(new SettingsAction.SetLink("heat", !wasHeat));
+        r.Check("「电脑热」开关存下来了", app.IsEnabled(PetLink.Heat) == !wasHeat && Saved().LinkSwitches["heat"] == !wasHeat);
+        m.Send(new SettingsAction.SetLink("heat", wasHeat));
+        m.Send(new SettingsAction.SetLink("nope", false));
+        r.Check("改回来；不认识的开关按了不算", app.IsEnabled(PetLink.Heat) == wasHeat && !Saved().LinkSwitches.ContainsKey("nope"));
+        // 碰过的开关会明确记下（和 Mac 一样）；测试完放回没碰过的样子
+        app.Settings.LinkSwitches.Clear();
+        foreach (var kv in original.LinkSwitches) app.Settings.LinkSwitches[kv.Key] = kv.Value;
+        app.SaveSettings();
+        yield return Until(5, () => stage.Pending == 0);
+        foreach (var p in stage.Actors) { Here(p); p.NoteInteraction(); }
+        stage.ResetLinkCooldowns();
+        m.Send(new SettingsAction.DemoLink("heat"));
+        yield return Until(3, () => stage.Actors.Any(p => p.Prop is Prop.Fan));
+        r.Check("点「演示」：有桌宠拿起扇子", ok || stage.IsConcealed);
+        yield return Until(10, () => stage.Actors.All(p => p.Prop == null));
+        m.Send(new SettingsAction.SetQuietInFullscreen(!original.QuietInFullscreen));
+        r.Check("全屏时安静：改了", stage.QuietInFullscreen == !original.QuietInFullscreen && Saved().QuietInFullscreen == !original.QuietInFullscreen);
+        m.Send(new SettingsAction.SetQuietInFullscreen(original.QuietInFullscreen));
+        r.Check("全屏时安静：改回来", stage.QuietInFullscreen == original.QuietInFullscreen && Saved().QuietInFullscreen == original.QuietInFullscreen);
+
+        // 快捷键：录新的（按键直接交给页面，不发系统按键）
+        var page = w.Page;
+        m.StartRecording();
+        r.Check("开始录：先放开旧的", m.Recording && app.HotKeyPaused);
+        page.HandleKey(System.Windows.Input.Key.C, System.Windows.Input.ModifierKeys.Control, down: true);
+        r.Check("Ctrl+C 不行，说明原因", m.Recording && m.RecordProblem?.Contains("Ctrl+C") == true, m.RecordProblem ?? "");
+        page.HandleKey(System.Windows.Input.Key.P, System.Windows.Input.ModifierKeys.None, down: true);
+        r.Check("不带修饰键不行", m.Recording && m.RecordProblem == Text.One("win.hotKey.problem.noModifier"));
+        page.HandleKey(System.Windows.Input.Key.LeftCtrl, System.Windows.Input.ModifierKeys.Control | System.Windows.Input.ModifierKeys.Shift, down: true);
+        r.Check("按住的修饰键显示出来", m.HeldModifiers.SequenceEqual(["Ctrl", "Shift"]));
+        w.Page.ScrollToBottom();
+        SavePng(w.Render(), "settings-recording");
+        page.HandleKey(System.Windows.Input.Key.Escape, System.Windows.Input.ModifierKeys.None, down: true);
+        r.Check("Esc 取消：什么都没改", !m.Recording && !app.HotKeyPaused && Saved().HideHotKey == original.HideHotKey);
+        m.StartRecording();
+        page.HandleKey(System.Windows.Input.Key.J, System.Windows.Input.ModifierKeys.Control | System.Windows.Input.ModifierKeys.Shift, down: true);
+        var newKey = new HotKeySpec(38, "J", Control: true, Shift: true);
+        r.Check("Ctrl+Shift+J 可以：存下来了（Mac 的按键编号）", !m.Recording && !app.HotKeyPaused && Saved().HideHotKey == newKey && Saved().HideHotKeyOn);
+        r.Check("设置页显示新的键帽", WinHotKey.Caps(m.State.HotKey).SequenceEqual(["Ctrl", "Shift", "J"]));
+        m.Send(new SettingsAction.ResetHotKey());
+        r.Check("恢复默认：存的是 Mac 的默认值，这边显示 Win+Alt+H", Saved().HideHotKey == HotKeySpec.HidePetsDefault && m.State.HotKey == WinHotKey.HidePetsDefault);
+        m.Send(new SettingsAction.SetHotKeyOn(false));
+        r.Check("关掉快捷键", !Saved().HideHotKeyOn && m.State.HotKeyState == HotKeyState.Off && app.HideKey == null);
+        r.Check("关掉时说明怎么藏", m.State.HotKeyDetail.Contains("托盘"), m.State.HotKeyDetail);
+        m.Send(new SettingsAction.SetHotKeyOn(true));
+        m.StartRecording();
+        w.Close();
+        r.Check("录到一半关窗口：放回原来的，不会卡在录制里", !m.Recording && !app.HotKeyPaused && Saved().HideHotKeyOn && !w.IsShown);
+        app.ShowSettings(focus: false);
+        yield return Sleep(0.3);
+        r.Check("关了再开：还是那个窗口", w.IsShown && w.Hwnd == h);
+
+        // 通用
+        bool loginWas = app.Login.IsOn;
+        m.Send(new SettingsAction.SetLoginItem(!loginWas));
+        r.Check("开机启动：改了（测试副本只记在内存里），菜单也跟着", app.Login.IsOn == !loginWas
+                && app.TrayMenu().First(i => i.Id == (int)TuftyApp.Cmd.Login).Checked == !loginWas && (m.State.Login == LoginState.On) == !loginWas);
+        m.Send(new SettingsAction.SetLoginItem(loginWas));
+        string other2 = Text.Language == "en" ? "ko" : "en";
+        m.Send(new SettingsAction.SetLanguage(other2));
+        yield return Sleep(0.2);
+        r.Check("换语言：存下来了，提示重开", Saved().Language == other2 && m.State.LanguageNeedsRelaunch && !app.RelaunchRequested);
+        w.Page.ScrollToBottom();
+        SavePng(w.Render(), "settings-language");
+        m.Send(new SettingsAction.SetLanguage(original.Language));
+        r.Check("换回来：不用重开", Saved().Language == original.Language && !m.State.LanguageNeedsRelaunch);
+        var now = (System.Text.Json.Nodes.JsonObject)Saved().ToJson();
+        var was = (System.Text.Json.Nodes.JsonObject)original.ToJson();
+        var diff = now.Select(kv => kv.Key).Union(was.Select(kv => kv.Key))
+            .Where(k => k != "today" && now[k]?.ToJsonString() != was[k]?.ToJsonString()).ToList();
+        r.Check("全部改回原样", diff.Count == 0, string.Join("; ", diff.Select(k => $"{k}: {was[k]?.ToJsonString()} → {now[k]?.ToJsonString()}")));
+        w.Close();
     }
 
     static bool Differs(System.Windows.Media.Imaging.BitmapSource x, System.Windows.Media.Imaging.BitmapSource y)

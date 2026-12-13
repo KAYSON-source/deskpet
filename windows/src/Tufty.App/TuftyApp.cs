@@ -63,6 +63,8 @@ sealed class TuftyApp : IDisposable
         Panel = new PanelWindow(PanelModel) { OnClose = () => panelOpen = false };
         PanelModel.Perform = Perform;
         PetsWin = new PetsWindow(PetsModel);
+        SettingsModel.Perform = PerformSetting;
+        SettingsWin = new SettingsWindow(SettingsModel);
         PetsModel.Perform = Perform;
         Tray.Clicked = TrayClicked;
         Tray.RightClicked = (x, y) => { Panel.Close(); ShowTrayMenu(x, y); };
@@ -78,7 +80,7 @@ sealed class TuftyApp : IDisposable
 
     // MARK: 托盘面板（左键；和 Mac 菜单栏面板一样）
 
-    public readonly PanelModel PanelModel = new() { HasPetsPage = true, HasSettingsPage = false, HasCreate = true };
+    public readonly PanelModel PanelModel = new() { HasPetsPage = true, HasSettingsPage = true, HasCreate = true };
     /// 「我的桌宠」（导入桌宠包在分享做好后打开）
     public readonly PetsModel PetsModel = new() { HasCreate = true, HasImport = false };
     public readonly PetsWindow PetsWin;
@@ -218,6 +220,10 @@ sealed class TuftyApp : IDisposable
                 break;
             case PetAction.Rename r:
                 Rename(r.Id, r.Name);
+                break;
+            case PetAction.Settings:
+                Panel.Close();
+                ShowSettings(focus: !PetStore.IsTestCopy);
                 break;
             case PetAction.NewPet:
                 Panel.Close();
@@ -398,7 +404,7 @@ sealed class TuftyApp : IDisposable
     {
         HideKey = null;
         HotKeyTaken = false;
-        if (!Settings.HideHotKeyOn || PetStore.IsTestCopy) { Tray.SetHotKey(null); return; }
+        if (!Settings.HideHotKeyOn || PetStore.IsTestCopy || hotKeyPaused) { Tray.SetHotKey(null); return; }
         var spec = WinHotKey.Effective(Settings.HideHotKey);
         int err = Tray.SetHotKey(spec);
         if (err == 0) HideKey = spec;
@@ -416,7 +422,7 @@ sealed class TuftyApp : IDisposable
 
     // MARK: 托盘菜单（Mac 菜单栏右键的「完整菜单」里 W3 用得到的几项；左键的面板在 W5）
 
-    public enum Cmd { Show = 1, Hide, Feed, UndockAll, DockAll, RecallAll, AutoHide, WindowPlay, Login, Quit }
+    public enum Cmd { Show = 1, Hide, Feed, UndockAll, DockAll, RecallAll, AutoHide, WindowPlay, Login, Quit, Settings }
 
     /// 托盘菜单现在长什么样（自测直接看这个，不真的弹菜单）
     public List<TrayItem> TrayMenu()
@@ -439,6 +445,7 @@ sealed class TuftyApp : IDisposable
         items.Add(TrayItem.Separator);
         items.Add(ThemeMenu());
         items.Add(TrayItem.Separator);
+        items.Add(new((int)Cmd.Settings, Text.One("menu.common.settings")));
         items.Add(new((int)Cmd.Quit, Text.One("menu.status.quit")));
         return items;
     }
@@ -461,6 +468,7 @@ sealed class TuftyApp : IDisposable
     {
         Settings.ThemeID = t.Id;
         SaveSettings();
+        RefreshSettings();
         if (!Stage.IsConcealed && (Stage.Actors.FirstOrDefault(a => !a.IsHidden) ?? Stage.Actors.FirstOrDefault()) is { } a)
             a.Say(Text.One("app.say.theme_changed", ("风格", t.Name)));
     }
@@ -498,6 +506,7 @@ sealed class TuftyApp : IDisposable
                 break;
             case Cmd.Login: Login.Set(!Login.IsOn); break;
             case Cmd.Quit: Quit(); break;
+            case Cmd.Settings: ShowSettings(focus: !PetStore.IsTestCopy); break;
             case >= (Cmd)ThemeBase when (int)c - ThemeBase < DPTheme.All.Count:
                 ThemeStore.Shared.Select(DPTheme.All[(int)c - ThemeBase].Id);
                 break;
@@ -533,6 +542,7 @@ sealed class TuftyApp : IDisposable
             if (panelOpen && now - lastPanelRefresh >= 0.5) { lastPanelRefresh = now; RefreshPanel(); }
             // 我的桌宠开着：每秒刷新一次
             if (PetsWin.IsShown && now - lastPetsRefresh >= 1) { lastPetsRefresh = now; RefreshPets(); }
+            if (SettingsWin.IsShown && now - lastSettingsRefresh >= 1) { lastSettingsRefresh = now; RefreshSettings(); }
             Frames++;
             if (now - lastSave >= SaveEvery) { lastSave = now; SaveAllStats(); }
             AfterFrame?.Invoke(now);
@@ -694,8 +704,170 @@ sealed class TuftyApp : IDisposable
         RefreshUI();
     }
 
+    // MARK: 设置页（和 Mac SettingsBridge 一样：设置页发操作，这里改真的设置、存盘，再把最新状态填回去）
+
+    public readonly SettingsModel SettingsModel = new();
+    public readonly SettingsWindow SettingsWin;
+    double lastSettingsRefresh;
+    /// 录新快捷键时先放开旧的
+    bool hotKeyPaused;
+    public bool HotKeyPaused => hotKeyPaused;
+    /// 刚才改快捷键的结果（被占用了就留着原来的）
+    string? hotKeyNote;
+    /// 换了语言点了「现在重开」：退出后再开一个
+    public bool RelaunchRequested { get; private set; }
+
+    public void ShowSettings(bool focus = true)
+    {
+        RefreshSettings(force: true);
+        SettingsWin.Show(focus);
+        lastSettingsRefresh = Now;
+    }
+
+    /// 设置页开着就把最新状态填回去（托盘菜单里改了自动躲边、风格……也会同步过来）
+    public void RefreshSettings(bool force = false)
+    {
+        if (!force && !SettingsWin.IsShown) return;
+        SettingsModel.State = SettingsStateNow();
+    }
+
+    public SettingsState SettingsStateNow()
+    {
+        var hk = WinHotKey.Effective(Settings.HideHotKey);
+        var (state, why) = !Settings.HideHotKeyOn ? (HotKeyState.Off, (string?)null)
+            : PetStore.IsTestCopy ? (HotKeyState.Unavailable, Text.One("app.settings.hot_key.test_copy"))
+            : HideKey == null && !hotKeyPaused ? (HotKeyState.Unavailable, Text.One("app.settings.hot_key.taken", ("快捷键", WinHotKey.Display(hk))))
+            : (HotKeyState.Active, null);
+        string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string path = Store.Root.StartsWith(local, StringComparison.OrdinalIgnoreCase) ? "%LOCALAPPDATA%" + Store.Root[local.Length..] : Store.Root;
+        return new SettingsState
+        {
+            ThemeID = ThemeStore.Shared.Theme.Id,
+            PetScale = Settings.PetScale,
+            AutoHide = Settings.AutoHide,
+            WindowPlay = Settings.WindowPlay,
+            Reminders = Settings.Reminders,
+            // 真的感知在 W6：现在每项都只能演示，开关先灰着（存的开关值照样显示）
+            Links = Enum.GetValues<PetLink>().Select(l => new LinkInfo(Text.KeyOf(l), l.Name(), l.Detail(), SettingsSheet.LinkSymbol(l), IsEnabled(l), Ready: false)).ToList(),
+            QuietInFullscreen = Settings.QuietInFullscreen,
+            QuietNow = Stage.Quiet.Reason?.Title(),
+            HotKey = hk,
+            HotKeyOn = Settings.HideHotKeyOn,
+            HotKeyState = state,
+            HotKeyWhy = why,
+            HotKeyNote = hotKeyNote,
+            Login = Login.IsOn ? LoginState.On : LoginState.Off,
+            DataPath = path,
+            Version = typeof(TuftyApp).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "",
+            Language = Settings.Language,
+        };
+    }
+
+    public void PerformSetting(SettingsAction a)
+    {
+        switch (a)
+        {
+            case SettingsAction.SetTheme t:
+                ThemeStore.Shared.Select(t.Id);          // 存盘、说一句在 ThemeChanged 里
+                break;
+            case SettingsAction.SetPetScale ps:
+            {
+                double sc = PetSize.Clamp(ps.Scale);
+                Stage.PetScale = sc;
+                if (ps.Done && sc != Settings.PetScale)
+                {
+                    Settings.PetScale = sc;
+                    SaveSettings();
+                    if (!Stage.IsConcealed && Stage.Actors.FirstOrDefault(x => !x.IsHidden) is { } p)
+                        p.Say(Text.One(sc > 1.05 ? "app.say.scale.bigger" : sc < 0.95 ? "app.say.scale.smaller" : "app.say.scale.normal"));
+                }
+                break;
+            }
+            case SettingsAction.SetAutoHide h: SetAutoHide(h.On); break;
+            case SettingsAction.SetWindowPlay w: if (w.On != Settings.WindowPlay) SetWindowPlay(w.On); break;
+            case SettingsAction.SetReminders r:
+                if (r.F == Settings.Reminders) break;
+                Settings.Reminders = r.F;
+                Stage.Reminders = r.F;
+                SaveSettings();
+                break;
+            case SettingsAction.SetLink l:
+                if (!Enum.GetValues<PetLink>().Any(x => Text.KeyOf(x) == l.Id)) break;   // 不认识的不理
+                Settings.LinkSwitches[l.Id] = l.On;
+                SaveSettings();
+                break;
+            case SettingsAction.DemoLink d:
+                if (Enum.GetValues<PetLink>().FirstOrDefault(x => Text.KeyOf(x) == d.Id) is var link && Text.KeyOf(link) == d.Id) DemoLink(link);
+                break;
+            case SettingsAction.SetQuietInFullscreen q:
+                Settings.QuietInFullscreen = q.On;
+                Stage.QuietInFullscreen = q.On;
+                SaveSettings();
+                break;
+            case SettingsAction.SetLoginItem li:
+                Login.Set(li.On);
+                break;
+            case SettingsAction.SetHotKey k:
+                ChangeHotKey(k.Key);
+                break;
+            case SettingsAction.ResetHotKey:
+                ChangeHotKey(WinHotKey.HidePetsDefault);
+                break;
+            case SettingsAction.SetHotKeyOn o:
+                hotKeyNote = null;
+                Settings.HideHotKeyOn = o.On;
+                SaveSettings();
+                ApplyHotKey();
+                UpdateTrayIcon();
+                break;
+            case SettingsAction.RecordingHotKey rec:
+                hotKeyPaused = rec.On;
+                ApplyHotKey();
+                break;
+            case SettingsAction.RevealData:
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{Store.Root}\"") { UseShellExecute = true });
+                break;
+            case SettingsAction.Quit:
+                Quit();
+                break;
+            case SettingsAction.SetLanguage lg:
+                if (lg.Language == Settings.Language) break;
+                Settings.Language = lg.Language;
+                SaveSettings();
+                break;
+            case SettingsAction.Relaunch:
+                RelaunchRequested = true;
+                Quit();
+                break;
+        }
+        RefreshSettings();
+        RefreshUI();
+    }
+
+    /// 换快捷键：先试着注册新的；被占用就留着原来的，并在设置页里说一声。
+    /// Windows 的默认键存成 Mac 的默认值（这样 Mac 上看到的是 Mac 的默认 ⌃⌥P）
+    void ChangeHotKey(HotKeySpec k)
+    {
+        hotKeyNote = null;
+        if (WinHotKey.Problem(k) != null) return;
+        var stored = k == WinHotKey.HidePetsDefault ? HotKeySpec.HidePetsDefault : k;
+        var old = Settings.HideHotKey;
+        Settings.HideHotKey = stored;
+        Settings.HideHotKeyOn = true;
+        ApplyHotKey();
+        if (!PetStore.IsTestCopy && HideKey == null && WinHotKey.Effective(stored) != WinHotKey.Effective(old))
+        {
+            hotKeyNote = Text.One("app.settings.hot_key.taken_kept", ("快捷键", WinHotKey.Display(k)), ("原来的快捷键", WinHotKey.Display(WinHotKey.Effective(old))));
+            Settings.HideHotKey = old;
+            ApplyHotKey();
+        }
+        SaveSettings();
+        UpdateTrayIcon();
+    }
+
     public void Dispose()
     {
+        SettingsWin.Close();
         CreateWin?.Close();
         cutter?.Dispose();
         ThemeStore.Shared.Changed -= ThemeChanged;
