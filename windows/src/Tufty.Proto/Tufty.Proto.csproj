@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <!-- W0 的三个小样（任务栏上走、爬窗口、跨屏幕）和它们的自测 -->
 
@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Tufty.Stage\Tufty.Stage.csproj" />
+    <ProjectReference Include="..\Tufty.Studio\Tufty.Studio.csproj" />
   </ItemGroup>
 
 </Project>
