@@ -13,7 +13,7 @@ public static class PetsSheet
     {
         var now = DateTime.UtcNow;
         PetInfo P(string name, PetStatus s, double hunger, double aff, PetPersonality t, int days) =>
-            new(Guid.NewGuid(), name, head, hunger, aff, s) { CreatedAt = now.AddDays(-days), Personality = t, TimesPetted = 128, FoodsEaten = 37, FilesEaten = 4 };
+            new(Guid.NewGuid(), name, head, hunger, aff, s) { CreatedAt = now.AddDays(-days), Personality = t, CanEditCutout = days != 0, TimesPetted = 128, FoodsEaten = 37, FilesEaten = 4 };
         return
         [
             P("小诗", PetStatus.OnDesk, 72, 46, PetPersonality.Lively, 12),

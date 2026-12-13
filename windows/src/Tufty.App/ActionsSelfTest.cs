@@ -14,7 +14,8 @@ namespace Tufty.App;
 /// 不模拟鼠标键盘（直接指挥桌宠），只截 Tufty 自己的窗口，只能在数据副本上跑。
 ///
 /// Mac 自测里还有的几节放在以后：表情、装扮（W2 画法）；真的传感器、番茄钟、下载文件夹、日历、打字（W5）
-sealed class ActionsSelfTest(TuftyApp app, string outDir) : SelfTestScript(app, outDir, "Tufty 动作自测（--self-test-actions）", 300)
+/// 给了 --photo 的话还走一遍新建向导和重新修图（真的抠图，照片只在本机处理）
+sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) : SelfTestScript(app, outDir, "Tufty 动作自测（--self-test-actions）", 420)
 {
     Stage.Stage stage => app.Stage;
     TestWindow? fake;
@@ -92,6 +93,7 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir) : SelfTestScript(app, 
         foreach (var x in ThemeMenu()) yield return x;
         foreach (var x in PanelSection()) yield return x;
         foreach (var x in PetsSection()) yield return x;
+        foreach (var x in CreateSection()) yield return x;
     }
 
     /// W3.2 任务栏当地面：用你电脑上真的任务栏（只读位置，不去挪它）
@@ -666,6 +668,137 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir) : SelfTestScript(app, 
         r.Check("再打开：还是那个窗口，卡片墙", app.PetsWin.IsShown && app.PetsWin.Hwnd == h && m.OpenId == null);
         app.PetsWin.Close();
         app.DeletePet(one.Id, ask: false);
+    }
+
+    /// 新建向导：从面板打开、真的抠图、修一笔、头部、起名选性格、完成后放上桌面；再重新修图、改头部框保存。
+    /// 不点鼠标：按钮背后就是 CreateModel 的方法，直接调；窗口只显示不抢焦点
+    IEnumerable<Pause> CreateSection()
+    {
+        r.Section("新建桌宠");
+        if (photo == null || !File.Exists(photo))
+        {
+            r.Note("没给 --photo <照片>，跳过");
+            yield break;
+        }
+        nint before = Native.GetForegroundWindow();
+        var work = PanelWindow.PrimaryWork();
+        app.ShowPanel(work.Right - 120, work.Bottom + 10, focus: false);
+        app.PanelModel.Perform(new PetAction.NewPet());
+        yield return Sleep(0.5);
+        var w = app.CreateWin;
+        r.Check("面板上点「新建」：面板收起，向导打开", !app.Panel.IsShown && w is { IsShown: true });
+        if (w == null) yield break;
+        var m = w.Model;
+        r.Check("不抢焦点（数据副本上只显示）", Native.GetForegroundWindow() != w.Hwnd || before == w.Hwnd);
+        r.Check("默认名字：桌宠 N（N = 第几只）", m.Name == PetStore.NextDefaultName(app.Store.ListPets().Select(p => p.Name).ToList()), m.Name);
+        SavePng(w.Render(), "create-photo");
+
+        // 读不了的「照片」：停在第一步，说清楚
+        string bad = Path.Combine(outDir, "not-a-photo.jpg");
+        File.WriteAllText(bad, "这不是照片");
+        m.Load(bad);
+        yield return Until(30, () => !m.Analyzing);
+        r.Check("读不了的照片：停在第一步，显示原因", m.Step == CreateStep.Photo && m.Error != null && m.Editor == null, m.Error ?? "");
+
+        // 真的照片：后台抠图，界面不卡（帧还在走）
+        int frames = app.Frames;
+        var t0 = DateTime.UtcNow;
+        m.Load(photo);
+        yield return Sleep(0.3);
+        r.Check("抠图时显示「正在找人、找脸…」，桌宠照常动", m.Analyzing && app.Frames > frames);
+        SavePng(w.Render(), "create-analyzing");
+        yield return Until(60, () => !m.Analyzing);
+        r.Check("抠好了：自动到「修图」", m.Step == CreateStep.TouchUp && m.Editor != null && m.Error == null, m.Error ?? "");
+        r.Note($"抠图用了 {(DateTime.UtcNow - t0).TotalSeconds:0.0} 秒");
+        if (m.Editor == null) { w.Close(); yield break; }
+        r.Check("找到了脸", m.HasFace);
+        r.Check("修图预览出来了", m.PreviewImage != null);
+
+        // 擦一笔（右下角的背景），撤销、重做
+        double before1 = m.Remaining;
+        m.Erase = true;
+        m.StrokeBegan(new System.Windows.Point(0.9, 0.85));
+        m.StrokeMoved(new System.Windows.Point(0.95, 0.95));
+        m.StrokeEnded();
+        yield return Sleep(0.2);
+        r.Check("擦一笔：留下的少了一点，能撤销", m.Remaining <= before1 && m.CanUndo);
+        SavePng(w.Render(), "create-touchup");
+        m.Undo();
+        r.Check("撤销：能重做", !m.CanUndo && m.CanRedo);
+        m.Redo();
+        r.Check("重做：又能撤销", m.CanUndo && !m.CanRedo);
+
+        // 关窗口（标题栏的 ×）= 取消：做过东西先问；继续就还在
+        w.CloseButton();
+        yield return Sleep(0.2);
+        r.Check("点关闭：先问「放弃吗」，窗口还在", m.ConfirmingCancel && w.IsShown);
+        SavePng(w.Render(), "create-confirm");
+        w.Page.KeepEditing();
+        r.Check("点「继续」：接着做", !m.ConfirmingCancel && w.IsShown);
+
+        // 头部
+        m.Next();
+        yield return Until(30, () => !m.Rendering);
+        r.Check("头部：有头部框、头像预览、素材做好了", m.Step == CreateStep.Head && m.HeadBox != null && m.HeadImage != null && m.Assets != null);
+        SavePng(w.Render(), "create-head");
+
+        // 名字和性格
+        m.Next();
+        yield return Sleep(0.2);
+        m.Name = "  自测小诗 ";
+        m.Personality = PetPersonality.Clingy;
+        w.Page.Rebuild();
+        yield return Sleep(0.2);
+        r.Check("名字和性格", m.Step == CreateStep.Identity && m.CanAdvance);
+        SavePng(w.Render(), "create-identity");
+        int before2 = app.Store.ListPets().Count;
+        m.Next();
+        yield return Until(30, () => app.CreateWin == null);
+        var made = app.Store.ListPets().FirstOrDefault(p => p.Name == "自测小诗");
+        r.Check("完成：存档（名字去掉空格）、窗口关了", made != null && app.Store.ListPets().Count == before2 + 1 && app.CreateWin == null);
+        if (made == null) yield break;
+        var na = stage.Actor(made.Id);
+        r.Check("存了原图和修图记录、性格、抠图版本", app.Store.SourcePhotoPath(made.Id) != null && app.Store.LoadEdits(made.Id).Strokes.Count == 1
+                && made.Temper == PetPersonality.Clingy && made.Algo == Tufty.Studio.PhotoCutter.Version && made.HasFace);
+        r.Check("新的那只到桌面上，说一句黏人的示范台词", na != null && na.LastSaid == Text.One("personality.clingy.sample"), na?.LastSaid ?? "");
+        r.Check("界面里：能重新修图", app.PetInfos().FirstOrDefault(i => i.Id == made.Id)?.CanEditCutout == true);
+        if (na != null) yield return Until(8, () => OnFloor(na));
+
+        // 重新修图：读回原来的修改；没改就直接关
+        app.PetsModel.Perform(new PetAction.EditCutout(made.Id));
+        var e = app.CreateWin;
+        r.Check("重新修图：只有「修图」「头部」两步", e is { IsShown: true } && e.Model.IsEditing && e.Model.Steps.Count == 2);
+        if (e == null) yield break;
+        yield return Until(60, () => !e.Model.Analyzing);
+        r.Check("读回原来那一笔", e.Model.Editor?.Edits.Strokes.Count == 1 && e.Model.CanUndo);
+        SavePng(e.Render(), "create-edit");
+        e.Model.RequestCancel();
+        yield return Sleep(0.2);
+        r.Check("什么都没改：取消直接关，不问", app.CreateWin == null);
+
+        // 再开：改头部框，保存
+        app.PetsModel.Perform(new PetAction.EditCutout(made.Id));
+        e = app.CreateWin!;
+        yield return Until(60, () => !e.Model.Analyzing);
+        e.Model.Next();
+        var box = e.Model.HeadBox ?? new System.Windows.Rect(0.3, 0.1, 0.4, 0.3);
+        e.Model.SetHeadBox(new System.Windows.Rect(box.X + 0.02, box.Y, box.Width * 0.9, box.Height * 0.9), final: true);
+        yield return Until(30, () => !e.Model.Rendering);
+        SavePng(e.Render(), "create-edit-head");
+        foreach (var p in stage.Actors) Here(p);
+        e.Model.Next();
+        yield return Until(30, () => app.CreateWin == null);
+        r.Check("保存：记下头部框，桌面上那只说「修好啦」", app.CreateWin == null && app.Store.LoadEdits(made.Id).HeadBox != null
+                && stage.Actor(made.Id)?.LastSaid == Text.One("app.say.cutout_saved"), stage.Actor(made.Id)?.LastSaid ?? "");
+
+        // 没有原图的老桌宠：不能重新修图
+        var legacy = Make("老桌宠", new SKColor(0x90, 0xC0, 0x90));
+        r.Check("没有原图的：不显示「调整抠图」，点了也不开", app.PetInfos().First(i => i.Id == legacy.Id).CanEditCutout == false);
+        app.PetsModel.Perform(new PetAction.EditCutout(legacy.Id));
+        r.Check("（不开向导）", app.CreateWin == null);
+        app.DeletePet(legacy.Id, ask: false);
+        app.DeletePet(made.Id, ask: false);
+        File.Delete(bad);
     }
 
     static bool Differs(System.Windows.Media.Imaging.BitmapSource x, System.Windows.Media.Imaging.BitmapSource y)

@@ -4,6 +4,7 @@ using Tufty.Stage;
 using Tufty.Stage.Interop;
 using SkiaSharp;
 using Tufty.UI;
+using Tufty.Studio;
 
 namespace Tufty.App;
 
@@ -77,9 +78,9 @@ sealed class TuftyApp : IDisposable
 
     // MARK: 托盘面板（左键；和 Mac 菜单栏面板一样）
 
-    public readonly PanelModel PanelModel = new() { HasPetsPage = true, HasSettingsPage = false, HasCreate = false };
-    /// 「我的桌宠」（新建一只、导入在创建向导、分享做好后打开）
-    public readonly PetsModel PetsModel = new() { HasCreate = false, HasImport = false };
+    public readonly PanelModel PanelModel = new() { HasPetsPage = true, HasSettingsPage = false, HasCreate = true };
+    /// 「我的桌宠」（导入桌宠包在分享做好后打开）
+    public readonly PetsModel PetsModel = new() { HasCreate = true, HasImport = false };
     public readonly PetsWindow PetsWin;
     double lastPetsRefresh;
     public readonly PanelWindow Panel;
@@ -150,6 +151,7 @@ sealed class TuftyApp : IDisposable
                 CreatedAt = profiles.FirstOrDefault(p => p.Id == a.PetID)?.CreatedAt.UtcDateTime,
                 TimesPetted = s.TimesPetted, FoodsEaten = s.FoodsEaten, FilesEaten = s.FilesEaten,
                 Personality = a.Personality,
+                CanEditCutout = a.PetID is Guid id && Store.SourcePhotoPath(id) != null,
             };
         }).ToList();
         foreach (var p in profiles.Where(p => Stage.Actor(p.Id) == null))
@@ -161,6 +163,7 @@ sealed class TuftyApp : IDisposable
                 CreatedAt = p.CreatedAt.UtcDateTime,
                 TimesPetted = s.TimesPetted, FoodsEaten = s.FoodsEaten, FilesEaten = s.FilesEaten,
                 Personality = p.Temper,
+                CanEditCutout = Store.SourcePhotoPath(p.Id) != null,
             });
         }
         return list;
@@ -215,6 +218,13 @@ sealed class TuftyApp : IDisposable
                 break;
             case PetAction.Rename r:
                 Rename(r.Id, r.Name);
+                break;
+            case PetAction.NewPet:
+                Panel.Close();
+                ShowCreate();
+                break;
+            case PetAction.EditCutout ec:
+                ShowEditCutout(ec.Id);
                 break;
             case PetAction.SetPersonality t:
                 SetPersonality(t.Id, t.Personality);
@@ -574,8 +584,120 @@ sealed class TuftyApp : IDisposable
         }
     }
 
+    // MARK: 新建 / 重新修图（和 Mac showCreate / showEditCutout / createPet / saveCutout 一样）
+
+    /// 开着的向导（同时只开一个）
+    public CreateWindow? CreateWin { get; private set; }
+    PhotoCutter? cutter;
+    /// 抠图模型：装好的程序在 exe 旁边的 models；开发时在 文档\Tufty-models
+    public static string ModelsDir
+    {
+        get
+        {
+            string beside = Path.Combine(AppContext.BaseDirectory, "models");
+            return Directory.Exists(beside) ? beside
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Tufty-models");
+        }
+    }
+
+    /// 打开新建向导（已经开着就拿到前面；带照片就直接开始抠）
+    public void ShowCreate(string? photo = null)
+    {
+        if (CreateWin is { IsShown: true } w)
+        {
+            w.Show(focus: !PetStore.IsTestCopy);
+            if (photo != null && !w.Model.IsEditing && w.Model.Editor == null) w.Model.Load(photo);
+            return;
+        }
+        var m = new CreateModel(path => Analyze(path, new CutoutEdits()),
+                                defaultName: PetStore.NextDefaultName(Store.ListPets().Select(p => p.Name).ToList()));
+        m.OnCreate = CreatePet;
+        OpenCreate(m);
+        if (photo != null) m.Load(photo);
+    }
+
+    /// 重新修图（本机要留着原图）。已经开着一个向导就只把它拿到前面，免得丢掉那边的修改
+    public void ShowEditCutout(Guid id)
+    {
+        if (Store.Profile(id) is not { } p || Store.SourcePhotoPath(id) is not { } src) return;
+        if (CreateWin is { IsShown: true } w) { w.Show(focus: !PetStore.IsTestCopy); return; }
+        var edits = Store.LoadEdits(id);
+        var m = new CreateModel(path => Analyze(path, edits), edit: (id, p.Name)) { Style = p.Style };
+        m.OnSave = SaveCutout;
+        OpenCreate(m);
+        m.Load(src);
+    }
+
+    void OpenCreate(CreateModel m)
+    {
+        var w = new CreateWindow(m);
+        w.OnClosed = () => { if (CreateWin == w) CreateWin = null; };
+        CreateWin = w;
+        w.Show(focus: !PetStore.IsTestCopy);
+    }
+
+    /// 在后台读图、找人找脸，回到主线程做成编辑器。能直接告诉用户的错误（没找到人、读不了图）原样显示
+    async Task<ICutoutEditing> Analyze(string path, CutoutEdits edits)
+    {
+        cutter ??= new PhotoCutter(ModelsDir);
+        var c = cutter;
+        CutoutDraft draft;
+        try { draft = await Task.Run(() => c.Analyze(path)); }
+        catch (MattingException e) { throw new MessageException(e.Message); }
+        return new StudioEditor(new CutoutEditor(draft, edits));
+    }
+
+    /// 向导走完：存档、放上桌面（团子让位，新的从屏幕上方掉下来、打个招呼）
+    void CreatePet(NewPet n)
+    {
+        PetProfile p;
+        try
+        {
+            p = Store.CreatePet(n.Name, n.Style, n.Assets, PhotoCutter.Version, n.Photo, n.Personality, n.Edits);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            CreateWin?.Model.Failed(Text.One("app.create.save_failed", ("原因", e.Message)));
+            return;
+        }
+        CreateWin?.Close();
+        SetPetsHidden(false);   // 要看新来的那只，先全部叫出来
+        if (Stage.Actor(null) is { } tuanzi) Stage.Remove(tuanzi);   // 有了真的就不要默认团子了
+        var a = Put(p, dropIn: true);
+        SaveDesk();
+        a.Celebrate();
+        a.Say(n.Personality == PetPersonality.Easygoing ? Text.One("app.say.created") : n.Personality.Sample(), 3.5);
+        if (PetsWin.IsShown) PetsModel.Open(p.Id);
+        RefreshUI();
+    }
+
+    /// 修图保存：换素材、记下修改，桌面上那只马上换
+    void SaveCutout(Guid id, CutoutEdits edits, PetAssets assets)
+    {
+        try
+        {
+            Store.UpdateAssets(id, assets, PhotoCutter.Version);
+            Store.SaveEdits(id, edits);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            CreateWin?.Model.Failed(Text.One("app.create.save_failed", ("原因", e.Message)));
+            return;
+        }
+        CreateWin?.Close();
+        heads.Remove(id);
+        if (Stage.Actor(id) is { } a)
+        {
+            a.SetHead(assets.Head);
+            if (!Stage.IsConcealed) a.Say(Text.One("app.say.cutout_saved"));
+        }
+        RefreshUI();
+    }
+
     public void Dispose()
     {
+        CreateWin?.Close();
+        cutter?.Dispose();
         ThemeStore.Shared.Changed -= ThemeChanged;
         Panel.Close();
         PetsWin.Close();

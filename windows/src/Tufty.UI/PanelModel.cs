@@ -18,6 +18,8 @@ public sealed record PetInfo(Guid Id, string Name, ImageSource? Head, double Hun
     public int FilesEaten { get; init; }
     /// 性格（默认团子是随和）
     public PetPersonality Personality { get; init; } = PetPersonality.Easygoing;
+    /// 本机留着原图：能重新修图
+    public bool CanEditCutout { get; init; }
 
     /// 亲密等级（亲密度每 20 点一级）
     public int Level => Bond.Level(Affection);
@@ -64,8 +66,6 @@ public static class PersonalityLook
 {
     public static string Title(this PetPersonality p) => Text.One($"personality.{Text.KeyOf(p)}.title");
     public static string Blurb(this PetPersonality p) => Text.One($"personality.{Text.KeyOf(p)}.blurb");
-    /// 选性格时的示范台词
-    public static string Sample(this PetPersonality p) => Text.One($"personality.{Text.KeyOf(p)}.sample");
     public static string Symbol(this PetPersonality p) => p switch
     {
         PetPersonality.Lively => "bolt.fill",
@@ -108,6 +108,8 @@ public abstract record PetAction
     public sealed record Rename(Guid Id, string Name) : PetAction;
     /// 换性格
     public sealed record SetPersonality(Guid Id, PetPersonality Personality) : PetAction;
+    /// 重新修图（打开只有「修图」「头部」两步的向导）
+    public sealed record EditCutout(Guid Id) : PetAction;
 }
 
 /// 托盘面板的状态（和 Mac 版 DPMenuModel 一样）。App 打开面板时、面板开着时定时把最新的桌宠信息填进来
