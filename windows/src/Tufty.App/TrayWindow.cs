@@ -7,10 +7,13 @@ using Tufty.Stage.Interop;
 
 namespace Tufty.App;
 
-/// 托盘里的一项菜单（null 文字 = 分隔线）
+/// 托盘里的一项菜单（null 文字 = 分隔线）。Sub：子菜单；Swatch：左边画一个这个颜色（0xRRGGBB）的小圆点；Radio：打勾用圆点（几个里选一个）
 sealed record TrayItem(int Id, string? Text, bool Checked = false, bool Enabled = true)
 {
     public static TrayItem Separator => new(0, null);
+    public IReadOnlyList<TrayItem>? Sub { get; init; }
+    public uint? Swatch { get; init; }
+    public bool Radio { get; init; }
 }
 
 /// 一个看不见的窗口：任务栏右下角的托盘图标、全局快捷键，还有系统的通知（睡眠 / 醒来、屏幕变了、任务栏重启了、深浅色换了）都交给它。
@@ -122,18 +125,116 @@ sealed unsafe class TrayWindow : IDisposable
     /// 弹出菜单，返回点了哪一项（0 = 没点）。会一直等到菜单关掉
     public int ShowMenu(IReadOnlyList<TrayItem> items, int x, int y)
     {
-        var m = Native.CreatePopupMenu();
-        foreach (var i in items)
-        {
-            if (i.Text == null) { Native.AppendMenuW(m, AppNative.MF_SEPARATOR, 0, ""); continue; }
-            uint f = Native.MF_STRING | (i.Checked ? AppNative.MF_CHECKED : 0) | (i.Enabled ? 0 : AppNative.MF_GRAYED);
-            Native.AppendMenuW(m, f, i.Id, i.Text);
-        }
+        var bitmaps = new List<nint>();
+        var m = Build(items, bitmaps);
         Native.SetForegroundWindow(Hwnd);              // 你点了托盘图标才弹；不这样点菜单外面它不会关
         int cmd = Native.TrackPopupMenu(m, Native.TPM_RETURNCMD | Native.TPM_RIGHTBUTTON | Native.TPM_NONOTIFY | AppNative.TPM_BOTTOMALIGN, x, y, 0, Hwnd, 0);
         Native.PostMessageW(Hwnd, 0, 0, 0);            // 系统要求：弹完菜单发个空消息，菜单才能正常收起
-        Native.DestroyMenu(m);
+        Native.DestroyMenu(m);                         // 子菜单跟着一起销毁
+        foreach (var b in bitmaps) Native.DeleteObject(b);
         return cmd;
+    }
+
+    /// 搭一层菜单（子菜单递归）。小圆点的位图放进 bitmaps，菜单关了再删
+    static nint Build(IReadOnlyList<TrayItem> items, List<nint> bitmaps)
+    {
+        var m = Native.CreatePopupMenu();
+        uint pos = 0;
+        foreach (var i in items)
+        {
+            if (i.Text == null) { Native.AppendMenuW(m, AppNative.MF_SEPARATOR, 0, ""); pos++; continue; }
+            uint f = (i.Checked ? AppNative.MF_CHECKED : 0) | (i.Enabled ? 0 : AppNative.MF_GRAYED);
+            if (i.Sub != null) Native.AppendMenuW(m, f | AppNative.MF_POPUP, Build(i.Sub, bitmaps), i.Text);
+            else Native.AppendMenuW(m, f | Native.MF_STRING, i.Id, i.Text);
+            if (i.Radio || i.Swatch != null)
+            {
+                var info = new MENUITEMINFOW { cbSize = (uint)sizeof(MENUITEMINFOW) };
+                if (i.Radio)
+                {
+                    info.fMask |= AppNative.MIIM_FTYPE | AppNative.MIIM_STATE;
+                    info.fType = AppNative.MFT_RADIOCHECK;
+                    info.fState = f;
+                }
+                if (i.Swatch is { } c && SwatchBitmap(c) is var b and not 0)
+                {
+                    bitmaps.Add(b);
+                    info.fMask |= AppNative.MIIM_BITMAP;
+                    info.hbmpItem = b;
+                }
+                AppNative.SetMenuItemInfoW(m, pos, 1, &info);
+            }
+            pos++;
+        }
+        return m;
+    }
+
+    /// 搭好菜单但不弹出来，读回系统记下的样子（自测用：弹真的菜单会抢走你正在用的窗口的焦点）。
+    /// 每项一行：编号、文字、是否打勾 / 单选 / 有小圆点；子菜单缩进
+    public static List<string> Inspect(IReadOnlyList<TrayItem> items)
+    {
+        var bitmaps = new List<nint>();
+        var m = Build(items, bitmaps);
+        var lines = new List<string>();
+        var text = new char[128];
+        void Walk(nint menu, string indent)
+        {
+            int n = AppNative.GetMenuItemCount(menu);
+            for (uint i = 0; i < n; i++)
+            {
+                Array.Clear(text);
+                var info = new MENUITEMINFOW
+                {
+                    cbSize = (uint)sizeof(MENUITEMINFOW),
+                    fMask = AppNative.MIIM_FTYPE | AppNative.MIIM_STATE | AppNative.MIIM_BITMAP | 0x4 /* MIIM_SUBMENU */ | 0x2 /* MIIM_ID */ | 0x40 /* MIIM_STRING */,
+                    cch = 127,
+                };
+                fixed (char* buf = text)
+                {
+                    info.dwTypeData = buf;
+                    AppNative.GetMenuItemInfoW(menu, i, 1, &info);
+                }
+                if ((info.fType & AppNative.MF_SEPARATOR) != 0) { lines.Add(indent + "---"); continue; }
+                string flags = ((info.fState & AppNative.MF_CHECKED) != 0 ? " 勾" : "") + ((info.fType & AppNative.MFT_RADIOCHECK) != 0 ? " 单选" : "")
+                             + (info.hbmpItem != 0 ? " 圆点" : "") + ((info.fState & AppNative.MF_GRAYED) != 0 ? " 灰" : "") + (info.hSubMenu != 0 ? " 子菜单" : "");
+                lines.Add($"{indent}{info.wID} {new string(text).TrimEnd('\0')}{flags}");
+                if (info.hSubMenu != 0) Walk(info.hSubMenu, indent + "  ");
+            }
+        }
+        Walk(m, "");
+        Native.DestroyMenu(m);
+        foreach (var b in bitmaps) Native.DeleteObject(b);
+        return lines;
+    }
+
+    /// 菜单里的小圆点（和 Mac 的风格菜单一样：强调色实心圆 + 一圈很淡的边）。托盘菜单是浅色的，用浅色那一套的颜色
+    public static SKImage SwatchImage(int px, uint rgb)
+    {
+        using var s = SKSurface.Create(new SKImageInfo(px, px, SKColorType.Bgra8888, SKAlphaType.Premul));
+        var c = s.Canvas;
+        c.Clear(SKColors.Transparent);
+        float d = px * 0.75f, o = (px - d) / 2;
+        var rect = SKRect.Create(o + 0.5f, o + 0.5f, d - 1, d - 1);
+        using (var fill = new SKPaint { IsAntialias = true, Color = new SKColor((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb) })
+            c.DrawOval(rect, fill);
+        using (var edge = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = Math.Max(1, px / 24f), Color = new SKColor(0, 0, 0, 38) })
+            c.DrawOval(rect, edge);
+        return s.Snapshot();
+    }
+
+    static nint SwatchBitmap(uint rgb)
+    {
+        int px = AppNative.GetSystemMetricsForDpi(AppNative.SM_CXMENUCHECK, AppNative.GetDpiForSystem());
+        if (px <= 0) px = 16;
+        using var img = SwatchImage(px, rgb);
+        using var bmp = SKBitmap.FromImage(img);
+        var bi = new BITMAPINFOHEADER { biSize = (uint)sizeof(BITMAPINFOHEADER), biWidth = px, biHeight = -px, biPlanes = 1, biBitCount = 32 };
+        void* bits;
+        nint dc = Native.GetDC(0);
+        nint h = Native.CreateDIBSection(dc, &bi, 0, &bits, 0, 0);
+        Native.ReleaseDC(0, dc);
+        if (h == 0) return 0;
+        Buffer.MemoryCopy((void*)bmp.GetPixels(), bits, px * px * 4, px * px * 4);
+        return h;
     }
 
     // MARK: 全局快捷键
