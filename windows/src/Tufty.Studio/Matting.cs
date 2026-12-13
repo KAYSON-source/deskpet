@@ -47,6 +47,15 @@ public sealed record Pixels(int W, int H, byte[] Data)
         return r;
     }
 
+    /// SKImage → 像素（RGBA8 预乘）
+    public static Pixels From(SKImage img)
+    {
+        var info = new SKImageInfo(img.Width, img.Height, SKColorType.Rgba8888, SKAlphaType.Premul);
+        var data = new byte[img.Width * img.Height * 4];
+        unsafe { fixed (byte* p = data) img.ReadPixels(info, (nint)p, img.Width * 4, 0, 0); }
+        return new Pixels(img.Width, img.Height, data);
+    }
+
     public SKImage ToImage()
     {
         var info = new SKImageInfo(W, H, SKColorType.Rgba8888, SKAlphaType.Premul);

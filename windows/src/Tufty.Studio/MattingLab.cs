@@ -122,6 +122,32 @@ public static class MattingLab
         });
         var path = Path.Combine(outDir, "assets.png");
         sheet.SavePng(path);
+        log.WriteLine($"  表情：头 {(a.Face == null ? "没有" : "有")}，全身照 {(a.BodyFace == null ? "没有" : "有")}");
+        foreach (var (name, ff) in new[] { ("faces-head.png", a.Face), ("faces-body.png", a.BodyFace) })
+        {
+            if (ff == null) continue;
+            // 3 × 3：行 = 睁眼 / 半闭 / 闭眼，列 = 闭嘴 / 微张 / 张大；只放脸那一块（五官位置往外扩），放大 2 倍看细节
+            var an = ff.Anchors;
+            var img0 = ff.Images[0];
+            SKRect crop = an is { } q
+                ? SKRect.Create((float)(q.EyeCenter.X - q.FaceWidth * 0.6), (float)(q.EyeCenter.Y - q.EyeDistance * 0.9),
+                                (float)(q.FaceWidth * 1.2), (float)(q.Chin.Y - q.EyeCenter.Y + q.EyeDistance * 1.3))
+                : SKRect.Create(0, 0, img0.Width, img0.Height);
+            crop = SKRect.Intersect(crop, SKRect.Create(0, 0, img0.Width, img0.Height));
+            const float z = 2;
+            int cw = (int)(crop.Width * z), ch = (int)(crop.Height * z), g = 8;
+            var grid = ImageKit.Render(g + 3 * (cw + g), g + 3 * (ch + g), c =>
+            {
+                c.Clear(new SKColor(236, 236, 240));
+                for (int e = 0; e < 3; e++)
+                    for (int m = 0; m < 3; m++)
+                        c.DrawImage(ff.Images[e * 3 + m], crop, SKRect.Create(g + m * (cw + g), g + e * (ch + g), cw, ch),
+                                    new SKSamplingOptions(SKCubicResampler.Mitchell), null);
+            });
+            var fp = Path.Combine(outDir, name);
+            grid.SavePng(fp);
+            log.WriteLine($"  → {fp}");
+        }
         return path;
     }
 

@@ -16,7 +16,23 @@ public sealed class PhotoCutter(string modelsDir) : IDisposable
     public void Dispose() { modnet?.Dispose(); faces?.Dispose(); }
 
     /// 自动抠图，不做任何手动修改（= Analyze + Render）
-    public PetAssets Process(string path) => Render(Analyze(path));
+    public PetAssets Process(string path) => WithFaces(Render(Analyze(path)));
+
+    /// 加上表情（眨眼、张嘴）：在头图和全身图上各找一次五官（和 Mac 一样只用贴纸本身，老桌宠没有原照片也行）
+    public PetAssets WithFaces(PetAssets a)
+    {
+        a.Face ??= Faces(a.Head);
+        a.BodyFace ??= Faces(a.Body);
+        return a;
+    }
+
+    public FaceFrames? Faces(SKImage sticker)
+    {
+        faces ??= new FaceMesh(Path.Combine(modelsDir, "mediapipe-face"));
+        var px = Pixels.From(sticker);
+        if (FaceRig.For(px, faces) is not { } f) return null;
+        return new FaceFrames([.. f.Images.Select((p, i) => i == 0 ? sticker : p.ToImage())], f.Anchors);
+    }
 
     /// 第一步：读图、找人和脸。结果交给修图界面或直接 Render
     public CutoutDraft Analyze(string path)
