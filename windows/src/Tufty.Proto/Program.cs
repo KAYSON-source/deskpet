@@ -56,6 +56,7 @@ switch (opts.Command)
             {
                 foreach (var f in Tufty.Studio.MattingLab.Compare(photo, dir, models, Console.Out)) Console.WriteLine($"  → {f}");
                 Console.WriteLine($"  → {Tufty.Studio.MattingLab.Assets(photo, dir, models, Console.Out)}");
+                Console.WriteLine($"  → {Tufty.Studio.MattingLab.Brush(photo, dir, models, Console.Out)}");
             }
             catch (Exception e) { failed++; Console.WriteLine($"  ✗ {Path.GetFileName(photo)}：{e.Message}"); }
         }

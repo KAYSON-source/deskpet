@@ -82,6 +82,14 @@ public sealed class PhotoCutter(string modelsDir) : IDisposable
         return [.. oval[a..(b + 1)].Select(i => f.Mesh[i])];
     }
 
+    /// 第二步：按手动修改（擦掉 / 补回、头部框）生成素材。没有修改时和自动抠图结果完全一样
+    public static PetAssets Render(CutoutDraft d, CutoutEdits edits)
+    {
+        var mask = edits.Strokes.Count == 0 ? null : MaskPainter.Replay(edits.Strokes, d.AutoMask, d.W, d.H);
+        SKRect? box = edits.HeadBox is { } b ? SKRect.Create((float)b.X, (float)b.Y, (float)b.W, (float)b.H) : null;
+        return Render(d, box, mask);
+    }
+
     /// 第二步：按头部框生成素材。headBox：手动框的头（归一化）；null = 自动
     public static PetAssets Render(CutoutDraft d, SKRect? headBox = null, byte[]? mask = null)
     {
@@ -108,7 +116,9 @@ public sealed class PhotoCutter(string modelsDir) : IDisposable
         {
             shirt = ImageKit.AverageColor(masked, SKRect.Create(bodyBox.Left, bodyBox.MidY, bodyBox.Width, bodyBox.Height / 2f)) ?? shirt;
         }
-        return new PetAssets(head.ToImage(), body.ToImage(), shirt, skin, d.HasFace);
+        var bodyImg = body.ToImage();
+        // 没有单独的头（没脸也没框）：头就是全身那一张（和 Mac 一样是同一张图）
+        return new PetAssets(ReferenceEquals(head, body) ? bodyImg : head.ToImage(), bodyImg, shirt, skin, d.HasFace);
     }
 
     /// 头部贴纸。有人脸：只要脸 + 头发，下巴以下（脖子、衣服）全部切掉；
