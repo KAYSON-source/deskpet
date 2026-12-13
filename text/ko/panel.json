@@ -6,6 +6,7 @@
   "panel.header.a11yHint": "상세 정보를 열어요",
   "panel.header.pets": "내 펫",
   "panel.header.settings": "설정 (⌘,): 테마, 크기, 알림, 단축키…",
+  "panel.header.settings@windows": "설정: 테마, 크기, 알림, 단축키…",
   "panel.stored.putOnDesk": "바탕화면에 꺼내기",
   "panel.stored.hint": "화면 위에서 떨어져서 다른 펫들과 같이 놀아요",
   "panel.showHide.title": "모든 펫",

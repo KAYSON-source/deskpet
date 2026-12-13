@@ -6,6 +6,7 @@
   "panel.header.a11yHint": "打开详情",
   "panel.header.pets": "我的桌宠",
   "panel.header.settings": "设置（⌘,）：风格、大小、提醒、快捷键…",
+  "panel.header.settings@windows": "设置：风格、大小、提醒、快捷键…",
   "panel.stored.putOnDesk": "放到桌面上",
   "panel.stored.hint": "它会从屏幕上方掉下来，和桌面上的一起玩",
   "panel.showHide.title": "全部桌宠",

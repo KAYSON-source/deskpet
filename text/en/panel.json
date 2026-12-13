@@ -6,6 +6,7 @@
   "panel.header.a11yHint": "Opens details",
   "panel.header.pets": "My Pets",
   "panel.header.settings": "Settings (⌘,): theme, size, reminders, shortcut…",
+  "panel.header.settings@windows": "Settings: theme, size, reminders, shortcut…",
   "panel.stored.putOnDesk": "Put on Desktop",
   "panel.stored.hint": "It drops in from the top of the screen to play with the others",
   "panel.showHide.title": "All Pets",
