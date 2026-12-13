@@ -1,0 +1,80 @@
+using System.IO;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Tufty.Core;
+
+namespace Tufty.UI;
+
+/// 出图检查：每种语言 × 每种风格 × 浅色 / 深色，把一页界面画成图片（不开窗口）。
+/// 每个组合一张大图（2 倍），再把同一种语言、同一种风格的浅色和深色并排拼一张（1 倍）方便看
+public static class Gallery
+{
+    /// page = 怎么搭这一页（每个组合重建一次）；width = 页面宽度。返回写出的文件
+    public static List<string> RenderAll(string outDir, string name, Func<FrameworkElementFactoryArgs, System.Windows.FrameworkElement> page, double width,
+                                         IEnumerable<string>? languages = null, IEnumerable<string>? themes = null)
+    {
+        var files = new List<string>();
+        Exception? error = null;
+        var t = new Thread(() =>
+        {
+            try
+            {
+                string before = Text.Language;
+                var (theme0, dark0) = (DP.Theme, DP.Dark);
+                try
+                {
+                    foreach (var lang in languages ?? Text.All)
+                    {
+                        Text.Use(lang);
+                        foreach (var th in themes?.Select(id => DPTheme.All.First(x => x.Id == id)) ?? DPTheme.All)
+                        {
+                            DP.Theme = th;
+                            var pair = new List<BitmapSource>();
+                            foreach (bool dark in new[] { false, true })
+                            {
+                                DP.Dark = dark;
+                                var big = Snapshot.Render(page(new(lang, th, dark)), width, 2);
+                                string f = Path.Combine(outDir, $"{name}-{lang}-{th.Id}-{(dark ? "dark" : "light")}.png");
+                                Snapshot.Save(big, f);
+                                files.Add(f);
+                                pair.Add(Snapshot.Render(page(new(lang, th, dark)), width, 1));
+                            }
+                            string both = Path.Combine(outDir, "pairs", $"{name}-{lang}-{th.Id}.png");
+                            Snapshot.Save(Snapshot.SideBySide(pair, 16, Color.FromRgb(0x80, 0x80, 0x80)), both);
+                            files.Add(both);
+                        }
+                    }
+                }
+                finally
+                {
+                    Text.Use(before);
+                    (DP.Theme, DP.Dark) = (theme0, dark0);
+                }
+            }
+            catch (Exception e) { error = e; }
+        });
+        t.SetApartmentState(ApartmentState.STA);
+        t.Start();
+        t.Join();
+        if (error != null) throw new InvalidOperationException("出图失败", error);
+        return files;
+    }
+
+    /// 样板页
+    public static List<string> Sample(string outDir, string? avatarPng = null) =>
+        RenderAll(outDir, "sample", _ => SamplePage.Build(avatarPng is { } p && File.Exists(p) ? Load(p) : null), SamplePage.Width);
+
+    static BitmapImage Load(string path)
+    {
+        var b = new BitmapImage();
+        b.BeginInit();
+        b.CacheOption = BitmapCacheOption.OnLoad;
+        b.UriSource = new Uri(Path.GetFullPath(path));
+        b.EndInit();
+        b.Freeze();
+        return b;
+    }
+}
+
+/// 出图时这一页是哪个组合
+public readonly record struct FrameworkElementFactoryArgs(string Language, DPTheme Theme, bool Dark);

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 界面（W5 起）：托盘面板、我的桌宠、创建向导、设置……对应 Mac 版的 PetUI。用 WPF，页面都用代码搭（和 Mac 一样，换风格整页重建） -->
+
+  <PropertyGroup>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Tufty.Core\Tufty.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Tufty.UI.Tests" />
+  </ItemGroup>
+
+</Project>
