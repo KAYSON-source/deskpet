@@ -214,8 +214,22 @@ public class IconTests
         // 每个编号都真的在系统图标字体里（Windows 11 的 Segoe Fluent Icons）
         var tf = new System.Windows.Media.Typeface("Segoe Fluent Icons");
         if (!tf.TryGetGlyphTypeface(out var g)) return;   // 没有这个字体的电脑（Windows 10）不查
-        Assert.All(used, s => Assert.True(g.CharacterToGlyphMap.ContainsKey(char.ConvertToUtf32(Icons.Glyph(s), 0)), s));
+        Assert.All(used.Where(s => Icons.Drawn(s) == null), s => Assert.True(g.CharacterToGlyphMap.ContainsKey(char.ConvertToUtf32(Icons.Glyph(s), 0)), s));
     }
+
+    /// 自己画的刀叉：是线条（不是退成爪印的字），在 16 的格子里，跟着大小缩放
+    [Fact]
+    public void ForkKnifeIsDrawn() => Sta.Run(() =>
+    {
+        Assert.NotNull(Icons.Drawn("fork.knife"));
+        var e = UI.Icon("fork.knife", 12, DP.Ink);
+        var path = Assert.IsType<System.Windows.Shapes.Path>(e);
+        Assert.Equal(12, path.Width);
+        var b = path.Data.Bounds;
+        Assert.True(b.Left >= 0 && b.Top >= 0 && b.Right <= 12 && b.Bottom <= 12, b.ToString());
+        Assert.True(b.Width > 5 && b.Height > 9, b.ToString());
+        Assert.Equal(12 / 16.0, path.StrokeThickness, 3);
+    });
 }
 
 public class SnapshotTests
