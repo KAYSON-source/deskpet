@@ -2,6 +2,7 @@ using System.Globalization;
 using Tufty.Core;
 using Tufty.Stage;
 using Tufty.Stage.Interop;
+using Tufty.UI;
 
 namespace Tufty.App;
 
@@ -53,6 +54,9 @@ sealed class TuftyApp : IDisposable
         };
         PutPetsOnDesk();
         if (Settings.PetsHidden) Stage.SetConcealed(true);
+        // 风格：启动时读设置（认不出的用默认）；以后用户换了就记住、让一只桌宠说一句
+        ThemeStore.Shared.Load(Settings.ThemeID);
+        ThemeStore.Shared.Changed += ThemeChanged;
 
         Tray.Clicked = (x, y) => ShowTrayMenu(x, y);
         Tray.HotKeyPressed = TogglePetsHidden;
@@ -195,8 +199,32 @@ sealed class TuftyApp : IDisposable
         items.Add(new((int)Cmd.WindowPlay, Text.One("menu.status.window_play"), Stage.WindowPlay));
         items.Add(new((int)Cmd.Login, Text.One("menu.status.login_item"), Login.IsOn));
         items.Add(TrayItem.Separator);
+        items.Add(ThemeMenu());
+        items.Add(TrayItem.Separator);
         items.Add(new((int)Cmd.Quit, Text.One("menu.status.quit")));
         return items;
+    }
+
+    /// 菜单里风格那几项的编号：ThemeBase + 在 DPTheme.All 里的位置
+    public const int ThemeBase = 100;
+
+    /// 「风格」子菜单（和 Mac 菜单栏的一样）：5 种按顺序，默认的标着（默认），每种一个强调色小圆点，现在用的打勾
+    public static TrayItem ThemeMenu() => new(0, ThemeStore.MenuTitle)
+    {
+        Sub = DPTheme.All.Select((t, i) => new TrayItem(ThemeBase + i, ThemeStore.MenuName(t), t.Id == ThemeStore.Shared.Theme.Id)
+        {
+            Swatch = t.Accent.Light,
+            Radio = true,
+        }).ToList(),
+    };
+
+    /// 换了风格：记住，让一只看得见的桌宠用一句话告诉你（气泡换样子在 W2.5）
+    void ThemeChanged(DPTheme t)
+    {
+        Settings.ThemeID = t.Id;
+        SaveSettings();
+        if (!Stage.IsConcealed && (Stage.Actors.FirstOrDefault(a => !a.IsHidden) ?? Stage.Actors.FirstOrDefault()) is { } a)
+            a.Say(Text.One("app.say.theme_changed", ("风格", t.Name)));
     }
 
     /// 显示 / 隐藏全部：两项都在，现在是哪个就打勾（点打勾的那项什么都不做）
@@ -232,6 +260,9 @@ sealed class TuftyApp : IDisposable
                 break;
             case Cmd.Login: Login.Set(!Login.IsOn); break;
             case Cmd.Quit: Quit(); break;
+            case >= (Cmd)ThemeBase when (int)c - ThemeBase < DPTheme.All.Count:
+                ThemeStore.Shared.Select(DPTheme.All[(int)c - ThemeBase].Id);
+                break;
         }
     }
 
@@ -313,6 +344,7 @@ sealed class TuftyApp : IDisposable
 
     public void Dispose()
     {
+        ThemeStore.Shared.Changed -= ThemeChanged;
         Tray.Dispose();
         Stage.Dispose();
         loop.Dispose();

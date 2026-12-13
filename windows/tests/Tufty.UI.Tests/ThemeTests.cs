@@ -153,6 +153,24 @@ public class ThemeTests
         Assert.Equal(DPTheme.Default.Id, DP.Theme.Id);
     });
 
+    /// 「风格」菜单的字（Mac themeMenuListsAllThemesAndChecksCurrent 里文字那部分；菜单本身在 Tufty --self-test-actions 里查）
+    [Fact]
+    public void ThemeMenuNames() => Sta.Run(() =>
+    {
+        Text.Use("zh-Hans");
+        Assert.Equal("风格", ThemeStore.MenuTitle);
+        Assert.Equal(["雾蓝（默认）", "陶土", "奶糖", "抹茶", "樱花"], DPTheme.All.Select(ThemeStore.MenuName));
+        foreach (var lang in Text.All)
+        {
+            Text.Use(lang);
+            var names = DPTheme.All.Select(ThemeStore.MenuName).ToList();
+            Assert.Equal(names.Count, names.Distinct().Count());
+            Assert.Contains(DPTheme.Default.Name, names[0]);
+            Assert.NotEqual(DPTheme.Default.Name, names[0]);      // 默认的那个多了标注
+            Assert.All(names.Skip(1), n => Assert.Contains(n, DPTheme.All.Select(t => t.Name)));
+        }
+    });
+
     /// 字体跟着风格和语言：陶土的标题接宋体；韩语界面韩文字体排在中文前面
     [Fact]
     public void FontsFollowThemeAndLanguage()

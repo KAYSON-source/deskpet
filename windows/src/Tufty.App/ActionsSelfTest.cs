@@ -1,5 +1,6 @@
 using SkiaSharp;
 using Tufty.Core;
+using Tufty.UI;
 using Tufty.Stage;
 using Tufty.Stage.Interop;
 using Tufty.Stage.SelfTest;
@@ -88,6 +89,7 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir) : SelfTestScript(app, 
         foreach (var x in Together()) yield return x;
         foreach (var x in Links()) yield return x;
         foreach (var x in TrayAndHide()) yield return x;
+        foreach (var x in ThemeMenu()) yield return x;
     }
 
     /// W3.2 任务栏当地面：用你电脑上真的任务栏（只读位置，不去挪它）
@@ -373,6 +375,70 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir) : SelfTestScript(app, 
         r.Check("电脑睡了：舞台停下", stage.SystemAsleep);
         app.Tray.DidWake!();
         r.Check("电脑醒了：接着动", !stage.SystemAsleep);
+    }
+
+    /// 托盘菜单的「风格」（Mac 菜单栏 🐾 → 风格）：不弹真的菜单，直接调点了以后会调的那个方法
+    IEnumerable<Pause> ThemeMenu()
+    {
+        r.Section("托盘菜单：风格");
+        var menu = app.TrayMenu();
+        var theme = menu.FirstOrDefault(i => i.Text == Text.One("ui.theme.menu.title"));
+        r.Check("托盘菜单里有「风格」，在退出前面", theme?.Sub != null && menu.IndexOf(theme) < menu.FindIndex(i => i.Id == (int)TuftyApp.Cmd.Quit));
+        if (theme?.Sub is not { } sub) yield break;
+        r.Check("5 种风格按 Mac 的顺序", sub.Select(i => i.Id - TuftyApp.ThemeBase).SequenceEqual(Enumerable.Range(0, DPTheme.All.Count))
+                                          && sub.Select(i => i.Text).SequenceEqual(DPTheme.All.Select(ThemeStore.MenuName)));
+        r.Check("默认的那个标着（默认）", sub[0].Text == Text.One("ui.theme.menu.defaultName", ("名字", DPTheme.Default.Name)), sub[0].Text ?? "");
+        r.Check("每种都有强调色小圆点、单选", sub.All(i => i.Swatch != null && i.Radio));
+        // 真的搭一个系统菜单（不弹出来）读回去：子菜单、单选、小圆点都在
+        var built = TrayWindow.Inspect(menu);
+        File.WriteAllLines(Path.Combine(outDir, "tray-menu.txt"), built);
+        int at = built.FindIndex(l => l.Contains(Text.One("ui.theme.menu.title")) && l.EndsWith(" 子菜单"));
+        var subLines = at < 0 ? [] : built.Skip(at + 1).TakeWhile(l => l.StartsWith("  ")).ToList();
+        r.Check("系统菜单里「风格」是个子菜单，5 项都是单选、带小圆点、只有一项打勾",
+                subLines.Count == DPTheme.All.Count && subLines.All(l => l.Contains(" 单选") && l.Contains(" 圆点")) && subLines.Count(l => l.Contains(" 勾")) == 1,
+                string.Join(" | ", subLines));
+        string before = app.Settings.ThemeID;
+        r.Check("现在用的那个打勾（只有一个）", sub.Count(i => i.Checked) == 1 && DPTheme.All[sub.First(i => i.Checked).Id - TuftyApp.ThemeBase].Id == ThemeStore.Shared.Theme.Id,
+                ThemeStore.Shared.Theme.Id);
+        // 小圆点出图：16 到 32 像素（菜单在 100%–200% 缩放下的大小）
+        using (var sheet = SKSurface.Create(new SKImageInfo(DPTheme.All.Count * 40 + 8, 4 * 40 + 8)))
+        {
+            var c = sheet.Canvas;
+            c.Clear(new SKColor(0xF9, 0xF9, 0xF9));
+            for (int t = 0; t < DPTheme.All.Count; t++)
+            {
+                int row = 0;
+                foreach (int px in new[] { 16, 20, 24, 32 })
+                {
+                    using var img = TrayWindow.SwatchImage(px, DPTheme.All[t].Accent.Light);
+                    c.DrawImage(img, 4 + t * 40 + (40 - px) / 2, 4 + row * 40 + (40 - px) / 2, new SKSamplingOptions(SKFilterMode.Nearest));
+                    row++;
+                }
+            }
+            using var png = sheet.Snapshot().Encode(SKEncodedImageFormat.Png, 100);
+            File.WriteAllBytes(Path.Combine(outDir, "theme-swatches.png"), png.ToArray());
+        }
+
+        // 选一个别的
+        int other = DPTheme.All.ToList().FindIndex(t => t.Id != ThemeStore.Shared.Theme.Id && t.Id != "mist");
+        var pick = DPTheme.All[other];
+        foreach (var p in stage.Actors) { Here(p); p.Force(PetMode.Idle, 30); }
+        app.Run((TuftyApp.Cmd)(TuftyApp.ThemeBase + other));
+        yield return Sleep(0.2);
+        r.Check($"选「{pick.Name}」：界面的风格换了", ThemeStore.Shared.Theme.Id == pick.Id && DP.Theme.Id == pick.Id);
+        r.Check("记进设置（下次启动还是它）", app.Store.LoadSettings().ThemeID == pick.Id);
+        r.Check("有一只桌宠说「换成……风格啦」", stage.Actors.Any(p => p.LastSaid == Text.One("app.say.theme_changed", ("风格", pick.Name))),
+                string.Join(" / ", stage.Actors.Select(p => p.LastSaid)));
+        r.Check("菜单里改成它打勾", app.TrayMenu().First(i => i.Sub != null).Sub!.Single(i => i.Checked).Id == TuftyApp.ThemeBase + other);
+        int saves = 0;
+        void Count(DPTheme _) => saves++;
+        ThemeStore.Shared.Changed += Count;
+        app.Run((TuftyApp.Cmd)(TuftyApp.ThemeBase + other));
+        ThemeStore.Shared.Changed -= Count;
+        r.Check("再点打勾的那个：什么都不做", saves == 0);
+        // 换回原来的
+        app.Run((TuftyApp.Cmd)(TuftyApp.ThemeBase + DPTheme.All.ToList().FindIndex(t => t.Id == (DPTheme.All.Any(x => x.Id == before) ? before : DPTheme.Default.Id))));
+        r.Check("换回原来的", app.Store.LoadSettings().ThemeID == (DPTheme.All.Any(x => x.Id == before) ? before : DPTheme.Default.Id));
     }
 
     /// 电脑联动：都是舞台派活和大脑反应（真的感官在 W5）。道具（扇子、牌子、书、键盘）这里只看大脑拿没拿，画法在 W2
