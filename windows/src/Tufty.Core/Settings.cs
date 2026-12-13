@@ -232,8 +232,8 @@ public static class PetSize
     public static string Label(double s)
     {
         int pct = (int)Math.Round(s * 100, MidpointRounding.AwayFromZero);
-        string word = s < 0.95 ? "小一点" : s > 1.05 ? "大一点" : "标准";
-        return $"{word} · {pct}%";
+        string word = Text.One(s < 0.95 ? "pet.size.smaller" : s > 1.05 ? "pet.size.larger" : "pet.size.standard");
+        return Text.One("pet.size.label", ("大小", word), ("百分比", $"{pct}"));
     }
 }
 

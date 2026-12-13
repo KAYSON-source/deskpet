@@ -56,6 +56,7 @@
   "app.alert.login_item.failed": "로그인 시 자동 실행 설정을 바꾸지 못했어요",
   "app.settings.hot_key.test_copy": "테스트용 데이터 사본이라 전역 단축키를 등록하지 않아요(사용 중인 Tufty와 겹치지 않도록)",
   "app.settings.hot_key.taken": "{快捷键} 단축키는 다른 앱이 쓰고 있어요. 다른 걸로 바꿔 주세요. 메뉴 막대의 🐾에서도 펫을 숨길 수 있어요",
+  "app.settings.hot_key.taken@windows": "{快捷键} 단축키는 다른 앱이 쓰고 있어요. 다른 걸로 바꿔 주세요. 알림 영역의 🐾에서도 펫을 숨길 수 있어요",
   "app.settings.hot_key.taken_kept": "{快捷键} 단축키는 다른 앱이 쓰고 있어서 원래 쓰던 {原来的快捷键} 단축키를 그대로 써요",
   "app.chat.note.voice_off": "지금은 기본 대사로 대답해요. ‘AI 대화’를 켜면 하는 말에 맞춰 대답할 수 있어요",
   "app.chat.note.go_settings": "설정 열기",

@@ -21,6 +21,14 @@ public class MacTextTests
         ["躲在托盘里"] = "躲在菜单栏里",
         ["JPG、PNG、WebP 都可以"] = "JPG、PNG、HEIC 都可以",   // Windows 读不了 HEIC
         ["照片只在这台电脑上处理"] = "照片只在这台电脑上处理",   // 中文本来就没说 Mac；英文的「this Mac」要换
+        ["关掉了。想藏起来时用托盘的爪印里的「隐藏桌宠」"] = "关掉了。想藏起来时用菜单栏的爪印里的「隐藏桌宠」",
+        ["要带上 Ctrl、Alt 或 Win，比如 Win+Alt+H。按 Esc 取消"] = "要带上 ⌃、⌥ 或 ⌘，比如 ⌃⌥P。按 Esc 取消",
+        ["登录 Windows 后桌宠自己出来"] = "登录 Mac 后桌宠自己出来",
+        ["在文件资源管理器中显示"] = "在访达中显示",
+        ["跟着 Windows 的显示语言，现在是{语言}"] = "跟着 Mac 的系统语言，现在是{语言}",
+        ["{快捷键} 被别的程序占用了，换一个吧。托盘的爪印里依然可以隐藏桌宠"] = "{快捷键} 被别的 App 占用了，换一个吧。菜单栏的爪印里依然可以隐藏桌宠",
+        ["电脑联动"] = "电脑联动",   // 中文本来就没说 Mac；韩语、英语要换
+        ["桌宠会对你在电脑上做的事有反应。只看「发生了」，不看内容；都在本机判断，要权限的会写明用途。点「演示」马上看它怎么反应"] = "桌宠会对你在电脑上做的事有反应。只看「发生了」，不看内容；都在本机判断，要权限的会写明用途。点「演示」马上看它怎么反应",   // 中文本来就没说 Mac；韩语、英语要换
         ["预览"] = "预览（卫衣）",   // 全身的画法（W2）做好之前，Windows 版头部那一步只给看头
         ["隐藏后桌面上一只都不露，只剩托盘里的 🐾；开会、录屏时用"] = "隐藏后桌面上一只都不露，只剩菜单栏的 🐾；开会、录屏时用",
         ["它的照片和素材会移到回收站，需要的话可以从回收站找回。"] = "它的照片和素材会移到废纸篓，需要的话可以从废纸篓找回。",
@@ -43,7 +51,8 @@ public class MacTextTests
     public void WindowsWordingMatchesTextTable()
     {
         var pairs = PlatformPairs();
-        Assert.Equal(WindowsWording.Count, pairs.Count);
+        // 两个键可以用同一句 Windows 说法（开机启动的开、关两行说的是一样的）
+        Assert.Equal(WindowsWording.Count, pairs.Values.Select(p => p.Windows).Distinct().Count());
         foreach (var (key, (mac, win)) in pairs)
         {
             Assert.True(WindowsWording.ContainsKey(win), $"「{key}@windows」的说法不在 WindowsWording 里：{win}");
