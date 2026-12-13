@@ -57,9 +57,35 @@ public static class MattingLab
             var f = Path.Combine(outDir, $"{n}.png");
             new Pixels(src.W, src.H, MatteRefine.Compose(m, m, m, one)).SavePng(f);
         }
+        var faceDir = Path.Combine(models, "mediapipe-face");
+        FaceFound? face = null;
+        if (File.Exists(Path.Combine(faceDir, "face_landmarks_detector.onnx")))
+        {
+            using var fm = new FaceMesh(faceDir);
+            fm.Find(src);
+            var sw = Stopwatch.StartNew();
+            face = fm.Find(src);
+            log.WriteLine($"  找脸 + 五官：{sw.Elapsed.TotalMilliseconds:0} ms，{(face == null ? "没找到脸" : $"脸框 {face.Box.Width:0}×{face.Box.Height:0}，把握 {face.Score:0.00}")}");
+            if (face != null)
+            {
+                var fc = Path.Combine(outDir, "face-check.png");
+                FaceMesh.SaveCheck(src, face, fc);
+                files.Add(fc);
+            }
+        }
         var sheet = Path.Combine(outDir, "compare.png");
         Sheet(variants, crop, sheet);
         files.Add(sheet);
+        if (face != null)
+        {
+            // 放大看头顶的头发：脸框往两边各放 0.35 倍、往上放 0.7 倍
+            var b = face.Box;
+            var hair = new SKRectI((int)Math.Max(0, b.Left - 0.35f * b.Width), (int)Math.Max(0, b.Top - 0.7f * b.Height),
+                                   (int)Math.Min(src.W, b.Right + 0.35f * b.Width), (int)Math.Min(src.H, b.Top + 0.35f * b.Height));
+            var hs = Path.Combine(outDir, "compare-hair.png");
+            Sheet(variants, hair, hs, 460);
+            files.Add(hs);
+        }
         return files;
     }
 
@@ -85,9 +111,9 @@ public static class MattingLab
 
     static readonly SKColor[] Backs = [new(31, 31, 36), new(230, 26, 179), new(89, 191, 242)];
 
-    static void Sheet(List<Variant> vs, SKRectI crop, string path)
+    static void Sheet(List<Variant> vs, SKRectI crop, string path, int cell = 300)
     {
-        const int cell = 300, label = 34, gap = 6;
+        const int label = 34, gap = 6;
         float k = (float)cell / Math.Max(crop.Width, crop.Height);
         int cw = (int)(crop.Width * k), ch = (int)(crop.Height * k);
         int cols = 5, W = cols * (cw + gap) + gap, H = vs.Count * (ch + label + gap) + gap;
