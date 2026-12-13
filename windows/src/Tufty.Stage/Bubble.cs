@@ -71,10 +71,12 @@ public sealed class Bubble : IDisposable
         han ??= Face("Microsoft YaHei UI", latin);
         hangul ??= Face("Malgun Gothic", latin);
         SKTypeface pick = IsHangul(cp) ? hangul : cp < 0x2E80 ? latin : han;
-        if (pick.ContainsGlyph(cp)) return pick;
-        if (han.ContainsGlyph(cp)) return han;
+        if (Has(pick, cp)) return pick;
+        if (Has(han, cp)) return han;
         return Fonts.MatchCharacter(cp) ?? pick;
     }
+
+    static bool Has(SKTypeface face, int cp) { using var f = new SKFont(face); return f.ContainsGlyph(cp); }
 
     static bool IsHangul(int cp) => cp is >= 0xAC00 and <= 0xD7AF or >= 0x1100 and <= 0x11FF or >= 0x3130 and <= 0x318F;
     /// 中日文的字：每个字后面都能换行（Mac 的换行也是这样）

@@ -33,7 +33,6 @@ public sealed class PetActor : IPetWindowEvents, IDisposable
     /// 说话时嘴动到什么时候（气泡刚冒出来那一会儿）
     double talkUntil = -1;
     ScreenInfo? dockScreen;
-    (int X, int Y, int W, int H)? lastPlace;
 
     static int nextSerial;
     /// 舞台上的编号（几只之间的规则用：谁和谁打过招呼）。上场时定下，不会变
@@ -657,7 +656,6 @@ public sealed class PetActor : IPetWindowEvents, IDisposable
         c.Restore();
 
         window.Present(wx, wy);
-        lastPlace = (wx, wy, w, h);
     }
 
     /// 安静：站着 / 睡着 / 躲在边上，身子不在动，鼠标也不在旁边，气泡和 emoji 都没在动。全部安静时舞台降到 30 帧，省电
