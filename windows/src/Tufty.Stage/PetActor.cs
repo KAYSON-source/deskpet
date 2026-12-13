@@ -605,9 +605,14 @@ public sealed class PetActor : IPetWindowEvents, IDisposable
         Holding = brain.Prop is { } p && p.Kind.Shown(brain.Mode) ? p.Kind : null,
     };
 
+    /// 画和贴到屏幕上各花了多少时间（耗电自测看哪里费）
+    public static double DrawSeconds, PresentSeconds;
+    static readonly System.Diagnostics.Stopwatch timer = System.Diagnostics.Stopwatch.StartNew();
+
     void Render()
     {
         if (IsConcealed) return;
+        double t0 = timer.Elapsed.TotalSeconds;
         double px = body.Px, u = body.Unit;
         var (wp, hp) = WinPoints;
         int w = (int)Math.Ceiling(wp * px), h = (int)Math.Ceiling(hp * px);
@@ -655,8 +660,15 @@ public sealed class PetActor : IPetWindowEvents, IDisposable
         bubble.Draw(c);
         c.Restore();
 
+        double t1 = timer.Elapsed.TotalSeconds;
         window.Present(wx, wy);
+        DrawSeconds += t1 - t0;
+        PresentSeconds += timer.Elapsed.TotalSeconds - t1;
     }
+
+    /// 更安静：除了安静，也没有 emoji 在飘、气泡没在淡入淡出。这时只剩呼吸、晃脑袋这种很慢的动作，
+    /// 舞台降到 15 帧（一帧最多挪零点几个像素，看不出一跳一跳）
+    internal bool IsStill => IsConcealed || (IsCalm && particles.Count == 0 && !bubble.Animating);
 
     /// 安静：站着 / 睡着 / 躲在边上，身子不在动，鼠标也不在旁边，气泡和 emoji 都没在动。全部安静时舞台降到 30 帧，省电
     internal bool IsCalm
@@ -670,7 +682,8 @@ public sealed class PetActor : IPetWindowEvents, IDisposable
                 case PetMode.Sitting when body.Perch == null: break;     // 坐在窗口边上腿在晃，不算安静
                 default: return false;
             }
-            return !mouseNear && particles.Count == 0 && Math.Abs(body.Squash - 1) < 0.003
+            // 和 Mac 一样：冒出来的 emoji（睡觉的 💤）不算在动，30 帧也够顺
+            return !mouseNear && Math.Abs(body.Squash - 1) < 0.003
                    && Math.Abs(body.Vel.X) < 0.5 && Math.Abs(body.Vel.Y) < 0.5;
         }
     }

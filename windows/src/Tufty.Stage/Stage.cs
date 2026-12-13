@@ -300,14 +300,17 @@ public sealed class Stage : IDisposable
 
     // MARK: 每帧
 
-    /// 帧率：平时 60；全部安静时降到 30。鼠标一靠近、有东西动起来，下一帧就回到 60
+    /// 帧率：平时 60；全部安静时降到 30（和 Mac 一样）；连 emoji、气泡都没在动时 15。鼠标一靠近、有东西动起来，下一帧就回到 60
     public bool Calm { get; private set; }
+    public bool Still { get; private set; }
 
     /// 走一帧（FrameLoop 每帧调）。返回下一帧想要的帧率
     public double Step(double now)
     {
-        if (IsConcealed || SystemAsleep) { lastTS = -1; return 30; }
-        double dt = lastTS < 0 ? 1.0 / 60 : Math.Min(0.05, now - lastTS);
+        // 全部隐藏、电脑睡着：没东西要画，一秒只醒两次（快捷键、菜单是系统消息，照样马上响应）
+        if (IsConcealed || SystemAsleep) { lastTS = -1; return 2; }
+        // 一帧最多算 0.1 秒（15 帧时一帧 0.067 秒，要算全；卡了很久的那一帧不一下子跳太远）
+        double dt = lastTS < 0 ? 1.0 / 60 : Math.Min(0.1, now - lastTS);
         lastTS = now;
         for (int i = 0; i < later.Count; i++)
         {
@@ -323,7 +326,8 @@ public sealed class Stage : IDisposable
         Func<nint, Box?>? frameOf = windowPlay ? id => FrameOfPerch(id) : null;
         foreach (var a in actors.ToList()) a.Update(dt, now, Platforms, frameOf);
         Calm = foods.Count == 0 && actors.All(a => a.IsCalm);
-        return Calm ? 30 : 60;
+        Still = Calm && actors.All(a => a.IsStill);
+        return Still ? 15 : Calm ? 30 : 60;
     }
 
     /// 站着的那个窗口现在的外框（每帧读）：最大化了、挪到屏幕顶上去了，这一帧就算站不住（不会先跟着窗口飞到屏幕顶再掉）
@@ -337,7 +341,9 @@ public sealed class Stage : IDisposable
     /// 读窗口位置：平时一秒 4 次（站在窗口上的那只每帧另外读自己脚下那个）
     void PollPlatforms(double now)
     {
-        if (!windowPlay || now - lastPlatformPoll < 0.25) return;
+        // 平时一秒 4 次；都安静地站在地上时一秒 1 次（省电：要读一遍所有窗口的位置）
+        double every = Calm && actors.All(a => !a.IsPerched) ? 1 : 0.25;
+        if (!windowPlay || now - lastPlatformPoll < every) return;
         lastPlatformPoll = now;
         var main = MainScreen;
         Platforms = PlatformFinder.Find(desk.Windows(TestPlatformWindows), Ground.Select(s => s.Visible).ToList(),

@@ -38,22 +38,8 @@ static class SelfTests
         app.Run();
     }
 
-    /// 这个程序一共用了多少 CPU 时间（秒）。
-    /// 系统自带的计时（TotalProcessorTime）按 15 毫秒一下的时钟抽样，团子这种「忙一下、睡一下」的程序会被算少；
-    /// 所以用处理器自己数的周期数，除以处理器的标称频率（睿频时偏高一点，算是往多里说）
-    static double CpuSeconds()
-    {
-        using var p = Process.GetCurrentProcess();
-        ulong cycles;
-        unsafe { if (QueryProcessCycleTime(p.Handle, &cycles) == 0) return p.TotalProcessorTime.TotalSeconds; }
-        return cycles / (NominalMHz * 1e6);
-    }
-
-    static readonly double NominalMHz =
-        Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\HARDWARE\DESCRIPTION\System\CentralProcessor\0", "~MHz", null) is int mhz && mhz > 0 ? mhz : 3000;
-
-    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
-    static extern unsafe int QueryProcessCycleTime(nint process, ulong* cycles);
+    static double CpuSeconds() => Cpu.Seconds();
+    static double NominalMHz => Cpu.NominalMHz;
 
     static void DescribeScreens(Report r)
     {

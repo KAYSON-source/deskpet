@@ -13,48 +13,19 @@ namespace Tufty.App;
 /// 不模拟鼠标键盘（直接指挥桌宠），只截 Tufty 自己的窗口，只能在数据副本上跑。
 ///
 /// Mac 自测里还有的几节放在以后：表情、装扮（W2 画法）；真的传感器、番茄钟、下载文件夹、日历、打字（W5）
-sealed class ActionsSelfTest(TuftyApp app, string outDir)
+sealed class ActionsSelfTest(TuftyApp app, string outDir) : SelfTestScript(app, outDir, "Tufty 动作自测（--self-test-actions）", 300)
 {
-    readonly Report r = new("Tufty 动作自测（--self-test-actions）");
     Stage.Stage stage => app.Stage;
     TestWindow? fake;
     int shotIndex;
     readonly List<string> revealed = [];
 
-    // MARK: 跑脚本
-
-    /// 脚本里的「等」：等到条件成立或者到时间。等完 ok 是条件成没成立
-    sealed record Pause(Func<bool> Cond, double Seconds);
-    bool ok;
-    static Pause Until(double seconds, Func<bool> cond) => new(cond, seconds);
-    static Pause Sleep(double seconds) => new(() => false, seconds);
-
-    public int Run()
+    protected override void Prepare()
     {
-        Directory.CreateDirectory(outDir);
         foreach (var f in Directory.GetFiles(outDir, "a*.png")) File.Delete(f);
-        var it = Script().GetEnumerator();
-        Pause? cur = null;
-        double start = 0, t0 = app.Now;
-        bool done = false;
-        app.AfterFrame = now =>
-        {
-            if (done) return;
-            if (now - t0 > 300) { r.Check("自测在 5 分钟内跑完", false); done = true; app.Quit(); return; }
-            if (cur != null)
-            {
-                bool met = cur.Cond();
-                if (!met && now - start < cur.Seconds) return;
-                ok = met;
-            }
-            if (!it.MoveNext()) { done = true; app.Quit(); return; }
-            cur = it.Current;
-            start = now;
-        };
-        try { app.Run(); }
-        finally { fake?.Dispose(); }
-        return r.Finish(outDir);
     }
+
+    protected override void Cleanup() => fake?.Dispose();
 
     // MARK: 工具
 
@@ -92,7 +63,7 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir)
 
     // MARK: 步骤
 
-    IEnumerable<Pause> Script()
+    protected override IEnumerable<Pause> Script()
     {
         yield return Sleep(0.8);
         foreach (var s in app.Desk.Screens) r.Note(s.ToString());

@@ -7,6 +7,10 @@ using Tufty.Core;
 //   Tufty --self-test-actions [--out <文件夹>]
 //       动作自测：在窗口上玩、几只之间、电脑联动。会改数据，只能在数据副本上跑：
 //       先设 DESKPET_DATA_DIR=<副本文件夹>（和 Mac 一样）
+//   Tufty --watch-desktops [--seconds 180] [--out <文件夹>]
+//       看着你自己切虚拟桌面，记下桌宠跟没跟过去、站在窗口上的掉没掉下来（也只能在数据副本上跑）
+//   Tufty --self-test-power [--seconds 15] [--out <文件夹>]
+//       耗电自测：走、站、睡、躲边、全部隐藏各量一会儿处理器时间和帧率（也只能在数据副本上跑）
 // 开发时运行一律设 DESKPET_DATA_DIR，不碰真的数据
 
 Console.OutputEncoding = Encoding.UTF8;
@@ -42,6 +46,30 @@ switch (command)
         }
         using var app = new TuftyApp(store);
         return new ActionsSelfTest(app, outDir).Run();
+    }
+    case "--watch-desktops":
+    {
+        if (!PetStore.IsTestCopy)
+        {
+            Console.WriteLine($"只能在数据副本上跑：先设 {PetStore.DataDirVariable}=<副本文件夹>");
+            return 2;
+        }
+        double seconds = 180;
+        for (int i = 0; i < args.Length - 1; i++) if (args[i] == "--seconds") seconds = double.Parse(args[i + 1], System.Globalization.CultureInfo.InvariantCulture);
+        using var app = new TuftyApp(store);
+        return new DesktopWatch(app, outDir, seconds).Run();
+    }
+    case "--self-test-power":
+    {
+        if (!PetStore.IsTestCopy)
+        {
+            Console.WriteLine($"自测会修改数据，只能在数据副本上跑：先设 {PetStore.DataDirVariable}=<副本文件夹>");
+            return 2;
+        }
+        double seconds = 15;
+        for (int i = 0; i < args.Length - 1; i++) if (args[i] == "--seconds") seconds = double.Parse(args[i + 1], System.Globalization.CultureInfo.InvariantCulture);
+        using var app = new TuftyApp(store);
+        return new PowerSelfTest(app, outDir, seconds).Run();
     }
     default:
         Console.WriteLine("用法见 Program.cs 开头的说明");
