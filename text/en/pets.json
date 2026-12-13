@@ -30,6 +30,7 @@
   "pets.showHide.title.shown": "All pets are showing",
   "pets.showHide.title.hidden": "All pets are hidden",
   "pets.showHide.detail.shown": "Hide all pets and only the 🐾 in the menu bar stays visible. Handy for meetings and screen recordings.",
+  "pets.showHide.detail.shown@windows": "Hide all pets and only the 🐾 in the system tray stays visible. Handy for meetings and screen recordings.",
   "pets.showHide.detail.hidden": "While hidden they don’t move or talk, and they get hungry very slowly",
   "pets.card.level.help": "Bond level: {等级}",
   "pets.card.level.a11y": "Bond level {级数}, {等级}",

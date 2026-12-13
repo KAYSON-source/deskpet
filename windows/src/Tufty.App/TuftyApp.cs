@@ -61,6 +61,8 @@ sealed class TuftyApp : IDisposable
 
         Panel = new PanelWindow(PanelModel) { OnClose = () => panelOpen = false };
         PanelModel.Perform = Perform;
+        PetsWin = new PetsWindow(PetsModel);
+        PetsModel.Perform = Perform;
         Tray.Clicked = TrayClicked;
         Tray.RightClicked = (x, y) => { Panel.Close(); ShowTrayMenu(x, y); };
         Tray.HotKeyPressed = TogglePetsHidden;
@@ -75,7 +77,11 @@ sealed class TuftyApp : IDisposable
 
     // MARK: 托盘面板（左键；和 Mac 菜单栏面板一样）
 
-    public readonly PanelModel PanelModel = new() { HasPetsPage = false, HasSettingsPage = false, HasCreate = false };
+    public readonly PanelModel PanelModel = new() { HasPetsPage = true, HasSettingsPage = false, HasCreate = false };
+    /// 「我的桌宠」（新建一只、导入在创建向导、分享做好后打开）
+    public readonly PetsModel PetsModel = new() { HasCreate = false, HasImport = false };
+    public readonly PetsWindow PetsWin;
+    double lastPetsRefresh;
     public readonly PanelWindow Panel;
     bool panelOpen;
     double lastPanelRefresh;
@@ -105,6 +111,27 @@ sealed class TuftyApp : IDisposable
         PanelModel.Update(PetInfos(), Stage.IsConcealed);
     }
 
+    public void RefreshPets()
+    {
+        PetsModel.HideKeys = HideKey is { } h ? WinHotKey.Display(h).Split('+') : null;
+        PetsModel.Update(PetInfos(), Stage.IsConcealed);
+    }
+
+    /// 打开「我的桌宠」；带 id 直接进那只的详情
+    public void ShowPets(Guid? open, bool focus = true)
+    {
+        RefreshPets();
+        PetsWin.Show(open, focus);
+        lastPetsRefresh = Now;
+    }
+
+    /// 桌宠有变化：开着的面板、我的桌宠窗口都刷新
+    void RefreshUI()
+    {
+        if (Panel.IsShown) RefreshPanel();
+        if (PetsWin.IsShown) RefreshPets();
+    }
+
     public PetActor? ActorFor(Guid id) => Stage.Actor(id == DefaultPetID ? null : id);
 
     /// 给界面用的桌宠列表：桌面上的在前，收起来的在后（和 Mac petInfos 一样）。
@@ -112,16 +139,29 @@ sealed class TuftyApp : IDisposable
     public List<PetInfo> PetInfos()
     {
         var profiles = Store.ListPets();
-        var list = Stage.Actors.Select(a => new PetInfo(a.PetID ?? DefaultPetID, a.Name, HeadOf(a.PetID, a.Head), Math.Round(a.Hunger), Math.Round(a.Stats.Affection),
-            Stage.IsConcealed ? PetStatus.Hidden : a.Mode == PetMode.Sleeping ? PetStatus.Sleeping : a.IsHidden ? PetStatus.Docked : PetStatus.OnDesk)
+        var list = Stage.Actors.Select(a =>
         {
-            IsDefault = a.PetID == null,
-            CreatedAt = profiles.FirstOrDefault(p => p.Id == a.PetID)?.CreatedAt.UtcDateTime,
+            var s = a.Stats;
+            return new PetInfo(a.PetID ?? DefaultPetID, a.Name, HeadOf(a.PetID, a.Head), Math.Round(a.Hunger), Math.Round(s.Affection),
+                Stage.IsConcealed ? PetStatus.Hidden : a.Mode == PetMode.Sleeping ? PetStatus.Sleeping : a.IsHidden ? PetStatus.Docked : PetStatus.OnDesk)
+            {
+                IsDefault = a.PetID == null,
+                Style = a.Style.RawValue,
+                CreatedAt = profiles.FirstOrDefault(p => p.Id == a.PetID)?.CreatedAt.UtcDateTime,
+                TimesPetted = s.TimesPetted, FoodsEaten = s.FoodsEaten, FilesEaten = s.FilesEaten,
+                Personality = a.Personality,
+            };
         }).ToList();
         foreach (var p in profiles.Where(p => Stage.Actor(p.Id) == null))
         {
             var s = (Store.LoadStats(p.Id) ?? new PetStats()).CaughtUp(DateTimeOffset.UtcNow);
-            list.Add(new PetInfo(p.Id, p.Name, HeadOf(p.Id, null, p), Math.Round(s.Hunger), Math.Round(s.Affection), PetStatus.Stored) { CreatedAt = p.CreatedAt.UtcDateTime });
+            list.Add(new PetInfo(p.Id, p.Name, HeadOf(p.Id, null, p), Math.Round(s.Hunger), Math.Round(s.Affection), PetStatus.Stored)
+            {
+                Style = p.Style.RawValue,
+                CreatedAt = p.CreatedAt.UtcDateTime,
+                TimesPetted = s.TimesPetted, FoodsEaten = s.FoodsEaten, FilesEaten = s.FilesEaten,
+                Personality = p.Temper,
+            });
         }
         return list;
     }
@@ -169,9 +209,50 @@ sealed class TuftyApp : IDisposable
                 Panel.Close();
                 TogglePetsHidden();
                 break;
+            case PetAction.ShowPets sp:
+                Panel.Close();
+                ShowPets(sp.Id, focus: !PetStore.IsTestCopy);
+                break;
+            case PetAction.Rename r:
+                Rename(r.Id, r.Name);
+                break;
+            case PetAction.SetPersonality t:
+                SetPersonality(t.Id, t.Personality);
+                break;
         }
-        if (Panel.IsShown) RefreshPanel();
+        RefreshUI();
     }
+
+    /// 改名：存档案，桌面上的那只用新名字说一句（和 Mac 一样）
+    public void Rename(Guid id, string name)
+    {
+        if (Store.Profile(id) is not { } p || p.Name == name) return;
+        p.Name = name;
+        try { Store.SaveProfile(p); }
+        catch (Exception e) { Alert(Text.One("app.alert.rename_failed"), e.Message); return; }
+        if (Stage.Actor(id) is { } a)
+        {
+            a.Name = name;
+            if (!Stage.IsConcealed) a.Say(Text.One("app.say.renamed", ("名字", name)));
+        }
+    }
+
+    /// 换性格：存档案，桌面上的那只马上换、用新性格说一句示范台词（和 Mac 一样）
+    public void SetPersonality(Guid id, PetPersonality t)
+    {
+        if (Store.Profile(id) is not { } p || p.Temper == t) return;
+        p.Personality = t;
+        try { Store.SaveProfile(p); }
+        catch (Exception e) { Alert(Text.One("app.alert.personality_failed"), e.Message); return; }
+        if (Stage.Actor(id) is { } a)
+        {
+            a.Personality = t;
+            if (!Stage.IsConcealed) a.Say(Text.One($"personality.{Text.KeyOf(t)}.sample"));
+        }
+    }
+
+    static void Alert(string title, string detail) =>
+        System.Windows.MessageBox.Show(detail, title, System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
 
     /// 收起来的放回桌面：从屏幕上方掉下来，说一句（全部隐藏着就先显示出来）
     public void PutOnDesk(PetProfile p)
@@ -440,6 +521,8 @@ sealed class TuftyApp : IDisposable
             loop.Fps = Stage.Step(now);
             // 面板开着：每半秒刷新一次（属性条、睡没睡、躲没躲）
             if (panelOpen && now - lastPanelRefresh >= 0.5) { lastPanelRefresh = now; RefreshPanel(); }
+            // 我的桌宠开着：每秒刷新一次
+            if (PetsWin.IsShown && now - lastPetsRefresh >= 1) { lastPetsRefresh = now; RefreshPets(); }
             Frames++;
             if (now - lastSave >= SaveEvery) { lastSave = now; SaveAllStats(); }
             AfterFrame?.Invoke(now);
@@ -495,6 +578,7 @@ sealed class TuftyApp : IDisposable
     {
         ThemeStore.Shared.Changed -= ThemeChanged;
         Panel.Close();
+        PetsWin.Close();
         Tray.Dispose();
         Stage.Dispose();
         loop.Dispose();

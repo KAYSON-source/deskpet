@@ -1,0 +1,44 @@
+using System.Windows;
+using System.Windows.Media;
+using Tufty.Core;
+
+namespace Tufty.UI;
+
+/// 「我的桌宠」出图用：卡片墙、几种详情（开发、自测用；按钮点了什么都不做）
+public static class PetsSheet
+{
+    public const double Width = 760;
+
+    public static IReadOnlyList<PetInfo> Pets(ImageSource? head)
+    {
+        var now = DateTime.UtcNow;
+        PetInfo P(string name, PetStatus s, double hunger, double aff, PetPersonality t, int days) =>
+            new(Guid.NewGuid(), name, head, hunger, aff, s) { CreatedAt = now.AddDays(-days), Personality = t, TimesPetted = 128, FoodsEaten = 37, FilesEaten = 4 };
+        return
+        [
+            P("小诗", PetStatus.OnDesk, 72, 46, PetPersonality.Lively, 12),
+            P("阿柒", PetStatus.Sleeping, 18, 93, PetPersonality.Tsundere, 400),
+            P("一个名字特别长的桌宠", PetStatus.Docked, 55, 100, PetPersonality.Lazy, 0),
+            P("团团", PetStatus.Stored, 80, 8, PetPersonality.Clingy, 30),
+            new(Guid.NewGuid(), Text.One("app.default_pet.name"), null, 80, 30, PetStatus.OnDesk) { IsDefault = true },
+        ];
+    }
+
+    /// case：wall 卡片墙 / detail 小诗 / long 名字很长 / stored 收起来的 / default 团子 / hidden 全部隐藏的卡片墙 / hiddenDetail
+    public static FrameworkElement Build(string which, ImageSource? head)
+    {
+        var pets = Pets(head);
+        bool hidden = which.StartsWith("hidden");
+        if (hidden) pets = pets.Select(p => p.Status == PetStatus.Stored ? p : p with { Status = PetStatus.Hidden }).ToList();
+        var m = new PetsModel { HideKeys = ["Ctrl", "Alt", "P"] };
+        m.Update(pets, hidden);
+        int open = which switch { "detail" or "hiddenDetail" => 0, "long" => 2, "stored" => 3, "default" => 4, "sleeping" => 1, _ => -1 };
+        if (open >= 0) m.Open(pets[open].Id);
+        var page = new PetsPage(m);
+        var v = page.View;
+        v.Width = Width;
+        return v;
+    }
+
+    public static readonly string[] Cases = ["wall", "detail", "sleeping", "long", "stored", "default", "hidden", "hiddenDetail"];
+}

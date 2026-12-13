@@ -6,6 +6,14 @@ public static class Icons
 {
     static readonly Dictionary<string, int> map = new()
     {
+        ["star.fill"] = 0xE735,
+        ["chevron.left"] = 0xE76B,
+        ["chevron.right"] = 0xE76C,
+        ["chevron.down"] = 0xE70D,
+        ["tray.and.arrow.down"] = 0xE896,
+        ["bolt.fill"] = 0xE945,
+        ["moon.zzz.fill"] = 0xE708,
+        ["eye.fill"] = 0xE890,
         ["gearshape"] = 0xE713,
         ["square.grid.2x2"] = 0xE8A9,
         ["plus"] = 0xE710,
@@ -67,6 +75,10 @@ public static class Icons
     {
         // 刀叉（Mac 的 fork.knife；系统字体里没有，原来用一块披萨，小了像个三角箭头）：左边叉子三个齿 + 弯底 + 柄，右边刀身 + 柄。
         // 2026-12-14 和披萨、加粗版在 9–24 号、属性条、快捷方块里比过（TuftyProto --icon-lab），这个粗细和旁边的系统图标一样
+        // 叶子（随和；系统字体里没有）：一片叶子 + 叶脉
+        ["leaf.fill"] = ("M2.8,13.2 C2.8,6.4 6.6,2.6 13.4,2.6 C13.4,9.4 9.6,13.2 2.8,13.2 Z M2.8,13.2 L9.5,6.5", 1),
+        // 皇冠（傲娇；系统字体里没有）：三个尖 + 底边
+        ["crown.fill"] = ("M2.6,11.6 L1.8,4.8 L5.4,7.6 L8,2.8 L10.6,7.6 L14.2,4.8 L13.4,11.6 Z M3,14 H13", 1),
         ["fork.knife"] = ("M3.5,1.5 V5.5 Q3.5,8 5.5,8 Q7.5,8 7.5,5.5 V1.5 M5.5,1.5 V5.5 M5.5,8 V14.5 " +
                           "M12,14.5 V9.5 M12,1.5 C10.2,2.8 9.8,6.5 10.2,9.5 H12 Z", 1),
     };
@@ -75,7 +87,9 @@ public static class Icons
     public static (string Path, double Stroke)? Drawn(string symbol) => drawn.TryGetValue(symbol, out var d) ? d : null;
 
     /// 找不到的符号名用爪印（不会空着）
-    public static string Glyph(string symbol) => char.ConvertFromUtf32(map.TryGetValue(symbol, out var c) ? c : 0xE902);
+    public static string Glyph(string symbol) => char.ConvertFromUtf32(map.TryGetValue(symbol, out var c) ? c
+        : symbol.StartsWith("U+") && int.TryParse(symbol[2..], System.Globalization.NumberStyles.HexNumber, null, out int u) ? u   // 挑图标用（--icon-lab U+E735）
+        : 0xE902);
 
     public static bool Has(string symbol) => map.ContainsKey(symbol) || drawn.ContainsKey(symbol);
 }

@@ -91,6 +91,7 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir) : SelfTestScript(app, 
         foreach (var x in TrayAndHide()) yield return x;
         foreach (var x in ThemeMenu()) yield return x;
         foreach (var x in PanelSection()) yield return x;
+        foreach (var x in PetsSection()) yield return x;
     }
 
     /// W3.2 任务栏当地面：用你电脑上真的任务栏（只读位置，不去挪它）
@@ -447,22 +448,6 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir) : SelfTestScript(app, 
     {
         r.Section("托盘面板");
         // 数据副本里放两只自测用的：一只在桌面上，一只收起来
-        static SKImage Face(SKColor c)
-        {
-            using var s = SKSurface.Create(new SKImageInfo(240, 300));
-            s.Canvas.Clear(SKColors.Transparent);
-            using var white = new SKPaint { Color = SKColors.White, IsAntialias = true };
-            using var fill = new SKPaint { Color = c, IsAntialias = true };
-            s.Canvas.DrawOval(120, 150, 116, 146, white);
-            s.Canvas.DrawOval(120, 150, 104, 134, fill);
-            return s.Snapshot();
-        }
-        PetProfile Make(string name, SKColor c)
-        {
-            using var head = Face(c);
-            using var body = Face(c);
-            return app.Store.CreatePet(name, PetStyle.Hoodie, new PetAssets(head, body, new Rgb(0.2, 0.2, 0.3), new Rgb(0.8, 0.6, 0.5), false), null, null);
-        }
         var one = Make("面板一号", new SKColor(0xE8, 0x9F, 0x71));
         var two = Make("面板二号", new SKColor(0x7F, 0xA8, 0xD8));
         app.PutOnDesk(one);
@@ -473,14 +458,7 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir) : SelfTestScript(app, 
         int ax = work.Right - 120, ay = work.Bottom + 10;          // 托盘大概在的地方（任务栏在下面）
         nint before = Native.GetForegroundWindow();
 
-        void Save(string name)
-        {
-            if (app.Panel.Render() is not { } bmp) return;
-            var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
-            enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
-            using var f = File.Create(Path.Combine(outDir, $"panel-{name}.png"));
-            enc.Save(f);
-        }
+        void Save(string name) => SavePng(app.Panel.Render(), $"panel-{name}");
 
         // 打开
         app.TrayClicked(ax, ay);
@@ -577,6 +555,117 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir) : SelfTestScript(app, 
         r.Check("删除：档案没了，面板里也没了", app.Store.Profile(two.Id) == null && app.Store.Profile(one.Id) == null
                 && app.PetInfos().All(i => i.Id != one.Id && i.Id != two.Id) && stage.Actor(one.Id) == null);
         r.Check("桌面上还有桌宠", stage.Actors.Count > 0);
+    }
+
+    static SKImage Face(SKColor c)
+    {
+        using var s = SKSurface.Create(new SKImageInfo(240, 300));
+        s.Canvas.Clear(SKColors.Transparent);
+        using var white = new SKPaint { Color = SKColors.White, IsAntialias = true };
+        using var fill = new SKPaint { Color = c, IsAntialias = true };
+        s.Canvas.DrawOval(120, 150, 116, 146, white);
+        s.Canvas.DrawOval(120, 150, 104, 134, fill);
+        return s.Snapshot();
+    }
+
+    /// 在数据副本里做一只自测用的（头像是个色块）
+    PetProfile Make(string name, SKColor c)
+    {
+        using var head = Face(c);
+        using var body = Face(c);
+        return app.Store.CreatePet(name, PetStyle.Hoodie, new PetAssets(head, body, new Rgb(0.2, 0.2, 0.3), new Rgb(0.8, 0.6, 0.5), false), null, null);
+    }
+
+    void SavePng(System.Windows.Media.Imaging.BitmapSource? bmp, string name)
+    {
+        if (bmp == null) return;
+        var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
+        using var f = File.Create(Path.Combine(outDir, $"{name}.png"));
+        enc.Save(f);
+    }
+
+    /// 「我的桌宠」窗口：从面板打开、改名、换性格、回卡片墙、放回桌面、删除、关了再开。只显示不抢焦点，按钮直接调页面自己的「点了什么」
+    IEnumerable<Pause> PetsSection()
+    {
+        r.Section("我的桌宠");
+        var one = Make("窗口一号", new SKColor(0xE8, 0x9F, 0x71));
+        var two = Make("窗口二号", new SKColor(0x7F, 0xA8, 0xD8));
+        app.PutOnDesk(one);
+        var a1 = stage.Actor(one.Id)!;
+        yield return Until(8, () => OnFloor(a1));
+        var m = app.PetsModel;
+        var page = app.PetsWin.Page;
+        nint before = Native.GetForegroundWindow();
+
+        // 从面板点头像进来
+        var work = PanelWindow.PrimaryWork();
+        app.ShowPanel(work.Right - 120, work.Bottom + 10, focus: false);
+        app.PanelModel.Perform(new PetAction.ShowPets(one.Id));
+        yield return Sleep(0.6);
+        r.Check("面板上点头像：面板收起，「我的桌宠」打开在这只的详情", !app.Panel.IsShown && app.PetsWin.IsShown && m.OpenId == one.Id);
+        r.Check("不抢焦点（数据副本上只显示）", Native.GetForegroundWindow() != app.PetsWin.Hwnd || before == app.PetsWin.Hwnd);
+        SavePng(app.PetsWin.Render(), "pets-detail");
+        r.Check("详情画出来了", app.PetsWin.Render() is { PixelWidth: > 1000 });
+
+        // 改名：改的时候定时刷新不会把输入框冲掉
+        page.BeginRename(one.Id);
+        yield return Sleep(1.5);
+        r.Check("改名中：每秒的刷新不打断输入框", page.IsEditing);
+        foreach (var p in stage.Actors) Here(p);
+        page.CommitName("  小橘子\n", m.Opened!);
+        yield return Sleep(0.3);
+        r.Check("改名：存进档案，桌面上那只也改了，说「以后叫我……」", app.Store.Profile(one.Id)?.Name == "小橘子" && a1.Name == "小橘子"
+                && a1.LastSaid == Text.One("app.say.renamed", ("名字", "小橘子")) && !page.IsEditing, app.Store.Profile(one.Id)?.Name ?? "");
+        r.Check("刷新后详情里是新名字", m.Opened?.Name == "小橘子");
+        page.BeginRename(one.Id);
+        page.CommitName(" \n ", m.Opened!);
+        r.Check("空名字：不改", app.Store.Profile(one.Id)?.Name == "小橘子" && !page.IsEditing);
+
+        // 换性格
+        m.Perform(new PetAction.SetPersonality(one.Id, PetPersonality.Tsundere));
+        yield return Sleep(0.2);
+        r.Check("换性格：存进档案，桌面上那只马上换，说一句示范台词", app.Store.Profile(one.Id)?.Temper == PetPersonality.Tsundere
+                && a1.Personality == PetPersonality.Tsundere && a1.LastSaid == Text.One("personality.tsundere.sample") && m.Opened?.Personality == PetPersonality.Tsundere);
+        SavePng(app.PetsWin.Render(), "pets-detail-renamed");
+
+        // 回卡片墙
+        m.Open(null);
+        yield return Sleep(0.3);
+        r.Check("回卡片墙：标题下面说几只、几只在桌面上", m.OpenId == null && m.Pets.Count == app.PetInfos().Count);
+        SavePng(app.PetsWin.Render(), "pets-wall");
+
+        // 收起来的那只：放回桌面（窗口留着）
+        m.Open(two.Id);
+        m.Perform(new PetAction.PutOnDesk(two.Id));
+        yield return Sleep(1.3);
+        r.Check("详情里点「放到桌面上」：它来了，窗口还开着，详情里变成在桌面上", stage.Actor(two.Id) != null && app.PetsWin.IsShown
+                && m.Opened?.Id == two.Id && m.Opened.Status != PetStatus.Stored);
+
+        // 删除正在看的：回卡片墙
+        app.DeletePet(two.Id, ask: false);
+        yield return Sleep(1.3);
+        r.Check("删掉正在看的那只：回到卡片墙", m.OpenId == null && m.Pets.All(i => i.Id != two.Id));
+
+        // 换风格：开着的窗口跟着换
+        var b1 = app.PetsWin.Render();
+        string themeBefore = ThemeStore.Shared.Theme.Id;
+        ThemeStore.Shared.Select(themeBefore == "clay" ? "sakura" : "clay");
+        yield return Sleep(0.3);
+        var b2 = app.PetsWin.Render();
+        SavePng(b2, "pets-wall-theme");
+        r.Check("换风格：开着的窗口跟着换", b1 != null && b2 != null && Differs(b1, b2));
+        ThemeStore.Shared.Select(themeBefore);
+
+        // 关掉再开：还是同一个窗口，回到卡片墙
+        nint h = app.PetsWin.Hwnd;
+        app.PetsWin.Close();
+        r.Check("关掉：窗口收起", !app.PetsWin.IsShown);
+        app.ShowPets(null, focus: false);
+        yield return Sleep(0.3);
+        r.Check("再打开：还是那个窗口，卡片墙", app.PetsWin.IsShown && app.PetsWin.Hwnd == h && m.OpenId == null);
+        app.PetsWin.Close();
+        app.DeletePet(one.Id, ask: false);
     }
 
     static bool Differs(System.Windows.Media.Imaging.BitmapSource x, System.Windows.Media.Imaging.BitmapSource y)
