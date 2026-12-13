@@ -152,6 +152,36 @@ public sealed class CutoutEditor
     /// 按当前蒙版抠出来的人（全尺寸），修改之后第一次用时才算
     Pixels CurrentMasked => maskedCache ??= Draft.MaskedWith(strokes.Count == 0 && active == null ? null : Mask);
 
+    Pixels? previewSource;
+    /// 修图预览用的照片（长边最多 1000，和 Mac 一样）
+    Pixels PreviewSource => previewSource ??= ImageKit.Scaled(Draft.Source, 1000);
+
+    /// 修图预览（和 Mac 的 preview(ghost:) 一样）：抠出来的人；ghost = 被去掉的部分淡淡地（28%）显示出来，方便找回
+    public Pixels Preview(bool ghost)
+    {
+        var src = PreviewSource;
+        int w = src.W, h = src.H, mw = Draft.W, mh = Draft.H;
+        var o = new byte[src.Data.Length];
+        var mask = Mask;
+        const double faint = 0.28;
+        for (int y = 0; y < h; y++)
+        {
+            int my = Math.Min(mh - 1, (int)((y + 0.5) * mh / h));
+            for (int x = 0; x < w; x++)
+            {
+                int mx = Math.Min(mw - 1, (int)((x + 0.5) * mw / w));
+                double m = mask[my * mw + mx] / 255.0;
+                double k = ghost ? m + faint * (1 - m) : m;
+                int i = (y * w + x) * 4;
+                o[i] = (byte)(src.Data[i] * k + 0.5);
+                o[i + 1] = (byte)(src.Data[i + 1] * k + 0.5);
+                o[i + 2] = (byte)(src.Data[i + 2] * k + 0.5);
+                o[i + 3] = (byte)(src.Data[i + 3] * k + 0.5);
+            }
+        }
+        return new Pixels(w, h, o);
+    }
+
     /// 头像预览（没框、也没脸 → null）
     public Pixels? HeadPreview()
     {

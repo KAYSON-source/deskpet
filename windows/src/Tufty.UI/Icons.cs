@@ -7,6 +7,17 @@ public static class Icons
     static readonly Dictionary<string, int> map = new()
     {
         ["star.fill"] = 0xE735,
+        ["lightbulb"] = 0xE82F,
+        ["exclamationmark.circle"] = 0xE783,
+        ["exclamationmark.triangle.fill"] = 0xE7BA,
+        ["photo.on.rectangle.angled"] = 0xEB9F,
+        ["person.2"] = 0xE716,
+        ["figure.stand"] = 0xE77B,
+        ["lock.fill"] = 0xE72E,
+        ["face.dashed"] = 0xE76E,
+        ["minus"] = 0xE738,
+        ["eraser.fill"] = 0xE75C,
+        ["paintbrush.pointed.fill"] = 0xE771,
         ["chevron.left"] = 0xE76B,
         ["chevron.right"] = 0xE76C,
         ["chevron.down"] = 0xE70D,

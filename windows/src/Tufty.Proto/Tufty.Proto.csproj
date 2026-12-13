@@ -12,6 +12,8 @@
     <ProjectReference Include="..\Tufty.Stage\Tufty.Stage.csproj" />
     <ProjectReference Include="..\Tufty.Studio\Tufty.Studio.csproj" />
     <ProjectReference Include="..\Tufty.UI\Tufty.UI.csproj" />
+    <!-- 创建向导出图：和 Tufty 用同一个桥 -->
+    <Compile Include="..\Tufty.App\StudioEditor.cs" Link="StudioEditor.cs" />
   </ItemGroup>
 
 </Project>

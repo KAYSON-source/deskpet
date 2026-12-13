@@ -27,6 +27,27 @@ public class CutoutTests
 
     static CutoutStroke Stroke(bool erase, double radius, params (double, double)[] pts) => new() { Erase = erase, Radius = radius, Points = [.. pts] };
 
+    /// 修图预览：人在、背景没了；开着「淡淡显示」时背景是 28%；擦掉的地方跟着变
+    [Fact]
+    public void PreviewShowsCutoutAndFaintGhost()
+    {
+        var e = new CutoutEditor(MakeDraft());
+        static int A(Pixels p, int x, int y) => p.Data[(y * p.W + x) * 4 + 3];
+        static int B(Pixels p, int x, int y) => p.Data[(y * p.W + x) * 4 + 2];
+        var plain = e.Preview(false);
+        var ghost = e.Preview(true);
+        Assert.Equal((200, 300), (plain.W, plain.H));       // 照片不到 1000，不缩
+        Assert.Equal(255, A(plain, 100, 150));              // 人
+        Assert.Equal(204, B(plain, 100, 150));
+        Assert.Equal(0, A(plain, 10, 10));                   // 背景没了
+        Assert.InRange(A(ghost, 10, 10), 70, 73);            // 淡淡的：0.28 × 255
+        Assert.Equal(255, A(ghost, 100, 150));
+        e.BeginStroke(true, 0.05, 0.5, 0.5);
+        e.EndStroke();
+        Assert.Equal(0, A(e.Preview(false), 100, 150));      // 擦掉了
+        Assert.InRange(A(e.Preview(true), 100, 150), 70, 73);
+    }
+
     [Fact]
     public void BrushErasesInsideAndLeavesOutside()
     {
