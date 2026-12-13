@@ -54,6 +54,18 @@ switch (opts.Command)
         foreach (var f in Tufty.UI.FontLab.Render(args[1], fonts)) Console.WriteLine($"  → {f}");
         return 0;
     }
+    case "--crown-lab" when args.Length >= 3:
+    {
+        string models = args.Length >= 4 ? args[3]
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Tufty-models");
+        (string, Tufty.Studio.Matting.HairOptions)[] options =
+        [
+            ("0 现在（和 Mac 一样）", Tufty.Studio.Matting.HairOptions.MacOnly),
+            ("5 拿不准的也重算（3 倍范围），取色 4 倍，分不清时信模型", new(3, 0.05f, 0.95f, 4, true)),
+        ];
+        Console.WriteLine($"  → {Tufty.Studio.MattingLab.Crown(args[1], args[2], models, Console.Out, options)}");
+        return 0;
+    }
     case "--matting-lab" when args.Length >= 3:
     {
         string models = args.Length >= 4 ? args[3]

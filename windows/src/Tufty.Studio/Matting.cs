@@ -96,11 +96,24 @@ public static class Matting
     }
 
     /// 粗蒙版 → 抠好的图（RGBA 预乘）：边缘带里按颜色重算透明度，再估计发丝本来的颜色
-    public static Pixels Refine(Pixels src, Plane coarse)
+    public static Pixels Refine(Pixels src, Plane coarse) => Refine(src, coarse, HairOptions.Default);
+
+    /// 稀疏头发怎么处理（Windows 加的）：Reach = 模型拿不准的地方离边界多远以内也重算（band 的几倍，0 = 和 Mac 一样不管）；
+    /// Spread = 取「确定是人 / 背景」平均色的范围（band 的几倍）；CoarseFallback = 拿不准、颜色又分不清的地方用模型自己的半透明
+    public readonly record struct HairOptions(float Reach, float SoftLo, float SoftHi, int Spread, bool CoarseFallback = false)
+    {
+        /// 2026-12-14 在测试照片的头顶比过（--crown-lab）：3 倍范围、取色 4 倍、分不清时信模型，头顶的蓝色去干净了，肩膀、下巴不变
+        public static readonly HairOptions Default = new(3, 0.05f, 0.95f, 4, true);
+        public static readonly HairOptions MacOnly = new(0, 0.05f, 0.95f, 2);
+    }
+
+    public static Pixels Refine(Pixels src, Plane coarse, HairOptions o)
     {
         var (R, G, B, _) = MatteRefine.Planes(src.W, src.H, src.Data);
         int band = Math.Max(4, Math.Max(src.W, src.H) / 110);
-        var alpha = MatteRefine.ColorMatte(R, G, B, coarse, band, spread: 2, lo: 0.1f, hi: 0.92f, hardFallback: true, connected: true);
+        var alpha = MatteRefine.ColorMatte(R, G, B, coarse, band, spread: o.Spread, lo: 0.1f, hi: 0.92f, hardFallback: true, connected: true,
+                                           softReach: (int)Math.Round(band * o.Reach), softLo: o.SoftLo, softHi: o.SoftHi,
+                                           softFallbackCoarse: o.CoarseFallback);
         var (fr, fg, fb) = MatteRefine.EstimateForeground(R, G, B, alpha);
         return new Pixels(src.W, src.H, MatteRefine.Compose(fr, fg, fb, alpha));
     }
