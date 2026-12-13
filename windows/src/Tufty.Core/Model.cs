@@ -76,6 +76,15 @@ public static class OutfitNames
     public static string Name(this NeckKind k) => Text.One($"neck.{Text.KeyOf(k)}");
 }
 
+/// 照片头上的五官位置（头图像素，左上原点，y 向下）：给眼镜、帽子、围巾定位。和 Mac 版 FaceAnchors 一样
+public readonly record struct FaceAnchors(PointD LeftEye, PointD RightEye, PointD Chin, double FaceWidth)
+{
+    public PointD EyeCenter => new((LeftEye.X + RightEye.X) / 2, (LeftEye.Y + RightEye.Y) / 2);
+    public double EyeDistance => Math.Sqrt((RightEye.X - LeftEye.X) * (RightEye.X - LeftEye.X) + (RightEye.Y - LeftEye.Y) * (RightEye.Y - LeftEye.Y));
+    /// 头歪了多少（弧度，从左眼到右眼的角度；y 向下，所以正数 = 往右下歪）
+    public double Roll => Math.Atan2(RightEye.Y - LeftEye.Y, RightEye.X - LeftEye.X);
+}
+
 /// 一只桌宠身上戴的东西：帽子、眼镜、脖子上的，各一样或不戴
 public sealed class Outfit : Stored
 {

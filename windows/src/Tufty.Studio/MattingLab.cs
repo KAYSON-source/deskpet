@@ -68,6 +68,8 @@ public static class MattingLab
             log.WriteLine($"  找脸 + 五官：{sw.Elapsed.TotalMilliseconds:0} ms，{(face == null ? "没找到脸" : $"脸框 {face.Box.Width:0}×{face.Box.Height:0}，把握 {face.Score:0.00}")}");
             if (face != null)
             {
+                var an = face.Anchors();
+                log.WriteLine($"  五官位置：左眼 ({an.LeftEye.X:0},{an.LeftEye.Y:0})、右眼 ({an.RightEye.X:0},{an.RightEye.Y:0})、下巴 ({an.Chin.X:0},{an.Chin.Y:0})、脸宽 {an.FaceWidth:0}、眼距 {an.EyeDistance:0}、歪头 {an.Roll * 180 / Math.PI:0.0}°");
                 var fc = Path.Combine(outDir, "face-check.png");
                 FaceMesh.SaveCheck(src, face, fc);
                 files.Add(fc);
