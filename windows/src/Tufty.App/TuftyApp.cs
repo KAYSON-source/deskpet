@@ -7,7 +7,7 @@ namespace Tufty.App;
 
 /// Tufty 本体：从存档把桌宠放上桌面、驱动舞台、定时存属性、右键菜单。
 /// 照着 Mac 版 Sources/DeskPetApp/AppDelegate.swift 的启动和保存部分翻的。
-/// 托盘图标、全局快捷键、开机启动在 W3.3；设置页、聊天、宠物管理在 W4–W6
+/// 托盘图标、全局快捷键、开机启动、隐藏全部（W3.3）也在这里；设置页、聊天、宠物管理在 W4–W6
 sealed class TuftyApp : IDisposable
 {
     public readonly PetStore Store;
@@ -17,6 +17,16 @@ sealed class TuftyApp : IDisposable
     public readonly Stage.Stage Stage;
     readonly FrameLoop loop = new();
     double lastSave, lastScreenCheck;
+    /// 托盘图标、快捷键、系统通知
+    public readonly TrayWindow Tray = new();
+    /// 开机自动启动（测试副本只记在内存里）
+    public readonly ILoginItem Login = PetStore.IsTestCopy ? new MemoryLoginItem() : new RunKeyLoginItem();
+    /// 隐藏 / 显示全部的快捷键现在用的是哪个（没开、注册不上、测试副本时是 null）
+    public HotKeySpec? HideKey { get; private set; }
+    /// 快捷键想开但注册不上（被别的程序占了）
+    public bool HotKeyTaken { get; private set; }
+    /// 屏幕可能变了（系统通知）：下一帧重新读一遍
+    bool screensDirty;
     /// 每帧画完之后（自测用）
     public Action<double>? AfterFrame;
 
@@ -40,6 +50,14 @@ sealed class TuftyApp : IDisposable
         };
         PutPetsOnDesk();
         if (Settings.PetsHidden) Stage.SetConcealed(true);
+
+        Tray.Clicked = (x, y) => ShowTrayMenu(x, y);
+        Tray.HotKeyPressed = TogglePetsHidden;
+        Tray.WillSleep = () => { SaveAllStats(); Stage.WillSleep(); };
+        Tray.DidWake = () => { Stage.DidWake(); screensDirty = true; };
+        Tray.DisplayChanged = () => screensDirty = true;
+        ApplyHotKey();
+        UpdateTrayIcon();
     }
 
     public double Now => loop.Now;
@@ -110,6 +128,120 @@ sealed class TuftyApp : IDisposable
         if (Happening.DemoEnd(l) is var (after, end)) Stage.After(after, () => Stage.Dispatch(end, force: true));
     }
 
+    // MARK: 隐藏全部（托盘、快捷键）
+
+    public void TogglePetsHidden() => SetPetsHidden(!Stage.IsConcealed);
+
+    /// 隐藏全部：桌面上一只都不露，只剩托盘图标（变淡）；记进设置，下次启动也藏着
+    public void SetPetsHidden(bool on)
+    {
+        if (on == Stage.IsConcealed) return;
+        if (on) SaveAllStats();
+        Stage.SetConcealed(on);
+        Settings.PetsHidden = on;
+        SaveSettings();
+        UpdateTrayIcon();
+        if (!on && Stage.Actors.Count > 0)
+        {
+            var lines = Text.Lines("app.say.revealed");
+            Stage.Actors[Random.Shared.Next(Stage.Actors.Count)].Say(lines[Random.Shared.Next(lines.Length)]);
+        }
+    }
+
+    /// 按设置注册快捷键。测试副本不注册（和 Mac 一样：免得和你平时用的那个抢）
+    public void ApplyHotKey()
+    {
+        HideKey = null;
+        HotKeyTaken = false;
+        if (!Settings.HideHotKeyOn || PetStore.IsTestCopy) { Tray.SetHotKey(null); return; }
+        var spec = WinHotKey.Effective(Settings.HideHotKey);
+        int err = Tray.SetHotKey(spec);
+        if (err == 0) HideKey = spec;
+        else HotKeyTaken = true;
+    }
+
+    public void UpdateTrayIcon()
+    {
+        string? k = HideKey is { } h ? WinHotKey.Display(h) : null;
+        string tip = Stage.IsConcealed
+            ? k != null ? Text.One("menu.status.tooltip.hidden.key", ("快捷键", k)) : Text.One("menu.status.tooltip.hidden")
+            : k != null ? Text.One("menu.status.tooltip.key", ("快捷键", k)) : "Tufty";
+        Tray.Show(Stage.IsConcealed, tip);
+    }
+
+    // MARK: 托盘菜单（Mac 菜单栏右键的「完整菜单」里 W3 用得到的几项；左键的面板在 W5）
+
+    public enum Cmd { Show = 1, Hide, Feed, UndockAll, DockAll, RecallAll, AutoHide, WindowPlay, Login, Quit }
+
+    /// 托盘菜单现在长什么样（自测直接看这个，不真的弹菜单）
+    public List<TrayItem> TrayMenu()
+    {
+        var items = new List<TrayItem>();
+        bool many = Stage.Actors.Count > 1, hidden = Stage.IsConcealed, shown = !hidden;
+        items.AddRange(HideItems());
+        items.Add(TrayItem.Separator);
+        items.Add(new((int)Cmd.Feed, Text.One("menu.common.feed"), Enabled: shown));
+        // 出来玩 / 躲到边上：两项都在，全部一样时打勾
+        int docked = Stage.Actors.Count(a => a.IsHidden);
+        items.Add(new((int)Cmd.UndockAll, Text.One(many ? "menu.status.undock_all" : "menu.common.undock"), docked == 0, shown));
+        items.Add(new((int)Cmd.DockAll, Text.One(many ? "menu.status.dock_all" : "menu.common.dock"), docked == Stage.Actors.Count && docked > 0, shown));
+        items.Add(new((int)Cmd.RecallAll, Text.One(many ? "menu.status.recall_all" : "menu.common.recall"), Enabled: shown));
+        if (hidden) items.Add(new(0, Text.One("menu.status.hidden_note"), Enabled: false));
+        items.Add(TrayItem.Separator);
+        items.Add(new((int)Cmd.AutoHide, Text.One("menu.status.auto_hide"), Stage.AutoHide));
+        items.Add(new((int)Cmd.WindowPlay, Text.One("menu.status.window_play"), Stage.WindowPlay));
+        items.Add(new((int)Cmd.Login, Text.One("menu.status.login_item"), Login.IsOn));
+        items.Add(TrayItem.Separator);
+        items.Add(new((int)Cmd.Quit, Text.One("menu.status.quit")));
+        return items;
+    }
+
+    /// 显示 / 隐藏全部：两项都在，现在是哪个就打勾（点打勾的那项什么都不做）
+    List<TrayItem> HideItems()
+    {
+        bool many = Stage.Actors.Count > 1, hidden = Stage.IsConcealed;
+        string k = HideKey is { } h ? "\t" + WinHotKey.Display(h) : "";
+        return
+        [
+            new((int)Cmd.Show, Text.One(many ? "menu.hide.show_all" : "menu.hide.show_one") + (hidden ? k : ""), !hidden),
+            new((int)Cmd.Hide, Text.One(many ? "menu.hide.hide_all" : "menu.hide.hide_one") + (hidden ? "" : k), hidden),
+        ];
+    }
+
+    void ShowTrayMenu(int x, int y) => Run((Cmd)Tray.ShowMenu(TrayMenu(), x, y));
+
+    /// 执行菜单里的一项（托盘菜单和自测都走这里）
+    public void Run(Cmd c)
+    {
+        switch (c)
+        {
+            case Cmd.Show: SetPetsHidden(false); break;
+            case Cmd.Hide: SetPetsHidden(true); break;
+            case Cmd.Feed: Stage.SpawnFood(); break;
+            case Cmd.UndockAll: Stage.SetAllDocked(false); break;
+            case Cmd.DockAll: Stage.SetAllDocked(true); break;
+            case Cmd.RecallAll: Stage.RecallAll(); break;
+            case Cmd.AutoHide: SetAutoHide(!Stage.AutoHide); break;
+            case Cmd.WindowPlay:
+                SetWindowPlay(!Stage.WindowPlay);
+                if (!Stage.IsConcealed && Stage.Actors.FirstOrDefault(a => !a.IsHidden) is { } p)
+                    p.Say(Text.One(Stage.WindowPlay ? "app.say.window_play.on" : "app.say.window_play.off"));
+                break;
+            case Cmd.Login: Login.Set(!Login.IsOn); break;
+            case Cmd.Quit: Quit(); break;
+        }
+    }
+
+    public void SetAutoHide(bool on)
+    {
+        if (on == Stage.AutoHide) return;
+        Stage.AutoHide = on;
+        Settings.AutoHide = on;
+        SaveSettings();
+        foreach (var a in Stage.Actors) a.NoteInteraction();
+        Stage.Actors.FirstOrDefault()?.Say(Text.One(on ? "app.say.auto_hide.on" : "app.say.auto_hide.off"));
+    }
+
     // MARK: 运行
 
     public void Run()
@@ -117,9 +249,10 @@ sealed class TuftyApp : IDisposable
         lastSave = lastScreenCheck = loop.Now;
         loop.Run(now =>
         {
-            // 屏幕布局一秒看一次（接上拔掉显示器、改缩放、任务栏挪了）。W3.2 改成听系统通知
-            if (now - lastScreenCheck >= 1)
+            // 屏幕布局：系统说变了就马上读；另外每 5 秒看一次兜底（有的变化系统不发通知）
+            if (screensDirty || now - lastScreenCheck >= 5)
             {
+                screensDirty = false;
                 lastScreenCheck = now;
                 if (Desk.RefreshScreens()) Stage.ScreensChanged();
             }
@@ -149,6 +282,9 @@ sealed class TuftyApp : IDisposable
         Item(5, "menu.common.dock", a.IsHidden);
         Item(6, "menu.common.recall");
         Native.AppendMenuW(m, MF_SEPARATOR, 0, "");
+        var hide = HideItems()[1];
+        Native.AppendMenuW(m, Native.MF_STRING, 7, hide.Text!);
+        Native.AppendMenuW(m, MF_SEPARATOR, 0, "");
         Item(9, "menu.main.quit");
         POINT p;
         Native.GetCursorPos(&p);
@@ -162,6 +298,7 @@ sealed class TuftyApp : IDisposable
             case 3 when !sleeping: a.ToggleSleep(); break;
             case 4 when a.IsHidden: a.ToggleHide(); break;
             case 5 when !a.IsHidden: a.ToggleHide(); break;
+            case 7: SetPetsHidden(true); break;
             case 6:
                 var s = Desk.Screens.FirstOrDefault(x => x.Primary) ?? Desk.Screens[0];
                 a.Recall(new Vec(s.Visible.MidX, s.Visible.MaxY - 220 * s.Scale));
@@ -172,6 +309,7 @@ sealed class TuftyApp : IDisposable
 
     public void Dispose()
     {
+        Tray.Dispose();
         Stage.Dispose();
         loop.Dispose();
     }

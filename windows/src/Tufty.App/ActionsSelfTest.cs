@@ -116,6 +116,7 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir)
         foreach (var x in WindowPlay(a, originalPlay)) yield return x;
         foreach (var x in Together()) yield return x;
         foreach (var x in Links()) yield return x;
+        foreach (var x in TrayAndHide()) yield return x;
     }
 
     /// W3.2 任务栏当地面：用你电脑上真的任务栏（只读位置，不去挪它）
@@ -322,6 +323,85 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir)
         foreach (var p in new[] { a, b }) Here(p);
         yield return Until(3, () => a.Mode != PetMode.Sleeping && b.Mode != PetMode.Sleeping);
         r.Check("你回来了一起醒", ok);
+    }
+
+    /// W3.3 托盘图标、隐藏全部、快捷键、开机启动、托盘菜单。不按键、不点菜单：直接调它们会调的那个方法
+    IEnumerable<Pause> TrayAndHide()
+    {
+        r.Section("托盘和隐藏全部");
+        r.Check("托盘图标放上了", app.Tray.IconShown);
+        r.Check("测试副本不占全局快捷键（和 Mac 一样）", app.HideKey == null && !app.HotKeyTaken);
+        r.Check("Win+Alt+H 在这台电脑上没被别的程序占（试一下马上放开）", TrayWindow.TryHotKey(WinHotKey.HidePetsDefault) == 0);
+        // 托盘图标出图：深色、浅色任务栏，正常、隐藏时；16 到 32 像素
+        using (var sheet = SKSurface.Create(new SKImageInfo(4 * 48 + 8, 4 * 48 + 8)))
+        {
+            var c = sheet.Canvas;
+            c.Clear(SKColors.White);
+            int col = 0;
+            foreach (bool light in new[] { false, true })
+                foreach (bool dim in new[] { false, true })
+                {
+                    using var bg = new SKPaint { Color = light ? new SKColor(0xF3, 0xF3, 0xF3) : new SKColor(0x20, 0x20, 0x20) };
+                    c.DrawRect(col * 48 + 4, 4, 48, 4 * 48, bg);
+                    int row = 0;
+                    foreach (int px in new[] { 16, 20, 24, 32 })
+                    {
+                        using var img = TrayWindow.PawImage(px, light, dim);
+                        c.DrawImage(img, col * 48 + 4 + (48 - px) / 2, 4 + row * 48 + (48 - px) / 2, new SKSamplingOptions(SKFilterMode.Nearest));
+                        row++;
+                    }
+                    col++;
+                }
+            using var png = sheet.Snapshot().Encode(SKEncodedImageFormat.Png, 100);
+            File.WriteAllBytes(Path.Combine(outDir, "tray-icons.png"), png.ToArray());
+        }
+
+        // 全隐藏：快捷键按下去调的就是这个
+        foreach (var p in stage.Actors) { Here(p); p.Force(PetMode.Idle, 30); }
+        app.Tray.HotKeyPressed!();
+        r.Check("隐藏全部：桌面上一只都不露", stage.IsConcealed && stage.Actors.All(p => !p.WindowVisible));
+        r.Check("记进设置（下次启动也藏着）", app.Store.LoadSettings().PetsHidden);
+        r.Check("托盘图标变淡，提示怎么叫出来", app.Tray.Dimmed && app.Tray.Tooltip == Text.One("menu.status.tooltip.hidden"), app.Tray.Tooltip);
+        var menu = app.TrayMenu();
+        TrayItem Item(TuftyApp.Cmd c) => menu.First(i => i.Id == (int)c);
+        r.Check("菜单：「显示」可点、「隐藏」打勾", !Item(TuftyApp.Cmd.Show).Checked && Item(TuftyApp.Cmd.Hide).Checked);
+        r.Check("菜单：藏着时不能投喂、叫回来，写明为什么",
+                !Item(TuftyApp.Cmd.Feed).Enabled && !Item(TuftyApp.Cmd.RecallAll).Enabled && menu.Any(i => i.Text == Text.One("menu.status.hidden_note")));
+        yield return Sleep(1);
+        r.Check("藏着时不动（每帧不更新）", stage.Calm || stage.IsConcealed);
+        app.Tray.HotKeyPressed!();
+        yield return Sleep(0.3);
+        r.Check("再按一次：全部出来", !stage.IsConcealed && stage.Actors.All(p => p.WindowVisible) && !app.Store.LoadSettings().PetsHidden);
+        r.Check("托盘图标恢复", !app.Tray.Dimmed);
+        r.Check("出来时有一只打招呼", stage.Actors.Any(p => Said(p, "app.say.revealed")), string.Join(" / ", stage.Actors.Select(p => p.LastSaid)));
+
+        // 托盘菜单的几项
+        app.Run(TuftyApp.Cmd.DockAll);
+        // 走到屏幕边上再躲：宽屏上从中间走过去要二十来秒
+        double far = stage.Actors.Max(p => Math.Min(p.Feet.X - Main.Visible.MinX, Main.Visible.MaxX - p.Feet.X));
+        yield return Until(10 + far / (58 * Px), () => stage.Actors.All(p => p.Mode == PetMode.Docked));
+        r.Check("全部躲到边上", ok, string.Join(" ", stage.Actors.Select(p => p.Mode)));
+        r.Check("菜单里「全部躲到边上」打勾", app.TrayMenu().First(i => i.Id == (int)TuftyApp.Cmd.DockAll).Checked);
+        app.Run(TuftyApp.Cmd.UndockAll);
+        yield return Until(10, () => stage.Actors.All(p => p.Mode != PetMode.Docked && !p.IsHidden));
+        r.Check("全部出来玩", ok, string.Join(" ", stage.Actors.Select(p => p.Mode)));
+        bool auto = stage.AutoHide;
+        app.Run(TuftyApp.Cmd.AutoHide);
+        r.Check("「不用时自动躲到侧边」换了、存进设置", stage.AutoHide != auto && app.Store.LoadSettings().AutoHide != auto);
+        app.Run(TuftyApp.Cmd.AutoHide);
+        stage.AutoHide = false;
+        bool login = app.Login.IsOn;
+        app.Run(TuftyApp.Cmd.Login);
+        r.Check("开机启动：打开（测试副本只记在内存里，不碰你电脑上的）", app.Login.IsOn != login && app.Login is MemoryLoginItem);
+        app.Run(TuftyApp.Cmd.Login);
+        r.Check("开机启动：关掉", app.Login.IsOn == login);
+        yield return Sleep(0.1);
+
+        // 电脑睡眠 / 醒来（系统发给托盘窗口的通知）
+        app.Tray.WillSleep!();
+        r.Check("电脑睡了：舞台停下", stage.SystemAsleep);
+        app.Tray.DidWake!();
+        r.Check("电脑醒了：接着动", !stage.SystemAsleep);
     }
 
     /// 电脑联动：都是舞台派活和大脑反应（真的感官在 W5）。道具（扇子、牌子、书、键盘）这里只看大脑拿没拿，画法在 W2
