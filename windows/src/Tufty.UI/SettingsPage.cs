@@ -31,6 +31,14 @@ public sealed class SettingsPage
 
     public FrameworkElement View => root;
 
+    /// 滚到最下面（快捷键、通用在那儿；自测截图用）
+    public void ScrollToBottom()
+    {
+        root.UpdateLayout();
+        scroll.ScrollToBottom();
+        root.UpdateLayout();
+    }
+
     /// 换风格：整页重搭
     public void Rebuild()
     {
