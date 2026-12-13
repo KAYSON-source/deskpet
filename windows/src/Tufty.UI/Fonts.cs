@@ -23,9 +23,13 @@ public static class Fonts
         return language == "ko" ? $"{latin}, {korean}, {cjk}" : $"{latin}, {cjk}, {korean}";
     }
 
+    /// 换用别的字体（出字体对比图用；以后带了圆体也从这里接）：给某种风格一串字体名，null = 用上面的默认。
+    /// 名字可以是系统字体，也可以是字体文件：「file:///C:/某文件夹/#字体名」
+    public static Func<FontDesign, string, string?>? Override { get; set; }
+
     public static FontFamily Family(FontDesign design)
     {
-        string name = FamilyName(design, Text.Language);
+        string name = Override?.Invoke(design, Text.Language) ?? FamilyName(design, Text.Language);
         if (!cache.TryGetValue(name, out var f)) cache[name] = f = new FontFamily(name);
         return f;
     }

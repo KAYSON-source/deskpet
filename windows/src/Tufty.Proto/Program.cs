@@ -16,6 +16,8 @@ using Tufty.Stage.Prototype;
 //       抠图对比：几种模型 / 做法并排出图（模型文件夹默认是 文档\Tufty-models）。照片只在本机处理
 //   TuftyProto --ui-sample <输出文件夹> [<头像 png>]
 //       界面样板页：3 种语言 × 5 种风格 × 浅色 / 深色出图（不开窗口）
+//   TuftyProto --font-lab <输出文件夹> [<字体文件夹>]
+//       字体对比：圆体、衬线体的候选并排出图（字体文件夹默认是 文档\Tufty-fonts）
 
 Console.OutputEncoding = Encoding.UTF8;
 var opts = Options.Parse(args);
@@ -45,6 +47,13 @@ switch (opts.Command)
     case "--ui-sample" when args.Length >= 2:
         foreach (var f in Tufty.UI.Gallery.Sample(args[1], args.Length >= 3 ? args[2] : null)) Console.WriteLine($"  → {f}");
         return 0;
+    case "--font-lab" when args.Length >= 2:
+    {
+        string fonts = args.Length >= 3 ? args[2]
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Tufty-fonts");
+        foreach (var f in Tufty.UI.FontLab.Render(args[1], fonts)) Console.WriteLine($"  → {f}");
+        return 0;
+    }
     case "--matting-lab" when args.Length >= 3:
     {
         string models = args.Length >= 4 ? args[3]
