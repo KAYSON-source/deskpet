@@ -112,9 +112,44 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir)
         stage.AutoHide = false;
         foreach (var p in stage.Actors.Skip(1)) { p.Recall(new Vec(Main.Visible.MaxX - 150 * Px, FloorY + 100 * Px)); }
 
+        foreach (var x in TaskbarGround(a)) yield return x;
         foreach (var x in WindowPlay(a, originalPlay)) yield return x;
         foreach (var x in Together()) yield return x;
         foreach (var x in Links()) yield return x;
+    }
+
+    /// W3.2 任务栏当地面：用你电脑上真的任务栏（只读位置，不去挪它）
+    IEnumerable<Pause> TaskbarGround(PetActor a)
+    {
+        r.Section("任务栏当地面");
+        var tb = Taskbar.Read();
+        var raw = app.Desk.Screens.FirstOrDefault(s => s.Primary) ?? app.Desk.Screens[0];
+        r.Note(tb is var (edge, rect, auto) ? $"任务栏在{edge switch { Taskbar.Edge.Bottom => "下面", Taskbar.Edge.Left => "左边", Taskbar.Edge.Right => "右边", _ => "上面" }}"
+                                              + $"{(auto ? "，自动隐藏" : "")}，{rect}" : "读不到任务栏");
+        a.Recall(new Vec(Main.Visible.MidX, FloorY + 200 * Px));
+        Here(a);
+        yield return Until(4, () => OnFloor(a) && a.Mode != PetMode.Falling);
+        r.Check("落在地面上", ok, $"脚 {a.Feet} 地面 {FloorY}");
+        if (tb is var (e, bar, hide))
+        {
+            if (e == Taskbar.Edge.Bottom && !hide)
+                r.Check("任务栏在下面：站在任务栏顶上", Math.Abs(a.Feet.Y - bar.MaxY) < 1, $"脚 {a.Feet.Y} 任务栏顶 {bar.MaxY}");
+            else if (hide)
+                r.Check("任务栏自动隐藏：那条边让出 2 像素", Main.Visible != raw.Visible, $"可用 {raw.Visible} → {Main.Visible}");
+            else
+                r.Check("任务栏在旁边 / 上面：站在屏幕底边", Math.Abs(a.Feet.Y - raw.Frame.MinY) < 1, $"脚 {a.Feet.Y} 屏幕底 {raw.Frame.MinY}");
+            if (e is Taskbar.Edge.Left or Taskbar.Edge.Right && !hide)
+                r.Check("走不到任务栏上（脚离任务栏 40 点以上）", a.Feet.X - Main.Visible.MinX >= 40 * Px - 0.5 && Main.Visible.MaxX - a.Feet.X >= 40 * Px - 0.5);
+        }
+        r.Check("没在全屏时不算全屏（系统回答 5 = 平常）", NotificationState() != Native.QUNS_ACCEPTS_NOTIFICATIONS || app.Desk.FullscreenScreen() == null);
+        r.Note($"系统说的现在的状态（5 = 平常，2/3/4 = 全屏、全屏游戏、演示）：{NotificationState()}；现在算不算全屏：{(app.Desk.FullscreenScreen() == null ? "不算" : "算")}");
+    }
+
+    static unsafe int NotificationState()
+    {
+        int st = 0;
+        Native.SHQueryUserNotificationState(&st);
+        return st;
     }
 
     IEnumerable<Pause> WindowPlay(PetActor a, bool originalPlay)
@@ -394,9 +429,15 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir)
 
         // 7. 全屏免打扰：小事不反应，会议提醒照样
         foreach (var x in Reset()) yield return x;
+        double taskbarFloor = FloorY;
         stage.TestFullscreen = true;
         yield return Until(3, () => stage.Quiet.Reason == QuietReason.Fullscreen);
         r.Check("全屏时进入免打扰", ok);
+        double screenBottom = Main.Frame.MinY;
+        yield return Until(3, () => new[] { a, b }.All(p => Math.Abs(p.Feet.Y - screenBottom) < 1 && p.Mode != PetMode.Falling));
+        r.Check("全屏时任务栏不见了：落到屏幕底边", ok, $"a 脚 {a.Feet.Y:0} b 脚 {b.Feet.Y:0} 屏幕底 {screenBottom:0}");
+        yield return Sleep(0.3);
+        Shot("全屏-落到屏幕底边", [a, b]);
         stage.Dispatch(new Happening.Screenshot(), force: true);
         r.Check("全屏时截图不反应", stage.LastDispatch.Count == 0);
         stage.Dispatch(new Happening.MeetingSoon("周会", "11:00"), force: true);
@@ -407,6 +448,8 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir)
         stage.TestFullscreen = false;
         yield return Until(3, () => !stage.Quiet.IsQuiet);
         r.Check("退出全屏不再安静", ok);
+        yield return Until(3, () => new[] { a, b }.All(p => Math.Abs(p.Feet.Y - taskbarFloor) < 1));
+        r.Check("退出全屏回到原来的地面上", ok, $"a 脚 {a.Feet.Y:0} b 脚 {b.Feet.Y:0} 地面 {taskbarFloor:0}");
         foreach (var p in new[] { a, b }) { p.NoteInteraction(); p.Force(PetMode.Idle, 5); }
     }
 }

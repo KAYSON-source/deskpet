@@ -179,6 +179,14 @@ public static unsafe partial class Native
     [DllImport("user32.dll")] public static extern nint SetWindowLongPtrW(nint hwnd, int index, nint value);
     [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int key);
     [DllImport("user32.dll")] public static extern int PrintWindow(nint hwnd, nint hdc, uint flags);
+    [DllImport("user32.dll")] public static extern nint MonitorFromWindow(nint hwnd, uint flags);
+    [DllImport("shell32.dll")] public static extern int SHQueryUserNotificationState(int* state);
+    /// SHQueryUserNotificationState 的回答（shellapi.h 的 QUERY_USER_NOTIFICATION_STATE）：
+    /// 1 没人在、2 有全屏的程序在跑、3 全屏的 D3D 游戏、4 演示模式、5 平常（能收通知）、6 刚装好的安静期、7 系统的应用在全屏
+    public const int QUNS_NOT_PRESENT = 1, QUNS_BUSY = 2, QUNS_RUNNING_D3D_FULL_SCREEN = 3, QUNS_PRESENTATION_MODE = 4,
+        QUNS_ACCEPTS_NOTIFICATIONS = 5, QUNS_QUIET_TIME = 6, QUNS_APP = 7;
+    /// 这个回答是不是「全屏 / 演示」
+    public static bool IsFullscreenState(int state) => state is QUNS_BUSY or QUNS_RUNNING_D3D_FULL_SCREEN or QUNS_PRESENTATION_MODE;
     [DllImport("user32.dll")] public static extern uint GetDoubleClickTime();
     [DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(nint hwnd, uint* pid);

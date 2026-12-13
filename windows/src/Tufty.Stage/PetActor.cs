@@ -178,7 +178,7 @@ public sealed class PetActor : IPetWindowEvents, IDisposable
         if (dockScreen != null)
         {
             var f = window.Frame;
-            dockScreen = desk.Screens.MaxBy(s => s.Frame.Intersect(f) is { } i ? i.Width * i.Height : 0);
+            dockScreen = stage.Ground.MaxBy(s => s.Frame.Intersect(f) is { } i ? i.Width * i.Height : 0);
         }
     }
 
@@ -538,16 +538,16 @@ public sealed class PetActor : IPetWindowEvents, IDisposable
     {
         var f = scr.Frame;
         var probe = side > 0 ? new Box(f.MaxX, f.MinY, f.MaxX + 20, f.MaxY) : new Box(f.MinX - 20, f.MinY, f.MinX, f.MaxY);
-        return desk.Screens.Any(s => s.Handle != scr.Handle && s.Frame.Intersect(probe) != null);
+        return stage.Ground.Any(s => s.Handle != scr.Handle && s.Frame.Intersect(probe) != null);
     }
 
-    ScreenInfo ScreenAt(Vec p) => Screens.At(desk.Screens, p);
+    ScreenInfo ScreenAt(Vec p) => Screens.At(stage.Ground, p);
 
     ScreenInfo CurrentScreen()
     {
         // 躲边、走去躲边、从边上滑出来、被甩向边上时，脚底可能在屏幕外，按那块屏幕算
         if ((brain.IsHidden || body.ExitingDock || body.SnapSide != 0) && dockScreen is { } d)
-            return desk.Screens.FirstOrDefault(s => s.Handle == d.Handle) ?? d;
+            return stage.Ground.FirstOrDefault(s => s.Handle == d.Handle) ?? d;
         return ScreenAt(body.Feet);
     }
 
