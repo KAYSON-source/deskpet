@@ -482,6 +482,9 @@ public sealed class SettingsPage
             Div(),
             UI.SettingRow(Text.One("settings.general.data.title"), Text.One("settings.general.data.detail", ("路径", st.DataPath)), "folder.fill", reveal, DP.Ink2),
             Div(),
+            UI.SettingRow(Text.One("settings.general.onboarding.title"), Text.One("settings.general.onboarding.detail"), "sparkles",
+                UI.Button(Text.One("settings.general.onboarding.again"), ButtonKind.Secondary, ButtonSize.Small, () => m.Send(new SettingsAction.ShowOnboarding())), DP.Amber),
+            Div(),
             UI.SettingRow("Tufty", st.Version.Length == 0 ? Text.One("settings.general.about.detail") : Text.One("settings.general.about.detailVersion", ("版本", st.Version)),
                 "pawprint.fill", quit));
     }

@@ -299,7 +299,8 @@ public sealed class PetStore
 }
 
 /// 放进回收站（Windows 自带的「删除」，可以从回收站还原）
-static class RecycleBin
+/// 放进回收站（能从回收站拿回来）
+public static class RecycleBin
 {
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     struct SHFILEOPSTRUCTW

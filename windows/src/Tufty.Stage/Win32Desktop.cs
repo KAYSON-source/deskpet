@@ -68,7 +68,11 @@ public sealed unsafe class Win32PetWindow : IPetWindow
         this.events = events;
         this.desk = desk;
         win = new LayeredWindow(OnMessage);
+        if (events is IFileDrops drops) AcceptsFiles = FileDropTarget.Register(win.Hwnd, drops);
     }
+
+    /// 能把文件拖给它（桌宠的窗口才有；食物的没有）
+    public bool AcceptsFiles { get; }
 
     public nint Handle => win.Hwnd;
     public SKCanvas BeginFrame(int width, int height) => win.BeginFrame(width, height);
@@ -146,5 +150,9 @@ public sealed unsafe class Win32PetWindow : IPetWindow
         return null;
     }
 
-    public void Dispose() => win.Dispose();
+    public void Dispose()
+    {
+        if (AcceptsFiles) FileDropTarget.Revoke(win.Hwnd);
+        win.Dispose();
+    }
 }

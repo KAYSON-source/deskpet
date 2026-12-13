@@ -74,6 +74,7 @@
   "pets.detail.defaultFooter": "用朋友的照片做一只桌宠，团子就会把位置让给新朋友",
   "pets.detail.delete": "删除「{名字}」…",
   "pets.detail.delete.help": "照片和素材会移到废纸篓，可以找回",
+  "pets.detail.delete.help@windows": "照片和素材会移到回收站，可以找回",
   "pets.record.title": "小档案",
   "pets.record.petted": "摸头",
   "pets.record.petted.unit": "次",

@@ -3,6 +3,7 @@
   "onboarding.window.title": "欢迎来到 Tufty",
   "onboarding.footer.playFirst": "先用团子玩玩",
   "onboarding.footer.playFirst.help": "以后随时可以从菜单栏的小爪印新建",
+  "onboarding.footer.playFirst.help@windows": "以后随时可以从任务栏右下角的小爪印新建",
   "onboarding.footer.skip": "跳过介绍",
   "onboarding.footer.page.a11y": "第 {页数} 页",
   "onboarding.footer.back": "上一步",
@@ -25,10 +26,13 @@
   "onboarding.play.rhythm.detail": "走开就睡，回来就醒",
   "onboarding.play.eatFiles": "吃掉文件",
   "onboarding.play.eatFiles.detail": "拖给它，扔进废纸篓",
+  "onboarding.play.eatFiles.detail@windows": "拖给它，扔进回收站",
   "onboarding.play.quiet": "不打扰你",
   "onboarding.play.quiet.detail": "不理它就躲到屏幕边",
   "onboarding.menuBar.art.a11y": "菜单栏示意图：爪印图标在 Wi-Fi、电池和时间旁边",
+  "onboarding.menuBar.art.a11y@windows": "任务栏示意图：爪印图标在 Wi-Fi、音量和时间旁边",
   "onboarding.menuBar.title": "它住在右上角的菜单栏里",
+  "onboarding.menuBar.title@windows": "它住在右下角的任务栏里",
   "onboarding.menuBar.click": "点一下打开面板",
   "onboarding.menuBar.hideKeys": "一下全藏起来",
   "onboarding.first.title": "做你的第一只",
@@ -41,6 +45,8 @@
   "onboarding.first.tips.body": "能看到上半身或全身",
   "onboarding.first.tips.group": "合照也行，会挑脸最大的那位",
   "onboarding.first.tips.local": "照片只在这台 Mac 上处理，不会上传到任何地方",
+  "onboarding.first.tips.local@windows": "照片只在这台电脑上处理，不会上传到任何地方",
   "onboarding.photo.panel.message": "选一张朋友的照片（人物清楚、脸朝前效果最好）",
-  "onboarding.photo.panel.prompt": "用这张"
+  "onboarding.photo.panel.prompt": "用这张",
+  "win.onboarding.tray.overflow": "看不到的话，点任务栏上的「^」找找"
 }

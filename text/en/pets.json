@@ -74,6 +74,7 @@
   "pets.detail.defaultFooter": "Make a pet from a friend’s photo and Dango will make room for your new pal.",
   "pets.detail.delete": "Delete “{名字}”…",
   "pets.detail.delete.help": "The photo and its files go to the Trash, so you can get them back",
+  "pets.detail.delete.help@windows": "The photo and its files go to the Recycle Bin, so you can get them back",
   "pets.record.title": "Stats",
   "pets.record.petted": "Head pats",
   "pets.record.petted.unit": "×",

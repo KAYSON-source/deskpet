@@ -8,6 +8,12 @@
     "No accounts, no usage tracking.",
     "Smart Talk is off by default. With the Apple on-device model, text never leaves this Mac either. Only with Claude is chat text sent to Anthropic (using your own Key). Photos are never sent."
   ],
+  "about.lines@windows": [
+    "Desktop pets made from friends’ photos.",
+    "Photos are processed only on this PC and never uploaded.",
+    "No accounts, no usage tracking.",
+    "Smart Talk is off by default. Only with Claude is chat text sent to Anthropic (using your own Key). Photos are never sent."
+  ],
   "dmg.title": "Drag Tufty into Applications",
   "dmg.hint": "Then double-click it in the Applications folder",
   "about.diagnostics.os": "{系统} ({构建号})",
