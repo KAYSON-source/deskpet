@@ -1,3 +1,4 @@
+using Tufty.Core;
 using Tufty.Stage;
 using Xunit;
 
@@ -12,7 +13,6 @@ public class PlatformTests
 
     static PlatformFinder.Win W(nint id, double x, double y, double w, double h) => new(id, new Box(x, y, x + w, y + h));
     static List<Platform> Find(params PlatformFinder.Win[] w) => PlatformFinder.Find(w, [ScreenBox], 200);
-    static World World(params Platform[] p) => new() { Screens = [Screen], Platforms = p };
 
     // MARK: 找窗口顶边
 
@@ -58,30 +58,33 @@ public class PlatformTests
         Assert.Single(PlatformFinder.Find([W(1, 100, 200, 150, 300)], [ScreenBox], 200, unit: 1));
     }
 
-    // MARK: 站在窗口上
+    // MARK: 站在窗口上（照 Mac 的 PetBody；W0 小样的 Walker 换成了真正的 PetBody）
 
-    static List<BodyEvent> Step(Walker b, Mode mode, World w, double? goal = 0, double seconds = Frame, Func<BodyEvent, bool>? until = null)
+    static readonly Box Shape = new(-50, 0, 50, 150);
+
+    static List<BodyEvent> Step(PetBody b, PetMode mode, IReadOnlyList<Platform> platforms, WalkGoal? goal = null, double seconds = Frame,
+                                Func<BodyEvent, bool>? until = null, Func<nint, Box?>? frameOf = null)
     {
         var all = new List<BodyEvent>();
         for (int i = 0; i < Math.Max(1, (int)Math.Round(seconds / Frame)); i++)
         {
-            var e = b.Step(Frame, 0, mode, goal, w);
+            var e = b.Step(Frame, 0, mode, goal, Screen, Shape, platforms: platforms, frameOf: frameOf);
             all.AddRange(e);
             if (until != null && e.Any(until)) break;
         }
         return all;
     }
 
-    static bool Settled(BodyEvent e) => e == BodyEvent.Landed;
+    static bool Settled(BodyEvent e) => e is BodyEvent.Landed { Settled: true };
 
     static readonly Platform Desk = new(7, 400, 300, 800, 300);
 
     /// 从上面掉下来，掉在窗口顶边上
-    static Walker PerchedBody(double x = 500)
+    static PetBody PerchedBody(double x = 500)
     {
-        var b = new Walker();
-        b.Place(new Vec(x, 600), World(Desk));
-        Step(b, Mode.Falling, World(Desk), seconds: 3, until: Settled);
+        var b = new PetBody();
+        b.Place(new Vec(x, 600), Screen);
+        Step(b, PetMode.Falling, [Desk], seconds: 3, until: Settled);
         return b;
     }
 
@@ -97,9 +100,9 @@ public class PlatformTests
     [Fact]
     public void MissingTheWindowFallsToTheFloor()
     {
-        var b = new Walker();
-        b.Place(new Vec(1000, 600), World(Desk));
-        Step(b, Mode.Falling, World(Desk), seconds: 3, until: Settled);
+        var b = new PetBody();
+        b.Place(new Vec(1000, 600), Screen);
+        Step(b, PetMode.Falling, [Desk], seconds: 3, until: Settled);
         Assert.Equal(0, b.Feet.Y);
         Assert.Null(b.StandingOn);
     }
@@ -107,10 +110,10 @@ public class PlatformTests
     [Fact]
     public void JumpingUpThroughTheEdgeDoesNotLandOnTheWayUp()
     {
-        var b = new Walker();
-        b.Place(new Vec(500, 0), World(Desk));
+        var b = new PetBody();
+        b.Place(new Vec(500, 0), Screen);
         b.Hop(1500);   // 从窗口前面往上蹦，穿过顶边：上去的时候不算落地，下来时才落在上面
-        var e = Step(b, Mode.Falling, World(Desk), seconds: 3, until: Settled);
+        var e = Step(b, PetMode.Falling, [Desk], seconds: 3, until: Settled);
         Assert.Equal((nint)7, b.StandingOn);
         Assert.Equal(400, b.Feet.Y);
         Assert.Single(e, Settled);
@@ -121,37 +124,34 @@ public class PlatformTests
     {
         var b = PerchedBody();
         var moved = Desk with { WindowX = Desk.WindowX + 120, MinX = Desk.MinX + 120, MaxX = Desk.MaxX + 120, Y = Desk.Y + 50 };
-        Assert.Empty(Step(b, Mode.Idle, World(moved)));
+        Assert.Empty(Step(b, PetMode.Idle, [moved]));
         Assert.Equal(new Vec(620, 450), b.Feet);
         moved = moved with { Y = moved.Y - 150 };    // 窗口往下挪：跟着下去，不会掉
-        Assert.Empty(Step(b, Mode.Idle, World(moved)));
+        Assert.Empty(Step(b, PetMode.Idle, [moved]));
         Assert.Equal(300, b.Feet.Y);
     }
 
+    /// Windows 多的：每帧读到的窗口外框比窗口顶边列表新，跟着外框走；外框读不到（窗口关了）就掉
     [Fact]
     public void RidesAlongUsingTheLiveFrame()
     {
-        // 每帧读到的窗口外框比窗口顶边列表新：跟着外框走
         var b = PerchedBody();
-        var w = World(Desk);
-        w.FrameOf = _ => new Box(300 + 50, 100, 800 + 50, 400 + 30);
-        Assert.Empty(Step(b, Mode.Idle, w));
+        Assert.Empty(Step(b, PetMode.Idle, [Desk], frameOf: _ => new Box(300 + 50, 100, 800 + 50, 400 + 30)));
         Assert.Equal(new Vec(550, 430), b.Feet);
-        w.FrameOf = _ => null;                       // 窗口没了
-        Assert.Contains(BodyEvent.LostGround, Step(b, Mode.Idle, w));
+        Assert.Contains(new BodyEvent.LostGround(), Step(b, PetMode.Idle, [Desk], frameOf: _ => null));
     }
 
     [Fact]
     public void WalkingOffTheEdgeFalls()
     {
         var b = PerchedBody(760);
-        var e = Step(b, Mode.Walking, World(Desk), goal: 1000, seconds: 3, until: e => e == BodyEvent.LostGround);
-        Assert.Contains(BodyEvent.LostGround, e);
+        var e = Step(b, PetMode.Walking, [Desk], goal: new WalkGoal.Wander(1000), seconds: 3, until: e => e is BodyEvent.LostGround);
+        Assert.Contains(new BodyEvent.LostGround(), e);
         Assert.Null(b.StandingOn);
         Assert.True(b.Feet.X > 800);
         Assert.True(b.Vel.X > 0);            // 带着走路的速度往前掉
         double edgeX = b.Feet.X;
-        Step(b, Mode.Falling, World(Desk), seconds: 3, until: Settled);
+        Step(b, PetMode.Falling, [Desk], seconds: 3, until: Settled);
         Assert.Equal(0, b.Feet.Y);
         Assert.True(b.Feet.X > edgeX + 5);
     }
@@ -160,7 +160,7 @@ public class PlatformTests
     public void WindowClosedFalls()
     {
         var b = PerchedBody();
-        Assert.Contains(BodyEvent.LostGround, Step(b, Mode.Sitting, World()));
+        Assert.Contains(new BodyEvent.LostGround(), Step(b, PetMode.Sitting, []));
         Assert.Null(b.Perch);
     }
 
@@ -171,7 +171,7 @@ public class PlatformTests
         // 别的窗口挡住了它脚下那段：剩下两段都不在脚下
         var left = new Platform(7, 400, 300, 420, 300);
         var right = new Platform(7, 400, 640, 800, 300);
-        Assert.Contains(BodyEvent.LostGround, Step(b, Mode.Idle, World(left, right)));
+        Assert.Contains(new BodyEvent.LostGround(), Step(b, PetMode.Idle, [left, right]));
     }
 
     [Fact]
@@ -185,13 +185,13 @@ public class PlatformTests
     [Fact]
     public void JumpTargetIsANearbyHigherEdge()
     {
-        var b = new Walker();
-        b.Place(new Vec(500, 0), World());
+        var b = new PetBody();
+        b.Place(new Vec(500, 0), Screen);
         var low = new Platform(1, 300, 300, 800, 300);
         var tooHigh = new Platform(2, 600, 300, 800, 300);
         var far = new Platform(3, 300, 1200, 1400, 1200);
-        Assert.Null(b.JumpTarget([tooHigh, far]));
-        var t = b.JumpTarget([tooHigh, far, low]);
+        Assert.Null(b.JumpTarget([tooHigh, far], Screen));
+        var t = b.JumpTarget([tooHigh, far, low], Screen);
         Assert.NotNull(t);
         Assert.Equal(300, t.Value.Y);
         Assert.InRange(t.Value.X, 350, 750);
@@ -200,12 +200,12 @@ public class PlatformTests
     [Fact]
     public void JumpLandsOnTheTarget()
     {
-        var b = new Walker();
+        var b = new PetBody();
+        b.Place(new Vec(400, 0), Screen);
         var p = new Platform(1, 320, 500, 900, 500);
-        b.Place(new Vec(400, 0), World(p));
-        var t = b.JumpTarget([p])!.Value;
+        var t = b.JumpTarget([p], Screen)!.Value;
         b.Jump(t);
-        Step(b, Mode.Falling, World(p), seconds: 3, until: Settled);
+        Step(b, PetMode.Falling, [p], seconds: 3, until: Settled);
         Assert.Equal((nint)1, b.StandingOn);
         Assert.True(Math.Abs(b.Feet.X - t.X) < 60);
     }
@@ -215,6 +215,16 @@ public class PlatformTests
     {
         var b = PerchedBody();
         var higher = new Platform(9, 600, 300, 800, 300);
-        Assert.Null(b.JumpTarget([Desk, higher]));
+        Assert.Null(b.JumpTarget([Desk, higher], Screen));
+    }
+
+    [Fact]
+    public void RollingMovesLikeWalking()
+    {
+        var b = new PetBody();
+        b.Place(new Vec(500, 0), Screen);
+        var e = Step(b, PetMode.Rolling, [], goal: new WalkGoal.Wander(700), seconds: 6, until: e => e is BodyEvent.Arrived);
+        Assert.Contains(new BodyEvent.Arrived(), e);
+        Assert.True(Math.Abs(b.Feet.X - 700) < 2 && b.WalkPhase > 0);
     }
 }

@@ -1,4 +1,6 @@
-namespace Tufty.Stage;
+namespace Tufty.Stage.Prototype;
+
+// W0 小样的身体（只在小样 TuftyProto 里用）。真正的桌宠用 PetBody（W3 照 Mac 版 PetBody 全部翻过来的）
 
 /// 小样用的身体状态（Mac 版 PetMode 里用得到的几种）
 public enum Mode { Idle, Walking, Falling, Sitting, Dragging }

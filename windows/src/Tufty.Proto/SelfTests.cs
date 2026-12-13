@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using SkiaSharp;
 using Tufty.Stage;
+using Tufty.Stage.Prototype;
 using Tufty.Stage.Interop;
 
 namespace Tufty.Proto;
@@ -592,15 +593,15 @@ static class SelfTests
         using var painter = new MochiPainter();
         var poses = new (string name, RigState s)[]
         {
-            ("站着", new RigState { Mode = Mode.Idle, T = 0, Squash = 1, Facing = 1 }),
-            ("站着-呼吸", new RigState { Mode = Mode.Idle, T = 0.65, Squash = 1, Facing = 1 }),
-            ("走-落地", new RigState { Mode = Mode.Walking, WalkPhase = 0, Squash = 1, Facing = 1 }),
-            ("走-腾空", new RigState { Mode = Mode.Walking, WalkPhase = Math.PI, Squash = 1, Facing = 1 }),
-            ("往下掉", new RigState { Mode = Mode.Falling, T = 0.3, Squash = 1, Facing = 1 }),
-            ("被拎起来", new RigState { Mode = Mode.Dragging, T = 0.2, Squash = 1, Swing = 0.5, Facing = 1 }),
-            ("坐在地上", new RigState { Mode = Mode.Sitting, ModeTime = 1, T = 0.4, Squash = 1, Facing = 1 }),
-            ("坐在窗口上", new RigState { Mode = Mode.Sitting, ModeTime = 1, T = 0.4, Squash = 1, Facing = 1, Perched = true }),
-            ("落地压扁", new RigState { Mode = Mode.Idle, T = 0, Squash = 0.8, Facing = 1 }),
+            ("站着", new RigState { Mode = Tufty.Core.PetMode.Idle, T = 0, Squash = 1, Facing = 1 }),
+            ("站着-呼吸", new RigState { Mode = Tufty.Core.PetMode.Idle, T = 0.65, Squash = 1, Facing = 1 }),
+            ("走-落地", new RigState { Mode = Tufty.Core.PetMode.Walking, WalkPhase = 0, Squash = 1, Facing = 1 }),
+            ("走-腾空", new RigState { Mode = Tufty.Core.PetMode.Walking, WalkPhase = Math.PI, Squash = 1, Facing = 1 }),
+            ("往下掉", new RigState { Mode = Tufty.Core.PetMode.Falling, T = 0.3, Squash = 1, Facing = 1 }),
+            ("被拎起来", new RigState { Mode = Tufty.Core.PetMode.Dragging, T = 0.2, Squash = 1, Swing = 0.5, Facing = 1 }),
+            ("坐在地上", new RigState { Mode = Tufty.Core.PetMode.Sitting, ModeTime = 1, T = 0.4, Squash = 1, Facing = 1 }),
+            ("坐在窗口上", new RigState { Mode = Tufty.Core.PetMode.Sitting, ModeTime = 1, T = 0.4, Squash = 1, Facing = 1, Perched = true }),
+            ("落地压扁", new RigState { Mode = Tufty.Core.PetMode.Idle, T = 0, Squash = 0.8, Facing = 1 }),
         };
         bool ok = true;
         foreach (var unit in new[] { 1.0, 1.25, 1.5, 2.0 })
@@ -653,7 +654,7 @@ static class SelfTests
             double Time(string name, bool sprites, bool shadow, bool draw = true)
             {
                 painter.UseSprites = sprites; painter.Shadow = shadow;
-                var st = new RigState { Mode = Mode.Walking, Squash = 1, Facing = 1 };
+                var st = new RigState { Mode = Tufty.Core.PetMode.Walking, Squash = 1, Facing = 1 };
                 for (int i = 0; i < 60; i++) { s.Canvas.Clear(SKColors.Transparent); if (draw) painter.Draw(s.Canvas, feet, unit, st); }
                 var sw = Stopwatch.StartNew();
                 const int n = 1200;

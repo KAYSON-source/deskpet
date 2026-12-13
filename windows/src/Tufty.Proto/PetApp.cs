@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using SkiaSharp;
 using Tufty.Stage;
+using Tufty.Stage.Prototype;
 using Tufty.Stage.Interop;
 
 namespace Tufty.Proto;
@@ -184,7 +185,7 @@ public sealed unsafe class PetApp : IDisposable
 
     public RigState Rig => new()
     {
-        T = T, Mode = Mode, ModeTime = Now - modeStart, WalkPhase = Body.WalkPhase, Facing = Body.Facing,
+        T = T, Mode = Enum.Parse<Tufty.Core.PetMode>(Mode.ToString()), ModeTime = Now - modeStart, WalkPhase = Body.WalkPhase, Facing = Body.Facing,
         Squash = Body.Squash, Swing = Body.Swing, Perched = Body.Perch != null,
     };
 

@@ -1,4 +1,5 @@
-﻿using SkiaSharp;
+using Tufty.Core;
+using SkiaSharp;
 
 namespace Tufty.Stage;
 
@@ -6,7 +7,7 @@ namespace Tufty.Stage;
 public struct RigState
 {
     public double T;            // 一直在走的时钟（秒）
-    public Mode Mode;
+    public PetMode Mode;
     public double ModeTime;     // 进入这个状态多久了
     public double WalkPhase;
     public double Facing;
@@ -119,12 +120,12 @@ public sealed class MochiPainter : IDisposable
         double tilt = 0, hop = 0, headDY = 0, lean = 0;
         switch (s.Mode)
         {
-            case Mode.Idle:
+            case PetMode.Idle:
                 p.Sy = 1 + br * 0.035; p.Sx = 1 - br * 0.02;
                 p.HandL = br * 0.12; p.HandR = br * 0.12;
                 tilt = Math.Sin(t * 0.9) * 0.05;
                 break;
-            case Mode.Walking:
+            case PetMode.Walking:
             {
                 // 一蹦一蹦：离地时拉长，落地时压扁
                 double ph = s.WalkPhase * 0.5, up = Math.Abs(Math.Sin(ph));
@@ -136,7 +137,7 @@ public sealed class MochiPainter : IDisposable
                 tilt = -s.Facing * 0.06 + Math.Sin(ph * 2) * 0.04;
                 break;
             }
-            case Mode.Dragging:
+            case PetMode.Dragging:
             {
                 // 被拎起来：拉成长条，小手小脚晃
                 double w = Math.Sin(t * 10);
@@ -146,14 +147,14 @@ public sealed class MochiPainter : IDisposable
                 tilt = -s.Swing * 0.35;
                 break;
             }
-            case Mode.Falling:
+            case PetMode.Falling:
             {
                 double w = Math.Sin(t * 14);
                 p.Sy = 1.08; p.Sx = 0.94;
                 p.HandL = 1.6 + w * 0.2; p.HandR = 1.6 - w * 0.2;
                 break;
             }
-            case Mode.Sitting:
+            case PetMode.Sitting:
             {
                 double e = s.Ease(0.3);
                 p.Sy = 1 - 0.07 * e + br * 0.03; p.Sx = 1 + 0.05 * e - br * 0.02;
