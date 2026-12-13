@@ -44,6 +44,7 @@
   "app.create.save_failed": "Couldn’t save: {原因}",
   "app.delete.title": "Delete “{名字}”?",
   "app.delete.text": "Its photos and files will be moved to the Trash. You can get them back from there if you need to.",
+  "app.delete.text@windows": "Its photos and files will be moved to the Recycle Bin. You can get them back from there if you need to.",
   "app.delete.confirm": "Delete",
   "app.delete.cancel": "Cancel",
   "app.alert.personality_failed": "Couldn’t Change Personality",

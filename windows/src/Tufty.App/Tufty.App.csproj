@@ -4,10 +4,17 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyName>Tufty</AssemblyName>
     <RootNamespace>Tufty.App</RootNamespace>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 开了 WPF 以后 System.IO 不再自动引入 -->
+    <Using Include="System.IO" />
+    <Using Include="System.Net.Http" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Tufty.Stage\Tufty.Stage.csproj" />

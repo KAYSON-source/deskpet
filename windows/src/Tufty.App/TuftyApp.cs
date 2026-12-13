@@ -2,6 +2,7 @@ using System.Globalization;
 using Tufty.Core;
 using Tufty.Stage;
 using Tufty.Stage.Interop;
+using SkiaSharp;
 using Tufty.UI;
 
 namespace Tufty.App;
@@ -58,7 +59,10 @@ sealed class TuftyApp : IDisposable
         ThemeStore.Shared.Load(Settings.ThemeID);
         ThemeStore.Shared.Changed += ThemeChanged;
 
-        Tray.Clicked = (x, y) => ShowTrayMenu(x, y);
+        Panel = new PanelWindow(PanelModel) { OnClose = () => panelOpen = false };
+        PanelModel.Perform = Perform;
+        Tray.Clicked = TrayClicked;
+        Tray.RightClicked = (x, y) => { Panel.Close(); ShowTrayMenu(x, y); };
         Tray.HotKeyPressed = TogglePetsHidden;
         Tray.WillSleep = () => { SaveAllStats(); Stage.WillSleep(); };
         Tray.DidWake = () => { Stage.DidWake(); screensDirty = true; };
@@ -68,6 +72,149 @@ sealed class TuftyApp : IDisposable
     }
 
     public double Now => loop.Now;
+
+    // MARK: 托盘面板（左键；和 Mac 菜单栏面板一样）
+
+    public readonly PanelModel PanelModel = new() { HasPetsPage = false, HasSettingsPage = false, HasCreate = false };
+    public readonly PanelWindow Panel;
+    bool panelOpen;
+    double lastPanelRefresh;
+    /// 默认团子在界面里的 id（和 Mac 一样）
+    public static readonly Guid DefaultPetID = new("00000000-0000-0000-0000-00000000D0D0");
+    readonly Dictionary<Guid, System.Windows.Media.ImageSource?> heads = [];
+
+    /// 左键：开 / 关面板（刚因为点了别处收起来的，这一下就不再打开）
+    public void TrayClicked(int x, int y)
+    {
+        if (Panel.IsShown) Panel.Close();
+        else if (!Panel.JustAutoClosed) ShowPanel(x, y, focus: !PetStore.IsTestCopy);
+    }
+
+    /// focus = false：只显示，不抢焦点（数据副本上的自测用）
+    public void ShowPanel(int x, int y, bool focus = true)
+    {
+        RefreshPanel();
+        Panel.Show(x, y, focus);
+        panelOpen = true;
+        lastPanelRefresh = Now;
+    }
+
+    public void RefreshPanel()
+    {
+        PanelModel.HideKeys = HideKey is { } h ? WinHotKey.Display(h).Split('+') : null;
+        PanelModel.Update(PetInfos(), Stage.IsConcealed);
+    }
+
+    public PetActor? ActorFor(Guid id) => Stage.Actor(id == DefaultPetID ? null : id);
+
+    /// 给界面用的桌宠列表：桌面上的在前，收起来的在后（和 Mac petInfos 一样）。
+    /// 属性取整（面板上显示的就是整数），这样数字没变时面板不用重搭
+    public List<PetInfo> PetInfos()
+    {
+        var profiles = Store.ListPets();
+        var list = Stage.Actors.Select(a => new PetInfo(a.PetID ?? DefaultPetID, a.Name, HeadOf(a.PetID, a.Head), Math.Round(a.Hunger), Math.Round(a.Stats.Affection),
+            Stage.IsConcealed ? PetStatus.Hidden : a.Mode == PetMode.Sleeping ? PetStatus.Sleeping : a.IsHidden ? PetStatus.Docked : PetStatus.OnDesk)
+        {
+            IsDefault = a.PetID == null,
+            CreatedAt = profiles.FirstOrDefault(p => p.Id == a.PetID)?.CreatedAt.UtcDateTime,
+        }).ToList();
+        foreach (var p in profiles.Where(p => Stage.Actor(p.Id) == null))
+        {
+            var s = (Store.LoadStats(p.Id) ?? new PetStats()).CaughtUp(DateTimeOffset.UtcNow);
+            list.Add(new PetInfo(p.Id, p.Name, HeadOf(p.Id, null, p), Math.Round(s.Hunger), Math.Round(s.Affection), PetStatus.Stored) { CreatedAt = p.CreatedAt.UtcDateTime });
+        }
+        return list;
+    }
+
+    /// 头像：缩到面板用得到的大小再给界面（读一次就记住）
+    System.Windows.Media.ImageSource? HeadOf(Guid? id, SKImage? head, PetProfile? p = null)
+    {
+        if (id is not Guid g) return null;
+        if (heads.TryGetValue(g, out var cached)) return cached;
+        head ??= p != null ? Store.LoadAssets(p)?.Head : null;
+        var img = head == null ? null : PanelHeads.Small(head, 132);
+        heads[g] = img;
+        return img;
+    }
+
+    /// 面板上点了什么。会让人去看桌面的（投喂、叫回来、放上桌面……）做完就收起面板；哄睡这类留着看结果（和 Mac perform 一样）
+    public void Perform(PetAction action)
+    {
+        switch (action)
+        {
+            case PetAction.Feed f:
+                Panel.Close();
+                Stage.SpawnFood(ActorFor(f.Id));
+                break;
+            case PetAction.ToggleSleep t:
+                ActorFor(t.Id)?.ToggleSleep();
+                break;
+            case PetAction.Recall r:
+                Panel.Close();
+                var s = Desk.Screens.FirstOrDefault(x => x.Primary) ?? Desk.Screens[0];
+                ActorFor(r.Id)?.Recall(new Vec(s.Visible.MidX, s.Visible.MaxY - 220 * s.Scale));
+                break;
+            case PetAction.PutOnDesk p:
+                Panel.Close();
+                if (Store.Profile(p.Id) is { } prof) PutOnDesk(prof);
+                break;
+            case PetAction.PutAway p:
+                if (ActorFor(p.Id) is { } a && Stage.Actors.Count > 1 && a.PetID != null) { TakeOff(a); SaveDesk(); }
+                break;
+            case PetAction.Delete d:
+                Panel.Close();
+                DeletePet(d.Id);
+                break;
+            case PetAction.ToggleConcealed:
+                Panel.Close();
+                TogglePetsHidden();
+                break;
+        }
+        if (Panel.IsShown) RefreshPanel();
+    }
+
+    /// 收起来的放回桌面：从屏幕上方掉下来，说一句（全部隐藏着就先显示出来）
+    public void PutOnDesk(PetProfile p)
+    {
+        if (Stage.Actor(p.Id) != null) return;
+        SetPetsHidden(false);
+        var a = Put(p, dropIn: true);
+        a.Say(Text.One("app.say.put_on_desk", ("名字", p.Name)));
+        SaveDesk();
+    }
+
+    void TakeOff(PetActor a)
+    {
+        SaveStats(a);
+        Stage.Remove(a);
+    }
+
+    /// 桌面上有哪几只：记进设置，下次启动还是这几只
+    void SaveDesk()
+    {
+        Settings.ActivePetIDs = Stage.Actors.Select(a => a.PetID).OfType<Guid>().ToList();
+        SaveSettings();
+    }
+
+    /// 删除一只（桌面上的、收起来的都行）：先问一句，照片和素材移到回收站（测试副本直接删）
+    public void DeletePet(Guid id, bool ask = true)
+    {
+        if (Store.Profile(id) is not { } p) return;
+        if (ask && System.Windows.MessageBox.Show(Text.One("app.delete.text"), Text.One("app.delete.title", ("名字", p.Name)),
+                System.Windows.MessageBoxButton.OKCancel, System.Windows.MessageBoxImage.Question, System.Windows.MessageBoxResult.Cancel) != System.Windows.MessageBoxResult.OK)
+            return;
+        var a = Stage.Actor(id);
+        try { Store.DeletePet(id, toRecycleBin: !PetStore.IsTestCopy); }
+        catch (Exception e)
+        {
+            (a ?? Stage.Actors.FirstOrDefault())?.Say(Text.One("app.say.delete_failed", ("原因", e.Message)));
+            return;
+        }
+        heads.Remove(id);
+        if (a != null) Stage.Remove(a);
+        if (Stage.Actors.Count == 0) PutDefault();
+        SaveDesk();
+    }
 
     /// 这项联动开着吗：设置里有开关就听开关的，没有就按默认（下载、日历、打字默认关）
     public bool IsEnabled(PetLink l) => Settings.LinkSwitches.TryGetValue(Text.KeyOf(l), out bool on) ? on : l.DefaultOn();
@@ -86,10 +233,10 @@ sealed class TuftyApp : IDisposable
 
     void PutDefault() => Stage.Add(null, Text.One("app.default_pet.name"), null, PetStyle.Hoodie);
 
-    PetActor Put(PetProfile p)
+    PetActor Put(PetProfile p, bool dropIn = false)
     {
         var assets = Store.LoadAssets(p);
-        var a = Stage.Add(p.Id, p.Name, assets?.Head, p.Style);
+        var a = Stage.Add(p.Id, p.Name, assets?.Head, p.Style, dropIn);
         a.Personality = p.Temper;
         a.Persona = p.Voice;
         // 读回属性，补算不在桌面上的这段时间
@@ -291,6 +438,8 @@ sealed class TuftyApp : IDisposable
                 if (Desk.RefreshScreens()) Stage.ScreensChanged();
             }
             loop.Fps = Stage.Step(now);
+            // 面板开着：每半秒刷新一次（属性条、睡没睡、躲没躲）
+            if (panelOpen && now - lastPanelRefresh >= 0.5) { lastPanelRefresh = now; RefreshPanel(); }
             Frames++;
             if (now - lastSave >= SaveEvery) { lastSave = now; SaveAllStats(); }
             AfterFrame?.Invoke(now);
@@ -345,6 +494,7 @@ sealed class TuftyApp : IDisposable
     public void Dispose()
     {
         ThemeStore.Shared.Changed -= ThemeChanged;
+        Panel.Close();
         Tray.Dispose();
         Stage.Dispose();
         loop.Dispose();

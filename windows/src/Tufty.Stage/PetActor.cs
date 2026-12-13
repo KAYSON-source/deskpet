@@ -184,6 +184,9 @@ public sealed class PetActor : IPetWindowEvents, IDisposable
 
     // MARK: 公开操作（菜单调用）
 
+    /// 头像（默认团子没有）
+    public SKImage? Head => headImage;
+
     /// 换头像（换了照片）
     public void SetHead(SKImage? head)
     {

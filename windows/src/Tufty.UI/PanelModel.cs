@@ -1,0 +1,126 @@
+using System.Windows.Media;
+using Tufty.Core;
+
+namespace Tufty.UI;
+
+/// 界面用到的一只桌宠的信息（界面层不直接碰存储，由 App 填好传进来）。和 Mac 版 DPPetInfo 对应（W5 后面的页面用到的再加）
+public sealed record PetInfo(Guid Id, string Name, ImageSource? Head, double Hunger, double Affection, PetStatus Status)
+{
+    /// 没上传照片时的默认团子（不能收起、删除、改名）
+    public bool IsDefault { get; init; }
+    /// 现在是哪种造型（身体模板的 id）
+    public string Style { get; init; } = "hoodie";
+    /// 什么时候来的（默认团子没有）
+    public DateTime? CreatedAt { get; init; }
+
+    /// 一句话心情（和桌面上桌宠说话的口吻一致）
+    public string MoodLine => Status switch
+    {
+        PetStatus.Sleeping => Text.One("pets.mood.sleeping"),
+        PetStatus.Docked => Text.One("pets.mood.docked"),
+        PetStatus.Hidden => Text.One("pets.mood.hidden"),
+        PetStatus.Stored => Text.One("pets.mood.stored"),
+        PetStatus.Following => Text.One("pets.mood.following"),
+        _ => Hunger < 25 ? Text.One("pets.mood.hungry") : Affection > 60 ? Text.One("pets.mood.clingy") : Text.One("pets.mood.happy"),
+    };
+}
+
+/// 界面里（托盘面板、我的桌宠）能对桌宠做的事。界面只负责「用户想干什么」，真正去做由 App 处理（和 Mac 版 DPPetAction 对应）
+public abstract record PetAction
+{
+    public sealed record Feed(Guid Id) : PetAction;
+    public sealed record ToggleSleep(Guid Id) : PetAction;
+    public sealed record Recall(Guid Id) : PetAction;
+    public sealed record PutOnDesk(Guid Id) : PetAction;
+    public sealed record PutAway(Guid Id) : PetAction;
+    /// 让这只当鼠标跟班（null = 不要跟班）
+    public sealed record SetFollower(Guid? Id) : PetAction;
+    public sealed record Delete(Guid Id) : PetAction;
+    /// 打开「我的桌宠」；带 id 就直接进那只的详情
+    public sealed record ShowPets(Guid? Id) : PetAction;
+    /// 隐藏 / 显示全部桌宠
+    public sealed record ToggleConcealed : PetAction;
+    public sealed record NewPet : PetAction;
+    /// 齿轮：打开设置页
+    public sealed record Settings : PetAction;
+}
+
+/// 托盘面板的状态（和 Mac 版 DPMenuModel 一样）。App 打开面板时、面板开着时定时把最新的桌宠信息填进来
+public sealed class PanelModel
+{
+    public IReadOnlyList<PetInfo> Pets { get; private set; } = [];
+    public bool Concealed { get; private set; }
+    public Guid? SelectedId { get; private set; }
+    /// 隐藏的快捷键（没开 / 注册失败就是 null，面板上不显示）
+    public IReadOnlyList<string>? HideKeys { get; set; }
+    /// 鼠标跟班做好了没有（W7 之前不显示那一行）
+    public bool CanFollow { get; set; }
+    /// 这几个页面做好了没有（没做好的按钮不摆出来，免得点了没反应）：我的桌宠、设置、新建一只
+    public bool HasPetsPage { get; set; } = true;
+    public bool HasSettingsPage { get; set; } = true;
+    public bool HasCreate { get; set; } = true;
+    /// 用户点了什么
+    public Action<PetAction> Perform { get; set; } = _ => { };
+    /// 内容变了（面板重新搭）
+    public event Action? Changed;
+    bool filled;
+
+    /// 填入最新状态。选中的那只还在就继续选它，不在了（被删掉了）就选桌面上的第一只
+    public void Update(IReadOnlyList<PetInfo> pets, bool concealed)
+    {
+        // 面板开着时每半秒填一次：看得见的东西没变就不通知（不然整块重搭，鼠标悬停的样子、提示都会闪掉）
+        if (concealed == Concealed && pets.SequenceEqual(Pets) && Pick(SelectedId, pets) == SelectedId && filled) return;
+        filled = true;
+        Pets = pets;
+        Concealed = concealed;
+        SelectedId = Pick(SelectedId, pets);
+        Changed?.Invoke();
+    }
+
+    public void Select(Guid id)
+    {
+        if (!Pets.Any(p => p.Id == id) || SelectedId == id) return;
+        SelectedId = id;
+        Changed?.Invoke();
+    }
+
+    public PetInfo? Selected => Pets.FirstOrDefault(p => p.Id == SelectedId);
+
+    /// 桌面上有几只（藏着的也算；最后一只不能收起）
+    public int OnDeskCount => OnDesk(Pets);
+    /// 现在当跟班的那只的名字（没有就是 null）
+    public string? FollowerName => Pets.FirstOrDefault(p => p.Status == PetStatus.Following)?.Name;
+
+    public static int OnDesk(IEnumerable<PetInfo> pets) => pets.Count(p => p.Status.IsOnDesk() || p.Status == PetStatus.Hidden);
+
+    public static Guid? Pick(Guid? current, IReadOnlyList<PetInfo> pets)
+    {
+        if (current is { } c && pets.Any(p => p.Id == c)) return c;
+        return (pets.FirstOrDefault(p => p.Status.IsOnDesk() || p.Status == PetStatus.Hidden) ?? pets.FirstOrDefault())?.Id;
+    }
+
+    /// 能不能收起：默认团子不能；已经收起的不能；桌面上只剩这一只不能（和 Mac 版 DPPetsModel.canPutAway 一样）
+    public static bool CanPutAway(PetInfo p, IReadOnlyList<PetInfo> pets) =>
+        !p.IsDefault && p.Status != PetStatus.Stored && OnDesk(pets) > 1;
+
+    /// 选中的这只下面显示什么
+    public enum Body
+    {
+        /// 全部隐藏了：按钮灰掉，切回「显示」才能用
+        Concealed,
+        /// 收起来了：一个「放到桌面上」
+        Stored,
+        /// 在桌面上：四个快捷按钮
+        Actions,
+        /// 在桌面上、睡着：四个快捷按钮，第二个是「叫醒」
+        ActionsSleeping,
+    }
+
+    public static Body BodyFor(PetInfo? pet, bool concealed)
+    {
+        if (concealed && pet?.Status != PetStatus.Stored) return Body.Concealed;
+        if (pet == null) return Body.Concealed;
+        if (pet.Status == PetStatus.Stored) return Body.Stored;
+        return pet.Status == PetStatus.Sleeping ? Body.ActionsSleeping : Body.Actions;
+    }
+}

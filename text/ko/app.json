@@ -44,6 +44,7 @@
   "app.create.save_failed": "저장하지 못했어요: {原因}",
   "app.delete.title": "‘{名字}’ 펫을 삭제할까요?",
   "app.delete.text": "펫의 사진과 관련 파일은 휴지통으로 옮겨져요. 필요하면 휴지통에서 되살릴 수 있어요.",
+  "app.delete.text@windows": "펫의 사진과 관련 파일은 휴지통으로 옮겨져요. 필요하면 휴지통에서 되살릴 수 있어요.",
   "app.delete.confirm": "삭제",
   "app.delete.cancel": "취소",
   "app.alert.personality_failed": "성격을 바꾸지 못했어요",
