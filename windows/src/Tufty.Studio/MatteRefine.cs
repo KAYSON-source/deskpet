@@ -110,19 +110,27 @@ public static class MatteRefine
     /// - spread：求 F、B 平均色的范围是 band 的几倍（越小越「本地」，背景有阴影 / 渐变时不容易错）
     /// - lo, hi：最后把 α 从 [lo, hi] 拉到 [0, 1]：低于 lo 的淡影归零，高于 hi 的算全实
     /// - hardFallback：颜色分不清的地方退回「二值化后轻轻模糊」的蒙版，而不是原来糊糊的粗蒙版
+    /// - softReach（Windows 加的，Mac 没有；0 = 不用）：离边界 softReach 以内、粗蒙版自己也拿不准（在 softLo…softHi 之间）的像素
+    ///   也算不确定区。稀疏的头发常常比 band 宽，模型给 0.5–0.9，二值化后全当成人，头发缝里的背景色就留下了
     public static Plane ColorMatte(Plane R, Plane G, Plane B, Plane coarse, int band,
-                                   int spread = 3, float lo = 0, float hi = 1, bool hardFallback = false, bool connected = false)
+                                   int spread = 3, float lo = 0, float hi = 1, bool hardFallback = false, bool connected = false,
+                                   int softReach = 0, float softLo = 0.05f, float softHi = 0.95f, bool softFallbackCoarse = false)
     {
         int w = coarse.W, h = coarse.H, n = coarse.V.Length;
         var hard = coarse.Map(v => v >= 0.5f ? 1 : 0);
         // 离边界的距离：用盒式平均判断「附近 band 以内有没有另一边的像素」
         var near = BoxMean(hard, band);
+        var nearSoft = softReach > 0 ? BoxMean(hard, softReach) : null;
         var fgK = new Plane(w, h); var bgK = new Plane(w, h);
         var unknown = new bool[n];
+        var soft = nearSoft != null && softFallbackCoarse ? new bool[n] : null;
         for (int i = 0; i < n; i++)
         {
             float m = near.V[i];
-            if (m > 0.999f) fgK.V[i] = 1; else if (m < 0.001f) bgK.V[i] = 1; else unknown[i] = true;
+            if (soft != null && nearSoft!.V[i] > 0.001f && nearSoft.V[i] < 0.999f && coarse.V[i] > softLo && coarse.V[i] < softHi) soft[i] = true;
+            if (nearSoft != null && nearSoft.V[i] > 0.001f && nearSoft.V[i] < 0.999f && coarse.V[i] > softLo && coarse.V[i] < softHi)
+                unknown[i] = true;
+            else if (m > 0.999f) fgK.V[i] = 1; else if (m < 0.001f) bgK.V[i] = 1; else unknown[i] = true;
         }
         int rad = band * spread;
         var wF = BoxMean(fgK, rad); var wB = BoxMean(bgK, rad);
@@ -134,14 +142,14 @@ public static class MatteRefine
         for (int i = 0; i < n; i++)
         {
             if (!unknown[i]) continue;
-            o.V[i] = fallback.V[i];
+            o.V[i] = soft != null && soft[i] ? coarse.V[i] : fallback.V[i];   // 模型拿不准、颜色也分不清：信模型自己的半透明
             if (fR.V[i] < 0 || bR.V[i] < 0) continue;                 // 附近没有确定的人 / 背景
             float dr = fR.V[i] - bR.V[i], dg = fG.V[i] - bG.V[i], db = fB.V[i] - bB.V[i];
             float d2 = dr * dr + dg * dg + db * db;
             float proj = ((R.V[i] - bR.V[i]) * dr + (G.V[i] - bG.V[i]) * dg + (B.V[i] - bB.V[i]) * db) / Math.Max(d2, 1e-6f);
             float a = Math.Clamp(proj, 0, 1);
             float conf = d2 / (d2 + 0.02f);                           // 前景背景颜色差得越多越信颜色
-            o.V[i] = conf * a + (1 - conf) * fallback.V[i];
+            o.V[i] = conf * a + (1 - conf) * (soft != null && soft[i] ? coarse.V[i] : fallback.V[i]);
         }
         if (lo > 0 || hi < 1)
             for (int i = 0; i < n; i++) if (unknown[i]) o.V[i] = Math.Clamp((o.V[i] - lo) / (hi - lo), 0, 1);

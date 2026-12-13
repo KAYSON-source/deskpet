@@ -132,4 +132,62 @@ public class MattingTests
         var boxed = PhotoCutter.HeadSticker(noFace, noFace.Masked, new SKRect(0.2f, 0.05f, 0.8f, 0.45f));
         Assert.NotNull(boxed);
     }
+
+    /// 稀疏头发比边缘带宽：模型拿不准（0.7）的那一条，Mac 的做法当成全实，头发缝里透出的蓝背景留在头发上。
+    /// Windows 的做法：那一条也按颜色重算透明度，再去掉背景色（测试照片头顶那块深蓝，2026-12-14 复查发现）
+    [Fact]
+    public void SparseHairDropsTheBackgroundColour() => SparseHair([48, 116, 179], colourful: true);
+
+    /// 背景和头发颜色差不多（深灰墙、黑头发）：颜色分不清，就信模型自己给的半透明，不当成全实
+    [Fact]
+    public void SparseHairOnASimilarBackgroundStaysSoft() => SparseHair([38, 26, 24], colourful: false);
+
+    static void SparseHair(byte[] bg, bool colourful)
+    {
+        const int w = 200, h = 400;
+        byte[] hair = [35, 22, 20];
+        var data = new byte[w * h * 4];
+        var coarse = new Plane(w, h);
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                int i = y * w + x;
+                // 190 行以上是蓝背景；190–200 行是稀疏头发（一半头发一半背景，模型给 0.7）；200 行以下是浓密的头发
+                float mix = y < 190 ? 0 : y < 200 ? 0.5f : 1;
+                for (int c = 0; c < 3; c++) data[i * 4 + c] = (byte)Math.Round(bg[c] + (hair[c] - bg[c]) * mix);
+                data[i * 4 + 3] = 255;
+                coarse.V[i] = y < 190 ? 0 : y < 200 ? 0.7f : 1;
+            }
+        var src = new Pixels(w, h, data);
+        (float A, float B) At(Pixels p, int x, int y)
+        {
+            int i = (y * w + x) * 4;
+            float a = p.Data[i + 3] / 255f;
+            return (a, a > 0 ? p.Data[i + 2] / a : 0);   // 透明度、反预乘后的蓝色
+        }
+
+        // Mac 的做法：边缘带（4 像素）以外的稀疏头发当成全实（蓝背景时蓝色留着）
+        var mac = At(Matting.Refine(src, coarse, Matting.HairOptions.MacOnly), 100, 197);
+        Assert.True(mac.A > 0.95f, $"Mac 做法：透明度 {mac.A:0.00}");
+        if (colourful) Assert.True(mac.B > 80, $"Mac 做法：蓝 {mac.B:0}");
+        if (!colourful)
+        {
+            // 颜色分不清：透明度跟着模型的 0.7（拉伸后约 0.73），不是全实
+            var (a, _) = At(Matting.Refine(src, coarse), 100, 197);
+            Assert.InRange(a, 0.6f, 0.85f);
+            return;
+        }
+
+        // Windows：半透明，颜色是头发本来的颜色（不带蓝）
+        var win = Matting.Refine(src, coarse);
+        foreach (int y in new[] { 194, 197 })
+        {
+            var (a, b) = At(win, 100, y);
+            Assert.InRange(a, 0.3f, 0.7f);
+            Assert.True(b < 60, $"第 {y} 行还带着蓝色：{b:0}");
+        }
+        // 浓密的头发和背景不受影响
+        Assert.True(At(win, 100, 260).A > 0.99f);
+        Assert.True(At(win, 100, 120).A < 0.01f);
+    }
 }

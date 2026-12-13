@@ -91,6 +91,63 @@ public static class MattingLab
         return files;
     }
 
+    /// 稀疏头发的几种处理并排比（头顶放大）：模型拿不准的地方要不要也按颜色重算、范围多大
+    public static string Crown(string photo, string outDir, string models, TextWriter log, IReadOnlyList<(string Name, Matting.HairOptions Options)> options)
+    {
+        Directory.CreateDirectory(outDir);
+        var src = Pixels.Load(photo);
+        using var modnet = new ModNet(Path.Combine(models, "modnet", "model.onnx"));
+        using var fm = new FaceMesh(Path.Combine(models, "mediapipe-face"));
+        var person = modnet.Run(src);
+        var face = fm.Find(src) ?? throw new InvalidOperationException("没找到脸");
+        var coarse = Matting.CoarseMask(PhotoCutter.PersonAt(person, face), person);
+        var variants = new List<Variant>();
+        foreach (var (name, o) in options)
+        {
+            var sw = Stopwatch.StartNew();
+            var r = Matting.Refine(src, coarse, o);
+            log.WriteLine($"  {name}：{sw.Elapsed.TotalMilliseconds:0} ms");
+            var (_, _, _, a) = MatteRefine.Planes(r.W, r.H, r.Data);
+            variants.Add(new Variant(name, a, r));
+        }
+        var b = face.Box;
+        var hair = new SKRectI((int)Math.Max(0, b.Left - 0.35f * b.Width), (int)Math.Max(0, b.Top - 0.7f * b.Height),
+                               (int)Math.Min(src.W, b.Right + 0.35f * b.Width), (int)Math.Min(src.H, b.Top + 0.35f * b.Height));
+        var f = Path.Combine(outDir, "crown.png");
+        Sheet(variants, hair, f, 380);
+        // 只看浅色底、放大：头顶那一条
+        var top = new SKRectI(hair.Left + hair.Width / 8, hair.Top, hair.Right - hair.Width / 8, hair.Top + hair.Height * 5 / 12);
+        CreamZoom(variants, top, Path.Combine(outDir, "crown-zoom.png"));
+        // 整个轮廓（肩膀、耳朵、下巴有没有变差）
+        Sheet(variants, HeadCrop(variants[0].Alpha), Path.Combine(outDir, "crown-whole.png"), 420);
+        return f;
+    }
+
+    static void CreamZoom(List<Variant> vs, SKRectI crop, string path, int width = 900)
+    {
+        const int label = 30, gap = 6;
+        float k = (float)width / crop.Width;
+        int ch = (int)(crop.Height * k);
+        using var s = SKSurface.Create(new SKImageInfo(width + gap * 2, vs.Count * (ch + label + gap) + gap, SKColorType.Rgba8888, SKAlphaType.Premul));
+        var c = s.Canvas;
+        c.Clear(new SKColor(250, 246, 238));
+        using var face = SKTypeface.FromFamilyName("Microsoft YaHei UI") ?? SKTypeface.Default;
+        using var font = new SKFont(face, 20);
+        using var ink = new SKPaint { Color = new SKColor(40, 40, 40), IsAntialias = true };
+        var sampling = new SKSamplingOptions(SKCubicResampler.Mitchell);
+        for (int r = 0; r < vs.Count; r++)
+        {
+            float top = gap + r * (ch + label + gap);
+            c.DrawText(vs[r].Name, gap, top + 22, SKTextAlign.Left, font, ink);
+            using var cut = vs[r].Cut.ToImage();
+            c.DrawImage(cut, crop, SKRect.Create(gap, top + label, width, ch), sampling, null);
+        }
+        using var img = s.Snapshot();
+        using var d = img.Encode(SKEncodedImageFormat.Png, 100);
+        using var f = File.Create(path);
+        d.SaveTo(f);
+    }
+
     /// 整条流程（和 App 里一样）出来的素材：头贴纸、全身贴纸、肤色、衣服颜色，放在浅色和深色底上各一份
     public static string Assets(string photo, string outDir, string models, TextWriter log)
     {
@@ -218,14 +275,14 @@ public static class MattingLab
         return new SKRectI(Math.Max(0, minX - pad), Math.Max(0, minY - pad), Math.Min(a.W, maxX + pad + 1), Math.Min(a.H, minY + (int)(w * 1.1) + pad));
     }
 
-    static readonly SKColor[] Backs = [new(31, 31, 36), new(230, 26, 179), new(89, 191, 242)];
+    static readonly SKColor[] Backs = [new(31, 31, 36), new(250, 246, 238), new(230, 26, 179), new(89, 191, 242)];
 
     static void Sheet(List<Variant> vs, SKRectI crop, string path, int cell = 300)
     {
         const int label = 34, gap = 6;
         float k = (float)cell / Math.Max(crop.Width, crop.Height);
         int cw = (int)(crop.Width * k), ch = (int)(crop.Height * k);
-        int cols = 5, W = cols * (cw + gap) + gap, H = vs.Count * (ch + label + gap) + gap;
+        int cols = Backs.Length + 2, W = cols * (cw + gap) + gap, H = vs.Count * (ch + label + gap) + gap;
         using var s = SKSurface.Create(new SKImageInfo(W, H, SKColorType.Rgba8888, SKAlphaType.Premul));
         var c = s.Canvas;
         c.Clear(new SKColor(245, 245, 245));
@@ -252,7 +309,7 @@ public static class MattingLab
             }
             var boost = v.Alpha.Map(a => Math.Min(1, a * 6));
             using (var bm = new Pixels(v.Alpha.W, v.Alpha.H, MatteRefine.Compose(boost, boost, boost, one)).ToImage())
-                c.DrawImage(bm, crop, dst(4), sampling, null);
+                c.DrawImage(bm, crop, dst(Backs.Length + 1), sampling, null);
         }
         using var img = s.Snapshot();
         using var d = img.Encode(SKEncodedImageFormat.Png, 100);
