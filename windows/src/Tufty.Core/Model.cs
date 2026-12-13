@@ -54,6 +54,29 @@ public sealed class PetAssets(SKImage head, SKImage body, Rgb shirt, Rgb skin, b
     public Rgb Shirt = shirt;
     public Rgb Skin = skin;
     public bool HasFace = hasFace;
+    /// 照片头的表情（眨眼、张嘴），在头图上找到眼睛和嘴才有；没有就一直用 Head
+    public FaceFrames? Face;
+    /// 全身照的表情（纸片人用整张照片，脸也要会眨眼）
+    public FaceFrames? BodyFace;
+}
+
+public enum FaceEyes { Open, Half, Closed }
+public enum FaceMouth { Closed, Small, Big }
+
+/// 照片头的 9 张表情图（和 Mac 版 FaceFrames 一样）：下标 = 眼睛 × 3 + 嘴；第 0 张（睁眼闭嘴）就是原来的头图
+public sealed class FaceFrames
+{
+    public IReadOnlyList<SKImage> Images { get; }
+    /// 五官在图上的位置（戴眼镜、帽子用）
+    public FaceAnchors? Anchors { get; }
+
+    public FaceFrames(IReadOnlyList<SKImage> images, FaceAnchors? anchors = null)
+    {
+        if (images.Count != 9) throw new ArgumentException("表情图要 9 张");
+        Images = images; Anchors = anchors;
+    }
+
+    public SKImage Image(FaceEyes e, FaceMouth m) => Images[(int)e * 3 + (int)m];
 }
 
 // MARK: - 性格
