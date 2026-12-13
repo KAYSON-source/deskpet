@@ -33,8 +33,10 @@ sealed unsafe class TrayWindow : IDisposable
     bool added, dimmed;
     string tip = "Tufty";
 
-    /// 左键 / 右键点了托盘图标：屏幕上的位置（Windows 坐标）
+    /// 左键点了托盘图标：屏幕上的位置（Windows 坐标）
     public Action<int, int>? Clicked;
+    /// 右键点了托盘图标（或者按了菜单键）；x, y 是屏幕上的位置
+    public Action<int, int>? RightClicked;
     public Action? HotKeyPressed;
     public Action? WillSleep, DidWake, DisplayChanged;
 
@@ -264,8 +266,10 @@ sealed unsafe class TrayWindow : IDisposable
         if (msg == TrayCallback)
         {
             int ev = (int)(lp & 0xFFFF);
-            if (ev is AppNative.NIN_SELECT or AppNative.NIN_KEYSELECT or AppNative.WM_CONTEXTMENU)
-                Clicked?.Invoke((short)(wp & 0xFFFF), (short)((wp >> 16) & 0xFFFF));
+            int x = (short)(wp & 0xFFFF), y = (short)((wp >> 16) & 0xFFFF);
+            // 左键（或键盘选中）：面板；右键：完整菜单（和 Mac 一样）
+            if (ev is AppNative.NIN_SELECT or AppNative.NIN_KEYSELECT) Clicked?.Invoke(x, y);
+            else if (ev is AppNative.WM_CONTEXTMENU) RightClicked?.Invoke(x, y);
             return 0;
         }
         if (msg == taskbarCreated && taskbarCreated != 0)

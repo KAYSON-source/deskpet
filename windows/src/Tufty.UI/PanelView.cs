@@ -54,8 +54,8 @@ public static class PanelView
         grid.Margin = new Thickness(4, 0, 0, 0);
         DockPanel.SetDock(gear, Dock.Right);
         DockPanel.SetDock(grid, Dock.Right);
-        dock.Children.Add(gear);
-        dock.Children.Add(grid);
+        if (m.HasSettingsPage) dock.Children.Add(gear);
+        if (m.HasPetsPage) dock.Children.Add(grid);
 
         // 点头像、名字：去「我的桌宠」看这只的详情
         var who = new DockPanel { Background = Brushes.Transparent };
@@ -85,11 +85,14 @@ public static class PanelView
         who.Children.Add(lines);
         if (pet != null)
         {
-            who.Cursor = Cursors.Hand;
-            who.ToolTip = Text.One("panel.header.help", ("名字", pet.Name));
-            who.MouseLeftButtonUp += (_, _) => m.Perform(new PetAction.ShowPets(pet.Id));
             AutomationProperties.SetName(who, $"{pet.Name}，{pet.MoodLine}");
-            AutomationProperties.SetHelpText(who, Text.One("panel.header.a11yHint"));
+            if (m.HasPetsPage)
+            {
+                who.Cursor = Cursors.Hand;
+                who.ToolTip = Text.One("panel.header.help", ("名字", pet.Name));
+                who.MouseLeftButtonUp += (_, _) => m.Perform(new PetAction.ShowPets(pet.Id));
+                AutomationProperties.SetHelpText(who, Text.One("panel.header.a11yHint"));
+            }
         }
         dock.Children.Add(who);
         return dock;
@@ -118,7 +121,7 @@ public static class PanelView
                 // 全部隐藏时按钮照样摆着，只是灰掉（不整块换掉）；显示 / 隐藏在下面那一行
                 if (pet != null)
                 {
-                    yield return ActionGrid(pet, m.Pets, m.Concealed, m.Perform);
+                    yield return ActionGrid(pet, m.Pets, m.Concealed, m.Perform, m.HasCreate);
                     if (m.CanFollow) yield return FollowRow(pet, m.FollowerName, m.Concealed, m.Perform);
                 }
                 break;
@@ -127,7 +130,7 @@ public static class PanelView
     }
 
     /// 一只桌宠的四个快捷按钮：投喂、哄睡 / 叫醒、叫回来、收起（默认团子是「换成朋友」）。全部隐藏时也摆着，只是灰掉
-    public static FrameworkElement ActionGrid(PetInfo pet, IReadOnlyList<PetInfo> pets, bool disabled, Action<PetAction> perform)
+    public static FrameworkElement ActionGrid(PetInfo pet, IReadOnlyList<PetInfo> pets, bool disabled, Action<PetAction> perform, bool canCreate = true)
     {
         bool sleeping = pet.Status == PetStatus.Sleeping, following = pet.Status == PetStatus.Following;
         var g = new Grid();
@@ -152,7 +155,7 @@ public static class PanelView
         Put(UI.ActionTile(Text.One("panel.action.recall"), "arrow.down.to.line", DP.AccentText, click: () => perform(new PetAction.Recall(pet.Id))), 2, !following,
             Text.One(following ? "panel.action.recall.help.following" : "panel.action.recall.help"));
         if (pet.IsDefault)
-            Put(UI.ActionTile(Text.One("panel.action.replace"), "photo.badge.plus", DP.Sage, click: () => perform(new PetAction.NewPet())), 3, true,
+            Put(UI.ActionTile(Text.One("panel.action.replace"), "photo.badge.plus", DP.Sage, click: () => perform(new PetAction.NewPet())), 3, canCreate,
                 Text.One("panel.action.replace.help"));
         else
         {
@@ -221,7 +224,7 @@ public static class PanelView
         add.Margin = new Thickness(8, 0, 0, 0);
         add.VerticalAlignment = VerticalAlignment.Center;
         DockPanel.SetDock(add, Dock.Right);
-        dock.Children.Add(add);
+        if (m.HasCreate) dock.Children.Add(add);
         var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(3) };   // 给选中的圈留地方
         foreach (var p in m.Pets) row.Children.Add(AvatarButton(m, p));
         dock.Children.Add(new ScrollViewer
@@ -269,7 +272,7 @@ public static class PanelView
             i.Click += (_, _) => a();
             return i;
         }
-        menu.Items.Add(Item(Text.One("panel.menu.detail"), () => m.Perform(new PetAction.ShowPets(p.Id))));
+        if (m.HasPetsPage) menu.Items.Add(Item(Text.One("panel.menu.detail"), () => m.Perform(new PetAction.ShowPets(p.Id))));
         if (p.Status == PetStatus.Stored)
             menu.Items.Add(Item(Text.One("panel.menu.putOnDesk"), () => m.Perform(new PetAction.PutOnDesk(p.Id))));
         else if (!p.IsDefault)

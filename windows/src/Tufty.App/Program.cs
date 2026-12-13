@@ -13,65 +13,73 @@ using Tufty.Core;
 //       耗电自测：走、站、睡、躲边、全部隐藏各量一会儿处理器时间和帧率（也只能在数据副本上跑）
 // 开发时运行一律设 DESKPET_DATA_DIR，不碰真的数据
 
-Console.OutputEncoding = Encoding.UTF8;
-string? command = args.FirstOrDefault();
-string outDir = Path.Combine(Path.GetTempPath(), "tufty-w3");
-for (int i = 0; i < args.Length - 1; i++) if (args[i] == "--out") outDir = args[i + 1];
-
-var store = new PetStore(PetStore.DefaultRoot());
-
-// 只开一个：同一份数据只能有一个 Tufty 在跑（不同的测试副本各算各的，自测可以和你平时用的那个同时跑）
-string mutexName = "Local\\Tufty-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(store.Root.ToLowerInvariant())))[..16];
-nint mutex = AppNative.CreateMutexW(0, 1, mutexName);
-if (mutex != 0 && System.Runtime.InteropServices.Marshal.GetLastWin32Error() == AppNative.ERROR_ALREADY_EXISTS)
+static class Program
 {
-    Console.WriteLine("Tufty 已经在运行了（看任务栏右下角的爪印图标）");
-    return 3;
-}
+    /// 托盘面板是 WPF 窗口，主线程要是 STA（单线程套间）
+    [STAThread]
+    static int Main(string[] args)
+    {
+        Console.OutputEncoding = Encoding.UTF8;
+        string? command = args.FirstOrDefault();
+        string outDir = Path.Combine(Path.GetTempPath(), "tufty-w3");
+        for (int i = 0; i < args.Length - 1; i++) if (args[i] == "--out") outDir = args[i + 1];
 
-switch (command)
-{
-    case null:
-    {
-        using var app = new TuftyApp(store);
-        app.Run();
-        return 0;
-    }
-    case "--self-test-actions":
-    {
-        if (!PetStore.IsTestCopy)
+        var store = new PetStore(PetStore.DefaultRoot());
+
+        // 只开一个：同一份数据只能有一个 Tufty 在跑（不同的测试副本各算各的，自测可以和你平时用的那个同时跑）
+        string mutexName = "Local\\Tufty-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(store.Root.ToLowerInvariant())))[..16];
+        nint mutex = AppNative.CreateMutexW(0, 1, mutexName);
+        if (mutex != 0 && System.Runtime.InteropServices.Marshal.GetLastWin32Error() == AppNative.ERROR_ALREADY_EXISTS)
         {
-            Console.WriteLine($"自测会修改数据，只能在数据副本上跑：先设 {PetStore.DataDirVariable}=<副本文件夹>，再运行 Tufty --self-test-actions");
-            return 2;
+            Console.WriteLine("Tufty 已经在运行了（看任务栏右下角的爪印图标）");
+            return 3;
         }
-        using var app = new TuftyApp(store);
-        return new ActionsSelfTest(app, outDir).Run();
-    }
-    case "--watch-desktops":
-    {
-        if (!PetStore.IsTestCopy)
+
+        switch (command)
         {
-            Console.WriteLine($"只能在数据副本上跑：先设 {PetStore.DataDirVariable}=<副本文件夹>");
-            return 2;
+            case null:
+            {
+                using var app = new TuftyApp(store);
+                app.Run();
+                return 0;
+            }
+            case "--self-test-actions":
+            {
+                if (!PetStore.IsTestCopy)
+                {
+                    Console.WriteLine($"自测会修改数据，只能在数据副本上跑：先设 {PetStore.DataDirVariable}=<副本文件夹>，再运行 Tufty --self-test-actions");
+                    return 2;
+                }
+                using var app = new TuftyApp(store);
+                return new ActionsSelfTest(app, outDir).Run();
+            }
+            case "--watch-desktops":
+            {
+                if (!PetStore.IsTestCopy)
+                {
+                    Console.WriteLine($"只能在数据副本上跑：先设 {PetStore.DataDirVariable}=<副本文件夹>");
+                    return 2;
+                }
+                double seconds = 180;
+                for (int i = 0; i < args.Length - 1; i++) if (args[i] == "--seconds") seconds = double.Parse(args[i + 1], System.Globalization.CultureInfo.InvariantCulture);
+                using var app = new TuftyApp(store);
+                return new DesktopWatch(app, outDir, seconds).Run();
+            }
+            case "--self-test-power":
+            {
+                if (!PetStore.IsTestCopy)
+                {
+                    Console.WriteLine($"自测会修改数据，只能在数据副本上跑：先设 {PetStore.DataDirVariable}=<副本文件夹>");
+                    return 2;
+                }
+                double seconds = 15;
+                for (int i = 0; i < args.Length - 1; i++) if (args[i] == "--seconds") seconds = double.Parse(args[i + 1], System.Globalization.CultureInfo.InvariantCulture);
+                using var app = new TuftyApp(store);
+                return new PowerSelfTest(app, outDir, seconds).Run();
+            }
+            default:
+                Console.WriteLine("用法见 Program.cs 开头的说明");
+                return 2;
         }
-        double seconds = 180;
-        for (int i = 0; i < args.Length - 1; i++) if (args[i] == "--seconds") seconds = double.Parse(args[i + 1], System.Globalization.CultureInfo.InvariantCulture);
-        using var app = new TuftyApp(store);
-        return new DesktopWatch(app, outDir, seconds).Run();
     }
-    case "--self-test-power":
-    {
-        if (!PetStore.IsTestCopy)
-        {
-            Console.WriteLine($"自测会修改数据，只能在数据副本上跑：先设 {PetStore.DataDirVariable}=<副本文件夹>");
-            return 2;
-        }
-        double seconds = 15;
-        for (int i = 0; i < args.Length - 1; i++) if (args[i] == "--seconds") seconds = double.Parse(args[i + 1], System.Globalization.CultureInfo.InvariantCulture);
-        using var app = new TuftyApp(store);
-        return new PowerSelfTest(app, outDir, seconds).Run();
-    }
-    default:
-        Console.WriteLine("用法见 Program.cs 开头的说明");
-        return 2;
 }

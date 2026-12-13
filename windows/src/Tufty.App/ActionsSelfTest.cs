@@ -90,6 +90,7 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir) : SelfTestScript(app, 
         foreach (var x in Links()) yield return x;
         foreach (var x in TrayAndHide()) yield return x;
         foreach (var x in ThemeMenu()) yield return x;
+        foreach (var x in PanelSection()) yield return x;
     }
 
     /// W3.2 任务栏当地面：用你电脑上真的任务栏（只读位置，不去挪它）
@@ -439,6 +440,154 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir) : SelfTestScript(app, 
         // 换回原来的
         app.Run((TuftyApp.Cmd)(TuftyApp.ThemeBase + DPTheme.All.ToList().FindIndex(t => t.Id == (DPTheme.All.Any(x => x.Id == before) ? before : DPTheme.Default.Id))));
         r.Check("换回原来的", app.Store.LoadSettings().ThemeID == (DPTheme.All.Any(x => x.Id == before) ? before : DPTheme.Default.Id));
+    }
+
+    /// 托盘面板（左键）：和 Mac 菜单栏面板一样。只显示不抢焦点，按钮直接调面板自己的「点了什么」，面板自己画图（不截屏）
+    IEnumerable<Pause> PanelSection()
+    {
+        r.Section("托盘面板");
+        // 数据副本里放两只自测用的：一只在桌面上，一只收起来
+        static SKImage Face(SKColor c)
+        {
+            using var s = SKSurface.Create(new SKImageInfo(240, 300));
+            s.Canvas.Clear(SKColors.Transparent);
+            using var white = new SKPaint { Color = SKColors.White, IsAntialias = true };
+            using var fill = new SKPaint { Color = c, IsAntialias = true };
+            s.Canvas.DrawOval(120, 150, 116, 146, white);
+            s.Canvas.DrawOval(120, 150, 104, 134, fill);
+            return s.Snapshot();
+        }
+        PetProfile Make(string name, SKColor c)
+        {
+            using var head = Face(c);
+            using var body = Face(c);
+            return app.Store.CreatePet(name, PetStyle.Hoodie, new PetAssets(head, body, new Rgb(0.2, 0.2, 0.3), new Rgb(0.8, 0.6, 0.5), false), null, null);
+        }
+        var one = Make("面板一号", new SKColor(0xE8, 0x9F, 0x71));
+        var two = Make("面板二号", new SKColor(0x7F, 0xA8, 0xD8));
+        app.PutOnDesk(one);
+        var m = app.PanelModel;
+        int changes = 0;
+        m.Changed += () => changes++;
+        var work = PanelWindow.PrimaryWork();
+        int ax = work.Right - 120, ay = work.Bottom + 10;          // 托盘大概在的地方（任务栏在下面）
+        nint before = Native.GetForegroundWindow();
+
+        void Save(string name)
+        {
+            if (app.Panel.Render() is not { } bmp) return;
+            var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
+            using var f = File.Create(Path.Combine(outDir, $"panel-{name}.png"));
+            enc.Save(f);
+        }
+
+        // 打开
+        app.TrayClicked(ax, ay);
+        yield return Sleep(0.4);
+        r.Check("左键点托盘：面板出来了", app.Panel.IsShown && Native.IsWindowVisible(app.Panel.Hwnd) != 0);
+        r.Check("不抢焦点（数据副本上只显示）", Native.GetForegroundWindow() == before || Native.GetForegroundWindow() != app.Panel.Hwnd);
+        var px = app.Panel.PanelPixels;
+        r.Check("在任务栏上面、不出屏幕", px.Bottom <= work.Bottom && px.Top >= work.Top && px.Left >= work.Left && px.Right <= work.Right, px.ToString());
+        r.Check("在爪印附近（横着离得不远）", Math.Abs(px.Left + px.Width / 2 - ax) < px.Width / 2 + 10 * Px || px.Right >= work.Right - 9 * Px, $"{px} / {ax}");
+        r.Check("宽 300 点", Math.Abs(px.Width - PanelView.Width * Px) < 2, $"{px.Width} / {Px}");
+        var infos = m.Pets;
+        r.Check("面板里：桌面上的在前、收起来的在后", infos.Count == stage.Actors.Count + app.Store.ListPets().Count(p => stage.Actor(p.Id) == null)
+                && infos.Take(stage.Actors.Count).All(i => i.Status != PetStatus.Stored) && infos.Skip(stage.Actors.Count).All(i => i.Status == PetStatus.Stored),
+                string.Join(" / ", infos.Select(i => $"{i.Name}:{i.Status}")));
+        r.Check("默认团子是默认的那只（不能收起）", infos.Where(i => i.Id == TuftyApp.DefaultPetID).All(i => i.IsDefault && !PanelModel.CanPutAway(i, infos)));
+        r.Check("收起来的那只有头像", infos.First(i => i.Id == two.Id).Head != null);
+        Save("open");
+
+        // 每半秒刷新一次，看得见的没变就不重搭
+        changes = 0;
+        yield return Sleep(1.6);
+        r.Check("开着时定时刷新，但没变的时候不整块重搭", changes <= 1, $"{changes} 次");
+
+        // 选收起来的那只：放到桌面上
+        m.Select(two.Id);
+        r.Check("选收起来的：下面是「放到桌面上」", PanelModel.BodyFor(m.Selected, m.Concealed) == PanelModel.Body.Stored);
+        yield return Sleep(0.2);
+        Save("stored");
+        m.Perform(new PetAction.PutOnDesk(two.Id));
+        yield return Sleep(0.3);
+        var a2 = stage.Actor(two.Id);
+        r.Check("放到桌面上：面板收起，它来了，说「来啦」，记进设置", !app.Panel.IsShown && a2 != null
+                && a2.LastSaid == Text.One("app.say.put_on_desk", ("名字", two.Name)) && app.Store.LoadSettings().ActivePetIDs.Contains(two.Id));
+
+        // 哄睡（面板留着看结果）。刚放上来的那只还在从上面掉下来（掉着的时候不睡，和 Mac 一样）：等它落地
+        if (a2 != null) yield return Until(8, () => OnFloor(a2));
+        app.ShowPanel(ax, ay, focus: false);
+        m.Select(two.Id);
+        if (a2 != null) { Here(a2); a2.Force(PetMode.Idle, 30); }
+        m.Perform(new PetAction.ToggleSleep(two.Id));
+        yield return Sleep(0.7);
+        r.Check("哄睡：它睡了，面板还开着，变成「叫醒」", a2?.Mode == PetMode.Sleeping && app.Panel.IsShown && PanelModel.BodyFor(m.Selected, m.Concealed) == PanelModel.Body.ActionsSleeping);
+        Save("sleeping");
+        m.Perform(new PetAction.ToggleSleep(two.Id));
+        yield return Sleep(0.3);
+        r.Check("叫醒", a2?.Mode != PetMode.Sleeping);
+
+        // 收起
+        int onDesk = stage.Actors.Count;
+        m.Perform(new PetAction.PutAway(two.Id));
+        yield return Sleep(0.3);
+        r.Check("收起：从桌面上拿下来，面板里变成收起来了，设置里也去掉了", stage.Actor(two.Id) == null && stage.Actors.Count == onDesk - 1
+                && m.Pets.First(i => i.Id == two.Id).Status == PetStatus.Stored && !app.Store.LoadSettings().ActivePetIDs.Contains(two.Id));
+        r.Check("收起时属性存下来了", app.Store.LoadStats(two.Id) != null);
+
+        // 投喂
+        int foods = stage.FoodCount;
+        m.Perform(new PetAction.Feed(one.Id));
+        yield return Sleep(0.2);
+        r.Check("投喂：面板收起，掉下一份吃的", !app.Panel.IsShown && stage.FoodCount == foods + 1);
+        yield return Until(8, () => stage.FoodCount == 0);
+
+        // 换风格：开着的面板跟着换
+        app.ShowPanel(ax, ay, focus: false);
+        yield return Sleep(0.2);
+        var b1 = app.Panel.Render();
+        string themeBefore = ThemeStore.Shared.Theme.Id;
+        ThemeStore.Shared.Select(themeBefore == "candy" ? "matcha" : "candy");
+        yield return Sleep(0.3);
+        var b2 = app.Panel.Render();
+        Save("theme");
+        r.Check("换风格：开着的面板跟着换颜色", b1 != null && b2 != null && Differs(b1, b2));
+        ThemeStore.Shared.Select(themeBefore);
+
+        // 全部隐藏：面板收起；再打开按钮都灰掉
+        m.Perform(new PetAction.ToggleConcealed());
+        yield return Sleep(0.3);
+        r.Check("隐藏全部：面板收起、桌宠都藏起来", !app.Panel.IsShown && stage.IsConcealed);
+        app.ShowPanel(ax, ay, focus: false);
+        m.Select(one.Id);
+        yield return Sleep(0.2);
+        r.Check("藏着时打开：都是「隐藏中」，按钮灰掉", m.Pets.Where(i => i.Status != PetStatus.Stored).All(i => i.Status == PetStatus.Hidden)
+                && PanelModel.BodyFor(m.Selected, m.Concealed) == PanelModel.Body.Concealed);
+        Save("hidden");
+        app.SetPetsHidden(false);
+
+        // 再点一次爪印：收起
+        app.TrayClicked(ax, ay);
+        r.Check("再点一次爪印：收起", !app.Panel.IsShown);
+
+        // 删除（自测不问；数据副本直接删，不进回收站）
+        app.DeletePet(two.Id, ask: false);
+        app.DeletePet(one.Id, ask: false);
+        r.Check("删除：档案没了，面板里也没了", app.Store.Profile(two.Id) == null && app.Store.Profile(one.Id) == null
+                && app.PetInfos().All(i => i.Id != one.Id && i.Id != two.Id) && stage.Actor(one.Id) == null);
+        r.Check("桌面上还有桌宠", stage.Actors.Count > 0);
+    }
+
+    static bool Differs(System.Windows.Media.Imaging.BitmapSource x, System.Windows.Media.Imaging.BitmapSource y)
+    {
+        if (x.PixelWidth != y.PixelWidth || x.PixelHeight != y.PixelHeight) return true;
+        int stride = x.PixelWidth * 4;
+        var a = new byte[stride * x.PixelHeight]; var b = new byte[a.Length];
+        x.CopyPixels(a, stride, 0); y.CopyPixels(b, stride, 0);
+        long d = 0;
+        for (int i = 0; i < a.Length; i++) d += Math.Abs(a[i] - b[i]);
+        return d / (double)a.Length > 1;
     }
 
     /// 电脑联动：都是舞台派活和大脑反应（真的感官在 W5）。道具（扇子、牌子、书、键盘）这里只看大脑拿没拿，画法在 W2

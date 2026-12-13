@@ -55,14 +55,22 @@ public sealed class PanelModel
     public IReadOnlyList<string>? HideKeys { get; set; }
     /// 鼠标跟班做好了没有（W7 之前不显示那一行）
     public bool CanFollow { get; set; }
+    /// 这几个页面做好了没有（没做好的按钮不摆出来，免得点了没反应）：我的桌宠、设置、新建一只
+    public bool HasPetsPage { get; set; } = true;
+    public bool HasSettingsPage { get; set; } = true;
+    public bool HasCreate { get; set; } = true;
     /// 用户点了什么
     public Action<PetAction> Perform { get; set; } = _ => { };
     /// 内容变了（面板重新搭）
     public event Action? Changed;
+    bool filled;
 
     /// 填入最新状态。选中的那只还在就继续选它，不在了（被删掉了）就选桌面上的第一只
     public void Update(IReadOnlyList<PetInfo> pets, bool concealed)
     {
+        // 面板开着时每半秒填一次：看得见的东西没变就不通知（不然整块重搭，鼠标悬停的样子、提示都会闪掉）
+        if (concealed == Concealed && pets.SequenceEqual(Pets) && Pick(SelectedId, pets) == SelectedId && filled) return;
+        filled = true;
         Pets = pets;
         Concealed = concealed;
         SelectedId = Pick(SelectedId, pets);

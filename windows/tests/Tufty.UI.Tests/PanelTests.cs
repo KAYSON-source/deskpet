@@ -110,6 +110,17 @@ public class PanelTests
         Assert.Equal(1, n);
         m.Select(b.Id);
         Assert.Equal(2, n);
+        // 每半秒填一次同样的内容：不通知；数字变了、藏起来了才通知
+        m.Update([a, b], false);
+        Assert.Equal(2, n);
+        m.Update([a, b with { Hunger = 49 }], false);
+        Assert.Equal(3, n);
+        m.Update([a, b with { Hunger = 49 }], true);
+        Assert.Equal(4, n);
+        // 一开始一只都没有：也要通知一次（面板要画「还没有桌宠」）
+        var e = new PanelModel(); int k = 0; e.Changed += () => k++;
+        e.Update([], false);
+        Assert.Equal(1, k);
     }
 }
 

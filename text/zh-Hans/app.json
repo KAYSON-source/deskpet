@@ -44,6 +44,7 @@
   "app.create.save_failed": "保存失败：{原因}",
   "app.delete.title": "删除「{名字}」？",
   "app.delete.text": "它的照片和素材会移到废纸篓，需要的话可以从废纸篓找回。",
+  "app.delete.text@windows": "它的照片和素材会移到回收站，需要的话可以从回收站找回。",
   "app.delete.confirm": "删除",
   "app.delete.cancel": "取消",
   "app.alert.personality_failed": "没能换性格",
