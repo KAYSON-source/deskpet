@@ -151,6 +151,50 @@ public static class MattingLab
         return path;
     }
 
+    /// 修图画笔在真照片上试一遍（直接调编辑器，不动鼠标）：自动结果 / 擦掉衣服下面的印花 / 再补回头旁边一块背景 / 撤销补回
+    public static string Brush(string photo, string outDir, string models, TextWriter log)
+    {
+        Directory.CreateDirectory(outDir);
+        using var cutter = new PhotoCutter(models);
+        var d = cutter.Analyze(photo);
+        var e = new CutoutEditor(d);
+        var shots = new List<(string, Pixels)> { ("自动", d.Masked) };
+        e.BeginStroke(true, 0.035, 0.22, 0.97);
+        for (int i = 1; i <= 12; i++) e.ContinueStroke(0.22 + i * 0.05, 0.97);
+        e.EndStroke();
+        shots.Add(($"擦掉印花（剩 {e.RemainingFraction:P0}）", d.MaskedWith(e.Mask)));
+        e.BeginStroke(false, 0.04, 0.12, 0.25);
+        e.ContinueStroke(0.12, 0.35);
+        e.EndStroke();
+        shots.Add(($"补回一块背景（{e.RemainingFraction:P0}）", d.MaskedWith(e.Mask)));
+        e.Undo();
+        shots.Add(($"撤销补回（{e.RemainingFraction:P0}）", d.MaskedWith(e.Mask)));
+        var replay = MaskPainter.Replay(e.Edits.Strokes, d.AutoMask, d.W, d.H);
+        log.WriteLine($"  修图：{e.Edits.Strokes.Count} 笔；重放结果和拖着画的{(replay.AsSpan().SequenceEqual(e.Mask) ? "一样" : "不一样！")}");
+        float k = 300f / d.H;
+        int cw = (int)(d.W * k), ch = 300, g = 8, lab = 30;
+        var sheet = ImageKit.Render(g + shots.Count * (cw + g), lab + ch + g, c =>
+        {
+            c.Clear(new SKColor(245, 245, 245));
+            using var face = SKTypeface.FromFamilyName("Microsoft YaHei UI") ?? SKTypeface.Default;
+            using var font = new SKFont(face, 16);
+            using var ink = new SKPaint { Color = new SKColor(40, 40, 40), IsAntialias = true };
+            using var bg = new SKPaint { Color = new SKColor(230, 26, 179) };
+            for (int i = 0; i < shots.Count; i++)
+            {
+                var (name, px) = shots[i];
+                var r = SKRect.Create(g + i * (cw + g), lab, cw, ch);
+                c.DrawText(name, r.Left, 22, SKTextAlign.Left, font, ink);
+                c.DrawRect(r, bg);
+                using var img = px.ToImage();
+                c.DrawImage(img, r, new SKSamplingOptions(SKCubicResampler.Mitchell));
+            }
+        });
+        var path = Path.Combine(outDir, "brush.png");
+        sheet.SavePng(path);
+        return path;
+    }
+
     static string Hex(Tufty.Core.Rgb c) => $"#{(int)Math.Round(c.R * 255):X2}{(int)Math.Round(c.G * 255):X2}{(int)Math.Round(c.B * 255):X2}";
     static SKColor Col(Tufty.Core.Rgb c) => new((byte)Math.Round(c.R * 255), (byte)Math.Round(c.G * 255), (byte)Math.Round(c.B * 255));
 
