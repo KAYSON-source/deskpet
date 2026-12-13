@@ -12,6 +12,8 @@ using Tufty.Stage.Prototype;
 //   TuftyProto --self-test-perch   [--out <文件夹>]
 //   TuftyProto --self-test-screens [--out <文件夹>]
 //   TuftyProto --render-poses <文件夹>   各种姿势 × 缩放出图（只画团子自己，不截屏）
+//   TuftyProto --matting-lab <照片或照片文件夹> <输出文件夹> [<模型文件夹>]
+//       抠图对比：几种模型 / 做法并排出图（模型文件夹默认是 文档\Tufty-models）。照片只在本机处理
 
 Console.OutputEncoding = Encoding.UTF8;
 var opts = Options.Parse(args);
@@ -38,6 +40,23 @@ switch (opts.Command)
     case "--self-test-screens": return SelfTests.ScreensTest(opts);
     case "--render-poses": return SelfTests.RenderPoses(opts.Rest.FirstOrDefault() ?? opts.Out);
     case "--bench-draw": return SelfTests.BenchDraw();
+    case "--matting-lab" when args.Length >= 3:
+    {
+        string models = args.Length >= 4 ? args[3]
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Tufty-models");
+        string[] exts = [".jpg", ".jpeg", ".png", ".webp", ".bmp"];
+        var photos = Directory.Exists(args[1])
+            ? Directory.GetFiles(args[1]).Where(f => exts.Contains(Path.GetExtension(f).ToLowerInvariant())).Order().ToArray()
+            : [args[1]];
+        int failed = 0;
+        foreach (var photo in photos)
+        {
+            var dir = photos.Length == 1 ? args[2] : Path.Combine(args[2], Path.GetFileNameWithoutExtension(photo));
+            try { foreach (var f in Tufty.Studio.MattingLab.Compare(photo, dir, models, Console.Out)) Console.WriteLine($"  → {f}"); }
+            catch (Exception e) { failed++; Console.WriteLine($"  ✗ {Path.GetFileName(photo)}：{e.Message}"); }
+        }
+        return failed == 0 ? 0 : 1;
+    }
     default:
         Console.WriteLine("用法见 Program.cs 开头的说明");
         return 2;

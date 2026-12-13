@@ -1,0 +1,127 @@
+using System.Diagnostics;
+using SkiaSharp;
+
+namespace Tufty.Studio;
+
+/// 抠图对比（和 Mac 版 `--matting-lab` 一样的看法）：同一张照片用几种做法抠，每种一行 5 格——
+/// 透明度本身、贴在深色 / 洋红 / 青色底上、淡的透明度放大 6 倍（看有没有鬼影）。所有做法叠成一张大图，一眼比
+public static class MattingLab
+{
+    public sealed record Variant(string Name, Plane Alpha, Pixels Cut);
+
+    /// models：放模型的文件夹（里面 modnet\model.onnx、birefnet-lite\model.onnx）
+    public static List<string> Compare(string photo, string outDir, string models, TextWriter log)
+    {
+        Directory.CreateDirectory(outDir);
+        var src = Pixels.Load(photo);
+        var (R, G, B, _) = MatteRefine.Planes(src.W, src.H, src.Data);
+        log.WriteLine($"{Path.GetFileName(photo)}：{src.W}×{src.H}");
+
+        using var modnet = new ModNet(Path.Combine(models, "modnet", "model.onnx"));
+        using var biref = new BiRefNet(Path.Combine(models, "birefnet-lite", "model.onnx"));
+        var person = Timed(modnet, src, log);
+        var subject = Timed(biref, src, log);
+
+        var variants = new List<Variant>();
+        void Add(string name, Plane a, bool decontaminate)
+        {
+            var (fr, fg, fb) = decontaminate ? MatteRefine.EstimateForeground(R, G, B, a) : (R, G, B);
+            variants.Add(new Variant(name, a, new Pixels(src.W, src.H, MatteRefine.Compose(fr, fg, fb, a))));
+        }
+        Pixels RefineTimed(string what, Plane coarse)
+        {
+            var sw = Stopwatch.StartNew();
+            var r = Matting.Refine(src, coarse);
+            log.WriteLine($"  发丝精修（{what}）：{sw.Elapsed.TotalMilliseconds:0} ms");
+            return r;
+        }
+        void AddRefined(string name, Plane coarse)
+        {
+            var r = RefineTimed(name, coarse);
+            var (_, _, _, a) = MatteRefine.Planes(r.W, r.H, r.Data);
+            variants.Add(new Variant(name, a, r));
+        }
+        Add("A MODNet 直接用", person, false);
+        Add("B BiRefNet 直接用", subject, false);
+        AddRefined("C MODNet + 发丝精修", person);
+        AddRefined("D BiRefNet + 发丝精修", subject);
+        // 和 Mac 一样的合法：BiRefNet 当「前景主体」（认猫和玩偶），MODNet 当「人像分割」（头发细）
+        AddRefined("E 两个合起来 + 发丝精修（像 Mac）", Matting.CoarseMask(subject, person));
+
+        // 头部一带：透明度的外框，从顶上往下取宽度的 1.1 倍（大概是头和肩）
+        var crop = HeadCrop(variants[^1].Alpha);
+        var files = new List<string>();
+        foreach (var (n, m) in new[] { ("mask-modnet", person), ("mask-birefnet", subject) })
+        {
+            var one = new Plane(src.W, src.H, 1);
+            var f = Path.Combine(outDir, $"{n}.png");
+            new Pixels(src.W, src.H, MatteRefine.Compose(m, m, m, one)).SavePng(f);
+        }
+        var sheet = Path.Combine(outDir, "compare.png");
+        Sheet(variants, crop, sheet);
+        files.Add(sheet);
+        return files;
+    }
+
+    static Plane Timed(ISegmenter s, Pixels src, TextWriter log)
+    {
+        s.Run(src);                                   // 第一次带着加载、预热，不算
+        var m = s.Run(src);
+        log.WriteLine($"  {s.Name}：{s.LastMs:0} ms");
+        return m;
+    }
+
+    static SKRectI HeadCrop(Plane a)
+    {
+        int minX = a.W, minY = a.H, maxX = -1, maxY = -1;
+        for (int y = 0; y < a.H; y++)
+            for (int x = 0; x < a.W; x++)
+                if (a.V[y * a.W + x] > 0.5f) { minX = Math.Min(minX, x); maxX = Math.Max(maxX, x); minY = Math.Min(minY, y); maxY = Math.Max(maxY, y); }
+        if (maxX < 0) return new SKRectI(0, 0, a.W, a.H);
+        int w = maxX - minX + 1;
+        int pad = w / 12;
+        return new SKRectI(Math.Max(0, minX - pad), Math.Max(0, minY - pad), Math.Min(a.W, maxX + pad + 1), Math.Min(a.H, minY + (int)(w * 1.1) + pad));
+    }
+
+    static readonly SKColor[] Backs = [new(31, 31, 36), new(230, 26, 179), new(89, 191, 242)];
+
+    static void Sheet(List<Variant> vs, SKRectI crop, string path)
+    {
+        const int cell = 300, label = 34, gap = 6;
+        float k = (float)cell / Math.Max(crop.Width, crop.Height);
+        int cw = (int)(crop.Width * k), ch = (int)(crop.Height * k);
+        int cols = 5, W = cols * (cw + gap) + gap, H = vs.Count * (ch + label + gap) + gap;
+        using var s = SKSurface.Create(new SKImageInfo(W, H, SKColorType.Rgba8888, SKAlphaType.Premul));
+        var c = s.Canvas;
+        c.Clear(new SKColor(245, 245, 245));
+        using var face = SKTypeface.FromFamilyName("Microsoft YaHei UI") ?? SKTypeface.Default;
+        using var font = new SKFont(face, 20);
+        using var ink = new SKPaint { Color = new SKColor(40, 40, 40), IsAntialias = true };
+        var sampling = new SKSamplingOptions(SKCubicResampler.Mitchell);
+        for (int r = 0; r < vs.Count; r++)
+        {
+            var v = vs[r];
+            float top = gap + r * (ch + label + gap);
+            c.DrawText(v.Name, gap, top + 24, SKTextAlign.Left, font, ink);
+            float y = top + label;
+            var dst = (int i) => SKRect.Create(gap + i * (cw + gap), y, cw, ch);
+            var one = new Plane(v.Alpha.W, v.Alpha.H, 1);
+            using (var am = new Pixels(v.Alpha.W, v.Alpha.H, MatteRefine.Compose(v.Alpha, v.Alpha, v.Alpha, one)).ToImage())
+                c.DrawImage(am, crop, dst(0), sampling, null);
+            using var cut = v.Cut.ToImage();
+            for (int i = 0; i < Backs.Length; i++)
+            {
+                using var bg = new SKPaint { Color = Backs[i] };
+                c.DrawRect(dst(i + 1), bg);
+                c.DrawImage(cut, crop, dst(i + 1), sampling, null);
+            }
+            var boost = v.Alpha.Map(a => Math.Min(1, a * 6));
+            using (var bm = new Pixels(v.Alpha.W, v.Alpha.H, MatteRefine.Compose(boost, boost, boost, one)).ToImage())
+                c.DrawImage(bm, crop, dst(4), sampling, null);
+        }
+        using var img = s.Snapshot();
+        using var d = img.Encode(SKEncodedImageFormat.Png, 100);
+        using var f = File.Create(path);
+        d.SaveTo(f);
+    }
+}
