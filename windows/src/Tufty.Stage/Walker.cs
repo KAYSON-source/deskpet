@@ -74,7 +74,7 @@ public sealed class Walker
         Feet = p;
         Vel = default;
         StandingOn = null; Perch = null;
-        Screen = Stage.Screens.At(w.Screens, p);
+        Screen = Screens.At(w.Screens, p);
         Unit = unitFrom = unitTo = TargetUnit;
         unitT = 1;
     }
@@ -87,9 +87,9 @@ public sealed class Walker
     {
         var events = new List<BodyEvent>();
         if (w.Screens.Count == 0) return events;
-        Screen ??= Stage.Screens.At(w.Screens, Feet);
+        Screen ??= Screens.At(w.Screens, Feet);
         // 屏幕换了（拔掉、改缩放）：拿新的那份
-        Screen = w.Screens.FirstOrDefault(s => s.Handle == Screen.Handle) ?? Stage.Screens.At(w.Screens, Feet);
+        Screen = w.Screens.FirstOrDefault(s => s.Handle == Screen.Handle) ?? Screens.At(w.Screens, Feet);
 
         // 缩放平滑地变到这块屏幕的（脚底是支点，所以只是原地变大变小）
         double target = TargetUnit;
@@ -148,7 +148,7 @@ public sealed class Walker
         }
 
         // 左右两边能不能走过去（旁边连着一块地面不比脚高的屏幕）
-        ScreenInfo? Next(int side) => w.CrossScreens ? Stage.Screens.Neighbor(w.Screens, Screen, side, Feet.Y) : null;
+        ScreenInfo? Next(int side) => w.CrossScreens ? Screens.Neighbor(w.Screens, Screen, side, Feet.Y) : null;
         bool Passable(int side, bool inAir)
         {
             var n = Next(side);

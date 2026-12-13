@@ -1,0 +1,683 @@
+using SkiaSharp;
+using Tufty.Core;
+
+namespace Tufty.Stage;
+
+/// 一只桌宠在桌面上的「组装件」：把大脑（PetBrain）、身体（PetBody）、外表和窗口连起来。由 Stage 创建和驱动。
+/// 照着 Mac 版 Sources/PetStage/PetController.swift 翻的。
+///
+/// 每帧：读鼠标 → 大脑决定想干什么 → 身体按状态移动 → 身体的反馈交回大脑 → 画出来。
+/// 这里只做「读系统状态」和「执行效果」，行为逻辑都在 PetBrain / PetBody 里。
+/// 鼠标跟班（Mac 的 TagalongActor）在 W7 做
+public sealed class PetActor : IPetWindowEvents, IDisposable
+{
+    /// 桌宠窗口的大小和脚底的位置（点）：窗口跟着桌宠移动，只比桌宠本身大一圈（留给气泡和特效）。和 Mac 的 K 一样
+    public const double WinW = 320, WinH = 330, FeetY = 44;
+
+    readonly Stage stage;
+    readonly IDesktop desk;
+    readonly IPetWindow window;
+    MochiPainter look;
+    SKImage? headImage;
+    readonly PetBrain brain = new();
+    readonly PetBody body = new();
+    RubDetector rub = new();
+    readonly Bubble bubble = new();
+    readonly List<Particle> particles = [];
+    readonly PetRandom voiceRng = new();
+    readonly Random fxRng = new();
+    /// 眨眼节奏错开量：几只不会同时眨眼
+    readonly double blinkSeed = Random.Shared.NextDouble() * 100;
+    /// 鼠标在它附近（要摸头、要拖了）：这时保持满帧率，手感不打折
+    bool mouseNear;
+    /// 说话时嘴动到什么时候（气泡刚冒出来那一会儿）
+    double talkUntil = -1;
+    ScreenInfo? dockScreen;
+    (int X, int Y, int W, int H)? lastPlace;
+
+    static int nextSerial;
+    /// 舞台上的编号（几只之间的规则用：谁和谁打过招呼）。上场时定下，不会变
+    internal readonly int Serial = Interlocked.Increment(ref nextSerial);
+    /// 对应的桌宠档案；null = 没上传照片时的默认团子
+    public Guid? PetID { get; }
+    public string Name;
+    public PetStyle Style { get; private set; }
+
+    // 舞台每帧按几只之间的规则填（见 Social）
+    /// 分给它的那份食物（两只各吃各的；不够分时去抢最近的）
+    internal FoodItem? TargetFood;
+    /// 有同伴和它抢同一份
+    internal bool Racing;
+    /// 附近有同伴在睡觉：挨着睡的位置
+    internal double? SleepSpot;
+    /// 你离开了：先等同伴睡下
+    internal bool WaitForBuddy;
+    /// 最后说的一句话（自测用）
+    public string LastSaid { get; private set; } = "";
+
+    public PetMode Mode => brain.Mode;
+    public double Hunger => brain.Hunger;
+    public PetStats Stats { get => brain.Stats; set => brain.Stats = value; }
+    public bool IsHidden => brain.IsHidden;
+    /// 整个从桌面上隐藏了（托盘「隐藏桌宠」）。和「躲到边上」不同：一点都不露，也不动、不说话
+    public bool IsConcealed { get; private set; }
+    public bool AutoHide { get => brain.AutoHide; set => brain.AutoHide = value; }
+    ReminderFrequency reminders = ReminderFrequency.Normal;
+    /// 提醒频率：饿了多久念叨一次
+    public ReminderFrequency Reminders
+    {
+        get => reminders;
+        set { reminders = value; brain.HungerNagInterval = value.HungerInterval(); }
+    }
+    public PetPersonality Personality { get => brain.Personality; set => brain.Personality = value; }
+    /// 人设：口头禅、称呼混进它说的话里
+    public PetPersona Persona = new();
+    /// 桌宠大小（1 = 标准）
+    public double Scale { get; private set; } = 1;
+
+    internal PetActor(Stage stage, IDesktop desk, Guid? id, string name, SKImage? head, PetStyle style)
+    {
+        this.stage = stage;
+        this.desk = desk;
+        PetID = id;
+        Name = name;
+        Style = style;
+        headImage = head;
+        look = new MochiPainter(head);
+        window = desk.CreateWindow(this);
+    }
+
+    // MARK: 上场 / 下场
+
+    internal void Start(Vec p)
+    {
+        body.Place(p, ScreenAt(p));
+        brain.Start();
+        if (!IsConcealed) window.Show();
+        Render();
+    }
+
+    /// 隐藏：拿走窗口，属性停在这一刻（之后按离线补算）
+    internal void Conceal()
+    {
+        if (IsConcealed) return;
+        if (brain.Mode == PetMode.Dragging) EndDrag(desk.Cursor);   // 拖着的时候被隐藏：先松手
+        IsConcealed = true;
+        bubble.Hide();
+        window.Hide();
+        brain.Stats.UpdatedAt = desk.Clock;
+    }
+
+    /// 重新出现：补算隐藏期间的饥饿；躲在边上的也出来
+    internal void Unconceal()
+    {
+        if (!IsConcealed) return;
+        IsConcealed = false;
+        brain.Stats = brain.Stats.CaughtUp(desk.Clock);
+        bubble.Hide();
+        brain.Interacted();
+        Flush();
+        Render();
+        window.Show();
+    }
+
+    internal void Stop()
+    {
+        bubble.Hide();
+        window.Hide();
+    }
+
+    /// 窗口现在在哪（桌面坐标）
+    public Box WindowFrame => window.Frame;
+    public nint WindowHandle => window.Handle;
+    public bool WindowVisible => window.Visible;
+
+    // MARK: 自测用
+    public Vec Feet => body.Feet;
+    public double Facing => body.Facing;
+    /// 站在哪个窗口上（null = 地上或空中）
+    public nint? PerchWindow => body.StandingOn;
+    public bool IsPerched => body.Perch != null;
+    public void Force(PetMode m, double duration = 30, double? walkTo = null)
+    {
+        brain.Force(m, duration, walkTo is double x ? new WalkGoal.Wander(x) : null);
+        Flush();
+    }
+    /// 往附近的窗口顶上跳；附近没有跳得上去的就返回 false
+    public bool JumpUp(IReadOnlyList<Platform> platforms)
+    {
+        if (body.JumpTarget(platforms, CurrentScreen()) is not { } t) return false;
+        brain.Force(PetMode.Falling);
+        body.Jump(t);
+        return true;
+    }
+    /// 大脑以为你离开了电脑
+    public bool UserAway => brain.UserAway;
+    /// 挨着同伴睡着的
+    public bool IsSnuggling => brain.Snuggling;
+    /// 正在说的这句（气泡看得见时）
+    public string? BubbleText => bubble.Showing ? bubble.Text : null;
+    /// 自测：相当于你点了它一下（直接调大脑，不模拟鼠标）
+    public void TestPoke() { brain.BeginDrag(); brain.Released(new ReleaseOutcome.Poke()); Flush(); }
+
+    /// 电脑睡了：属性停在这一刻（醒来后按离线补算）
+    internal void FreezeStats() => brain.Stats.UpdatedAt = desk.Clock;
+    /// 电脑醒了：补算睡着那段时间
+    internal void CatchUpStats() => brain.Stats = brain.Stats.CaughtUp(desk.Clock);
+
+    /// 屏幕布局变了。窗口已经看不见（那块屏幕被拔了）就回到 home；躲边用的屏幕换成窗口现在所在的那块
+    internal void ScreensChanged(bool stillVisible, Vec home)
+    {
+        if (!stillVisible)
+        {
+            dockScreen = null;
+            Recall(home);
+            return;
+        }
+        if (dockScreen != null)
+        {
+            var f = window.Frame;
+            dockScreen = desk.Screens.MaxBy(s => s.Frame.Intersect(f) is { } i ? i.Width * i.Height : 0);
+        }
+    }
+
+    // MARK: 公开操作（菜单调用）
+
+    /// 换头像（换了照片）
+    public void SetHead(SKImage? head)
+    {
+        var old = look;
+        headImage = head;
+        look = new MochiPainter(head);
+        old.Dispose();
+    }
+
+    public void SetStyle(PetStyle s)
+    {
+        if (s == Style) return;
+        Style = s;
+        body.Impulse(-3);
+    }
+
+    /// 设置页拖「桌宠大小」：马上变，脚底位置不动
+    public void SetScale(double s)
+    {
+        double v = PetSize.Clamp(s);
+        if (v == Scale) return;
+        Scale = v;
+        body.SetPetSize(v, CurrentScreen());
+        bubble.Hide();
+        Render();
+    }
+
+    public void Celebrate() { brain.Celebrate(); Flush(); }
+    public void ToggleSleep() { brain.ToggleSleep(); Flush(); }
+    public void ToggleHide() { brain.ToggleHide(); Flush(); }
+    public void NoteInteraction() { brain.Interacted(); Flush(); }
+
+    /// 电脑上发生了什么（来自 EventBus）
+    public void Handle(PetEvent e) { brain.React(e); Flush(); }
+    /// 舞台派给它的一件事
+    public void Perform(Happening h, Cue cue) { brain.Perform(h, cue); Flush(); }
+    /// 某项联动关掉了：收起它带来的道具和状态
+    internal void Forget(PetLink l) => brain.Forget(l);
+    /// 免打扰：自己不主动说话
+    internal bool Quiet { get => brain.Quiet; set => brain.Quiet = value; }
+    /// 能被派去做反应：在桌面上、没被你拎着
+    internal bool CanReact => !IsConcealed && brain.Mode != PetMode.Dragging;
+    internal bool IsAwake => brain.Mode != PetMode.Sleeping;
+    public PetBrain.Activity? Activity => brain.CurrentActivity;
+    public Prop? Prop => brain.Prop;
+    public bool IsHot => brain.Hot;
+    public bool IsLowPower => brain.LowPower;
+    public bool IsFetching => brain.IsFetching;
+
+    public void Recall(Vec p)
+    {
+        body.Place(p, ScreenAt(p));
+        brain.Recall();
+        Flush();
+    }
+
+    /// 要紧的一句（当跟班时的招呼之类）：这段时间里大脑自己的闲话不盖掉它
+    double heldUntil;
+    bool Holding => desk.Now < heldUntil;
+    public void SayImportant(string s, double duration, bool flavored = false)
+    {
+        Say(s, duration, flavored);
+        heldUntil = desk.Now + duration;
+    }
+
+    /// - flavored：混进口头禅、称呼（模型写好的话、你自己打的字不混）
+    public void Say(string s, double duration = 2.8, bool flavored = true)
+    {
+        if (flavored) s = PersonaFlavor.Apply(s, Persona, voiceRng);
+        LastSaid = s;
+        // 气泡只放在屏幕内可见的那部分窗口里（躲边时窗口有一半在屏幕外）
+        var vf = CurrentScreen().Visible;
+        double px = body.Px, w = WinPoints.W;
+        double ox = (body.Feet.X - w * px / 2) / px;       // 窗口左边（点）
+        double visMin = Math.Max(0, vf.MinX / px - ox), visMax = Math.Min(w, vf.MaxX / px - ox);
+        double anchor = Math.Min(Math.Max(w / 2, visMin + 45), visMax - 45);
+        talkUntil = brain.T + Math.Min(duration * 0.6, 0.4 + 0.11 * SwiftText.Count(s));
+        var head = look.HeadRect;
+        bubble.Show(s, anchor, FeetY + head.MaxY * Scale, desk.Now, desk.Now + duration, visMin, visMax, WinPoints.H);
+    }
+
+    /// 台词本（App 按设置装上；null = 用内置台词）
+    public LineBook? LineBook { get => brain.LineBook; set => brain.LineBook = value; }
+    public bool BookDetails { get => brain.BookDetails; set => brain.BookDetails = value; }
+
+    /// 收起气泡（比如「…」等到一半出错了）
+    public void Hush() => bubble.Hide();
+
+    // MARK: 聊天
+
+    /// 聊天框开着：站着听你说，大脑自己想说的话先不说（气泡留给聊天）
+    public bool Chatting { get; private set; }
+
+    public void Listen(bool on)
+    {
+        if (on == Chatting) return;
+        if (on) brain.StartListening(); else brain.StopListening();
+        Flush();
+        Chatting = on;
+    }
+
+    /// 身体在屏幕上占的地方（头 + 身子），聊天框摆在它旁边
+    public Box BodyFrame
+    {
+        get
+        {
+            var s = ShapePx;
+            return new Box(body.Feet.X + s.MinX, body.Feet.Y + s.MinY, body.Feet.X + s.MaxX, body.Feet.Y + s.MaxY);
+        }
+    }
+
+    /// 在它旁边找个地方掉食物（先让它从躲着的地方出来）
+    internal Vec FoodDropPoint()
+    {
+        brain.Interacted();
+        Flush();
+        var vf = CurrentScreen().Visible;
+        double px = body.Px;
+        var feet = body.Feet;
+        double side = fxRng.Next(2) == 0 ? 1 : -1;
+        double x = feet.X + side * (120 + fxRng.NextDouble() * 100) * px;
+        if (x < vf.MinX + 40 * px || x > vf.MaxX - 40 * px) x = feet.X - side * 170 * px;
+        x = Math.Clamp(x, vf.MinX + 60 * px, vf.MaxX - 60 * px);
+        return new Vec(x, Math.Min(vf.MaxY - 60 * px, feet.Y + 260 * px));
+    }
+
+    /// 看到有吃的了
+    internal void NoticeFood() { brain.FoodSpawned(); Flush(); }
+
+    // MARK: 每帧
+
+    /// - platforms：能站的窗口顶边（「在窗口上玩」关掉时为空）
+    internal void Update(double dt, double now, IReadOnlyList<Platform> platforms, Func<nint, Box?>? frameOf)
+    {
+        if (IsConcealed) return;
+        var mouse = desk.Cursor;
+        bool over = UpdateMouse(mouse, dt);
+
+        var screen = CurrentScreen();
+        var vf = screen.Visible;
+        var food = Food();
+        brain.Tick(new BrainInput(dt)
+        {
+            FeetX = body.Feet.X,
+            Area = new RectD(vf.MinX, vf.MinY, vf.Width, vf.Height),
+            FoodAvailable = food != null,
+            MouseOverPet = over,
+            MouseNearPet = brain.Mode == PetMode.Docked && MouseNearDocked(mouse),
+            Span = body.Perch is { } p ? (p.MinX, p.MaxX) : null,
+            JumpTarget = brain.Mode == PetMode.Idle && body.JumpTarget(platforms, screen) is { } jt ? new PointD(jt.X, jt.Y) : null,
+            SleepSpot = SleepSpot,
+            Racing = Racing,
+            WaitForBuddy = WaitForBuddy,
+        });
+        Flush();
+
+        screen = CurrentScreen();
+        food = Food();
+        var events = body.Step(dt, now, brain.Mode, brain.Goal, screen, ShapePx, brain.WalkSpeed, food?.Pos.X,
+                               brain.WantsReveal, platforms, frameOf);
+        foreach (var e in events)
+        {
+            if (e is BodyEvent.ReachedFood && Food() is { } f) Eat(f);
+            else brain.Handle(e);
+        }
+        Flush();
+        bubble.Tick(desk.Now, dt);
+        TickParticles(dt);
+        Render();
+    }
+
+    /// 执行大脑攒下的效果
+    void Flush()
+    {
+        foreach (var e in brain.Drain())
+        {
+            switch (e)
+            {
+                case PetEffect.Say s: if (!Chatting && !Holding) Say(s.Text, s.Duration); break;
+                case PetEffect.SayAsIs s: if (!Chatting && !Holding) Say(s.Text, s.Duration, flavored: false); break;
+                case PetEffect.Burst b: Burst(b.Emoji, b.Count, b.Size, b.Rise); break;
+                case PetEffect.Squash q: body.Impulse(q.Amount); break;
+                case PetEffect.Hop h: body.Hop(h.Speed); break;
+                case PetEffect.Jump j: body.Jump(new Vec(j.To.X, j.To.Y)); break;
+                case PetEffect.Undock: body.Undock(); break;
+                case PetEffect.HideBubble: if (!Chatting) bubble.Hide(); break;
+                case PetEffect.RevealFile r: stage.RevealFile(r.Path); break;
+                case PetEffect.ChooseDockSide:
+                    var scr = ScreenAt(body.Feet);
+                    dockScreen = scr;
+                    body.PrepareDock(DockSideFor(scr));
+                    break;
+            }
+        }
+    }
+
+    // MARK: 鼠标：穿透 + 摸头
+
+    /// 返回鼠标是否停在桌宠身上
+    bool UpdateMouse(Vec m, double dt)
+    {
+        var head = Offset(HeadPx);
+        var hit = Offset(HitPx);
+        // 鼠标不在桌宠身上时让点击穿透到下面的窗口
+        bool over = head.Contains(m) || hit.Contains(m);
+        double px = body.Px;
+        mouseNear = window.Frame.Inset(-120 * px, -120 * px).Contains(m);
+        bool through = !(over || brain.Mode == PetMode.Dragging);
+        if (window.ClickThrough != through) window.ClickThrough = through;
+
+        bool onHead = brain.Mode != PetMode.Dragging && !desk.MouseButtonDown && head.Inset(-4 * px, -4 * px).Contains(m);
+        // 摸头按「点」算（和 Mac 一样的手势）
+        if (rub.Update(new PointD(m.X / px, m.Y / px), onHead, dt))
+        {
+            brain.Petted();
+            stage.Tally(DayTally.Kind.Petted, 1);
+            Flush();
+        }
+        return over;
+    }
+
+    /// 躲边时鼠标是否靠近露在屏幕里的那部分
+    bool MouseNearDocked(Vec m)
+    {
+        var vf = CurrentScreen().Visible;
+        double px = body.Px;
+        return Offset(ShapePx).Intersect(vf.Inset(-1, -1)) is { } visible && visible.Inset(-70 * px, -50 * px).Contains(m);
+    }
+
+    // MARK: 拖拽 / 扔 / 戳（窗口收到的鼠标）
+
+    void IPetWindowEvents.MouseDown(Vec at) => BeginDrag(at);
+    void IPetWindowEvents.MouseMoved(Vec at) => DragMoved(at);
+    void IPetWindowEvents.MouseUp(Vec at) => EndDrag(at);
+    void IPetWindowEvents.MouseLost() => EndDrag(desk.Cursor);
+    void IPetWindowEvents.RightClick(Vec at) => stage.ShowMenu(this, at);
+    void IPetWindowEvents.DoubleClick(Vec at) => stage.OpenChat(this);
+
+    internal void BeginDrag(Vec m)
+    {
+        if (IsConcealed) return;
+        brain.BeginDrag();
+        body.BeginDrag(m, desk.Now);
+    }
+
+    internal void DragMoved(Vec m)
+    {
+        if (brain.Mode != PetMode.Dragging) return;
+        body.DragMoved(m, desk.Now);
+        Render();
+    }
+
+    internal void EndDrag(Vec m)
+    {
+        if (brain.Mode != PetMode.Dragging) return;
+        var scr = ScreenAt(m);
+        var outcome = body.Release(m, desk.Now, scr, ShapePx, side => SideBlocked(scr, side));
+        if (outcome is ReleaseOutcome.DockedAtEdge or ReleaseOutcome.Flung) dockScreen = scr;
+        brain.Released(outcome);
+        Flush();
+    }
+
+    // MARK: 吃文件（拖文件到桌宠身上 → 移到回收站）
+
+    public void FileHover(bool on) { brain.FileHover(on); Flush(); }
+
+    public void AteFiles(int n)
+    {
+        brain.AteFiles(n);
+        stage.Tally(DayTally.Kind.Fed, n);
+        Flush();
+    }
+
+    // MARK: 食物（食物归 Stage 管，大家共享）
+
+    /// 要去吃的那份：舞台分给它的（还在地上的话），否则最近的
+    FoodItem? Food()
+    {
+        if (TargetFood is { OnGround: true, Held: false } f && stage.EdibleFoods.Contains(f)) return f;
+        double x = body.Feet.X;
+        return stage.EdibleFoods.MinBy(f => Math.Abs(f.Pos.X - x));
+    }
+
+    /// 食物被拖到它身上松手 = 亲手喂。返回是否吃了
+    internal bool TryHandFeed(FoodItem f)
+    {
+        if (IsConcealed || brain.Mode == PetMode.Dragging) return false;
+        double px = body.Px;
+        var r = Offset(ShapePx).Inset(-12 * px, -12 * px);
+        if (!r.Contains(new Vec(f.Pos.X, f.Pos.Y + 24 * px))) return false;
+        brain.Interacted();
+        Eat(f, handFed: true);
+        return true;
+    }
+
+    void Eat(FoodItem f, bool handFed = false)
+    {
+        var rival = stage.Rival(f, this);
+        stage.FoodEaten(f, this, handFed);
+        brain.Ate(handFed, rival?.Name);
+        Flush();
+    }
+
+    // MARK: 和同伴
+
+    /// 舞台上给几只之间的规则用的样子
+    internal SocialPet Social(int id)
+    {
+        var screen = CurrentScreen();
+        var area = screen.Visible;
+        double px = body.Px;
+        var (lo, hi) = body.Perch is { } p ? (p.MinX + 24 * px, Math.Max(p.MinX + 24 * px, p.MaxX - 24 * px))
+                                           : (area.MinX + 60 * px, area.MaxX - 60 * px);
+        var m = brain.Mode;
+        return new SocialPet(id, body.Feet.X, body.Feet.Y, ShapePx.Width, body.StandingOn,
+                             !IsConcealed && !brain.IsHidden && m != PetMode.Falling && m != PetMode.Dragging && body.OnSurface(screen),
+                             m, brain.Goal, lo, hi);
+    }
+
+    /// 碰到同伴：转过去对着它，delay 秒后挥手。返回是否理它了
+    internal bool Meet(PetActor other, double delay, bool reply)
+    {
+        if (!brain.Meet(other.Name, delay, reply)) return false;
+        body.Face(other.Feet.X);
+        Flush();
+        return true;
+    }
+
+    /// 它要去吃的那份被同伴吃了
+    internal void LostFood(PetActor eater, bool handFed)
+    {
+        brain.LostFood(eater.Name, handFed, body.Feet.X, eater.Feet.X);
+        Flush();
+    }
+
+    // MARK: 屏幕
+
+    /// 选离得近的那一边；如果那一边连着另一块屏幕，就换另一边（免得露到隔壁屏幕上）
+    double DockSideFor(ScreenInfo scr)
+    {
+        bool leftBlocked = SideBlocked(scr, -1), rightBlocked = SideBlocked(scr, 1);
+        bool preferRight = body.Feet.X > scr.Frame.MidX;
+        if (preferRight && !rightBlocked) return 1;
+        if (!preferRight && !leftBlocked) return -1;
+        if (!rightBlocked) return 1;
+        if (!leftBlocked) return -1;
+        return preferRight ? 1 : -1;
+    }
+
+    /// 这一侧是否紧挨着另一块屏幕
+    bool SideBlocked(ScreenInfo scr, double side)
+    {
+        var f = scr.Frame;
+        var probe = side > 0 ? new Box(f.MaxX, f.MinY, f.MaxX + 20, f.MaxY) : new Box(f.MinX - 20, f.MinY, f.MinX, f.MaxY);
+        return desk.Screens.Any(s => s.Handle != scr.Handle && s.Frame.Intersect(probe) != null);
+    }
+
+    ScreenInfo ScreenAt(Vec p) => Screens.At(desk.Screens, p);
+
+    ScreenInfo CurrentScreen()
+    {
+        // 躲边、走去躲边、从边上滑出来、被甩向边上时，脚底可能在屏幕外，按那块屏幕算
+        if ((brain.IsHidden || body.ExitingDock || body.SnapSide != 0) && dockScreen is { } d)
+            return desk.Screens.FirstOrDefault(s => s.Handle == d.Handle) ?? d;
+        return ScreenAt(body.Feet);
+    }
+
+    // MARK: 外形（像素，相对脚底，y 朝上）
+
+    Box Scaled(Box b) { double u = body.Unit; return new Box(b.MinX * u, b.MinY * u, b.MaxX * u, b.MaxY * u); }
+    Box HeadPx => Scaled(look.HeadRect);
+    Box HitPx => Scaled(MochiPainter.HitRect);
+    /// 身体外形（头 ∪ 身子）
+    Box ShapePx
+    {
+        get
+        {
+            Box h = HeadPx, b = HitPx;
+            return new Box(Math.Min(h.MinX, b.MinX), Math.Min(h.MinY, b.MinY), Math.Max(h.MaxX, b.MaxX), Math.Max(h.MaxY, b.MaxY));
+        }
+    }
+    Box Offset(Box b) => new(b.MinX + body.Feet.X, b.MinY + body.Feet.Y, b.MaxX + body.Feet.X, b.MaxY + body.Feet.Y);
+
+    /// 窗口大小（点）：只放大不缩小，小一点时气泡照样有地方放
+    (double W, double H) WinPoints => (WinW * Math.Max(1, Scale), WinH * Math.Max(1, Scale));
+
+    // MARK: 冒 emoji
+
+    sealed record Particle(SKImage Image, double X, double Y, double Size, double Rise, double Dx, double Duration, double Delay)
+    {
+        public double Age;
+    }
+
+    void Burst(string e, int count, double size, double rise)
+    {
+        var (w, _) = WinPoints;
+        double k = Scale;
+        double baseY = FeetY + (look.HeadRect.MaxY - 10) * k;
+        var img = Emoji.Image(e, 96);
+        for (int i = 0; i < count; i++)
+        {
+            double x = w / 2 + (fxRng.NextDouble() * 60 - 30) * k, y = baseY + (fxRng.NextDouble() * 20 - 10) * k;
+            particles.Add(new Particle(img, x, y, size * k, (rise + fxRng.NextDouble() * 30) * k, (fxRng.NextDouble() * 50 - 25) * k, 1.1, i * 0.15));
+        }
+    }
+
+    void TickParticles(double dt)
+    {
+        foreach (var p in particles) p.Age += dt;
+        particles.RemoveAll(p => p.Age > p.Delay + p.Duration);
+    }
+
+    // MARK: 画
+
+    RigState Rig => new()
+    {
+        T = brain.T, Mode = brain.Mode, ModeTime = brain.ModeTime, WalkPhase = body.WalkPhase, Facing = body.Facing,
+        Squash = body.Squash, Swing = body.Swing, Perched = body.Perch != null,
+    };
+
+    void Render()
+    {
+        if (IsConcealed) return;
+        double px = body.Px, u = body.Unit;
+        var (wp, hp) = WinPoints;
+        int w = (int)Math.Ceiling(wp * px), h = (int)Math.Ceiling(hp * px);
+        // 脚底在屏幕上的位置（可以是小数）。窗口只能放在整数像素上，零头画进画布里，走得慢也不会一格一格地跳
+        double fx = body.Feet.X, fy = -body.Feet.Y;                  // Windows 屏幕坐标（y 朝下）
+        double left = fx - wp * px / 2, top = fy - (hp - FeetY) * px;
+        int wx = (int)Math.Floor(left), wy = (int)Math.Floor(top);
+        float dx = (float)(left - wx), dy = (float)(top - wy);
+        var c = window.BeginFrame(w, h);
+        var feet = new SKPoint((float)(wp * px / 2 + dx), (float)((hp - FeetY) * px + dy));
+
+        // 脚下的影子：踩着地面 / 窗口顶边时才有，压扁时变宽
+        if (body.OnSurface(CurrentScreen()) && brain.Mode is not (PetMode.Docked or PetMode.Dragging or PetMode.Falling))
+        {
+            float sw = (float)(84 * Scale * px * (2 - body.Squash)), sh = (float)(16 * Scale * px);
+            using var shader = SKShader.CreateRadialGradient(new SKPoint(0, 0), 1, [new SKColor(0, 0, 0, 56), SKColors.Transparent], SKShaderTileMode.Clamp);
+            using var paint = new SKPaint { IsAntialias = true, Shader = shader };
+            c.Save();
+            c.Translate(feet.X, feet.Y);
+            c.Scale(sw / 2, sh / 2);
+            c.DrawCircle(0, 0, 1, paint);
+            c.Restore();
+        }
+        look.Draw(c, feet, u, Rig);
+
+        // 特效和气泡：窗口里的「点」，原点在窗口左下角、y 朝上（和 Mac 一样）
+        c.Save();
+        c.Translate(dx, (float)(hp * px) + dy);
+        c.Scale((float)px, (float)-px);
+        foreach (var p in particles)
+        {
+            double t = p.Age - p.Delay;
+            if (t < 0) continue;
+            double k = Math.Min(1, t / p.Duration);
+            double ease = 1 - (1 - k) * (1 - k);                      // 先快后慢
+            double alpha = k < 0.15 ? k / 0.15 : k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
+            float x = (float)(p.X + p.Dx * ease), y = (float)(p.Y + p.Rise * ease), s = (float)p.Size;
+            using var paint = new SKPaint { Color = SKColors.White.WithAlpha((byte)(alpha * 255)) };
+            c.Save();
+            c.Translate(x, y);
+            c.Scale(1, -1);
+            c.DrawImage(p.Image, SKRect.Create(-s / 2, -s / 2, s, s), new SKSamplingOptions(SKFilterMode.Linear), paint);
+            c.Restore();
+        }
+        bubble.Draw(c);
+        c.Restore();
+
+        window.Present(wx, wy);
+        lastPlace = (wx, wy, w, h);
+    }
+
+    /// 安静：站着 / 睡着 / 躲在边上，身子不在动，鼠标也不在旁边，气泡和 emoji 都没在动。全部安静时舞台降到 30 帧，省电
+    internal bool IsCalm
+    {
+        get
+        {
+            if (IsConcealed) return true;
+            switch (brain.Mode)
+            {
+                case PetMode.Idle or PetMode.Sleeping or PetMode.Docked or PetMode.Lying: break;
+                case PetMode.Sitting when body.Perch == null: break;     // 坐在窗口边上腿在晃，不算安静
+                default: return false;
+            }
+            return !mouseNear && particles.Count == 0 && Math.Abs(body.Squash - 1) < 0.003
+                   && Math.Abs(body.Vel.X) < 0.5 && Math.Abs(body.Vel.Y) < 0.5;
+        }
+    }
+
+    public void Dispose()
+    {
+        window.Dispose();
+        look.Dispose();
+        bubble.Dispose();
+    }
+}

@@ -47,12 +47,16 @@ public sealed class MochiPainter : IDisposable
     readonly SKPath body = BodyPath(), handL = HandPath(-1), handR = HandPath(1), footL = FootPath(-1), footR = FootPath(1);
     readonly SKPaint whitePaint, linePaint, fillPaint, shadowLayer;
     readonly SKImage head;
+    readonly bool ownsHead;
     /// 头在 300×300 画稿里贴纸图的大小（Mac：裁掉透明边 256×272，再加 16 的贴纸边）
-    const float HeadImgW = 288, HeadImgH = 304;
+    const float DrawnHeadW = 288, DrawnHeadH = 304;
+    /// 头图的大小（画出来的蘑菇头，或者照片抠出来的头）
+    readonly float HeadImgW, HeadImgH;
     /// 头按最大 128×124 等比放（Mac HeadLayer.set）
-    public static readonly double HeadScale = Math.Min(128 / HeadImgW, 124 / HeadImgH);
+    public readonly double HeadScale;
 
-    public MochiPainter()
+    /// headImage：照片抠出来的头（带贴纸边）；null = 画出来的蘑菇头（默认团子）。头图归调用的人管，这里不释放
+    public MochiPainter(SKImage? headImage = null)
     {
         top = Mix(Sky, SKColors.White, 0.25);
         bottom = Scale(Sky, 0.94);
@@ -62,15 +66,24 @@ public sealed class MochiPainter : IDisposable
         linePaint = new SKPaint { Color = line, IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = Line, StrokeJoin = SKStrokeJoin.Round, StrokeCap = SKStrokeCap.Round };
         fillPaint = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Fill };
         shadowLayer = new SKPaint();
-        head = DrawHeadImage();
+        ownsHead = headImage == null;
+        head = headImage ?? DrawHeadImage();
+        HeadImgW = headImage?.Width ?? DrawnHeadW;
+        HeadImgH = headImage?.Height ?? DrawnHeadH;
+        HeadScale = Math.Min(128 / HeadImgW, 124 / HeadImgH);
     }
+
+    /// 头占的地方（点，相对脚底，y 朝上；Mac HeadLayer.rect）：摸头、点头用
+    public Box HeadRect => new(-HeadImgW / 2 * HeadScale, NeckY, HeadImgW / 2 * HeadScale, NeckY + HeadImgH * HeadScale);
+    /// 身子能点到的地方（Mac MochiRig.hitRect）
+    public static Box HitRect => new(-34, 0, 34, NeckY + 8);
 
     public void Dispose()
     {
         foreach (var p in new[] { body, handL, handR, footL, footR }) p.Dispose();
         FreeSprites();
         shadowLayer.ImageFilter?.Dispose();
-        whitePaint.Dispose(); linePaint.Dispose(); fillPaint.Dispose(); shadowLayer.Dispose(); spritePaint.Dispose(); head.Dispose();
+        whitePaint.Dispose(); linePaint.Dispose(); fillPaint.Dispose(); shadowLayer.Dispose(); spritePaint.Dispose(); if (ownsHead) head.Dispose();
     }
 
     static SKColor Rgb(double r, double g, double b) => new((byte)Math.Round(r * 255), (byte)Math.Round(g * 255), (byte)Math.Round(b * 255));
@@ -358,12 +371,12 @@ public sealed class MochiPainter : IDisposable
     {
         // 画稿里的内容范围（裁掉透明边后）是 x 22…278、y 18…290；贴纸边每边再加 16
         const float ox = 22 - 16, oy = 18 - 16;
-        var info = new SKImageInfo((int)HeadImgW, (int)HeadImgH, SKColorType.Bgra8888, SKAlphaType.Premul);
+        var info = new SKImageInfo((int)DrawnHeadW, (int)DrawnHeadH, SKColorType.Bgra8888, SKAlphaType.Premul);
         using var surface = SKSurface.Create(info);
         var c = surface.Canvas;
         c.Clear(SKColors.Transparent);
         // 画稿坐标（y 朝上）→ 图片像素（y 朝下）
-        c.Translate(-ox, HeadImgH + oy);
+        c.Translate(-ox, DrawnHeadH + oy);
         c.Scale(1, -1);
 
         var face = SKRect.Create(30, 18, 240, 230);
@@ -374,7 +387,7 @@ public sealed class MochiPainter : IDisposable
         using (var sh = new SKPaint { ImageFilter = SKImageFilter.CreateDropShadow(0, 1.5f, 4.8f, 4.8f, new SKColor(0, 0, 0, (byte)(0.28 * 255))) })
         {
             c.Save(); c.ResetMatrix(); c.SaveLayer(sh);
-            c.Translate(-ox, HeadImgH + oy); c.Scale(1, -1);
+            c.Translate(-ox, DrawnHeadH + oy); c.Scale(1, -1);
             c.DrawOval(face, sil);
             c.DrawOval(hair, sil);
             c.Restore(); c.Restore();
