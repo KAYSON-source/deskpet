@@ -27,6 +27,9 @@ sealed class TuftyApp : IDisposable
     public bool HotKeyTaken { get; private set; }
     /// 屏幕可能变了（系统通知）：下一帧重新读一遍
     bool screensDirty;
+    /// 一共画了几帧、现在想要的帧率（耗电自测用）
+    public int Frames { get; private set; }
+    public double Fps => loop.Fps;
     /// 每帧画完之后（自测用）
     public Action<double>? AfterFrame;
 
@@ -257,6 +260,7 @@ sealed class TuftyApp : IDisposable
                 if (Desk.RefreshScreens()) Stage.ScreensChanged();
             }
             loop.Fps = Stage.Step(now);
+            Frames++;
             if (now - lastSave >= SaveEvery) { lastSave = now; SaveAllStats(); }
             AfterFrame?.Invoke(now);
         });

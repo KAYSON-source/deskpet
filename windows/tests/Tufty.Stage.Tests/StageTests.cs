@@ -309,9 +309,37 @@ public class StageTests
         Assert.Contains(DayTally.Kind.Petted, tally);
     }
 
-    /// 全部安静（站着、没东西在动、鼠标不在旁边）时降到 30 帧；有东西在动就是 60
+    /// 15 帧时时间照样按真的走（大脑里的时钟不会变慢）
     [Fact]
-    public void CalmStageRunsAtThirtyFrames()
+    public void TimeRunsAtRealSpeedAtFifteenFrames()
+    {
+        var (stage, desk, _) = Make();
+        stage.AutoHide = false;
+        var a = stage.Add(null, "一号", null, PetStyle.Hoodie);
+        desk.Run(stage, 4, () => OnFloor(desk, a) && a.Mode != PetMode.Falling);
+        a.Force(PetMode.Idle, 600);
+        desk.Run(stage, 2);
+        Assert.Equal(15, stage.Step(desk.Now += 1.0 / 15));
+        var before = a.Stats.Hunger;
+        double t0 = desk.Now;
+        for (int i = 0; i < 15 * 60; i++) Assert.Equal(15, stage.Step(desk.Now += 1.0 / 15));     // 一分钟，每秒 15 帧
+        var after60 = a.Stats.Hunger;
+        // 同样一分钟、每秒 60 帧
+        var (stage2, desk2, _) = Make();
+        stage2.AutoHide = false;
+        var b = stage2.Add(null, "二号", null, PetStyle.Hoodie);
+        desk2.Run(stage2, 4, () => OnFloor(desk2, b) && b.Mode != PetMode.Falling);
+        b.Force(PetMode.Idle, 600);
+        desk2.Run(stage2, 2);
+        var b0 = b.Stats.Hunger;
+        desk2.Run(stage2, 60);
+        Assert.Equal(b0 - b.Stats.Hunger, before - after60, 3);
+        Assert.True(before - after60 > 0, "一分钟里饿了一点");
+    }
+
+    /// 帧率：有东西在动 60；全部安静 30（和 Mac 一样）；连 emoji、气泡也没在动 15；全部隐藏一秒 2 次
+    [Fact]
+    public void FrameRateFollowsHowMuchIsMoving()
     {
         var (stage, desk, _) = Make();
         stage.AutoHide = false;
@@ -320,8 +348,20 @@ public class StageTests
         desk.Run(stage, 4, () => OnFloor(desk, a) && a.Mode != PetMode.Falling);
         a.Force(PetMode.Idle, 60);
         desk.Run(stage, 2);
-        Assert.Equal(30, stage.Step(desk.Now += 1.0 / 60));
+        Assert.Equal(15, stage.Step(desk.Now += 1.0 / 60));     // 站着只剩呼吸
+        a.Say("你好");
+        Assert.Equal(30, stage.Step(desk.Now += 1.0 / 60));     // 气泡淡入
+        desk.Run(stage, 0.5);
+        Assert.Equal(15, stage.Step(desk.Now += 1.0 / 60));     // 气泡停稳了
         desk.Cursor = a.Feet;                                  // 鼠标靠近：马上回到 60
         Assert.Equal(60, stage.Step(desk.Now += 1.0 / 60));
+        desk.Cursor = new Vec(-10_000, -10_000);
+        a.Force(PetMode.Sleeping, 60);                         // 睡觉冒 💤：和 Mac 一样还算安静（30），💤 飘完了 15
+        var seen = new HashSet<double>();
+        for (int i = 0; i < 600; i++) seen.Add(stage.Step(desk.Now += 1.0 / 60));
+        Assert.Subset(new HashSet<double> { 15, 30 }, seen.Where(f => f != 60).ToHashSet());
+        Assert.Contains(30.0, seen);
+        stage.SetConcealed(true);                              // 全部隐藏：一秒只醒两次
+        Assert.Equal(2, stage.Step(desk.Now += 1.0 / 60));
     }
 }

@@ -29,6 +29,8 @@ public sealed class Bubble : IDisposable
     public bool Showing => target > 0;
     /// 看得见（淡出到一半也算）
     public bool Visible => opacity > 0.01f;
+    /// 正在淡入 / 淡出
+    public bool Animating => Math.Abs(opacity - target) > 0.001f;
 
     public void Show(string s, double anchorX, double bottomY, double now, double until,
                      double visMin = 0, double visMax = 320, double maxY = 330)

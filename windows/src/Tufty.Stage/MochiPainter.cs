@@ -99,7 +99,7 @@ public sealed class MochiPainter : IDisposable
         foreach (var p in new[] { body, handL, handR, footL, footR }) p.Dispose();
         FreeSprites();
         shadowLayer.ImageFilter?.Dispose();
-        whitePaint.Dispose(); linePaint.Dispose(); fillPaint.Dispose(); shadowLayer.Dispose(); spritePaint.Dispose(); if (ownsHead) head.Dispose();
+        whitePaint.Dispose(); linePaint.Dispose(); fillPaint.Dispose(); shadowLayer.Dispose(); shadeLayer.Dispose(); spritePaint.Dispose(); if (ownsHead) head.Dispose();
     }
 
     static SKColor Rgb(double r, double g, double b) => new((byte)Math.Round(r * 255), (byte)Math.Round(g * 255), (byte)Math.Round(b * 255));
@@ -388,7 +388,21 @@ public sealed class MochiPainter : IDisposable
         // 投影只在身子这一小块（不是整张画布）上算：画布 200×220 点，身子连小手小脚不到 110×95 点
         var layerBounds = root.MapRect(new SKRect(-55, -22, 55, 75));
         layerBounds.Inflate(4 * u, 4 * u);
-        if (Shadow) c.SaveLayer(layerBounds, shadowLayer);
+        if (Shadow && UseSprites)
+        {
+            // 贴图画法：每个部件的投影事先模糊好（shades），这里只是摆上去。几块叠在一起的地方先合成一层再统一淡到 22%，
+            // 和「整组白底一起投影」看起来一样，但不用每帧重新模糊（150% 缩放时一帧省 1 毫秒多）
+            c.SaveLayer(layerBounds, shadeLayer);
+            c.SetMatrix(SKMatrix.CreateTranslation(0, 0.8f * u).PreConcat(root));
+            for (int i = 0; i < 5; i++)
+            {
+                c.Save(); c.Concat(matrices[i]);
+                DrawSprite(c, shades[i]!);
+                c.Restore();
+            }
+            c.Restore();
+        }
+        else if (Shadow) c.SaveLayer(layerBounds, shadowLayer);
         c.SetMatrix(root);
         for (int i = 0; i < 5; i++)
         {
@@ -396,7 +410,7 @@ public sealed class MochiPainter : IDisposable
             if (UseSprites) DrawSprite(c, whites[i]!); else c.DrawPath(parts[i], whitePaint);
             c.Restore();
         }
-        if (Shadow) c.Restore();
+        if (Shadow && !UseSprites) c.Restore();
         c.Restore();
 
         // ② 上色的本体
@@ -438,7 +452,9 @@ public sealed class MochiPainter : IDisposable
     readonly SKMatrix[] matrices = new SKMatrix[5];
     SKPath[] parts => partsCache ??= [footL, footR, body, handL, handR];
     SKPath[]? partsCache;
-    readonly Sprite?[] whites = new Sprite?[5], colors = new Sprite?[5];
+    readonly Sprite?[] whites = new Sprite?[5], colors = new Sprite?[5], shades = new Sprite?[5];
+    /// 投影那一层：整层淡到 22%（Mac：黑色 22%）
+    readonly SKPaint shadeLayer = new() { Color = SKColors.Black.WithAlpha((byte)(0.22 * 255)) };
     SKImage? headSprite;
     double spriteUnit = -1, shadowUnit = -1;
     readonly SKPaint spritePaint = new() { IsAntialias = true };
@@ -455,6 +471,14 @@ public sealed class MochiPainter : IDisposable
             bool isBody = i == 2;
             whites[i] = MakeSprite(path, Outline, k, c => c.DrawPath(path, whitePaint));
             colors[i] = MakeSprite(path, Line, k, c => DrawColored(c, path, isBody));
+            // 投影：白底的形状涂黑、按屏幕上 0.7 像素（= 0.7 点）模糊。四周多留 3 个模糊半径
+            shades[i] = MakeSprite(path, Outline + 2.5f, k, c =>
+            {
+                using var blur = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 0.7f);
+                using var black = new SKPaint { Color = SKColors.Black, IsAntialias = true, Style = SKPaintStyle.StrokeAndFill,
+                                                StrokeWidth = Outline * 2, StrokeJoin = SKStrokeJoin.Round, StrokeCap = SKStrokeCap.Round, MaskFilter = blur };
+                c.DrawPath(path, black);
+            });
         }
         // 头：大图先高质量缩到「屏幕大小 × 2」，每帧再画就便宜了
         float hs = (float)HeadScale * k;
@@ -489,7 +513,11 @@ public sealed class MochiPainter : IDisposable
 
     void FreeSprites()
     {
-        for (int i = 0; i < 5; i++) { whites[i]?.Image.Dispose(); colors[i]?.Image.Dispose(); whites[i] = colors[i] = null; }
+        for (int i = 0; i < 5; i++)
+        {
+            whites[i]?.Image.Dispose(); colors[i]?.Image.Dispose(); shades[i]?.Image.Dispose();
+            whites[i] = colors[i] = shades[i] = null;
+        }
         headSprite?.Dispose(); headSprite = null;
     }
 
