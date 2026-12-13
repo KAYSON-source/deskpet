@@ -91,6 +91,43 @@ public static class MattingLab
         return files;
     }
 
+    /// 整条流程（和 App 里一样）出来的素材：头贴纸、全身贴纸、肤色、衣服颜色，放在浅色和深色底上各一份
+    public static string Assets(string photo, string outDir, string models, TextWriter log)
+    {
+        Directory.CreateDirectory(outDir);
+        using var cutter = new PhotoCutter(models);
+        var sw = Stopwatch.StartNew();
+        var a = cutter.Process(photo);
+        log.WriteLine($"  整条流程（读图、找人、找脸、精修、切头、贴纸）：{sw.Elapsed.TotalMilliseconds:0} ms（含第一次加载模型）");
+        log.WriteLine($"  头 {a.Head.Width}×{a.Head.Height}、全身 {a.Body.Width}×{a.Body.Height}、有脸 {a.HasFace}");
+        log.WriteLine($"  肤色 {Hex(a.Skin)}、衣服 {Hex(a.Shirt)}");
+        int gap = 20, sw2 = 90;
+        int W = gap + a.Head.Width + gap + a.Body.Width + gap + sw2 + gap;
+        int H = Math.Max(a.Head.Height, a.Body.Height) + gap * 2;
+        var sheet = ImageKit.Render(W, H * 2, c =>
+        {
+            foreach (var (row, bg) in new[] { (0, new SKColor(236, 236, 240)), (1, new SKColor(40, 40, 48)) })
+            {
+                float y = row * H;
+                using var b = new SKPaint { Color = bg };
+                c.DrawRect(SKRect.Create(0, y, W, H), b);
+                c.DrawImage(a.Head, gap, y + gap, SKSamplingOptions.Default);
+                c.DrawImage(a.Body, gap * 2 + a.Head.Width, y + gap, SKSamplingOptions.Default);
+                float x = gap * 3 + a.Head.Width + a.Body.Width;
+                using var skin = new SKPaint { Color = Col(a.Skin) };
+                using var shirt = new SKPaint { Color = Col(a.Shirt) };
+                c.DrawRoundRect(SKRect.Create(x, y + gap, sw2, sw2), 12, 12, skin);
+                c.DrawRoundRect(SKRect.Create(x, y + gap * 2 + sw2, sw2, sw2), 12, 12, shirt);
+            }
+        });
+        var path = Path.Combine(outDir, "assets.png");
+        sheet.SavePng(path);
+        return path;
+    }
+
+    static string Hex(Tufty.Core.Rgb c) => $"#{(int)Math.Round(c.R * 255):X2}{(int)Math.Round(c.G * 255):X2}{(int)Math.Round(c.B * 255):X2}";
+    static SKColor Col(Tufty.Core.Rgb c) => new((byte)Math.Round(c.R * 255), (byte)Math.Round(c.G * 255), (byte)Math.Round(c.B * 255));
+
     static Plane Timed(ISegmenter s, Pixels src, TextWriter log)
     {
         s.Run(src);                                   // 第一次带着加载、预热，不算

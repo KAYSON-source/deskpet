@@ -52,7 +52,11 @@ switch (opts.Command)
         foreach (var photo in photos)
         {
             var dir = photos.Length == 1 ? args[2] : Path.Combine(args[2], Path.GetFileNameWithoutExtension(photo));
-            try { foreach (var f in Tufty.Studio.MattingLab.Compare(photo, dir, models, Console.Out)) Console.WriteLine($"  → {f}"); }
+            try
+            {
+                foreach (var f in Tufty.Studio.MattingLab.Compare(photo, dir, models, Console.Out)) Console.WriteLine($"  → {f}");
+                Console.WriteLine($"  → {Tufty.Studio.MattingLab.Assets(photo, dir, models, Console.Out)}");
+            }
             catch (Exception e) { failed++; Console.WriteLine($"  ✗ {Path.GetFileName(photo)}：{e.Message}"); }
         }
         return failed == 0 ? 0 : 1;
