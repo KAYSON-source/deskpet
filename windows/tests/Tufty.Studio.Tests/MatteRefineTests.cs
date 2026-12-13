@@ -136,6 +136,52 @@ public class MatteRefineTests
         Assert.True(est < photo * 0.5f, $"估计色离发色 {est}，照片色离发色 {photo}");
     }
 
+    /// 去背景色要做两遍（Windows 加的，Mac 的测试只用了一种发色，少做哪一遍都抓不到）：
+    /// - 大半径那遍：离实心头发很远的一大片半透明，也能找回发色
+    /// - 小半径那遍：两种发色挨着时，各自的发梢不混成对方的颜色
+    [Fact]
+    public void EstimateForegroundNeedsBothPasses()
+    {
+        float[] dark = [0.12f, 0.08f, 0.06f], blond = [0.85f, 0.70f, 0.40f], blue = [0.19f, 0.45f, 0.70f];
+        static float Err(float[] f, (Plane R, Plane G, Plane B) e, int i) =>
+            MathF.Sqrt(MathF.Pow(e.R.V[i] - f[0], 2) + MathF.Pow(e.G.V[i] - f[1], 2) + MathF.Pow(e.B.V[i] - f[2], 2));
+        (Plane, Plane, Plane, Plane) Scene(int w, int h, Func<int, int, (float[] Fg, float A)> at)
+        {
+            var R = new Plane(w, h); var G = new Plane(w, h); var B = new Plane(w, h); var A = new Plane(w, h);
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    var (f, a) = at(x, y);
+                    int i = y * w + x;
+                    R.V[i] = a * f[0] + (1 - a) * blue[0]; G.V[i] = a * f[1] + (1 - a) * blue[1]; B.V[i] = a * f[2] + (1 - a) * blue[2];
+                    A.V[i] = a;
+                }
+            return (R, G, B, A);
+        }
+
+        // 1. 一大片稀疏发梢（40 像素宽、α 0.4），离实心头发 30 像素的地方
+        {
+            const int w = 200, h = 60;
+            var (R, G, B, A) = Scene(w, h, (x, _) => (dark, x < 60 ? 1 : x < 100 ? 0.4f : 0));
+            var e = MatteRefine.EstimateForeground(R, G, B, A);
+            int i = 30 * w + 90;
+            float est = Err(dark, e, i), photo = Err(dark, (R, G, B), i);
+            Assert.True(est < photo * 0.7f, $"远处的发梢：估计色离发色 {est:0.000}，照片色 {photo:0.000}");
+        }
+        // 2. 左边黑发、右边金发，下沿一条 4 像素的发梢（α 0.5）；看分界线两边 5 像素的发梢
+        {
+            const int w = 200, h = 60;
+            var (R, G, B, A) = Scene(w, h, (x, y) => (x < 100 ? dark : blond, y < 30 ? 1 : y < 34 ? 0.5f : 0));
+            var e = MatteRefine.EstimateForeground(R, G, B, A);
+            foreach (var (x, f) in new[] { (95, dark), (105, blond) })
+            {
+                int i = 32 * w + x;
+                float est = Err(f, e, i);
+                Assert.True(est < 0.26f, $"x={x} 的发梢：估计色离自己的发色 {est:0.000}（混进了另一种发色）");
+            }
+        }
+    }
+
     /// 粗蒙版：只要选中的那个人附近的人像分割（合照里别人不算）；拍的不是人时退回前景实例
     [Fact]
     public void CoarseMaskFollowsChosenInstance()

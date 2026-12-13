@@ -64,8 +64,27 @@ public static class UI
 
     static readonly FontFamily IconFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
 
-    public static TextBlock Icon(string symbol, double size, DPColor color)
+    public static FrameworkElement Icon(string symbol, double size, DPColor color)
     {
+        if (Icons.Drawn(symbol) is var (data, stroke))
+        {
+            var g = Geometry.Parse(data).Clone();
+            g.Transform = new ScaleTransform(size / 16, size / 16);
+            g.Freeze();
+            return new System.Windows.Shapes.Path
+            {
+                Data = g,
+                Stroke = DP.B(color),
+                StrokeThickness = stroke * size / 16,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round,
+                StrokeLineJoin = PenLineJoin.Round,
+                Width = size, Height = size,
+                VerticalAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Focusable = false,
+            };
+        }
         var t = new TextBlock
         {
             Text = Icons.Glyph(symbol),

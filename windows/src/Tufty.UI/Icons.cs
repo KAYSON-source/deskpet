@@ -9,7 +9,6 @@ public static class Icons
         ["gearshape"] = 0xE713,
         ["square.grid.2x2"] = 0xE8A9,
         ["plus"] = 0xE710,
-        ["fork.knife"] = 0xED56,             // 没有刀叉：用一块披萨
         ["heart"] = 0xEB51,
         ["heart.fill"] = 0xEB52,
         ["face.smiling"] = 0xE76E,
@@ -62,8 +61,21 @@ public static class Icons
         ["mug"] = 0xEC32,
     };
 
+    /// 系统图标字体里没有的，自己画（16 × 16 的格子里的线条，和 Segoe Fluent Icons 一样 1 像素粗、圆头）。
+    /// 值：路径（WPF 的路径写法）、线宽（在 16 的格子里）
+    static readonly Dictionary<string, (string Path, double Stroke)> drawn = new()
+    {
+        // 刀叉（Mac 的 fork.knife；系统字体里没有，原来用一块披萨，小了像个三角箭头）：左边叉子三个齿 + 弯底 + 柄，右边刀身 + 柄。
+        // 2026-12-14 和披萨、加粗版在 9–24 号、属性条、快捷方块里比过（TuftyProto --icon-lab），这个粗细和旁边的系统图标一样
+        ["fork.knife"] = ("M3.5,1.5 V5.5 Q3.5,8 5.5,8 Q7.5,8 7.5,5.5 V1.5 M5.5,1.5 V5.5 M5.5,8 V14.5 " +
+                          "M12,14.5 V9.5 M12,1.5 C10.2,2.8 9.8,6.5 10.2,9.5 H12 Z", 1),
+    };
+
+    /// 自己画的图标（没有 → null）
+    public static (string Path, double Stroke)? Drawn(string symbol) => drawn.TryGetValue(symbol, out var d) ? d : null;
+
     /// 找不到的符号名用爪印（不会空着）
     public static string Glyph(string symbol) => char.ConvertFromUtf32(map.TryGetValue(symbol, out var c) ? c : 0xE902);
 
-    public static bool Has(string symbol) => map.ContainsKey(symbol);
+    public static bool Has(string symbol) => map.ContainsKey(symbol) || drawn.ContainsKey(symbol);
 }
