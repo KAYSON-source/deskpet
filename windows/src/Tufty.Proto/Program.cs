@@ -14,6 +14,8 @@ using Tufty.Stage.Prototype;
 //   TuftyProto --render-poses <文件夹>   各种姿势 × 缩放出图（只画团子自己，不截屏）
 //   TuftyProto --matting-lab <照片或照片文件夹> <输出文件夹> [<模型文件夹>]
 //       抠图对比：几种模型 / 做法并排出图（模型文件夹默认是 文档\Tufty-models）。照片只在本机处理
+//   TuftyProto --ui-sample <输出文件夹> [<头像 png>]
+//       界面样板页：3 种语言 × 5 种风格 × 浅色 / 深色出图（不开窗口）
 
 Console.OutputEncoding = Encoding.UTF8;
 var opts = Options.Parse(args);
@@ -40,6 +42,9 @@ switch (opts.Command)
     case "--self-test-screens": return SelfTests.ScreensTest(opts);
     case "--render-poses": return SelfTests.RenderPoses(opts.Rest.FirstOrDefault() ?? opts.Out);
     case "--bench-draw": return SelfTests.BenchDraw();
+    case "--ui-sample" when args.Length >= 2:
+        foreach (var f in Tufty.UI.Gallery.Sample(args[1], args.Length >= 3 ? args[2] : null)) Console.WriteLine($"  → {f}");
+        return 0;
     case "--matting-lab" when args.Length >= 3:
     {
         string models = args.Length >= 4 ? args[3]

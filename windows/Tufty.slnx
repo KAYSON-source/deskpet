@@ -5,10 +5,12 @@
     <Project Path="src/Tufty.Proto/Tufty.Proto.csproj" />
     <Project Path="src/Tufty.Stage/Tufty.Stage.csproj" />
     <Project Path="src/Tufty.Studio/Tufty.Studio.csproj" />
+    <Project Path="src/Tufty.UI/Tufty.UI.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Tufty.Core.Tests/Tufty.Core.Tests.csproj" />
     <Project Path="tests/Tufty.Stage.Tests/Tufty.Stage.Tests.csproj" />
     <Project Path="tests/Tufty.Studio.Tests/Tufty.Studio.Tests.csproj" />
+    <Project Path="tests/Tufty.UI.Tests/Tufty.UI.Tests.csproj" />
   </Folder>
 </Solution>
