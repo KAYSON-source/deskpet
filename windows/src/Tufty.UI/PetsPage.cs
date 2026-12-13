@@ -274,9 +274,17 @@ public sealed class PetsPage
         cols.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(236) });
         cols.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(DP.Space.XL) });
         cols.ColumnDefinitions.Add(new ColumnDefinition());
-        var stage = Stage(p);
-        stage.VerticalAlignment = VerticalAlignment.Top;
-        cols.Children.Add(stage);
+        var left = new StackPanel { VerticalAlignment = VerticalAlignment.Top };
+        left.Children.Add(Stage(p));
+        if (p.CanEditCutout)
+        {
+            var edit = UI.Button(Text.One("pets.detail.editCutout"), ButtonKind.Ghost, ButtonSize.Small, () => m.Perform(new PetAction.EditCutout(p.Id)), "scissors");
+            edit.HorizontalAlignment = HorizontalAlignment.Left;
+            edit.Margin = new Thickness(-8, DP.Space.S, 0, 0);
+            edit.ToolTip = Text.One("pets.detail.editCutout.help");
+            left.Children.Add(edit);
+        }
+        cols.Children.Add(left);
 
         var right = new StackPanel();
         void Add(UIElement e, double gap = DP.Space.L + 2)

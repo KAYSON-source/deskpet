@@ -4,7 +4,7 @@ using Tufty.Core;
 
 // Tufty（Windows 版）。用法：
 //   Tufty                                   桌宠出来（右键桌宠 → 退出 Tufty）
-//   Tufty --self-test-actions [--out <文件夹>]
+//   Tufty --self-test-actions [--out <文件夹>] [--photo <照片>]（给了照片就再走一遍新建向导）
 //       动作自测：在窗口上玩、几只之间、电脑联动。会改数据，只能在数据副本上跑：
 //       先设 DESKPET_DATA_DIR=<副本文件夹>（和 Mac 一样）
 //   Tufty --watch-desktops [--seconds 180] [--out <文件夹>]
@@ -20,6 +20,8 @@ static class Program
     static int Main(string[] args)
     {
         Console.OutputEncoding = Encoding.UTF8;
+        // await 之后回到主线程（创建向导在后台抠图，抠好了要改界面）：消息循环会顺带处理 WPF 的派发
+        SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext(System.Windows.Threading.Dispatcher.CurrentDispatcher));
         string? command = args.FirstOrDefault();
         string outDir = Path.Combine(Path.GetTempPath(), "tufty-w3");
         for (int i = 0; i < args.Length - 1; i++) if (args[i] == "--out") outDir = args[i + 1];
@@ -51,7 +53,9 @@ static class Program
                     return 2;
                 }
                 using var app = new TuftyApp(store);
-                return new ActionsSelfTest(app, outDir).Run();
+                string? photo = null;
+                for (int i = 0; i < args.Length - 1; i++) if (args[i] == "--photo") photo = args[i + 1];
+                return new ActionsSelfTest(app, outDir, photo).Run();
             }
             case "--watch-desktops":
             {
