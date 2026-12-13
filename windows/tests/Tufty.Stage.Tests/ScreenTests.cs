@@ -1,4 +1,5 @@
 using Tufty.Stage;
+using Tufty.Stage.Prototype;
 using Xunit;
 
 namespace Tufty.Stage.Tests;

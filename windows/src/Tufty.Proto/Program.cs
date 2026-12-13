@@ -1,6 +1,7 @@
-﻿using System.Text;
+using System.Text;
 using Tufty.Proto;
 using Tufty.Stage;
+using Tufty.Stage.Prototype;
 
 // W0 小样。用法：
 //   TuftyProto walk                      小样 1：团子在任务栏上走（右键团子 → 退出）

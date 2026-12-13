@@ -1,4 +1,6 @@
-namespace Tufty.Stage;
+namespace Tufty.Stage.Prototype;
+
+// W0 小样的身体（只在小样 TuftyProto 里用）。真正的桌宠用 PetBody（W3 照 Mac 版 PetBody 全部翻过来的）
 
 /// 小样用的身体状态（Mac 版 PetMode 里用得到的几种）
 public enum Mode { Idle, Walking, Falling, Sitting, Dragging }
@@ -72,7 +74,7 @@ public sealed class Walker
         Feet = p;
         Vel = default;
         StandingOn = null; Perch = null;
-        Screen = Stage.Screens.At(w.Screens, p);
+        Screen = Screens.At(w.Screens, p);
         Unit = unitFrom = unitTo = TargetUnit;
         unitT = 1;
     }
@@ -85,9 +87,9 @@ public sealed class Walker
     {
         var events = new List<BodyEvent>();
         if (w.Screens.Count == 0) return events;
-        Screen ??= Stage.Screens.At(w.Screens, Feet);
+        Screen ??= Screens.At(w.Screens, Feet);
         // 屏幕换了（拔掉、改缩放）：拿新的那份
-        Screen = w.Screens.FirstOrDefault(s => s.Handle == Screen.Handle) ?? Stage.Screens.At(w.Screens, Feet);
+        Screen = w.Screens.FirstOrDefault(s => s.Handle == Screen.Handle) ?? Screens.At(w.Screens, Feet);
 
         // 缩放平滑地变到这块屏幕的（脚底是支点，所以只是原地变大变小）
         double target = TargetUnit;
@@ -146,7 +148,7 @@ public sealed class Walker
         }
 
         // 左右两边能不能走过去（旁边连着一块地面不比脚高的屏幕）
-        ScreenInfo? Next(int side) => w.CrossScreens ? Stage.Screens.Neighbor(w.Screens, Screen, side, Feet.Y) : null;
+        ScreenInfo? Next(int side) => w.CrossScreens ? Screens.Neighbor(w.Screens, Screen, side, Feet.Y) : null;
         bool Passable(int side, bool inAir)
         {
             var n = Next(side);

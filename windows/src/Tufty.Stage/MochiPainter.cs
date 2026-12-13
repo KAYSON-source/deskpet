@@ -1,4 +1,5 @@
-﻿using SkiaSharp;
+using Tufty.Core;
+using SkiaSharp;
 
 namespace Tufty.Stage;
 
@@ -6,15 +7,31 @@ namespace Tufty.Stage;
 public struct RigState
 {
     public double T;            // 一直在走的时钟（秒）
-    public Mode Mode;
+    public PetMode Mode;
     public double ModeTime;     // 进入这个状态多久了
     public double WalkPhase;
     public double Facing;
     public double Squash;
     public double Swing;
     public bool Perched;        // 坐在窗口顶边上
+    public double Reveal;       // 躲边时探出来的程度 0…1
+    public PropKind? Holding;   // 手里拿着什么（扇扇子、举牌、捧着、敲键盘）；拿不住的姿势下是 null
 
     public readonly double Ease(double seconds) => Math.Min(1, ModeTime / seconds) is var k ? k * k * (3 - 2 * k) : 0;
+
+    /// 伸懒腰的进度包络：0 → 1（慢慢伸开）→ 保持 → 1 → 0（收回来）
+    public readonly double StretchAmount
+    {
+        get
+        {
+            double up = Math.Min(1, ModeTime / 0.45), down = Math.Min(1, Math.Max(0, (PetBrain.StretchLength - ModeTime) / 0.4));
+            double k = Math.Min(up, down);
+            return k * k * (3 - 2 * k);
+        }
+    }
+
+    /// 打滚转了多少（弧度，朝前滚是顺时针）。按走过的路程算：WalkPhase × 16 = 走了多少点
+    public readonly double RollAngle(double radius) => -Facing * WalkPhase * 16 / radius;
 }
 
 /// 团子身体的姿势（Mac 版 MochiPose）
@@ -46,12 +63,16 @@ public sealed class MochiPainter : IDisposable
     readonly SKPath body = BodyPath(), handL = HandPath(-1), handR = HandPath(1), footL = FootPath(-1), footR = FootPath(1);
     readonly SKPaint whitePaint, linePaint, fillPaint, shadowLayer;
     readonly SKImage head;
+    readonly bool ownsHead;
     /// 头在 300×300 画稿里贴纸图的大小（Mac：裁掉透明边 256×272，再加 16 的贴纸边）
-    const float HeadImgW = 288, HeadImgH = 304;
+    const float DrawnHeadW = 288, DrawnHeadH = 304;
+    /// 头图的大小（画出来的蘑菇头，或者照片抠出来的头）
+    readonly float HeadImgW, HeadImgH;
     /// 头按最大 128×124 等比放（Mac HeadLayer.set）
-    public static readonly double HeadScale = Math.Min(128 / HeadImgW, 124 / HeadImgH);
+    public readonly double HeadScale;
 
-    public MochiPainter()
+    /// headImage：照片抠出来的头（带贴纸边）；null = 画出来的蘑菇头（默认团子）。头图归调用的人管，这里不释放
+    public MochiPainter(SKImage? headImage = null)
     {
         top = Mix(Sky, SKColors.White, 0.25);
         bottom = Scale(Sky, 0.94);
@@ -61,15 +82,24 @@ public sealed class MochiPainter : IDisposable
         linePaint = new SKPaint { Color = line, IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = Line, StrokeJoin = SKStrokeJoin.Round, StrokeCap = SKStrokeCap.Round };
         fillPaint = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Fill };
         shadowLayer = new SKPaint();
-        head = DrawHeadImage();
+        ownsHead = headImage == null;
+        head = headImage ?? DrawHeadImage();
+        HeadImgW = headImage?.Width ?? DrawnHeadW;
+        HeadImgH = headImage?.Height ?? DrawnHeadH;
+        HeadScale = Math.Min(128 / HeadImgW, 124 / HeadImgH);
     }
+
+    /// 头占的地方（点，相对脚底，y 朝上；Mac HeadLayer.rect）：摸头、点头用
+    public Box HeadRect => new(-HeadImgW / 2 * HeadScale, NeckY, HeadImgW / 2 * HeadScale, NeckY + HeadImgH * HeadScale);
+    /// 身子能点到的地方（Mac MochiRig.hitRect）
+    public static Box HitRect => new(-34, 0, 34, NeckY + 8);
 
     public void Dispose()
     {
         foreach (var p in new[] { body, handL, handR, footL, footR }) p.Dispose();
         FreeSprites();
         shadowLayer.ImageFilter?.Dispose();
-        whitePaint.Dispose(); linePaint.Dispose(); fillPaint.Dispose(); shadowLayer.Dispose(); spritePaint.Dispose(); head.Dispose();
+        whitePaint.Dispose(); linePaint.Dispose(); fillPaint.Dispose(); shadowLayer.Dispose(); spritePaint.Dispose(); if (ownsHead) head.Dispose();
     }
 
     static SKColor Rgb(double r, double g, double b) => new((byte)Math.Round(r * 255), (byte)Math.Round(g * 255), (byte)Math.Round(b * 255));
@@ -119,12 +149,12 @@ public sealed class MochiPainter : IDisposable
         double tilt = 0, hop = 0, headDY = 0, lean = 0;
         switch (s.Mode)
         {
-            case Mode.Idle:
+            case PetMode.Idle:
                 p.Sy = 1 + br * 0.035; p.Sx = 1 - br * 0.02;
                 p.HandL = br * 0.12; p.HandR = br * 0.12;
                 tilt = Math.Sin(t * 0.9) * 0.05;
                 break;
-            case Mode.Walking:
+            case PetMode.Walking:
             {
                 // 一蹦一蹦：离地时拉长，落地时压扁
                 double ph = s.WalkPhase * 0.5, up = Math.Abs(Math.Sin(ph));
@@ -136,7 +166,15 @@ public sealed class MochiPainter : IDisposable
                 tilt = -s.Facing * 0.06 + Math.Sin(ph * 2) * 0.04;
                 break;
             }
-            case Mode.Dragging:
+            case PetMode.Sleeping:
+            {
+                double b2 = Math.Sin(t * 1.3);
+                p.Sy = 0.9 + b2 * 0.03; p.Sx = 1.06 - b2 * 0.02;
+                tilt = 0.34; headDY = -2 + b2 * 1;
+                p.HandL = -0.25; p.HandR = -0.25;
+                break;
+            }
+            case PetMode.Dragging:
             {
                 // 被拎起来：拉成长条，小手小脚晃
                 double w = Math.Sin(t * 10);
@@ -146,14 +184,73 @@ public sealed class MochiPainter : IDisposable
                 tilt = -s.Swing * 0.35;
                 break;
             }
-            case Mode.Falling:
+            case PetMode.Falling:
             {
                 double w = Math.Sin(t * 14);
                 p.Sy = 1.08; p.Sx = 0.94;
                 p.HandL = 1.6 + w * 0.2; p.HandR = 1.6 - w * 0.2;
                 break;
             }
-            case Mode.Sitting:
+            case PetMode.Eating:
+            {
+                double ch = Math.Abs(Math.Sin(s.ModeTime * 13));
+                p.Sy = 1 - ch * 0.08; p.Sx = 1 + ch * 0.06;
+                headDY = -ch * 2;
+                p.HandL = 0.8 + ch * 0.2; p.HandR = 0.8 + ch * 0.2;
+                tilt = Math.Sin(s.ModeTime * 6) * 0.05;
+                break;
+            }
+            case PetMode.Happy:
+            {
+                double w = Math.Sin(t * 12), up = Math.Abs(Math.Sin(t * 9));
+                hop = up * 12;
+                p.Sy = 1 + up * 0.06 - (1 - up) * 0.06; p.Sx = 2 - p.Sy;
+                p.HandL = 1.7 + w * 0.35; p.HandR = 1.7 - w * 0.35;
+                tilt = Math.Sin(t * 9) * 0.12;
+                break;
+            }
+            case PetMode.Excited:
+            {
+                double j = Math.Sin(t * 16);
+                p.Sy = 1 + j * 0.04; p.Sx = 1 - j * 0.03;
+                p.HandL = 0.6 + j * 0.25; p.HandR = 0.6 - j * 0.25;
+                tilt = Math.Sin(t * 5) * 0.06;
+                break;
+            }
+            case PetMode.Docked:
+                lean = -s.Facing * 0.16;
+                tilt = -s.Facing * 0.12 + Math.Sin(t * 0.9) * 0.03;
+                p.Sy = 1 + br * 0.03;
+                if (s.Reveal > 0.5)
+                {
+                    double wave = 1.9 + Math.Sin(t * 12) * 0.4;
+                    if (s.Facing < 0) p.HandL = wave; else p.HandR = wave;
+                }
+                break;
+            case PetMode.Lying:
+            {
+                // 摊成一滩
+                double e = s.Ease(0.45), b2 = Math.Sin(t * 1.6);
+                p.Sy = 1 - 0.28 * e + b2 * 0.02; p.Sx = 1 + 0.22 * e - b2 * 0.015;
+                p.HandL = -0.55 * e; p.HandR = -0.55 * e;
+                tilt = 0.12 * e * -s.Facing + Math.Sin(t * 0.7) * 0.04;
+                break;
+            }
+            case PetMode.Rolling:
+                // 整个转起来在 Draw 里按轮廓贴地做（Turn）
+                p.HandL = 0.6; p.HandR = 0.6;
+                p.Sy = 0.96; p.Sx = 1.03;
+                break;
+            case PetMode.Stretching:
+            {
+                double k = s.StretchAmount;
+                p.Sy = 1 + 0.16 * k; p.Sx = 1 - 0.08 * k;
+                p.HandL = 0.2 + 1.9 * k; p.HandR = 0.2 + 1.9 * k;
+                hop = 2 * k;
+                tilt = Math.Sin(s.ModeTime * 3) * 0.06 * k;
+                break;
+            }
+            case PetMode.Sitting:
             {
                 double e = s.Ease(0.3);
                 p.Sy = 1 - 0.07 * e + br * 0.03; p.Sx = 1 + 0.05 * e - br * 0.02;
@@ -169,7 +266,86 @@ public sealed class MochiPainter : IDisposable
                 break;
             }
         }
+        // 拿着道具：左手扇扇子、右手举牌、两只手捧着、敲键盘
+        switch (s.Holding)
+        {
+            case PropKind.Fan: p.HandL = 1.6 + Math.Sin(t * 11) * 0.25; break;
+            case PropKind.Sign: p.HandR = 1.2; break;
+            case PropKind.File or PropKind.Book: p.HandL = 0.8; p.HandR = 0.8; break;
+            case PropKind.Keyboard: p.HandL = 0.25 + Math.Sin(t * 17) * 0.15; p.HandR = 0.25 + Math.Sin(t * 17 + 1.7) * 0.15; break;
+        }
         return (p, tilt, hop, headDY, lean);
+    }
+
+    // MARK: 打滚：整个轮廓绕中心转，再上下挪一挪让最低点刚好贴地（Mac Figure）
+
+    (SKPoint[] Points, float Center)? figure;
+
+    /// 整个桌宠的大致轮廓：头图不透明部分的边缘 + 身子的范围（缩进 5 点），脚底在 y = 0
+    (SKPoint[] Points, float Center) Figure()
+    {
+        if (figure is { } f) return f;
+        var b = BodyInk(new MochiPose());
+        b.Inflate(-5, -5);
+        var pts = new List<SKPoint> { new(b.Left, 0), new(b.Right, 0), new(b.Left, b.Bottom), new(b.Right, b.Bottom) };
+        var hr = HeadRect;
+        const int n = 48;
+        int w = Math.Max(1, Math.Min(n, head.Width)), h = Math.Max(1, Math.Min(n, head.Height));
+        using (var bmp = new SKBitmap(w, h, SKColorType.Bgra8888, SKAlphaType.Premul))
+        using (var c = new SKCanvas(bmp))
+        {
+            c.Clear(SKColors.Transparent);
+            c.DrawImage(head, SKRect.Create(0, 0, w, h), new SKSamplingOptions(SKFilterMode.Linear));
+            bool Solid(int x, int y) => bmp.GetPixel(x, y).Alpha > 64;          // y = 0 是最上面一行
+            SKPoint Pt(int x, int y) => new((float)(hr.MinX + (x + 0.5) / w * hr.Width), (float)(hr.MaxY - (y + 0.5) / h * hr.Height));
+            int before = pts.Count;
+            for (int y = 0; y < h; y++)
+            {
+                int l = Enumerable.Range(0, w).FirstOrDefault(x => Solid(x, y), -1);
+                if (l < 0) continue;
+                int r = Enumerable.Range(0, w).Last(x => Solid(x, y));
+                pts.Add(Pt(l, y)); pts.Add(Pt(r, y));
+            }
+            for (int x = 0; x < w; x++)
+            {
+                int t = Enumerable.Range(0, h).FirstOrDefault(y => Solid(x, y), -1);
+                if (t < 0) continue;
+                int bo = Enumerable.Range(0, h).Last(y => Solid(x, y));
+                pts.Add(Pt(x, t)); pts.Add(Pt(x, bo));
+            }
+            if (pts.Count == before) { pts.Add(new((float)hr.MinX, (float)hr.MinY)); pts.Add(new((float)hr.MaxX, (float)hr.MaxY)); }
+        }
+        float lo = pts.Min(q => q.Y), hi = pts.Max(q => q.Y);
+        figure = ([.. pts], (lo + hi) / 2);
+        return figure.Value;
+    }
+
+    /// 身子、小手、小脚连起来的范围（点，脚底为原点，y 朝上；Mac MochiBodyPainter.inkBounds）
+    SKRect BodyInk(MochiPose p)
+    {
+        var bt = SKMatrix.CreateTranslation((float)BodyPivot.X, (float)BodyPivot.Y)
+            .PreConcat(SKMatrix.CreateScale((float)p.Sx, (float)p.Sy))
+            .PreConcat(SKMatrix.CreateTranslation((float)-BodyPivot.X, (float)-BodyPivot.Y));
+        var r = bt.MapRect(body.Bounds);
+        var (hlx, hly) = HandPivot(-1, p); var (hrx, hry) = HandPivot(1, p);
+        r.Union(SKMatrix.CreateTranslation(hlx, hly).PreConcat(SKMatrix.CreateRotation((float)-p.HandL)).MapRect(handL.Bounds));
+        r.Union(SKMatrix.CreateTranslation(hrx, hry).PreConcat(SKMatrix.CreateRotation((float)p.HandR)).MapRect(handR.Bounds));
+        var (flx, fly) = FootPivot(-1, p.FootL, p.Sx); var (frx, fry) = FootPivot(1, p.FootR, p.Sx);
+        r.Union(SKMatrix.CreateTranslation(flx, fly).MapRect(footL.Bounds));
+        r.Union(SKMatrix.CreateTranslation(frx, fry).MapRect(footR.Bounds));
+        return r;
+    }
+
+    /// 打滚时整个转多少、挪多少（angle = 0 时就是原样）
+    public SKMatrix Turn(in RigState s)
+    {
+        if (s.Mode != PetMode.Rolling) return SKMatrix.Identity;
+        var (pts, center) = Figure();
+        float a = (float)s.RollAngle(center);
+        if (a == 0) return SKMatrix.Identity;
+        var turn = SKMatrix.CreateRotation(a).PreConcat(SKMatrix.CreateTranslation(0, -center));
+        float low = pts.Min(q => turn.MapPoint(q).Y);
+        return SKMatrix.CreateTranslation(0, -low).PreConcat(turn);
     }
 
     /// 在 canvas 上画一帧。feet = 脚底在画布上的像素位置，unit = 一个点几个像素
@@ -182,6 +358,7 @@ public sealed class MochiPainter : IDisposable
         c.Translate(feet.X, feet.Y);
         c.Scale(u, -u);                                    // 从这里起是「点」、y 朝上（和 Mac 一样）
         c.Translate(0, (float)hop);
+        c.Concat(Turn(s));
         c.RotateRadians((float)lean);
         c.Scale((float)(2 - s.Squash), (float)s.Squash);
         var root = c.TotalMatrix;
@@ -357,12 +534,12 @@ public sealed class MochiPainter : IDisposable
     {
         // 画稿里的内容范围（裁掉透明边后）是 x 22…278、y 18…290；贴纸边每边再加 16
         const float ox = 22 - 16, oy = 18 - 16;
-        var info = new SKImageInfo((int)HeadImgW, (int)HeadImgH, SKColorType.Bgra8888, SKAlphaType.Premul);
+        var info = new SKImageInfo((int)DrawnHeadW, (int)DrawnHeadH, SKColorType.Bgra8888, SKAlphaType.Premul);
         using var surface = SKSurface.Create(info);
         var c = surface.Canvas;
         c.Clear(SKColors.Transparent);
         // 画稿坐标（y 朝上）→ 图片像素（y 朝下）
-        c.Translate(-ox, HeadImgH + oy);
+        c.Translate(-ox, DrawnHeadH + oy);
         c.Scale(1, -1);
 
         var face = SKRect.Create(30, 18, 240, 230);
@@ -373,7 +550,7 @@ public sealed class MochiPainter : IDisposable
         using (var sh = new SKPaint { ImageFilter = SKImageFilter.CreateDropShadow(0, 1.5f, 4.8f, 4.8f, new SKColor(0, 0, 0, (byte)(0.28 * 255))) })
         {
             c.Save(); c.ResetMatrix(); c.SaveLayer(sh);
-            c.Translate(-ox, HeadImgH + oy); c.Scale(1, -1);
+            c.Translate(-ox, DrawnHeadH + oy); c.Scale(1, -1);
             c.DrawOval(face, sil);
             c.DrawOval(hair, sil);
             c.Restore(); c.Restore();
