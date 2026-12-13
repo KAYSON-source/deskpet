@@ -4,6 +4,7 @@
   "pets.mood.sleeping": "쿨쿨 자는 중",
   "pets.mood.docked": "화면 구석에서 몰래 보는 중",
   "pets.mood.hidden": "메뉴 막대에 숨어 있는 중",
+  "pets.mood.hidden@windows": "알림 영역에 숨어 있는 중",
   "pets.mood.stored": "보금자리에서 쉬는 중",
   "pets.mood.following": "커서를 졸졸 따라가는 중",
   "pets.mood.hungry": "배가 꼬르륵꼬르륵",

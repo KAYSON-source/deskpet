@@ -16,6 +16,8 @@ using Tufty.Stage.Prototype;
 //       抠图对比：几种模型 / 做法并排出图（模型文件夹默认是 文档\Tufty-models）。照片只在本机处理
 //   TuftyProto --ui-sample <输出文件夹> [<头像 png>]
 //       界面样板页：3 种语言 × 5 种风格 × 浅色 / 深色出图（不开窗口）
+//   TuftyProto --ui-panel <输出文件夹> [<头像 png>]
+//       托盘面板：6 种情况 × 3 种语言 × 5 种风格 × 浅色 / 深色出图
 //   TuftyProto --icon-lab <输出文件夹> <符号名>...
 //       图标对比：候选图标和旁边的系统图标放一起，各种大小、在属性条和快捷方块里
 //   TuftyProto --font-lab <输出文件夹> [<字体文件夹>]
@@ -48,6 +50,9 @@ switch (opts.Command)
     case "--bench-draw": return SelfTests.BenchDraw();
     case "--ui-sample" when args.Length >= 2:
         foreach (var f in Tufty.UI.Gallery.Sample(args[1], args.Length >= 3 ? args[2] : null)) Console.WriteLine($"  → {f}");
+        return 0;
+    case "--ui-panel" when args.Length >= 2:
+        foreach (var f in Tufty.UI.Gallery.Panel(args[1], args.Length >= 3 ? args[2] : null)) Console.WriteLine($"  → {f}");
         return 0;
     case "--icon-lab" when args.Length >= 3:
         foreach (var f in Tufty.UI.IconLab.Render(args[1], args[2..], ["heart.fill", "moon.fill", "face.smiling", "photo"]))

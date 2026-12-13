@@ -4,6 +4,7 @@
   "pets.mood.sleeping": "Fast asleep",
   "pets.mood.docked": "Peeking at you from the edge",
   "pets.mood.hidden": "Hiding in the menu bar",
+  "pets.mood.hidden@windows": "Hiding in the system tray",
   "pets.mood.stored": "Resting at home",
   "pets.mood.following": "Chasing your cursor",
   "pets.mood.hungry": "Tummy’s rumbling",

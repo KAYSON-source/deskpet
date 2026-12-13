@@ -64,7 +64,11 @@ public static class Gallery
     public static List<string> Sample(string outDir, string? avatarPng = null) =>
         RenderAll(outDir, "sample", _ => SamplePage.Build(avatarPng is { } p && File.Exists(p) ? Load(p) : null), SamplePage.Width);
 
-    static BitmapImage Load(string path)
+    /// 托盘面板：6 种情况并排（3 × 2）
+    public static List<string> Panel(string outDir, string? avatarPng = null) =>
+        RenderAll(outDir, "panel", _ => PanelSheet.Build(avatarPng is { } p && File.Exists(p) ? Load(p) : null), PanelSheet.Width);
+
+    internal static BitmapImage Load(string path)
     {
         var b = new BitmapImage();
         b.BeginInit();
