@@ -18,6 +18,19 @@ public sealed record FaceFound(SKRect Box, float Score, SKPoint[] Keypoints, SKP
                                          148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109];
 
     public SKPoint[] Pick(int[] idx) => [.. idx.Select(i => Mesh[i])];
+
+    /// 五官位置（和 Mac 版 FaceRig.anchors 一样的算法）：两眼轮廓的中心（按 x 排左右）、脸轮廓最低点当下巴、
+    /// 轮廓左右宽度当脸宽（至少眼距的 1.6 倍）
+    public Tufty.Core.FaceAnchors Anchors()
+    {
+        static Tufty.Core.PointD Center(SKPoint[] e) => new(e.Average(p => (double)p.X), e.Average(p => (double)p.Y));
+        var eyes = new[] { Center(Pick(RightEye)), Center(Pick(LeftEye)) }.OrderBy(p => p.X).ToArray();
+        double d = Math.Sqrt((eyes[1].X - eyes[0].X) * (eyes[1].X - eyes[0].X) + (eyes[1].Y - eyes[0].Y) * (eyes[1].Y - eyes[0].Y));
+        var oval = Pick(Oval);
+        var low = oval.MaxBy(p => p.Y);
+        double width = Math.Max(oval.Max(p => p.X) - oval.Min(p => p.X), d * 1.6);
+        return new Tufty.Core.FaceAnchors(eyes[0], eyes[1], new Tufty.Core.PointD(low.X, low.Y), width);
+    }
 }
 
 /// 找脸、找五官（Google MediaPipe 的两个小模型，Apache 2.0，转成了 ONNX）。全在本机跑
@@ -165,6 +178,13 @@ public sealed class FaceMesh : IDisposable
         c.DrawRect(f.Box, box);
         using var dot = new SKPaint { IsAntialias = true, Color = SKColors.Blue };
         foreach (var p in f.Keypoints) c.DrawCircle(p, 5 / k, dot);
+        // 五官位置：两眼中心（白圈）、下巴（白方块）、脸宽（白线，画在两眼高度）
+        var an = f.Anchors();
+        using var mark = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 3 / k, Color = SKColors.White };
+        foreach (var e in new[] { an.LeftEye, an.RightEye }) c.DrawCircle((float)e.X, (float)e.Y, 7 / k, mark);
+        c.DrawRect(SKRect.Create((float)an.Chin.X - 6 / k, (float)an.Chin.Y - 6 / k, 12 / k, 12 / k), mark);
+        var ec = an.EyeCenter;
+        c.DrawLine((float)(ec.X - an.FaceWidth / 2), (float)ec.Y, (float)(ec.X + an.FaceWidth / 2), (float)ec.Y, mark);
         using var snap = s.Snapshot();
         using var d = snap.Encode(SKEncodedImageFormat.Png, 100);
         using var file = File.Create(path);
