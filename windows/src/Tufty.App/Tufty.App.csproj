@@ -19,6 +19,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Tufty.Stage\Tufty.Stage.csproj" />
     <ProjectReference Include="..\Tufty.UI\Tufty.UI.csproj" />
+    <ProjectReference Include="..\Tufty.Studio\Tufty.Studio.csproj" />
   </ItemGroup>
 
 </Project>

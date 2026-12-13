@@ -12,7 +12,7 @@ public class CreateModelTests
     public CreateModelTests() => Text.Use("zh-Hans");
 
     /// 假的修图编辑器：只记数，不真的抠图
-    sealed class FakeEditor(bool hasFace = true, CutoutEdits? edits = null) : ICutoutEditing
+    internal sealed class FakeEditor(bool hasFace = true, CutoutEdits? edits = null) : ICutoutEditing
     {
         public Size ImageSize => new(400, 600);
         public bool HasFace => hasFace;

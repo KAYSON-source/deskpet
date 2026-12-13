@@ -64,6 +64,8 @@ public static class PersonalityLook
 {
     public static string Title(this PetPersonality p) => Text.One($"personality.{Text.KeyOf(p)}.title");
     public static string Blurb(this PetPersonality p) => Text.One($"personality.{Text.KeyOf(p)}.blurb");
+    /// 选性格时的示范台词
+    public static string Sample(this PetPersonality p) => Text.One($"personality.{Text.KeyOf(p)}.sample");
     public static string Symbol(this PetPersonality p) => p switch
     {
         PetPersonality.Lively => "bolt.fill",
