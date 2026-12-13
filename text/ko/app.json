@@ -5,6 +5,7 @@
   "app.say.launch.back": "나 돌아왔어~",
   "app.say.launch.first_run": "안녕! 난 모찌야~",
   "app.say.launch.no_pets": "안녕! 메뉴 막대의 🐾를 누르고\n친구 사진을 골라 줘",
+  "app.say.launch.no_pets@windows": "안녕! 작업 표시줄의 🐾를 누르고\n친구 사진을 골라 줘",
   "app.say.follow.start": [
     "따라갈게!",
     "출발~",
@@ -38,6 +39,7 @@
   "app.say.theme_changed": "‘{风格}’ 테마로 바꿨어~",
   "app.say.renamed": "이제 날 {名字:이라고/라고} 불러 줘~",
   "app.say.onboarding.skipped": "친구 모습으로 바꾸고 싶으면\n메뉴 막대의 🐾 → 새 펫",
+  "app.say.onboarding.skipped@windows": "친구 모습으로 바꾸고 싶으면\n작업 표시줄의 🐾 → 새 펫",
   "app.say.scale.bigger": "키가 컸다~",
   "app.say.scale.smaller": "작아졌어~",
   "app.say.scale.normal": "이게 딱 좋아~",

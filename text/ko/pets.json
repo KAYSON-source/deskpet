@@ -74,6 +74,7 @@
   "pets.detail.defaultFooter": "친구 사진으로 펫을 만들면 모찌가 새 친구에게 자리를 내줘요",
   "pets.detail.delete": "“{名字}” 삭제…",
   "pets.detail.delete.help": "사진과 파일은 휴지통으로 옮겨져서 되살릴 수 있어요",
+  "pets.detail.delete.help@windows": "사진과 파일은 휴지통으로 옮겨져서 되살릴 수 있어요",
   "pets.record.title": "기록",
   "pets.record.petted": "쓰다듬기",
   "pets.record.petted.unit": "번",

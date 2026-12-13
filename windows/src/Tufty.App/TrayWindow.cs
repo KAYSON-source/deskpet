@@ -125,12 +125,14 @@ sealed unsafe class TrayWindow : IDisposable
     // MARK: 菜单
 
     /// 弹出菜单，返回点了哪一项（0 = 没点）。会一直等到菜单关掉
-    public int ShowMenu(IReadOnlyList<TrayItem> items, int x, int y)
+    /// below = 从鼠标往下弹（右键桌宠）；x、y 为 -1 时用鼠标现在的位置
+    public int ShowMenu(IReadOnlyList<TrayItem> items, int x, int y, bool below = false)
     {
         var bitmaps = new List<nint>();
         var m = Build(items, bitmaps);
-        Native.SetForegroundWindow(Hwnd);              // 你点了托盘图标才弹；不这样点菜单外面它不会关
-        int cmd = Native.TrackPopupMenu(m, Native.TPM_RETURNCMD | Native.TPM_RIGHTBUTTON | Native.TPM_NONOTIFY | AppNative.TPM_BOTTOMALIGN, x, y, 0, Hwnd, 0);
+        if (x < 0 && y < 0) { POINT p; Native.GetCursorPos(&p); x = p.X; y = p.Y; }
+        Native.SetForegroundWindow(Hwnd);              // 你点了托盘图标 / 桌宠才弹；不这样点菜单外面它不会关
+        int cmd = Native.TrackPopupMenu(m, Native.TPM_RETURNCMD | Native.TPM_RIGHTBUTTON | Native.TPM_NONOTIFY | (below ? 0 : AppNative.TPM_BOTTOMALIGN), x, y, 0, Hwnd, 0);
         Native.PostMessageW(Hwnd, 0, 0, 0);            // 系统要求：弹完菜单发个空消息，菜单才能正常收起
         Native.DestroyMenu(m);                         // 子菜单跟着一起销毁
         foreach (var b in bitmaps) Native.DeleteObject(b);

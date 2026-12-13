@@ -5,6 +5,7 @@
   "app.say.launch.back": "我回来啦~",
   "app.say.launch.first_run": "嗨! 我是团子~",
   "app.say.launch.no_pets": "嗨! 点菜单栏的小爪印\n选一张朋友的照片吧",
+  "app.say.launch.no_pets@windows": "嗨! 点任务栏的小爪印\n选一张朋友的照片吧",
   "app.say.follow.start": [
     "我跟着你!",
     "出发~",
@@ -38,6 +39,7 @@
   "app.say.theme_changed": "换成「{风格}」风格啦~",
   "app.say.renamed": "以后叫我「{名字}」啦~",
   "app.say.onboarding.skipped": "想换成朋友的话\n点菜单栏的小爪印 → 新建",
+  "app.say.onboarding.skipped@windows": "想换成朋友的话\n点任务栏的小爪印 → 新建",
   "app.say.scale.bigger": "长高啦~",
   "app.say.scale.smaller": "变得小小的~",
   "app.say.scale.normal": "这样刚刚好~",

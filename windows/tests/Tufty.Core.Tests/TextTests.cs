@@ -7,7 +7,7 @@ namespace Tufty.Core.Tests;
 /// 文字表里还有很多 Windows 还没做到的界面文字（Mac 在用），所以不查「没人用」，只查 win. 开头的
 public class TextTests
 {
-    static readonly string Src = Path.Combine(RepoRoot(), "windows", "src", "Tufty.Core");
+    static readonly string Src = Path.Combine(RepoRoot(), "windows", "src");   // 所有 Windows 代码（界面、App 里也有只在 Windows 用的字）
 
     static IEnumerable<string> SourceFiles() =>
         Directory.GetFiles(Src, "*.cs", SearchOption.AllDirectories)
@@ -50,7 +50,7 @@ public class TextTests
         var keys = Text.Keys.ToHashSet();
         // 代码里直接写的键：Text.One("…") / Text.Lines("…")，还有 a ? "pet.x" : "pet.y" 这样的
         var written = SourceFiles().SelectMany(p => Regex.Matches(File.ReadAllText(p), "\"([a-z][A-Za-z]*(?:\\.[A-Za-z]+)+)\"").Select(m => m.Groups[1].Value))
-            .Where(k => !k.EndsWith(".png") && !k.EndsWith(".json"))   // 文件名不是键
+            .Where(k => !k.EndsWith(".png") && !k.EndsWith(".json") && !k.EndsWith(".onnx"))   // 文件名不是键
             .Where(k => k.Split('.')[0] is "pet" or "link" or "tagalong" or "chat" or "today" or "personality" or "body" or "pack"
                         or "outfit" or "voice" or "quiet" or "frequency" or "pomodoro" or "model").ToHashSet();
         var wrong = written.Where(k => !keys.Contains(k)).ToList();

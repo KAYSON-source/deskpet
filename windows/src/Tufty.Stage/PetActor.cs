@@ -9,7 +9,7 @@ namespace Tufty.Stage;
 /// 每帧：读鼠标 → 大脑决定想干什么 → 身体按状态移动 → 身体的反馈交回大脑 → 画出来。
 /// 这里只做「读系统状态」和「执行效果」，行为逻辑都在 PetBrain / PetBody 里。
 /// 鼠标跟班（Mac 的 TagalongActor）在 W7 做
-public sealed class PetActor : IPetWindowEvents, IDisposable
+public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
 {
     /// 桌宠窗口的大小和脚底的位置（点）：窗口跟着桌宠移动，只比桌宠本身大一圈（留给气泡和特效）。和 Mac 的 K 一样
     public const double WinW = 320, WinH = 330, FeetY = 44;
@@ -452,6 +452,24 @@ public sealed class PetActor : IPetWindowEvents, IDisposable
     // MARK: 吃文件（拖文件到桌宠身上 → 移到回收站）
 
     public void FileHover(bool on) { brain.FileHover(on); Flush(); }
+
+    /// 文件拖到身上松手：一个个放进回收站（放不进去的跳过），吃掉了几个就说几个（和 Mac eatFiles 一样）
+    public void FilesDropped(IReadOnlyList<string> paths) => EatFiles(paths);
+
+    public int EatFiles(IReadOnlyList<string> paths)
+    {
+        int n = 0;
+        foreach (var p in paths)
+        {
+            try { RecycleBin.Send(p); n++; }
+            catch (Exception) { }
+        }
+        AteFiles(n);
+        return n;
+    }
+
+    /// 窗口能不能接住拖来的文件（自测看）
+    public bool AcceptsFiles => window is Win32PetWindow w && w.AcceptsFiles;
 
     public void AteFiles(int n)
     {

@@ -44,6 +44,7 @@
   "menu.hide.hide_all": "모든 펫 숨기기",
   "menu.hide.hide_one": "펫 숨기기",
   "menu.hide.tip": "바탕화면에는 하나도 안 보이고 메뉴 막대의 🐾만 남아요. 숨은 펫은 움직이지도 말하지도 않고, 배도 아주 천천히 고파져요",
+  "menu.hide.tip@windows": "바탕화면에는 하나도 안 보이고 작업 표시줄의 🐾만 남아요. 숨은 펫은 움직이지도 말하지도 않고, 배도 아주 천천히 고파져요",
   "menu.pet.chat": "말 걸기…",
   "menu.pet.detail": "상세 정보…",
   "menu.pet.style": "스타일: {造型}",

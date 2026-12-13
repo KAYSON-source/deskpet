@@ -24,6 +24,9 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
 
     protected override void Prepare()
     {
+        // 这份自测不看新手介绍（另有 --self-test-onboarding）：先记成看过了，免得空副本上它自己弹出来
+        app.Settings.Onboarded = true;
+        app.SaveSettings();
         foreach (var f in Directory.GetFiles(outDir, "a*.png")) File.Delete(f);
     }
 
@@ -95,6 +98,7 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
         foreach (var x in PetsSection()) yield return x;
         foreach (var x in CreateSection()) yield return x;
         foreach (var x in SettingsSection()) yield return x;
+        foreach (var x in MenuSection()) yield return x;
     }
 
     /// W3.2 任务栏当地面：用你电脑上真的任务栏（只读位置，不去挪它）
@@ -952,6 +956,75 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
             .Where(k => k != "today" && now[k]?.ToJsonString() != was[k]?.ToJsonString()).ToList();
         r.Check("全部改回原样", diff.Count == 0, string.Join("; ", diff.Select(k => $"{k}: {was[k]?.ToJsonString()} → {now[k]?.ToJsonString()}")));
         w.Close();
+    }
+
+    /// 托盘菜单、右键菜单（和 Mac 的一样多）、拖文件给它吃。菜单不真的弹，直接看菜单项、执行菜单项
+    IEnumerable<Pause> MenuSection()
+    {
+        r.Section("菜单和吃文件");
+        var m1 = Make("菜单一号", new SKColor(0xE8, 0x9F, 0x71));
+        Make("菜单二号", new SKColor(0x7F, 0xA8, 0xD8));                  // 收着的
+        app.PutOnDesk(m1);
+        yield return Until(8, () => stage.Actor(m1.Id) is { } x && OnFloor(x));
+        var tray = app.TrayMenu();
+        r.Check("托盘菜单：每只一行状态（名字 · 饱食度 · 心情）", stage.Actors.All(a => tray.Any(i => i.Text?.StartsWith(a.Name + " · ") == true && !i.Enabled)));
+        r.Check("托盘菜单：我的桌宠、新建、桌面上的桌宠、新手介绍、关于", new[] { TuftyApp.Cmd.MyPets, TuftyApp.Cmd.NewPet, TuftyApp.Cmd.Onboarding, TuftyApp.Cmd.About }
+                .All(c => tray.Any(i => i.Id == (int)c)) && tray.Any(i => i.Text == Text.One("menu.status.on_desk") && i.Sub != null));
+
+        // 「桌面上的桌宠」：放上去、收起来
+        var pets = app.Store.ListPets();
+        var stored = pets.FirstOrDefault(p => stage.Actor(p.Id) == null);
+        if (stored != null)
+        {
+            var sub = app.TrayMenu().First(i => i.Sub != null && i.Text == Text.One("menu.status.on_desk")).Sub!;
+            int idx = pets.FindIndex(p => p.Id == stored.Id);
+            r.Check("收起来的那只没打勾", !sub[idx].Checked);
+            app.Run((TuftyApp.Cmd)(TuftyApp.OnDeskBase + idx));
+            yield return Sleep(0.3);
+            r.Check("点一下：放到桌面上", stage.Actor(stored.Id) != null);
+            sub = app.TrayMenu().First(i => i.Sub != null && i.Text == Text.One("menu.status.on_desk")).Sub!;
+            r.Check("打上勾了", sub[pets.FindIndex(p => p.Id == stored.Id)].Checked);
+            app.Run((TuftyApp.Cmd)(TuftyApp.OnDeskBase + pets.FindIndex(p => p.Id == stored.Id)));
+            yield return Sleep(0.3);
+            r.Check("再点：收起来", stage.Actor(stored.Id) == null && !app.Store.LoadSettings().ActivePetIDs.Contains(stored.Id));
+        }
+        else r.Note("没有收起来的桌宠，跳过「桌面上的桌宠」");
+
+        // 右键某一只
+        var a = stage.Actor(m1.Id)!;
+        var menu = app.PetMenu(a);
+        r.Check("右键菜单：状态、详情、性格、喂、醒着 / 睡觉、出来玩 / 躲边、叫回来、隐藏、收起、删除、新建",
+            menu[0].Text?.StartsWith(a.Name) == true
+            && new[] { TuftyApp.PetCmd.Detail, TuftyApp.PetCmd.Feed, TuftyApp.PetCmd.Awake, TuftyApp.PetCmd.Sleep, TuftyApp.PetCmd.Undock, TuftyApp.PetCmd.Dock,
+                       TuftyApp.PetCmd.Recall, TuftyApp.PetCmd.PutAway, TuftyApp.PetCmd.Delete, TuftyApp.PetCmd.NewPet }.All(c => menu.Any(i => i.Id == (int)c))
+            && menu.Any(i => i.Sub?.Count == Enum.GetValues<PetPersonality>().Length));
+        var other = Enum.GetValues<PetPersonality>().First(t => t != a.Personality);
+        var was = a.Personality;
+        app.RunPet(a, (int)TuftyApp.PetCmd.PersonalityBase + (int)other);
+        r.Check("性格子菜单：换了、存了，打勾跟着换", a.Personality == other && app.Store.Profile(a.PetID!.Value)?.Temper == other
+                && app.PetMenu(a).First(i => i.Sub != null).Sub!.Single(i => i.Checked).Id == (int)TuftyApp.PetCmd.PersonalityBase + (int)other);
+        app.RunPet(a, (int)TuftyApp.PetCmd.PersonalityBase + (int)was);
+        app.RunPet(a, (int)TuftyApp.PetCmd.Detail);
+        yield return Sleep(0.4);
+        r.Check("「详情…」打开我的桌宠，就是这一只", app.PetsWin.IsShown && app.PetsModel.OpenId == a.PetID);
+        app.PetsWin.Close();
+        var dango = stage.Actor(null);
+        r.Check("默认团子：没有性格、收起、删除", dango == null || app.PetMenu(dango).All(i => i.Sub == null && i.Id != (int)TuftyApp.PetCmd.Delete && i.Id != (int)TuftyApp.PetCmd.PutAway));
+
+        // 拖文件给它吃：窗口接得住，文件进回收站，说一句
+        r.Check("桌宠的窗口接得住拖来的文件", stage.Actors.All(x => x.AcceptsFiles));
+        Here(a); a.Force(PetMode.Idle, 30);
+        a.FileHover(true);
+        r.Check("文件悬在身上：兴奋地问「是给我吃的吗」", a.Mode == PetMode.Excited && a.LastSaid == Text.One("pet.fileHover"), a.LastSaid);
+        var f1 = Path.Combine(outDir, $"Tufty 自测-给它吃的-{Guid.NewGuid():N}.txt");
+        File.WriteAllText(f1, "Tufty 自测时让桌宠吃掉的文件，可以删掉");
+        int eaten = a.Stats.FilesEaten;
+        int n = a.EatFiles([f1, Path.Combine(outDir, "没有这个文件.txt")]);
+        r.Check("吃掉 1 个（不存在的那个跳过），原处没了", n == 1 && !File.Exists(f1));
+        r.Check("记下吃了几个，说回收站里还能找回", a.Stats.FilesEaten == eaten + 1 && a.LastSaid == Text.One("pet.ateFiles", ("个数", "1")), a.LastSaid);
+        r.Note("吃掉的测试文件在回收站里（名字带「Tufty 自测」），可以清掉");
+        a.EatFiles([Path.Combine(outDir, "也没有.txt")]);
+        r.Check("一个都没吃成：说咬不动", a.LastSaid == Text.One("pet.cannotEat"), a.LastSaid);
     }
 
     static bool Differs(System.Windows.Media.Imaging.BitmapSource x, System.Windows.Media.Imaging.BitmapSource y)

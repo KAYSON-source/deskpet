@@ -3,6 +3,7 @@
   "onboarding.window.title": "Welcome to Tufty",
   "onboarding.footer.playFirst": "Play with Dango First",
   "onboarding.footer.playFirst.help": "You can make a new pet anytime from the little paw print in the menu bar",
+  "onboarding.footer.playFirst.help@windows": "You can make a new pet anytime from the little paw print at the bottom right of the taskbar",
   "onboarding.footer.skip": "Skip Tour",
   "onboarding.footer.page.a11y": "Page {页数}",
   "onboarding.footer.back": "Back",
@@ -25,10 +26,13 @@
   "onboarding.play.rhythm.detail": "Naps while you’re away",
   "onboarding.play.eatFiles": "Eats files",
   "onboarding.play.eatFiles.detail": "Drop one on it, into the Trash it goes",
+  "onboarding.play.eatFiles.detail@windows": "Drop one on it, into the Recycle Bin it goes",
   "onboarding.play.quiet": "Never in the way",
   "onboarding.play.quiet.detail": "Leave it be and it tucks away",
   "onboarding.menuBar.art.a11y": "Menu bar sketch: a paw print icon next to Wi-Fi, battery and the clock",
+  "onboarding.menuBar.art.a11y@windows": "Taskbar sketch: a paw print icon next to Wi-Fi, volume and the clock",
   "onboarding.menuBar.title": "It lives in the menu bar, top right",
+  "onboarding.menuBar.title@windows": "It lives in the taskbar, bottom right",
   "onboarding.menuBar.click": "Click to open the panel",
   "onboarding.menuBar.hideKeys": "hides them all",
   "onboarding.first.title": "Make your first pet",
@@ -41,6 +45,8 @@
   "onboarding.first.tips.body": "Upper body or full body",
   "onboarding.first.tips.group": "Group photo? We’ll pick the biggest face",
   "onboarding.first.tips.local": "Photos stay on this Mac, never uploaded",
+  "onboarding.first.tips.local@windows": "Photos stay on this PC, never uploaded",
   "onboarding.photo.panel.message": "Choose a photo of a friend (works best when they’re clearly visible and facing the camera)",
-  "onboarding.photo.panel.prompt": "Use This Photo"
+  "onboarding.photo.panel.prompt": "Use This Photo",
+  "win.onboarding.tray.overflow": "Can’t see it? Click the ^ on the taskbar"
 }

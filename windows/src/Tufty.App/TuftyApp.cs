@@ -422,14 +422,42 @@ sealed class TuftyApp : IDisposable
 
     // MARK: 托盘菜单（Mac 菜单栏右键的「完整菜单」里 W3 用得到的几项；左键的面板在 W5）
 
-    public enum Cmd { Show = 1, Hide, Feed, UndockAll, DockAll, RecallAll, AutoHide, WindowPlay, Login, Quit, Settings }
+    public enum Cmd { Show = 1, Hide, Feed, UndockAll, DockAll, RecallAll, AutoHide, WindowPlay, Login, Quit, Settings, MyPets, NewPet, Onboarding, About }
+    /// 「桌面上的桌宠」子菜单：OnDeskBase + 第几只（按「我的桌宠」的顺序）
+    public const int OnDeskBase = 3000;
+    List<Guid> menuPets = [];
+
+    /// 菜单最上面那行：名字 · 饱食度 · 亲密度 · 心情（灰的，只看）
+    TrayItem InfoItem(PetActor a)
+    {
+        string mood = a.IsConcealed ? Text.One("menu.info.mood.hidden") : a.IsHidden ? Text.One("menu.info.mood.docked")
+            : a.Mode == PetMode.Sleeping ? Text.One("menu.info.mood.sleeping") : a.Hunger < 25 ? Text.One("menu.info.mood.hungry") : Text.One("menu.info.mood.happy");
+        string love = a.PetID == null ? "" : Text.One("menu.info.affection", ("亲密度", $"{(int)a.Stats.Affection}"));
+        return new(0, Text.One("menu.info.line", ("名字", a.Name), ("饱食度", $"{(int)a.Hunger}"), ("亲密度", love), ("心情", mood)), Enabled: false);
+    }
 
     /// 托盘菜单现在长什么样（自测直接看这个，不真的弹菜单）
     public List<TrayItem> TrayMenu()
     {
         var items = new List<TrayItem>();
         bool many = Stage.Actors.Count > 1, hidden = Stage.IsConcealed, shown = !hidden;
+        foreach (var a in Stage.Actors) items.Add(InfoItem(a));
+        items.Add(TrayItem.Separator);
         items.AddRange(HideItems());
+        items.Add(TrayItem.Separator);
+        items.Add(new((int)Cmd.MyPets, Text.One("menu.status.my_pets")));
+        items.Add(new((int)Cmd.NewPet, Text.One("menu.common.new_pet")));
+        var pets = Store.ListPets();
+        menuPets = pets.Select(p => p.Id).ToList();
+        if (pets.Count > 0)
+            items.Add(new(0, Text.One("menu.status.on_desk"))
+            {
+                Sub = pets.Select((p, i) =>
+                {
+                    bool on = Stage.Actor(p.Id) != null;
+                    return new TrayItem(OnDeskBase + i, p.Name, on, !(on && Stage.Actors.Count == 1));   // 至少留一只在桌面上
+                }).ToList(),
+            });
         items.Add(TrayItem.Separator);
         items.Add(new((int)Cmd.Feed, Text.One("menu.common.feed"), Enabled: shown));
         // 出来玩 / 躲到边上：两项都在，全部一样时打勾
@@ -444,6 +472,8 @@ sealed class TuftyApp : IDisposable
         items.Add(new((int)Cmd.Login, Text.One("menu.status.login_item"), Login.IsOn));
         items.Add(TrayItem.Separator);
         items.Add(ThemeMenu());
+        items.Add(new((int)Cmd.Onboarding, Text.One("menu.status.onboarding")));
+        items.Add(new((int)Cmd.About, Text.One("menu.status.about")));
         items.Add(TrayItem.Separator);
         items.Add(new((int)Cmd.Settings, Text.One("menu.common.settings")));
         items.Add(new((int)Cmd.Quit, Text.One("menu.status.quit")));
@@ -507,10 +537,30 @@ sealed class TuftyApp : IDisposable
             case Cmd.Login: Login.Set(!Login.IsOn); break;
             case Cmd.Quit: Quit(); break;
             case Cmd.Settings: ShowSettings(focus: !PetStore.IsTestCopy); break;
+            case Cmd.MyPets: ShowPets(null, focus: !PetStore.IsTestCopy); break;
+            case Cmd.NewPet: ShowCreate(); break;
+            case Cmd.Onboarding: ShowOnboarding(); break;
+            case Cmd.About: ShowAbout(); break;
+            case >= (Cmd)OnDeskBase when (int)c - OnDeskBase < menuPets.Count:
+                ToggleOnDesk(menuPets[(int)c - OnDeskBase]);
+                break;
             case >= (Cmd)ThemeBase when (int)c - ThemeBase < DPTheme.All.Count:
                 ThemeStore.Shared.Select(DPTheme.All[(int)c - ThemeBase].Id);
                 break;
         }
+    }
+
+    /// 「桌面上的桌宠」里点一只：在桌面上就收起（至少留一只），不在就放上去
+    public void ToggleOnDesk(Guid id)
+    {
+        if (Stage.Actor(id) is { } a)
+        {
+            if (Stage.Actors.Count <= 1) return;
+            TakeOff(a);
+            SaveDesk();
+        }
+        else if (Store.Profile(id) is { } p) PutOnDesk(p);
+        RefreshUI();
     }
 
     public void SetAutoHide(bool on)
@@ -528,6 +578,7 @@ sealed class TuftyApp : IDisposable
     public void Run()
     {
         lastSave = lastScreenCheck = loop.Now;
+        Greet();
         loop.Run(now =>
         {
             // 屏幕布局：系统说变了就马上读；另外每 5 秒看一次兜底（有的变化系统不发通知）
@@ -556,43 +607,76 @@ sealed class TuftyApp : IDisposable
 
     const uint MF_CHECKED = 0x8, MF_SEPARATOR = 0x800;
 
-    unsafe void ShowMenu(PetActor a, Vec at)
+    /// 右键某一只的菜单（和 Mac petMenu 一样；跟它说话、造型、装扮、跟班、分享等那几项随 W2 / W7 加）
+    public enum PetCmd { Detail = 500, EditCutout, Feed, Awake, Sleep, Undock, Dock, Recall, PutAway, Delete, NewPet, PersonalityBase = 600 }
+
+    public List<TrayItem> PetMenu(PetActor a)
     {
-        var m = Native.CreatePopupMenu();
         bool sleeping = a.Mode == PetMode.Sleeping;
-        void Item(int id, string key, bool on = false) => Native.AppendMenuW(m, Native.MF_STRING | (on ? MF_CHECKED : 0), id, Text.One(key));
-        Item(1, "menu.common.feed");
-        Native.AppendMenuW(m, MF_SEPARATOR, 0, "");
-        Item(2, "menu.pet.awake", !sleeping);
-        Item(3, "menu.pet.sleep", sleeping);
-        Item(4, "menu.common.undock", !a.IsHidden);
-        Item(5, "menu.common.dock", a.IsHidden);
-        Item(6, "menu.common.recall");
-        Native.AppendMenuW(m, MF_SEPARATOR, 0, "");
-        var hide = HideItems()[1];
-        Native.AppendMenuW(m, Native.MF_STRING, 7, hide.Text!);
-        Native.AppendMenuW(m, MF_SEPARATOR, 0, "");
-        Item(9, "menu.main.quit");
-        POINT p;
-        Native.GetCursorPos(&p);
-        Native.SetForegroundWindow(a.WindowHandle);   // 你右键点了它才弹菜单；不这样菜单点外面不会消失
-        int cmd = Native.TrackPopupMenu(m, Native.TPM_RETURNCMD | Native.TPM_RIGHTBUTTON | Native.TPM_NONOTIFY, p.X, p.Y, 0, a.WindowHandle, 0);
-        Native.DestroyMenu(m);
+        var items = new List<TrayItem>
+        {
+            InfoItem(a),
+            new((int)PetCmd.Detail, Text.One("menu.pet.detail")),
+            TrayItem.Separator,
+        };
+        if (a.PetID is Guid id)
+        {
+            items.Add(new(0, Text.One("menu.pet.personality", ("性格", PetPersonalityInfo.Title(a.Personality))))
+            {
+                Sub = Enum.GetValues<PetPersonality>().Select(t => new TrayItem((int)PetCmd.PersonalityBase + (int)t, PetPersonalityInfo.Title(t), t == a.Personality) { Radio = true }).ToList(),
+            });
+            if (Store.SourcePhotoPath(id) != null) items.Add(new((int)PetCmd.EditCutout, Text.One("menu.pet.edit_cutout")));
+            items.Add(TrayItem.Separator);
+        }
+        items.Add(new((int)PetCmd.Feed, Text.One("menu.common.feed")));
+        items.Add(new((int)PetCmd.Awake, Text.One("menu.pet.awake"), !sleeping) { Radio = true });
+        items.Add(new((int)PetCmd.Sleep, Text.One("menu.pet.sleep"), sleeping) { Radio = true });
+        items.Add(new((int)PetCmd.Undock, Text.One("menu.common.undock"), !a.IsHidden) { Radio = true });
+        items.Add(new((int)PetCmd.Dock, Text.One("menu.common.dock"), a.IsHidden) { Radio = true });
+        items.Add(new((int)PetCmd.Recall, Text.One("menu.common.recall")));
+        items.Add(TrayItem.Separator);
+        items.AddRange(HideItems());
+        if (a.PetID != null)
+        {
+            items.Add(TrayItem.Separator);
+            items.Add(new((int)PetCmd.PutAway, Text.One("menu.pet.put_away"), Enabled: Stage.Actors.Count > 1));
+            items.Add(new((int)PetCmd.Delete, Text.One("menu.pet.delete", ("名字", a.Name))));
+        }
+        items.Add(TrayItem.Separator);
+        items.Add(new((int)PetCmd.NewPet, Text.One("menu.common.new_pet")));
+        return items;
+    }
+
+    /// 执行右键菜单里的一项（菜单和自测都走这里）
+    public void RunPet(PetActor a, int cmd)
+    {
+        bool sleeping = a.Mode == PetMode.Sleeping;
+        Guid id = a.PetID ?? DefaultPetID;
         switch (cmd)
         {
-            case 1: Stage.SpawnFood(a); break;
-            case 2 when sleeping: a.ToggleSleep(); break;
-            case 3 when !sleeping: a.ToggleSleep(); break;
-            case 4 when a.IsHidden: a.ToggleHide(); break;
-            case 5 when !a.IsHidden: a.ToggleHide(); break;
-            case 7: SetPetsHidden(true); break;
-            case 6:
+            case (int)PetCmd.Detail: ShowPets(id, focus: !PetStore.IsTestCopy); break;
+            case (int)PetCmd.EditCutout: ShowEditCutout(id); break;
+            case (int)PetCmd.Feed: Stage.SpawnFood(a); break;
+            case (int)PetCmd.Awake when sleeping: a.ToggleSleep(); break;
+            case (int)PetCmd.Sleep when !sleeping: a.ToggleSleep(); break;
+            case (int)PetCmd.Undock when a.IsHidden: a.ToggleHide(); break;
+            case (int)PetCmd.Dock when !a.IsHidden: a.ToggleHide(); break;
+            case (int)PetCmd.Recall:
                 var s = Desk.Screens.FirstOrDefault(x => x.Primary) ?? Desk.Screens[0];
                 a.Recall(new Vec(s.Visible.MidX, s.Visible.MaxY - 220 * s.Scale));
                 break;
-            case 9: Quit(); break;
+            case (int)PetCmd.PutAway: Perform(new PetAction.PutAway(id)); break;
+            case (int)PetCmd.Delete: DeletePet(id); break;
+            case (int)PetCmd.NewPet: ShowCreate(); break;
+            case (int)Cmd.Show or (int)Cmd.Hide: Run((Cmd)cmd); break;
+            case >= (int)PetCmd.PersonalityBase when cmd - (int)PetCmd.PersonalityBase < Enum.GetValues<PetPersonality>().Length:
+                if (a.PetID is Guid pid) SetPersonality(pid, (PetPersonality)(cmd - (int)PetCmd.PersonalityBase));
+                break;
         }
+        RefreshUI();
     }
+
+    void ShowMenu(PetActor a, Vec at) => RunPet(a, Tray.ShowMenu(PetMenu(a), -1, -1, below: true));
 
     // MARK: 新建 / 重新修图（和 Mac showCreate / showEditCutout / createPet / saveCutout 一样）
 
@@ -704,6 +788,84 @@ sealed class TuftyApp : IDisposable
         RefreshUI();
     }
 
+    // MARK: 刚打开、新手介绍、关于（和 Mac applicationDidFinishLaunching、Onboarding.swift、About.swift 一样）
+
+    public static string AppVersion => typeof(TuftyApp).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "";
+
+    /// 刚打开：每只说一句；第一次用就打开新手介绍（老用户已经有桌宠的，直接记成看过了）
+    void Greet()
+    {
+        bool firstRun = AppSettings.NeedsOnboarding(Settings, Store.ListPets().Count);
+        if (!firstRun && !Settings.Onboarded)
+        {
+            Settings.Onboarded = true;
+            SaveSettings();
+        }
+        if (!Stage.IsConcealed)
+            foreach (var a in Stage.Actors)
+                a.Say(Text.One(a.PetID != null ? "app.say.launch.back" : firstRun ? "app.say.launch.first_run" : "app.say.launch.no_pets"),
+                    a.PetID != null ? 3 : firstRun ? 4 : 7);
+        if (firstRun) ShowOnboarding();
+    }
+
+    public OnboardingWindow? OnboardingWin { get; private set; }
+    public readonly AboutWindow AboutWin = new();
+
+    /// 打开新手介绍（开着就拿到前面）。选好照片就接着走新建向导，跳过就留着团子
+    public void ShowOnboarding()
+    {
+        if (OnboardingWin is { IsShown: true } w)
+        {
+            w.Show(focus: !PetStore.IsTestCopy);
+            return;
+        }
+        var m = new OnboardingModel(MascotImage(), HideKey is { } h ? WinHotKey.Caps(h) : null);
+        m.OnPhoto = path =>
+        {
+            FinishOnboarding();
+            ShowCreate(path);
+        };
+        m.OnSkip = () =>
+        {
+            FinishOnboarding();
+            // 还是团子陪着：告诉一声以后去哪换
+            if (Store.ListPets().Count == 0 && !Stage.IsConcealed && Stage.Actor(null) is { } t)
+                t.Say(Text.One("app.say.onboarding.skipped"), 6);
+        };
+        var win = new OnboardingWindow(m);
+        win.OnClosed = () => { if (OnboardingWin == win) OnboardingWin = null; };
+        OnboardingWin = win;
+        win.Show(focus: !PetStore.IsTestCopy);
+    }
+
+    /// 看完了（选了照片或者跳过）：记下来，以后不再自动打开
+    void FinishOnboarding()
+    {
+        if (!Settings.Onboarded)
+        {
+            Settings.Onboarded = true;
+            SaveSettings();
+        }
+        OnboardingWin?.Close();
+        OnboardingWin = null;
+    }
+
+    /// 团子站着的全身照（介绍第一页的插图）
+    static System.Windows.Media.ImageSource MascotImage()
+    {
+        using var still = MochiPainter.Still(null, 340);
+        using var data = still.Encode(SKEncodedImageFormat.Png, 100);
+        var bmp = new System.Windows.Media.Imaging.BitmapImage();
+        bmp.BeginInit();
+        bmp.StreamSource = new MemoryStream(data.ToArray());
+        bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+        bmp.EndInit();
+        bmp.Freeze();
+        return bmp;
+    }
+
+    public void ShowAbout() => AboutWin.Show(AppVersion, focus: !PetStore.IsTestCopy);
+
     // MARK: 设置页（和 Mac SettingsBridge 一样：设置页发操作，这里改真的设置、存盘，再把最新状态填回去）
 
     public readonly SettingsModel SettingsModel = new();
@@ -758,7 +920,7 @@ sealed class TuftyApp : IDisposable
             HotKeyNote = hotKeyNote,
             Login = Login.IsOn ? LoginState.On : LoginState.Off,
             DataPath = path,
-            Version = typeof(TuftyApp).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "",
+            Version = AppVersion,
             Language = Settings.Language,
         };
     }
@@ -835,6 +997,12 @@ sealed class TuftyApp : IDisposable
                 Settings.Language = lg.Language;
                 SaveSettings();
                 break;
+            case SettingsAction.ShowOnboarding:
+                ShowOnboarding();
+                break;
+            case SettingsAction.ShowAbout:
+                ShowAbout();
+                break;
             case SettingsAction.Relaunch:
                 RelaunchRequested = true;
                 Quit();
@@ -868,6 +1036,8 @@ sealed class TuftyApp : IDisposable
     public void Dispose()
     {
         SettingsWin.Close();
+        OnboardingWin?.Close();
+        AboutWin.Close();
         CreateWin?.Close();
         cutter?.Dispose();
         ThemeStore.Shared.Changed -= ThemeChanged;

@@ -5,6 +5,7 @@
   "app.say.launch.back": "I’m back~",
   "app.say.launch.first_run": "Hi! I’m Dango~",
   "app.say.launch.no_pets": "Hi! Click the 🐾 in the menu bar\nand add a friend’s photo",
+  "app.say.launch.no_pets@windows": "Hi! Click the 🐾 on the taskbar\nand add a friend’s photo",
   "app.say.follow.start": [
     "I’ll follow you!",
     "Let’s go~",
@@ -38,6 +39,7 @@
   "app.say.theme_changed": "Switched to the “{风格}” theme~",
   "app.say.renamed": "Call me “{名字}” from now on~",
   "app.say.onboarding.skipped": "Want a friend instead?\nClick the 🐾 in the menu bar → New Pet",
+  "app.say.onboarding.skipped@windows": "Want a friend instead?\nClick the 🐾 on the taskbar → New Pet",
   "app.say.scale.bigger": "I grew~",
   "app.say.scale.smaller": "Teeny tiny now~",
   "app.say.scale.normal": "Just right~",

@@ -72,6 +72,19 @@ public sealed class MochiPainter : IDisposable
     public readonly double HeadScale;
 
     /// headImage：照片抠出来的头（带贴纸边）；null = 画出来的蘑菇头（默认团子）。头图归调用的人管，这里不释放
+    /// 站着不动的一张全身照（引导页的插图用）：透明底，脚在下边正中，高 height 像素
+    public static SKImage Still(SKImage? head, int height)
+    {
+        using var look = new MochiPainter(head);
+        double top = look.HeadRect.MaxY + 8, unit = height / top;
+        int width = (int)Math.Ceiling(170 * unit);
+        using var surface = SKSurface.Create(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul));
+        surface.Canvas.Clear(SKColors.Transparent);
+        look.Draw(surface.Canvas, new SKPoint(width / 2f, height - (float)(2 * unit)), unit,
+            new RigState { Mode = PetMode.Idle, ModeTime = 1, Facing = 1, Squash = 1, Reveal = 1 });
+        return surface.Snapshot();
+    }
+
     public MochiPainter(SKImage? headImage = null)
     {
         top = Mix(Sky, SKColors.White, 0.25);

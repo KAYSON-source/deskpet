@@ -44,6 +44,7 @@
   "menu.hide.hide_all": "Hide All Pets",
   "menu.hide.hide_one": "Hide Pet",
   "menu.hide.tip": "Nothing left on the desktop but the 🐾 in the menu bar. Hidden pets don’t move or talk, and get hungry very slowly.",
+  "menu.hide.tip@windows": "Nothing left on the desktop but the 🐾 on the taskbar. Hidden pets don’t move or talk, and get hungry very slowly.",
   "menu.pet.chat": "Talk to It…",
   "menu.pet.detail": "Details…",
   "menu.pet.style": "Look: {造型}",

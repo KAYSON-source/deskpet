@@ -93,6 +93,10 @@ public abstract record SettingsAction
     public sealed record SetLanguage(string? Language) : SettingsAction;
     /// 换了语言后：现在重开
     public sealed record Relaunch : SettingsAction;
+    /// 再看一遍新手介绍
+    public sealed record ShowOnboarding : SettingsAction;
+    /// 关于 Tufty
+    public sealed record ShowAbout : SettingsAction;
 }
 
 /// 设置页的状态

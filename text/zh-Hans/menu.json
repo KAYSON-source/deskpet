@@ -44,6 +44,7 @@
   "menu.hide.hide_all": "隐藏全部桌宠",
   "menu.hide.hide_one": "隐藏桌宠",
   "menu.hide.tip": "桌面上一只都不露，只剩菜单栏的 🐾；它们不动、不说话，也饿得很慢",
+  "menu.hide.tip@windows": "桌面上一只都不露，只剩任务栏的 🐾；它们不动、不说话，也饿得很慢",
   "menu.pet.chat": "跟它说话…",
   "menu.pet.detail": "详情…",
   "menu.pet.style": "造型：{造型}",

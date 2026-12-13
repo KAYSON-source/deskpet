@@ -78,6 +78,17 @@ public static class Gallery
         return all;
     }
 
+    /// 新手介绍：每页一组
+    public static List<string> Onboarding(string outDir, System.Windows.Media.ImageSource? mascot, string[]? cases = null, string[]? languages = null, string[]? themes = null)
+    {
+        var all = new List<string>();
+        foreach (var c in cases ?? [.. OnboardingSheet.Cases, "about"])
+            all.AddRange(c == "about"
+                ? RenderAll(outDir, "about", _ => AboutPage.Build("1.0.0"), AboutPage.Width, languages, themes)
+                : RenderAll(outDir, $"onboarding-{c}", _ => OnboardingSheet.Build(c, mascot), OnboardingPage.WindowSize.Width, languages, themes));
+        return all;
+    }
+
     /// 设置页：每种情况一组
     public static List<string> Settings(string outDir, string[]? cases = null, string[]? languages = null, string[]? themes = null)
     {

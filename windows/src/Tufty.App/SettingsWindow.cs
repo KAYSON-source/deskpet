@@ -38,9 +38,11 @@ sealed class SettingsWindow
     public void Close() => win?.Close();
 
     /// 自测用：窗口里的内容自己画一张（不截屏）
-    public System.Windows.Media.Imaging.BitmapSource? Render()
+    public System.Windows.Media.Imaging.BitmapSource? Render() => RenderView(Page.View);
+
+    /// 把一块界面画成图（2 倍）
+    public static System.Windows.Media.Imaging.BitmapSource? RenderView(FrameworkElement v)
     {
-        var v = Page.View;
         v.UpdateLayout();
         if (v.ActualWidth < 1) return null;
         var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap((int)Math.Ceiling(v.ActualWidth * 2), (int)Math.Ceiling(v.ActualHeight * 2), 192, 192, System.Windows.Media.PixelFormats.Pbgra32);
