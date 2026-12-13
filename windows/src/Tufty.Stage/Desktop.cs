@@ -16,8 +16,10 @@ public interface IDesktop
     IReadOnlyList<PlatformFinder.Win> Windows(IReadOnlySet<nint> alsoOwn);
     /// 某个窗口现在的外框（站在上面时每帧读一次）；窗口没了 / 看不见了 → null
     Box? FrameOf(nint window, IReadOnlySet<nint> alsoOwn);
-    /// 最前面的那个窗口的外框（看是不是全屏）；是自己的窗口、桌面、任务栏这些 → null
-    Box? ForegroundFrame();
+    /// 正全屏着的那块屏幕的外框（全屏看视频、玩游戏、演示）；没有全屏 → null
+    Box? FullscreenScreen();
+    /// 任务栏在哪条边、是不是自动隐藏；读不到 → null
+    TaskbarInfo? Taskbar { get; }
     /// 单调时钟（秒）
     double Now { get; }
     /// 现在几点（算饿了多久、存属性）

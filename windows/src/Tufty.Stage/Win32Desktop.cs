@@ -31,22 +31,19 @@ public sealed unsafe class Win32Desktop : IDesktop
 
     public Box? FrameOf(nint window, IReadOnlySet<nint> alsoOwn) => DesktopWindows.FrameOf(window, alsoOwn);
 
-    static readonly HashSet<string> NotApps = ["Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd"];
-
-    public Box? ForegroundFrame()
+    /// 系统自己说的「全屏」：有全屏的程序在跑、全屏游戏、演示模式（「请勿打扰」看的也是它）。
+    /// 不自己拿窗口大小比：任务栏自动隐藏时，普通的最大化窗口也正好盖满屏幕，会被当成全屏
+    public Box? FullscreenScreen()
     {
+        int state = 0;
+        if (Native.SHQueryUserNotificationState(&state) != 0) return null;
+        if (!Native.IsFullscreenState(state)) return null;
         nint h = Native.GetForegroundWindow();
-        if (h == 0 || Native.IsWindowVisible(h) == 0 || Native.IsIconic(h) != 0) return null;
-        uint pid = 0;
-        Native.GetWindowThreadProcessId(h, &pid);
-        if (pid == me) return null;
-        char* cls = stackalloc char[64];
-        int n = Native.GetClassNameW(h, cls, 64);
-        if (n > 0 && NotApps.Contains(new string(cls, 0, n))) return null;
-        RECT r;
-        if (Native.GetWindowRect(h, &r) == 0) return null;
-        return Box.FromScreen(r);
+        nint mon = h != 0 ? Native.MonitorFromWindow(h, Native.MONITOR_DEFAULTTONEAREST) : 0;
+        return screens.FirstOrDefault(sc => sc.Handle == mon)?.Frame ?? screens.FirstOrDefault()?.Frame;
     }
+
+    public TaskbarInfo? Taskbar => global::Tufty.Stage.Taskbar.Read() is var (edge, _, autoHide) ? new TaskbarInfo(edge, autoHide) : null;
 
     public double Now => clock.Elapsed.TotalSeconds;
     public DateTimeOffset Clock => DateTimeOffset.Now;

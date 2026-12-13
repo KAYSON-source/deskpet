@@ -11,7 +11,9 @@ public sealed class FakeDesktop : IDesktop
     public bool MouseButtonDown { get; set; }
     /// 别的 App 的窗口（从前往后）
     public List<PlatformFinder.Win> OtherWindows = [];
-    public Box? Foreground;
+    /// 正全屏的那块屏幕的外框（null = 没有全屏）
+    public Box? Fullscreen;
+    public TaskbarInfo? Taskbar { get; set; } = new(global::Tufty.Stage.Taskbar.Edge.Bottom, false);
     public double Now { get; set; } = 100;
     public DateTimeOffset Clock { get; set; } = new(2026, 12, 13, 10, 0, 0, TimeSpan.FromHours(9));
     public readonly List<FakeWindow> Created = [];
@@ -22,7 +24,7 @@ public sealed class FakeDesktop : IDesktop
     public IReadOnlyList<PlatformFinder.Win> Windows(IReadOnlySet<nint> alsoOwn) => OtherWindows;
     public Box? FrameOf(nint window, IReadOnlySet<nint> alsoOwn) =>
         OtherWindows.Where(w => w.Id == window).Select(w => (Box?)w.Frame).FirstOrDefault();
-    public Box? ForegroundFrame() => Foreground;
+    public Box? FullscreenScreen() => Fullscreen;
 
     public IPetWindow CreateWindow(IPetWindowEvents events)
     {

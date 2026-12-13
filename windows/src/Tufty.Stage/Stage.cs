@@ -98,6 +98,7 @@ public sealed class Stage : IDisposable
     {
         this.bus = bus;
         this.desk = desk;
+        UpdateGround();
         bus.Subscribe(e =>
         {
             if (IsConcealed)
@@ -149,7 +150,15 @@ public sealed class Stage : IDisposable
         return Enumerable.Range(0, n).Select(i => area.MidX + (i - (n - 1) / 2.0) * gap).ToList();
     }
 
-    ScreenInfo MainScreen => desk.Screens.FirstOrDefault(s => s.Primary) ?? desk.Screens[0];
+    ScreenInfo MainScreen => Ground.FirstOrDefault(s => s.Primary) ?? Ground[0];
+
+    /// 桌宠眼里的屏幕：按任务栏（自动隐藏让出一条）和全屏调过的可用区域（见 Ground.Adjust）
+    public IReadOnlyList<ScreenInfo> Ground { get; private set; } = [];
+    /// 正全屏着的那块屏幕（地面落到屏幕底边）
+    nint? fullscreenScreen;
+
+    /// 重新算一遍桌宠眼里的屏幕（屏幕变了、任务栏变了、进出全屏）
+    void UpdateGround() => Ground = global::Tufty.Stage.Ground.Adjust(desk.Screens, desk.Taskbar, fullscreenScreen);
 
     // MARK: 全体操作
 
@@ -176,7 +185,8 @@ public sealed class Stage : IDisposable
     /// 接上 / 拔掉显示器、改分辨率、任务栏挪了：跑到已经不存在的屏幕上的桌宠叫回主屏幕
     public void ScreensChanged()
     {
-        var screens = desk.Screens.Select(s => s.Visible).ToList();
+        UpdateGround();
+        var screens = Ground.Select(s => s.Visible).ToList();
         var main = MainScreen;
         var home = new Vec(main.Visible.MidX, main.Visible.MaxY - 220 * main.Scale);
         foreach (var a in actors) a.ScreensChanged(IsVisible(a.WindowFrame, screens), home);
@@ -243,7 +253,7 @@ public sealed class Stage : IDisposable
     public void SpawnFood(Vec p, string emoji = "🍙")
     {
         if (IsConcealed) return;
-        var px = Screens.At(desk.Screens, p).Scale;
+        var px = Screens.At(Ground, p).Scale;
         foods.Add(new FoodItem(this, desk, Emoji.Image(emoji, 96), p, px));
     }
 
@@ -320,8 +330,8 @@ public sealed class Stage : IDisposable
     Box? FrameOfPerch(nint id)
     {
         if (desk.FrameOf(id, TestPlatformWindows) is not { } f) return null;
-        double px = Screens.At(desk.Screens, new Vec(f.MidX, f.MaxY)).Scale;
-        return PlatformFinder.AreaFor(f, desk.Screens.Select(s => s.Visible).ToList(), 200 * px * petScale, px) != null ? f : null;
+        double px = Screens.At(Ground, new Vec(f.MidX, f.MaxY)).Scale;
+        return PlatformFinder.AreaFor(f, Ground.Select(s => s.Visible).ToList(), 200 * px * petScale, px) != null ? f : null;
     }
 
     /// 读窗口位置：平时一秒 4 次（站在窗口上的那只每帧另外读自己脚下那个）
@@ -330,7 +340,7 @@ public sealed class Stage : IDisposable
         if (!windowPlay || now - lastPlatformPoll < 0.25) return;
         lastPlatformPoll = now;
         var main = MainScreen;
-        Platforms = PlatformFinder.Find(desk.Windows(TestPlatformWindows), desk.Screens.Select(s => s.Visible).ToList(),
+        Platforms = PlatformFinder.Find(desk.Windows(TestPlatformWindows), Ground.Select(s => s.Visible).ToList(),
                                         200 * main.Scale * petScale, main.Scale);
     }
 
@@ -338,8 +348,16 @@ public sealed class Stage : IDisposable
     {
         foreach (var f in foods)
         {
-            if (f.Held || f.OnGround) continue;
-            var screen = Screens.At(desk.Screens, f.Pos);
+            if (f.Held) continue;
+            var screen = Screens.At(Ground, f.Pos);
+            if (f.OnGround)
+            {
+                // 地面变了（进出全屏、任务栏挪了）：低了就掉下去，高了就跟着上去
+                double floor = screen.Visible.MinY;
+                if (f.Pos.Y > floor + 1) f.OnGround = false;
+                else if (f.Pos.Y < floor - 0.5) { f.Pos = f.Pos with { Y = floor }; f.Render(); }
+                if (f.OnGround) continue;
+            }
             f.Px = screen.Scale;
             f.Vy -= 2400 * f.Px * dt;
             f.Pos = f.Pos with { Y = f.Pos.Y + f.Vy * dt };
@@ -492,11 +510,17 @@ public sealed class Stage : IDisposable
     }
 
     /// 一秒看一次：最前面的窗口是不是盖满了整块屏幕（全屏看视频、演示、全屏游戏）
+    /// 顺便重新读任务栏（挪了位置、改成自动隐藏时可用区域不一定变，屏幕变了的通知就不来）
     void CheckFullscreen()
     {
-        bool on = TestFullscreen ?? (desk.ForegroundFrame() is { } f
-                                     && QuietState.IsFullscreen([new RectD(f.MinX, f.MinY, f.Width, f.Height)],
-                                                                desk.Screens.Select(s => new RectD(s.Frame.MinX, s.Frame.MinY, s.Frame.Width, s.Frame.Height)).ToList()));
+        fullscreenScreen = TestFullscreen switch
+        {
+            true => (desk.Screens.FirstOrDefault(s => s.Primary) ?? desk.Screens[0]).Handle,
+            false => null,
+            null => global::Tufty.Stage.Ground.FullscreenOn(desk.FullscreenScreen(), desk.Screens),
+        };
+        bool on = fullscreenScreen != null;
+        UpdateGround();
         SetQuiet(QuietReason.Fullscreen, on && quietInFullscreen);
         FullscreenNow = on;
     }
