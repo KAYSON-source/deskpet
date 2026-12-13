@@ -65,3 +65,44 @@ public class WinHotKeyTests
                      WinHotKey.HidePetsDefault.ToJson().ToJsonString());
     }
 }
+
+/// 录快捷键时哪些组合不让用（Windows 的规矩）
+public class WinHotKeyProblemTests
+{
+    public WinHotKeyProblemTests() => Text.Use("zh-Hans");
+
+    static string? P(string key, bool ctrl = false, bool alt = false, bool shift = false, bool win = false) =>
+        WinHotKey.Problem(new HotKeySpec(0, key, Control: ctrl, Option: alt, Shift: shift, Command: win));
+
+    [Fact]
+    public void GoodCombosPass()
+    {
+        Assert.Null(P("H", alt: true, win: true));          // 默认 Win+Alt+H
+        Assert.Null(P("P", ctrl: true, alt: true));
+        Assert.Null(P("J", ctrl: true, shift: true));
+        Assert.Contains("Ctrl+Shift+V", P("V", ctrl: true, shift: true));   // Ctrl+Shift+常用键（纯文本粘贴、重开标签页……）也不行
+        Assert.Null(P("F5", ctrl: true));                   // Ctrl+F 键不算常用
+        Assert.Null(P("空格", ctrl: true, alt: true));
+    }
+
+    [Fact]
+    public void BadCombosExplainWhy()
+    {
+        Assert.Equal(Text.One("win.hotKey.problem.noModifier"), P("P"));
+        Assert.Equal(Text.One("win.hotKey.problem.shiftOnly"), P("P", shift: true));
+        Assert.Contains("Alt+P", P("P", alt: true));
+        Assert.Contains("Win+D", P("D", win: true));
+        Assert.Contains("Ctrl+V", P("V", ctrl: true));
+        Assert.Equal(Text.One("win.hotKey.problem.key"), P("Ö", ctrl: true, alt: true));
+    }
+
+    [Fact]
+    public void SpaceShowsInTheUserLanguage()
+    {
+        var k = new HotKeySpec(49, "空格", Control: true, Option: true);
+        Text.Use("en");
+        Assert.Equal("Ctrl+Alt+Space", WinHotKey.Display(k));
+        Text.Use("zh-Hans");
+        Assert.Equal("Ctrl+Alt+空格", WinHotKey.Display(k));
+    }
+}

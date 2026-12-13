@@ -66,7 +66,9 @@ public class TextTests
         AskEverything();
         string[] known = ["名字", "个数", "百分比", "App", "文件名", "时间", "会议",
                           // 提示词、试听那句里的（填人设、字数，不是给台词本的）
-                          "字数", "性格", "说明", "关系", "风格", "口头禅", "称呼", "小事", "键", "占位符", "台词"];
+                          "字数", "性格", "说明", "关系", "风格", "口头禅", "称呼", "小事", "键", "占位符", "台词",
+                          // 设置页（W5.5）
+                          "语言", "快捷键", "原来的快捷键", "大小", "版本", "路径"];
         foreach (var k in Text.Asked.Keys.Where(Text.Keys.Contains).ToList())
             foreach (var line in Text.Lines(k))
             {

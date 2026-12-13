@@ -56,6 +56,7 @@
   "app.alert.login_item.failed": "没能修改开机启动",
   "app.settings.hot_key.test_copy": "这是测试用的数据副本，不注册全局快捷键（免得和正在用的 Tufty 抢）",
   "app.settings.hot_key.taken": "{快捷键} 被别的 App 占用了，换一个吧。菜单栏的爪印里依然可以隐藏桌宠",
+  "app.settings.hot_key.taken@windows": "{快捷键} 被别的程序占用了，换一个吧。托盘的爪印里依然可以隐藏桌宠",
   "app.settings.hot_key.taken_kept": "{快捷键} 被别的 App 占用了，还在用原来的 {原来的快捷键}",
   "app.chat.note.voice_off": "现在用内置台词回你。打开「会说话」它就能接你的话",
   "app.chat.note.go_settings": "去设置",

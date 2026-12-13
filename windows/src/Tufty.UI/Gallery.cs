@@ -78,6 +78,15 @@ public static class Gallery
         return all;
     }
 
+    /// 设置页：每种情况一组
+    public static List<string> Settings(string outDir, string[]? cases = null, string[]? languages = null, string[]? themes = null)
+    {
+        var all = new List<string>();
+        foreach (var c in cases ?? SettingsSheet.Cases)
+            all.AddRange(RenderAll(outDir, $"settings-{c}", _ => SettingsSheet.Build(c), SettingsSheet.Width, languages, themes));
+        return all;
+    }
+
     internal static BitmapImage Load(string path)
     {
         var b = new BitmapImage();
