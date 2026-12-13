@@ -131,6 +131,8 @@ public sealed class PetActor : IPetWindowEvents, IDisposable
     public Box WindowFrame => window.Frame;
     public nint WindowHandle => window.Handle;
     public bool WindowVisible => window.Visible;
+    /// 窗口现在这一帧的图（自测出图用）
+    public SKImage? Snapshot() => window.Snapshot();
 
     // MARK: 自测用
     public Vec Feet => body.Feet;
@@ -600,7 +602,8 @@ public sealed class PetActor : IPetWindowEvents, IDisposable
     RigState Rig => new()
     {
         T = brain.T, Mode = brain.Mode, ModeTime = brain.ModeTime, WalkPhase = body.WalkPhase, Facing = body.Facing,
-        Squash = body.Squash, Swing = body.Swing, Perched = body.Perch != null,
+        Squash = body.Squash, Swing = body.Swing, Perched = body.Perch != null, Reveal = body.Reveal,
+        Holding = brain.Prop is { } p && p.Kind.Shown(brain.Mode) ? p.Kind : null,
     };
 
     void Render()

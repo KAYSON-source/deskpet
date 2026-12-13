@@ -3,54 +3,9 @@ using SkiaSharp;
 using Tufty.Stage;
 using Tufty.Stage.Prototype;
 using Tufty.Stage.Interop;
+using Tufty.Stage.SelfTest;
 
 namespace Tufty.Proto;
-
-/// 自测的结果：每一项过没过，写进 report.txt
-sealed class Report(string title)
-{
-    readonly List<(bool ok, string name, string detail)> items = [];
-    readonly List<string> notes = [];
-
-    public void Check(string name, bool ok, string detail = "")
-    {
-        items.Add((ok, name, detail));
-        Console.WriteLine($"{(ok ? "✓" : "✗")} {name}{(detail == "" ? "" : "  " + detail)}");
-    }
-
-    public void Note(string s) { notes.Add(s); Console.WriteLine("  · " + s); }
-
-    public int Finish(string dir)
-    {
-        int bad = items.Count(i => !i.ok);
-        var lines = new List<string> { $"# {title}", $"时间：{DateTime.Now:yyyy-MM-dd HH:mm:ss}", "" };
-        lines.AddRange(items.Select(i => $"{(i.ok ? "✓" : "✗")} {i.name}{(i.detail == "" ? "" : "  " + i.detail)}"));
-        lines.Add("");
-        lines.AddRange(notes.Select(n => "· " + n));
-        lines.Add("");
-        lines.Add(bad == 0 ? $"全部通过（{items.Count} 项）" : $"没过 {bad} 项（共 {items.Count} 项）");
-        Directory.CreateDirectory(dir);
-        File.WriteAllLines(Path.Combine(dir, "report.txt"), lines);
-        Console.WriteLine(lines[^1]);
-        Console.WriteLine($"报告和图片在：{dir}");
-        return bad == 0 ? 0 : 1;
-    }
-}
-
-/// 自测脚本里的「等」：等到某个条件成立（超时算没过），或者等几秒
-sealed class Wait
-{
-    public required string Label;
-    public required Func<double, bool> Done;
-    public double Timeout = 10;
-    public double Start;
-    public bool TimedOut;
-
-    public static Wait Until(string label, Func<bool> cond, double timeout) => new() { Label = label, Done = _ => cond(), Timeout = timeout };
-    public static Wait For(double s) => new() { Label = $"等 {s} 秒", Done = el => el >= s, Timeout = s + 1 };
-    /// 等到下一帧
-    public static Wait Frame() => new() { Label = "下一帧", Done = _ => true, Timeout = 1 };
-}
 
 static class SelfTests
 {
@@ -602,6 +557,17 @@ static class SelfTests
             ("坐在地上", new RigState { Mode = Tufty.Core.PetMode.Sitting, ModeTime = 1, T = 0.4, Squash = 1, Facing = 1 }),
             ("坐在窗口上", new RigState { Mode = Tufty.Core.PetMode.Sitting, ModeTime = 1, T = 0.4, Squash = 1, Facing = 1, Perched = true }),
             ("落地压扁", new RigState { Mode = Tufty.Core.PetMode.Idle, T = 0, Squash = 0.8, Facing = 1 }),
+            ("睡觉", new RigState { Mode = Tufty.Core.PetMode.Sleeping, T = 0.6, Squash = 1, Facing = 1 }),
+            ("吃东西", new RigState { Mode = Tufty.Core.PetMode.Eating, ModeTime = 0.12, T = 0.3, Squash = 1, Facing = 1 }),
+            ("开心挥手", new RigState { Mode = Tufty.Core.PetMode.Happy, T = 0.17, Squash = 1, Facing = 1 }),
+            ("兴奋", new RigState { Mode = Tufty.Core.PetMode.Excited, T = 0.1, Squash = 1, Facing = 1 }),
+            ("躲边探头", new RigState { Mode = Tufty.Core.PetMode.Docked, T = 0.13, Squash = 1, Facing = -1, Reveal = 1 }),
+            ("趴着", new RigState { Mode = Tufty.Core.PetMode.Lying, ModeTime = 1, T = 0.4, Squash = 1, Facing = 1 }),
+            ("打滚", new RigState { Mode = Tufty.Core.PetMode.Rolling, WalkPhase = 4, Squash = 1, Facing = 1 }),
+            ("伸懒腰", new RigState { Mode = Tufty.Core.PetMode.Stretching, ModeTime = 0.9, T = 0.9, Squash = 1, Facing = 1 }),
+            ("扇扇子", new RigState { Mode = Tufty.Core.PetMode.Idle, T = 0.3, Squash = 1, Facing = 1, Holding = Tufty.Core.PropKind.Fan }),
+            ("举牌", new RigState { Mode = Tufty.Core.PetMode.Idle, T = 0.3, Squash = 1, Facing = 1, Holding = Tufty.Core.PropKind.Sign }),
+            ("敲键盘", new RigState { Mode = Tufty.Core.PetMode.Sitting, ModeTime = 1, T = 0.3, Squash = 1, Facing = 1, Holding = Tufty.Core.PropKind.Keyboard }),
         };
         bool ok = true;
         foreach (var unit in new[] { 1.0, 1.25, 1.5, 2.0 })

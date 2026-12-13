@@ -1,0 +1,412 @@
+using SkiaSharp;
+using Tufty.Core;
+using Tufty.Stage;
+using Tufty.Stage.Interop;
+using Tufty.Stage.SelfTest;
+
+namespace Tufty.App;
+
+/// `Tufty --self-test-actions [--out <文件夹>]`：照着 Mac 版 Sources/DeskPetApp/SelfTestActions.swift 翻的。
+///
+/// 自己开一个测试窗口（不抢焦点），让第一只桌宠掉上去、坐着晃腿、跟着窗口挪、走出边掉下来、跳回去、
+/// 窗口关掉掉下来、关掉设置掉下来；然后两只碰到打招呼、抢一份食物、挨着睡；再演示电脑联动。
+/// 不模拟鼠标键盘（直接指挥桌宠），只截 Tufty 自己的窗口，只能在数据副本上跑。
+///
+/// Mac 自测里还有的几节放在以后：表情、装扮（W2 画法）；真的传感器、番茄钟、下载文件夹、日历、打字（W5）
+sealed class ActionsSelfTest(TuftyApp app, string outDir)
+{
+    readonly Report r = new("Tufty 动作自测（--self-test-actions）");
+    Stage.Stage stage => app.Stage;
+    TestWindow? fake;
+    int shotIndex;
+    readonly List<string> revealed = [];
+
+    // MARK: 跑脚本
+
+    /// 脚本里的「等」：等到条件成立或者到时间。等完 ok 是条件成没成立
+    sealed record Pause(Func<bool> Cond, double Seconds);
+    bool ok;
+    static Pause Until(double seconds, Func<bool> cond) => new(cond, seconds);
+    static Pause Sleep(double seconds) => new(() => false, seconds);
+
+    public int Run()
+    {
+        Directory.CreateDirectory(outDir);
+        foreach (var f in Directory.GetFiles(outDir, "a*.png")) File.Delete(f);
+        var it = Script().GetEnumerator();
+        Pause? cur = null;
+        double start = 0, t0 = app.Now;
+        bool done = false;
+        app.AfterFrame = now =>
+        {
+            if (done) return;
+            if (now - t0 > 300) { r.Check("自测在 5 分钟内跑完", false); done = true; app.Quit(); return; }
+            if (cur != null)
+            {
+                bool met = cur.Cond();
+                if (!met && now - start < cur.Seconds) return;
+                ok = met;
+            }
+            if (!it.MoveNext()) { done = true; app.Quit(); return; }
+            cur = it.Current;
+            start = now;
+        };
+        try { app.Run(); }
+        finally { fake?.Dispose(); }
+        return r.Finish(outDir);
+    }
+
+    // MARK: 工具
+
+    ScreenInfo Main => app.Desk.Screens.FirstOrDefault(s => s.Primary) ?? app.Desk.Screens[0];
+    double Px => Main.Scale;
+    /// 地面高度（任务栏大小会变，每次现查）
+    double FloorY => Main.Visible.MinY;
+    bool OnFloor(PetActor a) => Math.Abs(a.Feet.Y - FloorY) < 1;
+    /// 自测跑的时候你可能正好不在电脑前（离开的感官会让它去睡觉），每次摆姿势前告诉它你在
+    static void Here(PetActor a) => a.Handle(new PetEvent.UserBack());
+    /// 测试窗口看得见的外框（桌面坐标，y 朝上）
+    Box FakeFrame => Box.FromScreen(fake!.Visible);
+    bool Said(PetActor a, string key, params (string, string)[] fill) => Text.Lines(key, fill).Contains(a.LastSaid);
+
+    /// 把桌宠窗口（和测试窗口）按它们在屏幕上的位置拼成一张图。只截 Tufty 自己的窗口
+    void Shot(string name, IEnumerable<PetActor> pets, bool withFake = false)
+    {
+        var parts = new List<(SKImage Img, Box Frame)>();
+        if (withFake && fake != null && Native.IsWindowVisible(fake.Hwnd) != 0 && fake.Capture() is { } back) parts.Add((back, FakeFrame));
+        foreach (var a in pets) if (a.Snapshot() is { } img) parts.Add((img, a.WindowFrame));
+        if (parts.Count == 0) return;
+        var box = parts.Select(p => p.Frame).Aggregate((x, y) => new Box(Math.Min(x.MinX, y.MinX), Math.Min(x.MinY, y.MinY), Math.Max(x.MaxX, y.MaxX), Math.Max(x.MaxY, y.MaxY)));
+        double pad = 20 * Px;
+        box = box.Inset(-pad, -pad);
+        using var surface = SKSurface.Create(new SKImageInfo((int)Math.Ceiling(box.Width), (int)Math.Ceiling(box.Height)));
+        var c = surface.Canvas;
+        c.Clear(new SKColor(219, 227, 237));
+        foreach (var (img, f) in parts)
+            c.DrawImage(img, SKRect.Create((float)(f.MinX - box.MinX), (float)(box.MaxY - f.MaxY), (float)f.Width, (float)f.Height));
+        shotIndex++;
+        using var png = surface.Snapshot().Encode(SKEncodedImageFormat.Png, 100);
+        File.WriteAllBytes(Path.Combine(outDir, $"a{shotIndex:00}-{name}.png"), png.ToArray());
+        foreach (var p in parts) p.Img.Dispose();
+    }
+
+    // MARK: 步骤
+
+    IEnumerable<Pause> Script()
+    {
+        yield return Sleep(0.8);
+        foreach (var s in app.Desk.Screens) r.Note(s.ToString());
+        // 两只之间的那几节要两只：数据副本里只有一只（或者只有默认的团子）就再放一只默认的
+        if (stage.Actors.Count < 2)
+        {
+            var extra = app.Store.ListPets().FirstOrDefault(p => stage.Actor(p.Id) == null);
+            if (extra != null) stage.Add(extra.Id, extra.Name, app.Store.LoadAssets(extra)?.Head, extra.Style);
+            else stage.Add(null, "二号", null, PetStyle.Hoodie);
+            r.Note("数据副本里不到两只：自测临时又放了一只");
+        }
+        if (stage.Actors.Count == 0) { r.Check("数据副本里有桌宠在桌面上", false); yield break; }
+        var a = stage.Actors[0];
+        stage.RevealFileAction = revealed.Add;
+        bool originalPlay = app.Settings.WindowPlay;
+        if (!originalPlay) app.SetWindowPlay(true);
+        stage.AutoHide = false;
+        foreach (var p in stage.Actors.Skip(1)) { p.Recall(new Vec(Main.Visible.MaxX - 150 * Px, FloorY + 100 * Px)); }
+
+        foreach (var x in WindowPlay(a, originalPlay)) yield return x;
+        foreach (var x in Together()) yield return x;
+        foreach (var x in Links()) yield return x;
+    }
+
+    IEnumerable<Pause> WindowPlay(PetActor a, bool originalPlay)
+    {
+        var vf = Main.Visible;
+        double px = Px;
+        r.Section("测试窗口");
+        // 和 Mac 一样：离左下角 (260, 140)，520 × 260（点）
+        int left = (int)(vf.MinX + 260 * px), bottom = (int)-(vf.MinY + 140 * px);
+        fake = new TestWindow(new RECT(left, bottom - (int)(260 * px), left + (int)(520 * px), bottom));
+        stage.TestPlatformWindows = [fake.Hwnd];
+        nint id = fake.Hwnd;
+        r.Check("没有抢焦点", Native.GetForegroundWindow() != id);
+        yield return Until(2, () => stage.Platforms.Any(p => p.Window == id));
+        r.Check("找到了测试窗口的顶边", ok, string.Join(" ", stage.Platforms));
+        double Top() => FakeFrame.MaxY;
+
+        r.Section("掉到窗口上");
+        a.Recall(new Vec(FakeFrame.MidX, Top() + 260 * px));
+        yield return Until(4, () => a.PerchWindow == id && a.Mode != PetMode.Falling);
+        r.Check("落在窗口顶边上", ok && Math.Abs(a.Feet.Y - Top()) < 0.5, $"perch={a.PerchWindow} feet={a.Feet} top={Top()}");
+        r.Check("舞台知道有桌宠站在窗口上（读得更勤）", stage.Actors.Any(x => x.IsPerched));
+
+        r.Section("坐在窗口边上");
+        Here(a); a.Force(PetMode.Sitting, 60);
+        yield return Sleep(0.6);
+        r.Check("坐着还在窗口上", a.Mode == PetMode.Sitting && a.PerchWindow == id);
+        yield return Sleep(0.5);
+        Shot("坐在边上晃腿", [a], true);
+        var originalStyle = a.Style;
+        foreach (var st in new[] { PetStyle.Hoodie, PetStyle.Cat, PetStyle.Mochi })
+        {
+            a.SetStyle(st);
+            yield return Sleep(0.3);
+        }
+        a.SetStyle(originalStyle);
+        r.Check("换造型时还在窗口上", a.PerchWindow == id && a.Style == originalStyle);
+        Here(a); a.Force(PetMode.Lying, 60);
+        yield return Sleep(1.2);
+        Shot("在窗口上趴着", [a], true);
+        r.Check("趴着还在窗口上", a.Mode == PetMode.Lying && a.PerchWindow == id);
+
+        r.Section("窗口挪了跟着走");
+        Here(a); a.Force(PetMode.Sitting, 60);
+        var before = a.Feet;
+        var v = fake.Visible;
+        int dx = (int)(140 * px), dy = (int)(60 * px);
+        fake.MoveTo(new RECT(v.Left + dx, v.Top - dy, v.Right + dx, v.Bottom - dy));
+        yield return Until(2, () => Math.Abs(a.Feet.Y - Top()) < 0.5);
+        r.Check("跟着窗口往右上挪", ok && Math.Abs(a.Feet.X - before.X - dx) < 1 && a.PerchWindow == id, $"前 {before} 后 {a.Feet}");
+        v = fake.Visible;
+        int down = (int)(90 * px);
+        fake.MoveTo(new RECT(v.Left, v.Top + down, v.Right, v.Bottom + down));
+        yield return Until(2, () => Math.Abs(a.Feet.Y - Top()) < 0.5);
+        r.Check("窗口往下挪也跟着下去，不会掉", ok && a.PerchWindow == id && a.Mode == PetMode.Sitting);
+
+        r.Section("走出边掉下来");
+        Here(a); a.Force(PetMode.Walking, 30, FakeFrame.MaxX + 120 * px);
+        yield return Until(15, () => a.PerchWindow == null && a.Mode != PetMode.Walking && a.Mode != PetMode.Falling);
+        r.Check("走过头掉到地上，往前划了一道弧", ok && OnFloor(a) && a.Feet.X > FakeFrame.MaxX + 10 * px, $"feet={a.Feet} mode={a.Mode} 窗口 {FakeFrame}");
+
+        r.Section("跳回窗口上");
+        Here(a); a.Force(PetMode.Idle, 60);
+        Here(a); a.Force(PetMode.Walking, 30, FakeFrame.MaxX - 40 * px);
+        yield return Until(15, () => a.Mode != PetMode.Walking);
+        Here(a); a.Force(PetMode.Idle, 60);
+        bool jumped = a.JumpUp(stage.Platforms);
+        r.Check("找到跳得上去的地方", jumped);
+        yield return Until(4, () => a.PerchWindow == id && a.Mode != PetMode.Falling);
+        r.Check("跳上去落在窗口上", ok, $"feet={a.Feet}");
+
+        r.Section("在窗口上打滚、伸懒腰");
+        if (stage.Platforms.FirstOrDefault(p => p.Window == id && p.Contains(a.Feet.X)) is { Window: not 0 } span)
+        {
+            Here(a); a.Force(PetMode.Rolling, 30, Math.Min(span.MaxX - 40 * px, Math.Max(span.MinX + 40 * px, a.Feet.X - 120 * px)));
+            yield return Until(4, () => a.Mode != PetMode.Rolling);
+            r.Check("打滚没滚下去", a.PerchWindow == id, $"feet={a.Feet}");
+        }
+        Here(a); a.Force(PetMode.Stretching, PetBrain.StretchLength);
+        yield return Sleep(0.9);
+        Shot("在窗口上伸懒腰", [a], true);
+        yield return Until(3, () => a.Mode != PetMode.Stretching);
+        r.Check("伸完懒腰回到发呆", ok && a.PerchWindow == id);
+
+        r.Section("窗口关掉");
+        Here(a); a.Force(PetMode.Sitting, 60);
+        fake.Hide();
+        yield return Until(4, () => a.PerchWindow == null && OnFloor(a) && a.Mode != PetMode.Falling);
+        r.Check("掉到地上", ok, $"feet={a.Feet} mode={a.Mode}");
+
+        r.Section("关掉「在窗口上玩」");
+        fake.Restore();
+        yield return Until(2, () => stage.Platforms.Any(p => p.Window == id));
+        a.Recall(new Vec(FakeFrame.MidX, Top() + 200 * px));
+        yield return Until(4, () => a.PerchWindow == id && a.Mode != PetMode.Falling);
+        r.Check("又站到窗口上", ok);
+        app.SetWindowPlay(false);
+        r.Check("存进设置", !app.Store.LoadSettings().WindowPlay);
+        yield return Until(4, () => a.PerchWindow == null && OnFloor(a) && a.Mode != PetMode.Falling);
+        r.Check("关掉后掉下来，也不再找窗口", ok && stage.Platforms.Count == 0);
+        a.Recall(new Vec(FakeFrame.MidX, Top() + 200 * px));
+        yield return Until(4, () => a.Mode != PetMode.Falling && OnFloor(a));
+        r.Check("关着时直接穿过窗口掉到地上", ok && a.PerchWindow == null && OnFloor(a));
+        app.SetWindowPlay(originalPlay);
+        r.Check("设置改回原样", app.Store.LoadSettings().WindowPlay == originalPlay);
+        fake.Hide();
+        stage.TestPlatformWindows = [];
+    }
+
+    /// 几只之间：碰到打招呼、抢一份食物、走过去挨着睡。用桌面上的头两只
+    IEnumerable<Pause> Together()
+    {
+        r.Section("几只之间");
+        PetActor a = stage.Actors[0], b = stage.Actors[1];
+        var vf = Main.Visible;
+        double px = Px, mid = vf.MidX;
+        Pause Settle() => Until(5, () => OnFloor(a) && OnFloor(b) && a.Mode != PetMode.Falling && b.Mode != PetMode.Falling);
+        void Calm() { foreach (var p in new[] { a, b }) { Here(p); p.NoteInteraction(); p.Force(PetMode.Idle, 60); } }
+
+        // 1. 碰到打招呼
+        a.Recall(new Vec(mid - 150 * px, FloorY + 200 * px));
+        b.Recall(new Vec(mid + 150 * px, FloorY + 200 * px));
+        yield return Settle();
+        Calm();
+        stage.ForgetMeetings();
+        b.Force(PetMode.Walking, 60, a.Feet.X + 30 * px);
+        yield return Until(12, () => a.Mode == PetMode.Happy || b.Mode == PetMode.Happy);
+        r.Check("走到同伴身边会打招呼", ok, $"a={a.Mode} b={b.Mode}");
+        yield return Until(3, () => a.Mode == PetMode.Happy && b.Mode == PetMode.Happy);
+        r.Check("对方也挥手回应", ok, $"a={a.Mode} {a.LastSaid} / b={b.Mode} {b.LastSaid}");
+        r.Check("说的是打招呼的话（带名字或回应）",
+                b.Personality.GreetLines(a.Name).Any(l => b.LastSaid.Contains(l) || l.Contains(b.LastSaid)) && a.Personality.ReplyLines().Any(l => a.LastSaid.Contains(l)),
+                $"{b.Name}：{b.LastSaid} / {a.Name}：{a.LastSaid}");
+        r.Check("面对面", (b.Feet.X - a.Feet.X) * a.Facing > 0 && (a.Feet.X - b.Feet.X) * b.Facing > 0, $"a 朝 {a.Facing} b 朝 {b.Facing}");
+        yield return Sleep(0.4);
+        Shot("碰到打招呼", [a, b]);
+
+        // 2. 抢一份食物
+        a.Recall(new Vec(mid - 260 * px, FloorY + 200 * px));
+        b.Recall(new Vec(mid + 260 * px, FloorY + 200 * px));
+        yield return Settle();
+        Calm();
+        stage.SpawnFood(new Vec(mid, FloorY + 120 * px));
+        yield return Until(4, () => a.Mode == PetMode.Walking && b.Mode == PetMode.Walking);
+        r.Check("两只都冲过去", ok, $"a={a.Mode} b={b.Mode}");
+        yield return Until(10, () => stage.FoodCount == 0);
+        r.Check("被吃掉了", ok);
+        yield return Sleep(0.15);
+        var (win, lose) = a.Mode == PetMode.Eating ? (a, b) : (b, a);
+        r.Check("抢赢的得意", win.Personality.WinLines(lose.Name).Any(l => win.LastSaid.Contains(l)), $"{win.Name}：{win.LastSaid}");
+        double gapBefore = Math.Abs(win.Feet.X - lose.Feet.X);
+        yield return Until(3, () => lose.Personality.LostFoodLines(win.Name).Any(l => lose.LastSaid.Contains(l)));
+        r.Check("没抢到的退开一步再嘟囔", ok && Math.Abs(win.Feet.X - lose.Feet.X) > gapBefore + 40 * px,
+                $"{lose.Name}：{lose.LastSaid} 相距 {gapBefore:0} → {Math.Abs(win.Feet.X - lose.Feet.X):0}");
+        Shot("抢食物", [a, b]);
+
+        // 3. 一起睡
+        a.Recall(new Vec(mid - 250 * px, FloorY + 200 * px));
+        b.Recall(new Vec(mid + 150 * px, FloorY + 200 * px));
+        yield return Settle();
+        Calm();
+        a.Force(PetMode.Sleeping, 60);
+        b.Handle(new PetEvent.UserAway());
+        yield return Until(15, () => b.IsSnuggling);
+        r.Check("走过去挨着睡下", ok && b.Mode == PetMode.Sleeping, $"b={b.Mode} 说：{b.LastSaid}");
+        double gap = Math.Abs(a.Feet.X - b.Feet.X);
+        r.Check("挨得很近（身子稍微叠着）", gap < a.WindowFrame.Width * 0.45, $"相距 {gap:0}");
+        yield return Sleep(1);
+        Shot("挨着睡", [a, b]);
+        foreach (var p in new[] { a, b }) Here(p);
+        yield return Until(3, () => a.Mode != PetMode.Sleeping && b.Mode != PetMode.Sleeping);
+        r.Check("你回来了一起醒", ok);
+    }
+
+    /// 电脑联动：都是舞台派活和大脑反应（真的感官在 W5）。道具（扇子、牌子、书、键盘）这里只看大脑拿没拿，画法在 W2
+    IEnumerable<Pause> Links()
+    {
+        r.Section("电脑联动");
+        PetActor a = stage.Actors[0], b = stage.Actors[1];
+        var vf = Main.Visible;
+        double px = Px;
+        IEnumerable<Pause> Reset()
+        {
+            // 上一件事还有排着队晚一点才做的反应（几只一只比一只晚）：先等它们做完，免得落到下一步里
+            yield return Until(5, () => stage.Pending == 0);
+            a.Recall(new Vec(vf.MidX - 170 * px, FloorY + 200 * px));
+            b.Recall(new Vec(vf.MidX + 170 * px, FloorY + 200 * px));
+            yield return Until(5, () => OnFloor(a) && OnFloor(b) && a.Mode != PetMode.Falling && b.Mode != PetMode.Falling);
+            foreach (var p in new[] { a, b }) { Here(p); p.NoteInteraction(); p.Force(PetMode.Idle, 60); }
+            stage.ResetLinkCooldowns();
+            stage.ForgetMeetings();
+        }
+
+        // 1. 演示「电脑热」：大家一起拿扇子，错开一点、台词不重样；几秒后凉快了放下
+        foreach (var x in Reset()) yield return x;
+        app.DemoLink(PetLink.Heat);
+        yield return Until(3, () => a.Prop is Prop.Fan && b.Prop is Prop.Fan);
+        r.Check("演示电脑热：两只都拿起扇子", ok, $"a={a.Prop} b={b.Prop}");
+        r.Check("台词不重样", a.LastSaid != b.LastSaid && a.LastSaid != "", $"a：{a.LastSaid} b：{b.LastSaid}");
+        yield return Sleep(1.5);
+        Shot("电脑热-扇扇子", [a, b]);
+        yield return Until(9, () => a.Prop == null && b.Prop == null && !a.IsHot);
+        r.Check("演示完凉快了，放下扇子", ok);
+
+        // 2. 截图：只派一只
+        foreach (var x in Reset()) yield return x;
+        stage.Dispatch(new Happening.Screenshot(), force: true);
+        r.Check("截图只派一只去比耶", stage.LastDispatch.Count == 1);
+        if (stage.LastDispatch.FirstOrDefault().Pet is { } shotPet)
+        {
+            yield return Sleep(0.2);
+            r.Check("比耶说「拍到我了吗」之类", Said(shotPet, "link.screenshot.say"), shotPet.LastSaid);
+            Shot("截图-比耶", [shotPet]);
+        }
+
+        // 3. 下载：没打开的联动不反应；打开（演示）后叼着文件，点一下在文件夹里显示
+        foreach (var x in Reset()) yield return x;
+        string name = "自测下载.pdf", file = Path.Combine(Path.GetTempPath(), name);
+        File.WriteAllText(file, "%PDF-1.4");
+        stage.Dispatch(new Happening.Downloaded(name, file));
+        r.Check("「下载」默认关着：不反应", stage.LastDispatch.Count == 0 && a.Prop == null && b.Prop == null);
+        stage.Dispatch(new Happening.Downloaded(name, file), force: true);
+        if (stage.LastDispatch.FirstOrDefault().Pet is not { } got) { r.Check("派了一只去拿文件", false); yield break; }
+        double startX = got.Feet.X, edgeX = startX;
+        string side = startX < vf.MidX ? "左" : "右";
+        yield return Until(30, () =>
+        {
+            edgeX = startX < vf.MidX ? Math.Min(edgeX, got.Feet.X) : Math.Max(edgeX, got.Feet.X);
+            return got.Prop is Prop.File && got.IsFetching;
+        });
+        r.Check($"小跑到{side}边屏幕边，叼起文件往回走", ok && (edgeX < vf.MinX + 90 * px || edgeX > vf.MaxX - 90 * px),
+                $"出发 x={startX:0} 最远 x={edgeX:0} 屏幕 {vf.MinX:0}…{vf.MaxX:0}");
+        Shot("下载-叼着跑回来", [got]);
+        yield return Until(30, () => !got.IsFetching);
+        r.Check("回到原来的地方，文件放在身边", ok && got.Prop is Prop.File && Math.Abs(got.Feet.X - startX) < 6 * px,
+                $"x={got.Feet.X:0} 出发={startX:0} {got.Prop}");
+        r.Check("说「文件到啦」之类", Said(got, "link.downloaded.say", ("文件名", name)), got.LastSaid);
+        got.TestPoke();
+        r.Check("点一下在文件夹里显示（这里只记下来）", revealed.SequenceEqual([file]), string.Join(",", revealed));
+        r.Check("点了就收起来", got.Prop == null);
+        File.Delete(file);
+
+        // 4. 会议提醒：举牌走到屏幕中间
+        foreach (var x in Reset()) yield return x;
+        stage.Dispatch(new Happening.MeetingSoon("产品评审", "10:30"), force: true);
+        if (stage.LastDispatch.FirstOrDefault().Pet is not { } m) { r.Check("派了一只去举牌", false); yield break; }
+        yield return Until(2, () => m.Prop is Prop.Sign { Text: "10:30\n产品评审" });
+        r.Check("举着会议牌子", ok, $"{m.Prop}");
+        yield return Until(10, () => Math.Abs(m.Feet.X - vf.MidX) < 40 * px && m.Mode != PetMode.Walking);
+        r.Check("走到屏幕中间", ok, $"x={m.Feet.X:0} 中间={vf.MidX:0}");
+        Shot("会议-举牌", [m]);
+        m.TestPoke();
+        r.Check("点一下知道了，放下牌子", m.Prop == null);
+
+        // 5. 番茄钟专注：坐下看书，大家安静；休息时间到叫你
+        foreach (var x in Reset()) yield return x;
+        stage.Dispatch(new Happening.FocusStarted(), force: true);
+        yield return Until(40, () => new[] { a, b }.All(p => p.Prop is Prop.Book && p.Mode == PetMode.Sitting));
+        r.Check("专注：大家都坐下看书", ok, $"a={a.Mode} {a.Prop} b={b.Mode}");
+        r.Check("各自坐到近的屏幕下角，不挤在一起", new[] { a, b }.All(p => p.Feet.X > vf.MaxX - 320 * px || p.Feet.X < vf.MinX + 320 * px)
+                && Math.Abs(a.Feet.X - b.Feet.X) > 50 * px, $"a.x={a.Feet.X:0} b.x={b.Feet.X:0} 屏幕 {vf.MinX:0}…{vf.MaxX:0}");
+        r.Check("专注时免打扰", stage.Quiet.Reason == QuietReason.Focus);
+        stage.Dispatch(new Happening.BreakStarted(), force: true);
+        r.Check("休息时间到：不再安静", !stage.Quiet.IsQuiet);
+        yield return Until(3, () => Said(a, "link.breakStarted.say") || Said(b, "link.breakStarted.say"));
+        r.Check("叫你起来动一动", ok, $"a：{a.LastSaid} b：{b.LastSaid}");
+
+        // 6. 打字：坐下敲小键盘
+        foreach (var x in Reset()) yield return x;
+        stage.Dispatch(new Happening.TypingStarted(), force: true);
+        if (stage.LastDispatch.FirstOrDefault().Pet is not { } k) { r.Check("派了一只去打字", false); yield break; }
+        yield return Until(3, () => k.Prop is Prop.Keyboard && k.Mode == PetMode.Sitting);
+        r.Check("坐下敲键盘", ok, $"{k.Mode} {k.Prop}");
+        stage.Dispatch(new Happening.TypingStopped(), force: true);
+        yield return Until(3, () => k.Prop == null);      // 「不打了」大家都听，一只比一只晚一点
+        r.Check("不打了就收起键盘", ok);
+
+        // 7. 全屏免打扰：小事不反应，会议提醒照样
+        foreach (var x in Reset()) yield return x;
+        stage.TestFullscreen = true;
+        yield return Until(3, () => stage.Quiet.Reason == QuietReason.Fullscreen);
+        r.Check("全屏时进入免打扰", ok);
+        stage.Dispatch(new Happening.Screenshot(), force: true);
+        r.Check("全屏时截图不反应", stage.LastDispatch.Count == 0);
+        stage.Dispatch(new Happening.MeetingSoon("周会", "11:00"), force: true);
+        var urgent = stage.LastDispatch.FirstOrDefault().Pet;
+        yield return Sleep(0.2);
+        r.Check("会议提醒照样说", urgent != null && Said(urgent, "link.meetingSoon.say", ("时间", "11:00")), urgent?.LastSaid ?? "没派");
+        urgent?.TestPoke();
+        stage.TestFullscreen = false;
+        yield return Until(3, () => !stage.Quiet.IsQuiet);
+        r.Check("退出全屏不再安静", ok);
+        foreach (var p in new[] { a, b }) { p.NoteInteraction(); p.Force(PetMode.Idle, 5); }
+    }
+}

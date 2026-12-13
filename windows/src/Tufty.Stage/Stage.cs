@@ -460,6 +460,12 @@ public sealed class Stage : IDisposable
         if (l == PetLink.Pomodoro) SetQuiet(QuietReason.Focus, false);
     }
 
+    /// 还排着队、晚一点才做的反应有几件（自测：等上一件事都做完再开始下一步）
+    public int Pending => later.Count;
+
+    /// 过几秒再做（跟着舞台的帧走；隐藏、睡眠时停着）
+    public void After(double seconds, Action a) => later.Add((desk.Now + seconds, a));
+
     /// 忘掉冷却（自测、演示用）
     public void ResetLinkCooldowns() => dispatcher.Reset();
 

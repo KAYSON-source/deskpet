@@ -96,7 +96,10 @@ public static unsafe partial class Native
         WM_MOUSEACTIVATE = 0x0021, WM_DISPLAYCHANGE = 0x007E, WM_NCHITTEST = 0x0084, WM_SETTINGCHANGE = 0x001A,
         WM_MOUSEMOVE = 0x0200, WM_LBUTTONDOWN = 0x0201, WM_LBUTTONUP = 0x0202, WM_RBUTTONUP = 0x0205,
         WM_CAPTURECHANGED = 0x0215, WM_DPICHANGED = 0x02E0, WM_PAINT = 0x000F, WM_ERASEBKGND = 0x0014,
-        WM_COMMAND = 0x0111;
+        WM_COMMAND = 0x0111, WM_RBUTTONDOWN = 0x0204, WM_POWERBROADCAST = 0x0218, WM_TIMER = 0x0113, WM_USER = 0x0400;
+    public const int PBT_APMSUSPEND = 0x4, PBT_APMRESUMEAUTOMATIC = 0x12, PBT_APMRESUMESUSPEND = 0x7;
+    public const int VK_LBUTTON = 0x01, VK_RBUTTON = 0x02;
+    public const int SM_CXDOUBLECLK = 36, SM_CYDOUBLECLK = 37;
     public const int MA_NOACTIVATE = 3;
 
     // ShowWindow
@@ -173,6 +176,11 @@ public static unsafe partial class Native
     [DllImport("user32.dll")] public static extern int IsIconic(nint hwnd);
     [DllImport("user32.dll")] public static extern int IsZoomed(nint hwnd);
     [DllImport("user32.dll")] public static extern nint GetWindowLongPtrW(nint hwnd, int index);
+    [DllImport("user32.dll")] public static extern nint SetWindowLongPtrW(nint hwnd, int index, nint value);
+    [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll")] public static extern int PrintWindow(nint hwnd, nint hdc, uint flags);
+    [DllImport("user32.dll")] public static extern uint GetDoubleClickTime();
+    [DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(nint hwnd, uint* pid);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassNameW(nint hwnd, char* name, int max);
     [DllImport("user32.dll")] public static extern int GetWindowRect(nint hwnd, RECT* r);

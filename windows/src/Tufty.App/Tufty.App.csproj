@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Tufty 本体（W3 起）：桌宠住在桌面上。开发时一律用 DESKPET_DATA_DIR 指向测试数据副本 -->
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AssemblyName>Tufty</AssemblyName>
+    <RootNamespace>Tufty.App</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Tufty.Stage\Tufty.Stage.csproj" />
+  </ItemGroup>
+
+</Project>

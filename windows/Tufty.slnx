@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Tufty.App/Tufty.App.csproj" />
     <Project Path="src/Tufty.Core/Tufty.Core.csproj" />
     <Project Path="src/Tufty.Proto/Tufty.Proto.csproj" />
     <Project Path="src/Tufty.Stage/Tufty.Stage.csproj" />
