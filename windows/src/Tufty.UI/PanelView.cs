@@ -35,6 +35,11 @@ public static class PanelView
             Add(bars);
         }
         foreach (var e in Content(m, pet)) Add(e);
+        if (m.Pomodoro is { } pomo)
+        {
+            Add(UI.Divider());
+            Add(PomodoroCard.Build(pomo, c => m.Perform(new PetAction.Pomodoro(c))));
+        }
         Add(UI.Divider());
         Add(Footer(m));
         var panel = UI.GlassPanel(sp, DP.Space.L, translucent);

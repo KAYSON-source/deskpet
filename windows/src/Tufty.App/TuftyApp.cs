@@ -56,6 +56,8 @@ sealed class TuftyApp : IDisposable
         };
         PutPetsOnDesk();
         if (Settings.PetsHidden) Stage.SetConcealed(true);
+        SetUpSensors();
+        SetUpPomodoro();
         // 风格：启动时读设置（认不出的用默认）；以后用户换了就记住、让一只桌宠说一句
         ThemeStore.Shared.Load(Settings.ThemeID);
         ThemeStore.Shared.Changed += ThemeChanged;
@@ -110,6 +112,7 @@ sealed class TuftyApp : IDisposable
 
     public void RefreshPanel()
     {
+        PanelModel.SetPomodoro(PomodoroInfoNow());
         PanelModel.HideKeys = HideKey is { } h ? WinHotKey.Display(h).Split('+') : null;
         PanelModel.Update(PetInfos(), Stage.IsConcealed);
     }
@@ -221,6 +224,9 @@ sealed class TuftyApp : IDisposable
             case PetAction.Rename r:
                 Rename(r.Id, r.Name);
                 break;
+            case PetAction.Pomodoro pc:
+                Pomodoro(pc.Command);
+                break;
             case PetAction.Settings:
                 Panel.Close();
                 ShowSettings(focus: !PetStore.IsTestCopy);
@@ -314,6 +320,7 @@ sealed class TuftyApp : IDisposable
     }
 
     /// 这项联动开着吗：设置里有开关就听开关的，没有就按默认（下载、日历、打字默认关）
+    public static bool IsEnabledByDefault(PetLink l) => l.DefaultOn();
     public bool IsEnabled(PetLink l) => Settings.LinkSwitches.TryGetValue(Text.KeyOf(l), out bool on) ? on : l.DefaultOn();
 
     // MARK: 上桌
@@ -417,8 +424,14 @@ sealed class TuftyApp : IDisposable
         string tip = Stage.IsConcealed
             ? k != null ? Text.One("menu.status.tooltip.hidden.key", ("快捷键", k)) : Text.One("menu.status.tooltip.hidden")
             : k != null ? Text.One("menu.status.tooltip.key", ("快捷键", k)) : "Tufty";
+        // 番茄钟在走：Mac 在菜单栏图标旁边写剩余时间；Windows 托盘图标旁边放不了字，写在鼠标悬停的提示里
+        if (PomodoroInfoNow() is { Phase: not Core.Pomodoro.Phase.Idle } pi) tip = $"{tip}\n🍅 {pi.Summary}";
+        if (tip == lastTrayTip && Tray.IconShown) return;
+        lastTrayTip = tip;
         Tray.Show(Stage.IsConcealed, tip);
     }
+
+    string? lastTrayTip;
 
     // MARK: 托盘菜单（Mac 菜单栏右键的「完整菜单」里 W3 用得到的几项；左键的面板在 W5）
 
@@ -471,6 +484,7 @@ sealed class TuftyApp : IDisposable
         items.Add(new((int)Cmd.WindowPlay, Text.One("menu.status.window_play"), Stage.WindowPlay));
         items.Add(new((int)Cmd.Login, Text.One("menu.status.login_item"), Login.IsOn));
         items.Add(TrayItem.Separator);
+        if (PomodoroMenuItem() is { } pomo) items.Add(pomo);
         items.Add(ThemeMenu());
         items.Add(new((int)Cmd.Onboarding, Text.One("menu.status.onboarding")));
         items.Add(new((int)Cmd.About, Text.One("menu.status.about")));
@@ -541,6 +555,7 @@ sealed class TuftyApp : IDisposable
             case Cmd.NewPet: ShowCreate(); break;
             case Cmd.Onboarding: ShowOnboarding(); break;
             case Cmd.About: ShowAbout(); break;
+            case >= (Cmd)PomodoroBase and < (Cmd)(PomodoroBase + 5): Pomodoro((PomodoroCommand)((int)c - PomodoroBase)); break;
             case >= (Cmd)OnDeskBase when (int)c - OnDeskBase < menuPets.Count:
                 ToggleOnDesk(menuPets[(int)c - OnDeskBase]);
                 break;
@@ -589,6 +604,10 @@ sealed class TuftyApp : IDisposable
                 if (Desk.RefreshScreens()) Stage.ScreensChanged();
             }
             loop.Fps = Stage.Step(now);
+            Sensors.Tick(now);
+            Links.Tick(now);
+            if (now - lastNameCheck >= 5) { lastNameCheck = now; RememberCalendarNames(); }
+            if (now - lastPomodoroTick >= 1) { lastPomodoroTick = now; PomodoroTick(); }
             // 面板开着：每半秒刷新一次（属性条、睡没睡、躲没躲）
             if (panelOpen && now - lastPanelRefresh >= 0.5) { lastPanelRefresh = now; RefreshPanel(); }
             // 我的桌宠开着：每秒刷新一次
@@ -628,6 +647,7 @@ sealed class TuftyApp : IDisposable
             if (Store.SourcePhotoPath(id) != null) items.Add(new((int)PetCmd.EditCutout, Text.One("menu.pet.edit_cutout")));
             items.Add(TrayItem.Separator);
         }
+        if (PomodoroMenuItem() is { } pomo) items.AddRange([pomo, TrayItem.Separator]);
         items.Add(new((int)PetCmd.Feed, Text.One("menu.common.feed")));
         items.Add(new((int)PetCmd.Awake, Text.One("menu.pet.awake"), !sleeping) { Radio = true });
         items.Add(new((int)PetCmd.Sleep, Text.One("menu.pet.sleep"), sleeping) { Radio = true });
@@ -650,6 +670,7 @@ sealed class TuftyApp : IDisposable
     /// 执行右键菜单里的一项（菜单和自测都走这里）
     public void RunPet(PetActor a, int cmd)
     {
+        if (cmd is >= PomodoroBase and < PomodoroBase + 5) { Pomodoro((PomodoroCommand)(cmd - PomodoroBase)); return; }
         bool sleeping = a.Mode == PetMode.Sleeping;
         Guid id = a.PetID ?? DefaultPetID;
         switch (cmd)
@@ -788,6 +809,209 @@ sealed class TuftyApp : IDisposable
         RefreshUI();
     }
 
+    // MARK: 感官（和 Mac setUpLinks / SensorHub 一样：按设置开关，每帧 Tick）
+
+    public SensorHub Sensors { get; private set; } = null!;
+    public LinkHub Links { get; private set; } = null!;
+
+    /// 「下载」「屏幕截图」看哪个文件夹：你自己的；数据副本（自测、调试）绝不碰真的，用副本里的假文件夹
+    string WatchedFolder(Guid known, string fakeName, string fallback, string envName)
+    {
+        // 和 Mac 一样：环境变量指定的文件夹优先（在测试副本上试真的下载、截图用；只看，不改里面的东西）
+        if (Environment.GetEnvironmentVariable(envName) is { Length: > 0 } env) return env;
+        if (PetStore.IsTestCopy)
+        {
+            var d = Path.Combine(Store.Root, fakeName);
+            Directory.CreateDirectory(d);
+            return d;
+        }
+        return WinRead.KnownFolder(known) ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), fallback);
+    }
+
+    public string DownloadsFolder => WatchedFolder(WinRead.Downloads, "假的下载文件夹", "Downloads", "DESKPET_DOWNLOADS_DIR");
+    public string ScreenshotsFolder => WatchedFolder(WinRead.Screenshots, "假的截图文件夹", @"Pictures\Screenshots", "DESKPET_SCREENSHOTS_DIR");
+
+    /// 会议前举牌提醒（读日历订阅链接）
+    internal CalendarSensor Calendar = null!;
+    /// 设置页「加日历链接」的结果（这不像链接、已经加过了）
+    string? calendarNote;
+    static readonly int[] CalendarColors = [0x4F86C6, 0xE0884A, 0x6BA368, 0xB86FC4, 0xD25F6B, 0x3FA7A3];
+
+    /// 设置页里日历那几行
+    List<CalendarRow> CalendarRows() => Settings.CalendarFeeds.Select((f, i) =>
+    {
+        var st = Calendar.Reader.StateOf(f.Url);
+        string name = f.Name ?? st?.Calendar?.Name ?? Text.One("win.settings.calendar.unnamed", ("网站", Uri.TryCreate(f.Url, UriKind.Absolute, out var u) && !u.IsFile ? u.Host : Path.GetFileName(new Uri(f.Url).LocalPath)));
+        int color = st?.Calendar?.Color ?? CalendarColors[i % CalendarColors.Length];
+        (string status, bool bad) = st switch
+        {
+            null or { Loading: true, Calendar: null } or { Failed: false, Calendar: null } => (Text.One("win.settings.calendar.status.loading"), false),
+            { NotCalendar: true } => (Text.One("win.settings.calendar.status.notCalendar"), true),
+            { Calendar: null } => (Text.One("win.settings.calendar.status.failed"), true),
+            _ => Calendar.CountFor(f.Id) is var n and > 0 ? (Text.One("win.settings.calendar.status.ok", ("个数", $"{n}")), false) : (Text.One("win.settings.calendar.status.none"), false),
+        };
+        return new CalendarRow(f.Id, name, color, !Settings.CalendarsOff.Contains(f.Id), status, bad);
+    }).ToList();
+
+    /// 加一个日历订阅链接（设置页）：整理、查重、存下来、马上去读
+    public void AddCalendar(string input)
+    {
+        if (CalendarFeed.Normalize(input) is not { } url) calendarNote = Text.One("win.settings.calendar.bad");
+        else if (Settings.CalendarFeeds.Any(f => f.Url == url)) calendarNote = Text.One("win.settings.calendar.dup");
+        else
+        {
+            calendarNote = null;
+            Settings.CalendarFeeds.Add(new CalendarFeed(url));
+            SaveSettings();
+            Calendar.Changed();
+        }
+    }
+
+    public void RemoveCalendar(string id)
+    {
+        Settings.CalendarFeeds.RemoveAll(f => f.Id == id);
+        Settings.CalendarsOff.Remove(id);
+        calendarNote = null;
+        SaveSettings();
+        Calendar.Changed();
+    }
+
+    /// 读到了日历的名字：记下来（下次没联网也知道叫什么）
+    void RememberCalendarNames()
+    {
+        bool changed = false;
+        for (int i = 0; i < Settings.CalendarFeeds.Count; i++)
+        {
+            var f = Settings.CalendarFeeds[i];
+            if (f.Name == null && Calendar.Reader.StateOf(f.Url)?.Calendar?.Name is { } n) { Settings.CalendarFeeds[i] = f with { Name = n }; changed = true; }
+        }
+        if (changed) SaveSettings();
+    }
+
+    /// 陪你一起打字（自测要换假的计数器）
+    internal readonly TypingSensor Typing = new();
+
+    void SetUpSensors()
+    {
+        // 测试副本：感知到的事记一笔（在真机上试联动时对照用）。只记事件的种类和桌宠用到的字，在副本自己的文件夹里
+        if (PetStore.IsTestCopy)
+        {
+            string log = Path.Combine(Store.Root, "联动记录.txt");
+            Bus.Subscribe(e =>
+            {
+                try { File.AppendAllText(log, $"{DateTime.Now:HH:mm:ss} {e}\n"); } catch (IOException) { }
+            });
+        }
+        Calendar = new CalendarSensor(new CalendarFeedReader(() => Settings.CalendarFeeds), () => Settings.CalendarLead, () => Settings.CalendarsOff);
+        Sensors = new SensorHub(Bus, [new IdleSensor(WinRead.SecondsSinceInput), new LateNightSensor(WinRead.SecondsSinceInput, () => DateTime.Now.Hour)]);
+        Sensors.SetReminders(Settings.Reminders);
+        Sensors.Start(Settings.DisabledSensors);
+        Links = new LinkHub(Bus, [new HeatSensor(), new BatterySensor(), new AppsSensor(), new CopySensor(),
+            new ScreenshotSensor(ScreenshotsFolder), new DownloadsSensor(DownloadsFolder), Typing, Calendar]);
+        foreach (var l in Links.Ready.Where(IsEnabled)) Links.SetEnabled(l, true);
+    }
+
+    /// 设置里开 / 关一项联动：存下来，感官跟着开关；关掉的话大家把它带来的道具收起来
+    public void SetLink(string id, bool on)
+    {
+        if (Enum.GetValues<PetLink>().Where(x => Text.KeyOf(x) == id).Select(x => (PetLink?)x).FirstOrDefault() is not { } l) return;   // 不认识的不理
+        Settings.LinkSwitches[id] = on;
+        Links.SetEnabled(l, on);
+        if (!on) Stage.Forget(l);
+        if (l == PetLink.Pomodoro) { if (!on) PomodoroTurnedOff(); else PomodoroChanged(); }
+        SaveSettings();
+    }
+
+    /// 设置页里能真的开关的联动：有感官的 + 番茄钟（它不用感官）
+    public IReadOnlySet<PetLink> ReadyLinks => Links.Ready.Append(PetLink.Pomodoro).ToHashSet();
+
+    // MARK: 番茄钟（和 Mac PomodoroClock.swift 一样：每秒走一下表、存盘、托盘提示里写剩余时间、把专注 / 休息派给桌宠。规则在 Tufty.Core 的 Pomodoro）
+
+    /// 菜单里番茄钟那几项的编号：PomodoroBase + PomodoroCommand
+    public const int PomodoroBase = 4000;
+    double lastPomodoroTick, lastNameCheck;
+    Pomodoro Pomo => Settings.Pomodoro;
+
+    /// 启动时：上次没走完的接着算（中间过了太久就停掉），专注中的话桌宠接着看书
+    void SetUpPomodoro()
+    {
+        if (!IsEnabled(PetLink.Pomodoro))
+        {
+            if (Pomo.IsActive) { Pomo.Stop(); SaveSettings(); }
+            return;
+        }
+        var caught = Pomo.Tick(DateTimeOffset.Now);
+        if (caught.Count > 0) SaveSettings();
+        if (Pomo.CurrentPhase == Core.Pomodoro.Phase.Focus && Pomo.IsRunning) Stage.Dispatch(new Happening.FocusStarted());
+        else foreach (var h in caught.Where(h => h is not Happening.FocusEnded)) Stage.Dispatch(h);
+        PomodoroChanged();
+    }
+
+    public void Pomodoro(PomodoroCommand c)
+    {
+        if (!IsEnabled(PetLink.Pomodoro)) return;
+        var now = DateTimeOffset.Now;
+        var hs = c switch
+        {
+            PomodoroCommand.Start => Pomo.Start(now),
+            PomodoroCommand.Pause => Pomo.Pause(now),
+            PomodoroCommand.Resume => Pomo.Resume(now),
+            PomodoroCommand.Skip => Pomo.Skip(now),
+            _ => Pomo.Stop(),
+        };
+        foreach (var h in hs) Stage.Dispatch(h);
+        SaveSettings();
+        PomodoroChanged();
+    }
+
+    /// 番茄钟这项联动被关掉：停下来，桌宠放下书
+    void PomodoroTurnedOff()
+    {
+        if (Pomo.IsActive) Pomo.Stop();
+        PomodoroChanged();
+    }
+
+    /// 每秒一次（只在番茄钟开着、在走的时候有事）
+    void PomodoroTick()
+    {
+        if (!IsEnabled(PetLink.Pomodoro) || !Pomo.IsRunning) return;
+        var hs = Pomo.Tick(DateTimeOffset.Now);
+        if (hs.Count > 0)
+        {
+            foreach (var h in hs) Stage.Dispatch(h);
+            SaveSettings();
+        }
+        PomodoroChanged();
+    }
+
+    /// 状态变了：刷新托盘提示和面板
+    void PomodoroChanged()
+    {
+        UpdateTrayIcon();
+        PanelModel.SetPomodoro(PomodoroInfoNow());
+    }
+
+    /// 面板、菜单里显示的那份；番茄钟关掉了是 null
+    public PomodoroInfo? PomodoroInfoNow() => IsEnabled(PetLink.Pomodoro) ? new PomodoroInfo(Pomo, DateTimeOffset.Now) : null;
+
+    /// 右键菜单（托盘、桌宠身上）里的「番茄钟」
+    public TrayItem? PomodoroMenuItem()
+    {
+        if (PomodoroInfoNow() is not { } info) return null;
+        var sub = new List<TrayItem>();
+        void Add(string title, PomodoroCommand? c) => sub.Add(new(c is { } x ? PomodoroBase + (int)x : 0, title, Enabled: c != null));
+        if (info.Phase == Core.Pomodoro.Phase.Idle) Add(Text.One("menu.pomodoro.start", ("分钟", $"{info.FocusMinutes}")), PomodoroCommand.Start);
+        else
+        {
+            Add(Text.One(info.Paused ? "menu.pomodoro.resume" : "menu.pomodoro.pause"), info.Paused ? PomodoroCommand.Resume : PomodoroCommand.Pause);
+            Add(Text.One(info.Phase == Core.Pomodoro.Phase.Focus ? "menu.pomodoro.skip.focus" : "menu.pomodoro.skip.rest"), PomodoroCommand.Skip);
+            Add(Text.One("menu.pomodoro.stop"), PomodoroCommand.Stop);
+        }
+        sub.Add(TrayItem.Separator);
+        Add(info.DoneText, null);
+        return new(0, info.Phase == Core.Pomodoro.Phase.Idle ? Text.One("menu.pomodoro.title") : Text.One("menu.pomodoro.title.running", ("状态", info.Summary))) { Sub = sub };
+    }
+
     // MARK: 刚打开、新手介绍、关于（和 Mac applicationDidFinishLaunching、Onboarding.swift、About.swift 一样）
 
     public static string AppVersion => typeof(TuftyApp).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "";
@@ -910,8 +1134,13 @@ sealed class TuftyApp : IDisposable
             WindowPlay = Settings.WindowPlay,
             Reminders = Settings.Reminders,
             // 真的感知在 W6：现在每项都只能演示，开关先灰着（存的开关值照样显示）
-            Links = Enum.GetValues<PetLink>().Select(l => new LinkInfo(Text.KeyOf(l), l.Name(), l.Detail(), SettingsSheet.LinkSymbol(l), IsEnabled(l), Ready: false)).ToList(),
+            Links = Enum.GetValues<PetLink>().Where(l => !Links.Unavailable.Contains(l))
+                .Select(l => new LinkInfo(Text.KeyOf(l), l.Name(), l.Detail(), SettingsSheet.LinkSymbol(l), IsEnabled(l), Ready: ReadyLinks.Contains(l))).ToList(),
+            Sensors = [SettingsSheet.SensorRow("idle", "zzz", Sensors.IsEnabled("idle")), SettingsSheet.SensorRow("lateNight", "moon.stars.fill", Sensors.IsEnabled("lateNight"))],
             QuietInFullscreen = Settings.QuietInFullscreen,
+            CalendarLead = Settings.CalendarLead,
+            Calendars = CalendarRows(),
+            CalendarNote = calendarNote,
             QuietNow = Stage.Quiet.Reason?.Title(),
             HotKey = hk,
             HotKeyOn = Settings.HideHotKeyOn,
@@ -951,11 +1180,35 @@ sealed class TuftyApp : IDisposable
                 if (r.F == Settings.Reminders) break;
                 Settings.Reminders = r.F;
                 Stage.Reminders = r.F;
+                Sensors.SetReminders(r.F);
                 SaveSettings();
                 break;
             case SettingsAction.SetLink l:
-                if (!Enum.GetValues<PetLink>().Any(x => Text.KeyOf(x) == l.Id)) break;   // 不认识的不理
-                Settings.LinkSwitches[l.Id] = l.On;
+                SetLink(l.Id, l.On);
+                break;
+            case SettingsAction.SetCalendarLead cl:
+                if (!SettingsPage.CalendarLeads.Contains(cl.Minutes)) break;
+                Settings.CalendarLead = cl.Minutes;
+                SaveSettings();
+                Calendar.Changed();
+                break;
+            case SettingsAction.SetCalendarOn co:
+                Settings.CalendarsOff.Remove(co.Id);
+                if (!co.On) Settings.CalendarsOff.Add(co.Id);
+                SaveSettings();
+                Calendar.Changed();
+                break;
+            case SettingsAction.AddCalendar ac:
+                AddCalendar(ac.Url);
+                break;
+            case SettingsAction.RemoveCalendar rc:
+                RemoveCalendar(rc.Id);
+                break;
+            case SettingsAction.SetSensor se:
+                if (Sensors.Sensors.All(x => x.Id != se.Id)) break;
+                Sensors.SetEnabled(se.Id, se.On);
+                Settings.DisabledSensors.Remove(se.Id);
+                if (!se.On) Settings.DisabledSensors.Add(se.Id);
                 SaveSettings();
                 break;
             case SettingsAction.DemoLink d:
@@ -1035,6 +1288,9 @@ sealed class TuftyApp : IDisposable
 
     public void Dispose()
     {
+        Sensors.StopAll();
+        Links.StopAll();
+        Calendar.Reader.Dispose();
         SettingsWin.Close();
         OnboardingWin?.Close();
         AboutWin.Close();

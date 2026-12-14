@@ -27,6 +27,9 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
         // 这份自测不看新手介绍（另有 --self-test-onboarding）：先记成看过了，免得空副本上它自己弹出来
         app.Settings.Onboarded = true;
         app.SaveSettings();
+        // 真的感官先停下（不存设置）：你几分钟没碰电脑、复制了东西，都不该打乱前面的检查；「感官」那节再一项项打开
+        app.Sensors.StopAll();
+        app.Links.StopAll();
         foreach (var f in Directory.GetFiles(outDir, "a*.png")) File.Delete(f);
     }
 
@@ -99,6 +102,10 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
         foreach (var x in CreateSection()) yield return x;
         foreach (var x in SettingsSection()) yield return x;
         foreach (var x in MenuSection()) yield return x;
+        foreach (var x in SensorSection()) yield return x;
+        foreach (var x in PomodoroSection()) yield return x;
+        foreach (var x in TypingSection()) yield return x;
+        foreach (var x in CalendarSection()) yield return x;
     }
 
     /// W3.2 任务栏当地面：用你电脑上真的任务栏（只读位置，不去挪它）
@@ -242,6 +249,10 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
         stage.TestPlatformWindows = [];
     }
 
+    /// first 先打招呼（带对方名字）、second 回应
+    static bool Greeted(PetActor first, PetActor second) =>
+        first.Personality.GreetLines(second.Name).Any(l => first.LastSaid.Contains(l) || l.Contains(first.LastSaid)) && second.Personality.ReplyLines().Any(l => second.LastSaid.Contains(l));
+
     /// 几只之间：碰到打招呼、抢一份食物、走过去挨着睡。用桌面上的头两只
     IEnumerable<Pause> Together()
     {
@@ -264,7 +275,8 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
         yield return Until(3, () => a.Mode == PetMode.Happy && b.Mode == PetMode.Happy);
         r.Check("对方也挥手回应", ok, $"a={a.Mode} {a.LastSaid} / b={b.Mode} {b.LastSaid}");
         r.Check("说的是打招呼的话（带名字或回应）",
-                b.Personality.GreetLines(a.Name).Any(l => b.LastSaid.Contains(l) || l.Contains(b.LastSaid)) && a.Personality.ReplyLines().Any(l => a.LastSaid.Contains(l)),
+                // 谁先开口看谁先「看见」对方（差一帧的事）：两种顺序都算
+                Greeted(b, a) || Greeted(a, b),
                 $"{b.Name}：{b.LastSaid} / {a.Name}：{a.LastSaid}");
         r.Check("面对面", (b.Feet.X - a.Feet.X) * a.Facing > 0 && (a.Feet.X - b.Feet.X) * b.Facing > 0, $"a 朝 {a.Facing} b 朝 {b.Facing}");
         yield return Sleep(0.4);
@@ -439,7 +451,7 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
         r.Check("记进设置（下次启动还是它）", app.Store.LoadSettings().ThemeID == pick.Id);
         r.Check("有一只桌宠说「换成……风格啦」", saidRightAway.Any(x => x == Text.One("app.say.theme_changed", ("风格", pick.Name))),
                 string.Join(" / ", stage.Actors.Select(p => p.LastSaid)));
-        r.Check("菜单里改成它打勾", app.TrayMenu().First(i => i.Sub != null).Sub!.Single(i => i.Checked).Id == TuftyApp.ThemeBase + other);
+        r.Check("菜单里改成它打勾", app.TrayMenu().First(i => i.Sub?.Any(x => x.Id == TuftyApp.ThemeBase) == true).Sub!.Single(i => i.Checked).Id == TuftyApp.ThemeBase + other);
         int saves = 0;
         void Count(DPTheme _) => saves++;
         ThemeStore.Shared.Changed += Count;
@@ -826,7 +838,9 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
         var st = m.State;
         r.Check("显示的是现在的设置", st.ThemeID == ThemeStore.Shared.Theme.Id && st.PetScale == original.PetScale && st.AutoHide == original.AutoHide
                 && st.WindowPlay == original.WindowPlay && st.Reminders == original.Reminders && st.Language == original.Language);
-        r.Check("每种电脑联动一行（现在都只能演示）", st.Links.Count == Enum.GetValues<PetLink>().Length && st.Links.All(l => !l.Ready && l.Name.Length > 0));
+        r.Check("每种电脑联动一行（这台用不上的不列）；有感官的能开关，其余只能演示", st.Links.Count == Enum.GetValues<PetLink>().Length - app.Links.Unavailable.Count
+                && st.Links.All(l => l.Name.Length > 0 && l.Ready == app.ReadyLinks.Any(x => Text.KeyOf(x) == l.Id)));
+        r.Check("离开时睡觉、深夜催睡两行", st.Sensors.Select(x => x.Id).SequenceEqual(["idle", "lateNight"]) && st.Sensors.All(x => x.Name.Length > 0 && x.Detail.Length > 0));
         r.Check("数据文件夹是这份副本", st.DataPath.Replace("%LOCALAPPDATA%", Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)) == app.Store.Root, st.DataPath);
         r.Check("测试副本：说明不注册全局快捷键", st.HotKeyState == HotKeyState.Unavailable && st.HotKeyDetail == Text.One("app.settings.hot_key.test_copy"), st.HotKeyDetail);
         r.Check("开机启动的状态和系统一致", (st.Login == LoginState.On) == app.Login.IsOn);
@@ -1009,7 +1023,7 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
         r.Check("「详情…」打开我的桌宠，就是这一只", app.PetsWin.IsShown && app.PetsModel.OpenId == a.PetID);
         app.PetsWin.Close();
         var dango = stage.Actor(null);
-        r.Check("默认团子：没有性格、收起、删除", dango == null || app.PetMenu(dango).All(i => i.Sub == null && i.Id != (int)TuftyApp.PetCmd.Delete && i.Id != (int)TuftyApp.PetCmd.PutAway));
+        r.Check("默认团子：没有性格、收起、删除", dango == null || app.PetMenu(dango).All(i => i.Sub?.Any(x => x.Id >= (int)TuftyApp.PetCmd.PersonalityBase && x.Id < TuftyApp.PomodoroBase) != true && i.Id != (int)TuftyApp.PetCmd.Delete && i.Id != (int)TuftyApp.PetCmd.PutAway));
 
         // 拖文件给它吃：窗口接得住，文件进回收站，说一句
         r.Check("桌宠的窗口接得住拖来的文件", stage.Actors.All(x => x.AcceptsFiles));
@@ -1025,6 +1039,253 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
         r.Note("吃掉的测试文件在回收站里（名字带「Tufty 自测」），可以清掉");
         a.EatFiles([Path.Combine(outDir, "也没有.txt")]);
         r.Check("一个都没吃成：说咬不动", a.LastSaid == Text.One("pet.cannotEat"), a.LastSaid);
+    }
+
+    /// 真的感官（W6）：读得到系统的读数；下载、截图在副本自己的假文件夹里真的放文件，看桌宠有没有反应。
+    /// 不碰你的剪贴板（复制只看读不读得到计数），不读文件内容
+    IEnumerable<Pause> SensorSection()
+    {
+        r.Section("电脑联动（真的感官）");
+        r.Check("读得到多久没碰键鼠", WinRead.SecondsSinceInput() >= 0, $"{WinRead.SecondsSinceInput():0.0} 秒");
+        var t1 = WinRead.CpuTicks();
+        yield return Sleep(1.0);
+        var t2 = WinRead.CpuTicks();
+        double load = t1 is { } a1 && t2 is { } a2 && a2.Total > a1.Total ? (double)(a2.Busy - a1.Busy) / (a2.Total - a1.Total) : -1;
+        r.Check("读得到 CPU 占用（0~100%）", load is >= 0 and <= 1, $"{load:P0}");
+        var bat = WinRead.Battery();
+        r.Check("电量：有电池就读得到；没有就不在设置里出现", bat != null ? app.Links.Ready.Contains(PetLink.Battery) : app.Links.Unavailable.Contains(PetLink.Battery)
+                && app.SettingsStateNow().Links.All(l => l.Id != "battery"), bat is { } b ? $"{b.Percent}% 插电={b.OnAC}" : "这台没有电池");
+        r.Check("读得到剪贴板「变了几次」（不读内容；刚开机还没复制过是 0）", WinRead.ClipboardCount() >= 0, $"{WinRead.ClipboardCount()}");
+        r.Note($"前台程序：{Path.GetFileName(WinRead.ForegroundExe() ?? "（读不到）")}；Game Bar 认得的游戏 {WinRead.KnownGames().Count} 个；正在用麦克风的会议程序：{WinRead.MeetingAppUsingMic() ?? "没有"}");
+        r.Check("测试副本：看的是副本里的假文件夹，不碰你真的「下载」「屏幕截图」",
+            app.DownloadsFolder.StartsWith(app.Store.Root) && app.ScreenshotsFolder.StartsWith(app.Store.Root));
+        var ready = new[] { PetLink.Heat, PetLink.Apps, PetLink.Copy, PetLink.Screenshot, PetLink.Downloads };
+        r.Check("设置页：这几项能开关了，没做的（日历、打字）还写着「还在做」", ready.Append(PetLink.Pomodoro).All(l => app.ReadyLinks.Contains(l)) && ready.All(l => app.Links.Ready.Contains(l))
+            && app.SettingsStateNow().Links.Where(l => l.Ready).Select(l => l.Id).Order().SequenceEqual(app.ReadyLinks.Select(Text.KeyOf).Order()));
+
+        // 设置里开关：感官跟着开、关
+        app.SetLink("copy", true);
+        r.Check("打开「复制」：感官开始读", app.Links.IsEnabled(PetLink.Copy) && app.Store.LoadSettings().LinkSwitches["copy"]);
+        app.SetLink("copy", false);
+        r.Check("关掉：感官停了、存下来了", !app.Links.IsEnabled(PetLink.Copy) && !app.Store.LoadSettings().LinkSwitches["copy"]);
+        app.SettingsModel.Send(new SettingsAction.SetSensor("idle", false));
+        r.Check("关掉「离开时睡觉」：存进设置", !app.Sensors.IsEnabled("idle") && app.Store.LoadSettings().DisabledSensors.Contains("idle"));
+        app.SettingsModel.Send(new SettingsAction.SetSensor("idle", true));
+        r.Check("再打开", app.Sensors.IsEnabled("idle") && !app.Store.LoadSettings().DisabledSensors.Contains("idle"));
+        app.Sensors.SetEnabled("idle", false);                // 下面还要测，先不让它管
+
+        foreach (var p in stage.Actors) { Here(p); p.NoteInteraction(); p.Force(PetMode.Idle, 30); }
+        stage.ResetLinkCooldowns();
+        yield return Until(5, () => stage.Pending == 0);
+
+        // 截图：在假的「屏幕截图」文件夹里放一张新图
+        app.SetLink("screenshot", true);
+        yield return Sleep(0.3);
+        int before = app.Bus.History.Count;
+        File.WriteAllBytes(Path.Combine(app.ScreenshotsFolder, $"屏幕截图 {DateTime.Now:yyyy-MM-dd HHmmss}.png"), [0x89, 0x50, 0x4E, 0x47]);
+        yield return Until(4, () => app.Bus.History.Skip(before).Any(h => h.Event is PetEvent.Computer { Happening: Happening.Screenshot }));
+        r.Check("新截图：有一只比耶", ok);
+        File.WriteAllBytes(Path.Combine(app.ScreenshotsFolder, "说明.txt"), [1]);
+        yield return Sleep(1.0);
+        r.Check("不是图片的不算", app.Bus.History.Skip(before).Count(h => h.Event is PetEvent.Computer { Happening: Happening.Screenshot }) == 1);
+        app.SetLink("screenshot", false);
+
+        // 下载：像 Chrome 那样先是 .crdownload，改名、加上「从网上下载的」标记，大小 2 秒不变才算
+        app.SetLink("downloads", true);
+        yield return Sleep(0.5);
+        before = app.Bus.History.Count;
+        string dl = app.DownloadsFolder, name = $"自测下载 {Guid.NewGuid():N}.zip";
+        File.WriteAllText(Path.Combine(dl, "拖进来的.txt"), "没有网络标记：不算");
+        string part = Path.Combine(dl, name + ".crdownload");
+        File.WriteAllBytes(part, new byte[2000]);
+        yield return Sleep(1.2);
+        r.Check("下到一半（.crdownload）：不算", !app.Bus.History.Skip(before).Any(h => h.Event is PetEvent.Computer { Happening: Happening.Downloaded }));
+        File.WriteAllText(part + ":Zone.Identifier", "[ZoneTransfer]\r\nZoneId=3\r\n");
+        File.Move(part, Path.Combine(dl, name));
+        yield return Until(8, () => app.Bus.History.Skip(before).Any(h => h.Event is PetEvent.Computer { Happening: Happening.Downloaded }));
+        var got = app.Bus.History.Skip(before).Select(h => h.Event).OfType<PetEvent.Computer>().Select(c => c.Happening).OfType<Happening.Downloaded>().ToList();
+        r.Check("下完了：说的是这个文件（自己拖进来的那个不算）", got.Count == 1 && got[0].Name == name && got[0].Path == Path.Combine(dl, name), string.Join("、", got.Select(g => g.Name)));
+        r.Check("派了一只去叼", stage.LastDispatch.Count == 1, $"{stage.LastDispatch.Count}");
+        yield return Until(30, () => stage.Actors.Any(p => p.Prop is Prop.File));    // 要先跑到屏幕边再回来，屏幕宽的话要一会儿
+        r.Check("有一只把文件叼来了", ok, string.Join("、", stage.Actors.Select(p => $"{p.Name} {p.Mode}")));
+        app.SetLink("downloads", false);
+        yield return Until(5, () => stage.Actors.All(p => p.Prop is not Prop.File));
+        r.Check("关掉「下载」：叼着的文件放下", ok);
+    }
+
+    /// 陪你一起打字：按键计数换成假的（不碰真键盘）；时间缩短。另外真的挂一下键盘监听看挂得上、摘得掉
+    IEnumerable<Pause> TypingSection()
+    {
+        r.Section("陪你一起打字");
+        r.Check("默认关着（不监听键盘）", !TuftyApp.IsEnabledByDefault(PetLink.Typing) && !app.Links.IsEnabled(PetLink.Typing) && !app.Typing.Listening);
+        using (var real = new KeyCounter())
+            r.Check("真的键盘监听挂得上（只数次数）", real.Hooked);
+        uint fake = 0;
+        app.Typing.FakeCounter = () => fake;
+        app.Typing.Tuning = new TypingRule.Tuning { StopAfter = 3, LongAfter = 6, RestGap = 60 };
+        foreach (var a in stage.Actors) { Here(a); a.NoteInteraction(); a.Force(PetMode.Idle, 30); }
+        stage.ResetLinkCooldowns();
+        yield return Until(5, () => stage.Pending == 0);
+        app.SetLink("typing", true);
+        r.Check("打开：开始数（自测用的是假的计数器）", app.Links.IsEnabled(PetLink.Typing) && !app.Typing.Listening);
+        int before = app.Bus.History.Count;
+        bool Saw<T>() => app.Bus.History.Skip(before).Any(h => h.Event is PetEvent.Computer { Happening: T });
+        // 一下粘贴一大段（一次跳 40）：不算打字
+        fake += 40;
+        yield return Sleep(3.2);
+        r.Check("一下子跳很多（粘贴快捷键之类）不算打字", !Saw<Happening.TypingStarted>());
+        // 连着打：每 0.5 秒 3 下
+        for (int i = 0; i < 24; i++) { fake += 3; yield return Sleep(0.5); }
+        r.Check("连着打：有一只坐下来陪你敲键盘", Saw<Happening.TypingStarted>() && stage.Actors.Any(a => a.Prop is Prop.Keyboard),
+            string.Join("、", stage.Actors.Select(a => $"{a.Name} {a.Mode} {a.Prop?.GetType().Name}")));
+        r.Check("打了很久：提醒歇歇手", Saw<Happening.TypedLong>());
+        yield return Until(8, () => Saw<Happening.TypingStopped>());
+        r.Check("停下来一会儿：不打了", ok);
+        yield return Until(5, () => stage.Actors.All(a => a.Prop is not Prop.Keyboard));
+        r.Check("键盘收起来了", ok);
+        app.SetLink("typing", false);
+        r.Check("关掉：不数了", !app.Links.IsEnabled(PetLink.Typing));
+        app.Typing.FakeCounter = null;
+        app.Typing.Tuning = TypingRule.Tuning.Standard;
+    }
+
+    /// 会议前举牌提醒：在测试副本里放一个假的 .ics 文件当订阅链接（不上网）；1 分钟后开始的会，提前 1 分钟提醒
+    IEnumerable<Pause> CalendarSection()
+    {
+        r.Section("会议前举牌提醒");
+        r.Check("默认关着", !TuftyApp.IsEnabledByDefault(PetLink.Calendar));
+        app.SetLink("calendar", true);
+        app.RefreshSettings(force: true);
+        r.Check("打开：设置里出现提前几分钟、加链接", app.SettingsModel.State.Calendars.Count == 0 && app.Links.IsEnabled(PetLink.Calendar));
+        app.SettingsModel.Send(new SettingsAction.AddCalendar("会议链接"));
+        app.RefreshSettings(force: true);
+        r.Check("不像链接的：说一声、不加", app.Settings.CalendarFeeds.Count == 0 && app.SettingsModel.State.CalendarNote == Text.One("win.settings.calendar.bad"));
+
+        string dir = Path.Combine(app.Store.Root, "假日历");
+        Directory.CreateDirectory(dir);
+        string file = Path.Combine(dir, "工作.ics");
+        static string Utc(DateTimeOffset t) => t.UtcDateTime.ToString("yyyyMMdd'T'HHmmss'Z'");
+        void Write(params (string Uid, string Title, DateTimeOffset Start, string Extra)[] evs)
+        {
+            var sb = new System.Text.StringBuilder("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nX-WR-CALNAME:自测日历\r\n");
+            foreach (var (uid, title, start, extra) in evs)
+                sb.Append($"BEGIN:VEVENT\r\nUID:{uid}\r\nDTSTART:{Utc(start)}\r\nDTEND:{Utc(start.AddMinutes(30))}\r\nSUMMARY:{title}\r\n{extra}END:VEVENT\r\n");
+            sb.Append("END:VCALENDAR\r\n");
+            File.WriteAllText(file, sb.ToString());
+        }
+        var soon = DateTimeOffset.Now.AddSeconds(66);
+        Write(("a", "自测周会", soon, ""), ("b", "取消了的会", soon, "STATUS:CANCELLED\r\n"), ("c", "明天的会", soon.AddHours(20), ""));
+        foreach (var a in stage.Actors) { Here(a); a.NoteInteraction(); a.Force(PetMode.Idle, 30); }
+        stage.ResetLinkCooldowns();
+        yield return Until(5, () => stage.Pending == 0);
+        int before = app.Bus.History.Count;
+        app.SettingsModel.Send(new SettingsAction.SetCalendarLead(1));
+        app.SettingsModel.Send(new SettingsAction.AddCalendar(new Uri(file).AbsoluteUri));
+        app.SettingsModel.Send(new SettingsAction.AddCalendar(new Uri(file).AbsoluteUri));
+        app.RefreshSettings(force: true);
+        r.Check("加了一个（同一个加两次只算一个）", app.Settings.CalendarFeeds.Count == 1 && app.SettingsModel.State.CalendarNote == Text.One("win.settings.calendar.dup")
+            && app.Store.LoadSettings().CalendarFeeds.Count == 1 && app.Store.LoadSettings().CalendarLead == 1);
+        bool Loaded()
+        {
+            app.RefreshSettings(force: true);
+            return app.SettingsModel.State.Calendars is [{ Name: "自测日历" } c] && c.Status == Text.One("win.settings.calendar.status.ok", ("个数", "2"));
+        }
+        yield return Until(6, Loaded);
+        r.Check("读到了：日历名字、接下来有 2 个会（取消的不算）", ok, string.Join(" / ", app.SettingsModel.State.Calendars.Select(c => $"{c.Name} {c.Status}")));
+        yield return Until(7, () => app.Store.LoadSettings().CalendarFeeds[0].Name == "自测日历");
+        r.Check("日历名字记进设置（下次没联网也知道叫什么）", ok);
+        SettingsShot("settings-calendar");
+        bool Signed() => app.Bus.History.Skip(before).Any(h => h.Event is PetEvent.Computer { Happening: Happening.MeetingSoon });
+        yield return Until(12, Signed);
+        var sign = app.Bus.History.Skip(before).Select(h => h.Event).OfType<PetEvent.Computer>().Select(c => c.Happening).OfType<Happening.MeetingSoon>().FirstOrDefault();
+        r.Check("开会前 1 分钟：举牌，写着会名和时间（取消的那个不算）", sign != null && sign.Title == "自测周会" && sign.Time == $"{soon.ToLocalTime().Hour}:{soon.ToLocalTime().Minute:00}",
+            sign is null ? "没举牌" : $"{sign.Title} {sign.Time}");
+        yield return Until(10, () => stage.Actors.Any(a => a.Prop is Prop.Sign));
+        r.Check("有一只举着牌子", ok);
+        yield return Sleep(2.5);
+        r.Check("同一个会只提醒一次", app.Bus.History.Skip(before).Count(h => h.Event is PetEvent.Computer { Happening: Happening.MeetingSoon }) == 1);
+
+        // 不看这个日历：新加的会不提醒
+        string id = app.Settings.CalendarFeeds[0].Id;
+        app.SettingsModel.Send(new SettingsAction.SetCalendarOn(id, false));
+        r.Check("取消勾选：记进设置", app.Store.LoadSettings().CalendarsOff.Contains(id));
+        Write(("d", "不该提醒的会", DateTimeOffset.Now.AddSeconds(63), ""));
+        app.Calendar.Reader.LoadSoon(app.Settings.CalendarFeeds[0].Url);
+        before = app.Bus.History.Count;
+        yield return Sleep(6);
+        r.Check("不看的日历：不提醒", !Signed());
+        app.SettingsModel.Send(new SettingsAction.RemoveCalendar(id));
+        app.RefreshSettings(force: true);
+        r.Check("移除：链接和勾选都清掉", app.Settings.CalendarFeeds.Count == 0 && !app.Settings.CalendarsOff.Contains(id) && app.SettingsModel.State.Calendars.Count == 0);
+        app.SetLink("calendar", false);
+        app.SettingsModel.Send(new SettingsAction.SetCalendarLead(5));
+        yield return Until(8, () => stage.Actors.All(a => a.Prop is not Prop.Sign));
+        r.Check("关掉：牌子放下", ok);
+    }
+
+    /// 整个设置页画成一张长图（滚到哪都看得到）
+    void SettingsShot(string name)
+    {
+        var page = new Tufty.UI.SettingsPage(app.SettingsModel);
+        var v = page.View;
+        v.Width = 640;
+        v.Measure(new System.Windows.Size(640, double.PositiveInfinity));
+        if (v is System.Windows.Controls.Panel p && p.Children[0] is System.Windows.Controls.ScrollViewer sv && sv.Content is System.Windows.FrameworkElement content)
+        {
+            content.Measure(new System.Windows.Size(640, double.PositiveInfinity));
+            v.Height = content.DesiredSize.Height;
+        }
+        v.Measure(new System.Windows.Size(640, v.Height));
+        v.Arrange(new System.Windows.Rect(0, 0, 640, v.Height));
+        SavePng(SettingsWindow.RenderView(v), name);
+    }
+
+    /// 面板现在的样子（不打开面板窗口，直接把同一个界面画出来）
+    void PanelShot(string name)
+    {
+        var v = Tufty.UI.PanelView.Build(app.PanelModel);
+        v.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
+        v.Arrange(new System.Windows.Rect(v.DesiredSize));
+        SavePng(SettingsWindow.RenderView(v), name);
+    }
+
+    /// 番茄钟（每段缩短成几秒）：开始 → 桌宠安静陪着看书 → 时间到自动休息 → 暂停 / 继续 / 跳过 / 结束；菜单、托盘提示、面板都跟着变
+    IEnumerable<Pause> PomodoroSection()
+    {
+        r.Section("番茄钟");
+        app.SetLink("pomodoro", false);
+        r.Check("关着：面板、菜单里都没有番茄钟", app.PomodoroInfoNow() == null && app.PanelModel.Pomodoro == null && app.PomodoroMenuItem() == null);
+        app.Settings.Pomodoro = new Pomodoro(new Pomodoro.Lengths(3, 2, 3));
+        app.SetLink("pomodoro", true);
+        var menu = app.TrayMenu().FirstOrDefault(i => i.Sub?.Any(x => x.Id == TuftyApp.PomodoroBase + (int)PomodoroCommand.Start) == true);
+        r.Check("打开：托盘菜单有「番茄钟」，面板上有那一块", menu != null && app.PanelModel.Pomodoro?.Phase == Pomodoro.Phase.Idle, menu?.Text ?? "");
+        r.Check("桌宠右键菜单里也有", stage.Actors.Count > 0 && app.PetMenu(stage.Actors[0]).Any(i => i.Sub?.Any(x => x.Id == TuftyApp.PomodoroBase) == true));
+        foreach (var a in stage.Actors) { Here(a); a.NoteInteraction(); a.Force(PetMode.Idle, 30); }
+        stage.ResetLinkCooldowns();
+
+        app.Run((TuftyApp.Cmd)(TuftyApp.PomodoroBase + (int)PomodoroCommand.Start));
+        r.Check("开始专注：大家安静下来", stage.Quiet.Reasons.Contains(QuietReason.Focus) && app.Settings.Pomodoro.CurrentPhase == Pomodoro.Phase.Focus);
+        r.Check("托盘提示写着剩余时间", app.Tray.Tooltip.Contains("🍅"), app.Tray.Tooltip.Replace("\n", " / "));
+        r.Check("存进设置（下次打开接着算）", app.Store.LoadSettings().Pomodoro.CurrentPhase == Pomodoro.Phase.Focus);
+        yield return Sleep(0.6);
+        app.RefreshPanel();
+        PanelShot("番茄钟-专注中");
+        yield return Until(6, () => app.Settings.Pomodoro.CurrentPhase == Pomodoro.Phase.ShortBreak);
+        r.Check("时间到：自动开始休息、今天完成 1 个", ok && app.Settings.Pomodoro.DoneToday(DateTimeOffset.Now) == 1, $"{app.Settings.Pomodoro.CurrentPhase}");
+        r.Check("休息时不用安静了", !stage.Quiet.Reasons.Contains(QuietReason.Focus));
+        app.Perform(new PetAction.Pomodoro(PomodoroCommand.Pause));
+        r.Check("面板点暂停：停住了", app.Settings.Pomodoro.IsPaused && app.PanelModel.Pomodoro?.Paused == true);
+        app.RefreshPanel();
+        PanelShot("番茄钟-休息暂停");
+        yield return Sleep(2.5);
+        r.Check("暂停时不走", app.Settings.Pomodoro.CurrentPhase == Pomodoro.Phase.ShortBreak);
+        app.Perform(new PetAction.Pomodoro(PomodoroCommand.Skip));
+        r.Check("跳过休息：开始下一个专注", app.Settings.Pomodoro.CurrentPhase == Pomodoro.Phase.Focus && stage.Quiet.Reasons.Contains(QuietReason.Focus));
+        app.SetLink("pomodoro", false);
+        r.Check("在走的时候关掉番茄钟：停下来、不再安静、托盘提示恢复",
+            !app.Settings.Pomodoro.IsActive && !stage.Quiet.Reasons.Contains(QuietReason.Focus) && !app.Tray.Tooltip.Contains("🍅") && app.PanelModel.Pomodoro == null);
+        app.Settings.Pomodoro = new Pomodoro();
+        app.SaveSettings();
     }
 
     static bool Differs(System.Windows.Media.Imaging.BitmapSource x, System.Windows.Media.Imaging.BitmapSource y)

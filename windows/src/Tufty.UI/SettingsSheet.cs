@@ -13,11 +13,15 @@ public static class SettingsSheet
     {
         ThemeID = DP.Theme.Id,
         Links = Enum.GetValues<PetLink>().Select(l => new LinkInfo(Text.KeyOf(l), l.Name(), l.Detail(), LinkSymbol(l), l.DefaultOn(), Ready: false)).ToList(),
+        Sensors = [SensorRow("idle", "zzz", true), SensorRow("lateNight", "moon.stars.fill", true)],
         DataPath = @"%LOCALAPPDATA%\Tufty",
         Version = "0.1.0",
         Login = LoginState.Off,
         SystemLanguage = Text.Language,   // 出图时把这一张的语言当成系统语言（「跟随系统」不提示重开）
     };
+
+    /// 离开时睡觉、深夜催睡那两行（名字、说明来自文字表）
+    public static SensorInfo SensorRow(string id, string symbol, bool on) => new(id, Text.One($"sensor.{id}.name"), Text.One($"sensor.{id}.title"), symbol, on);
 
     /// 电脑联动的图标（和 Mac 的 PetLink.symbol 一样）
     public static string LinkSymbol(PetLink l) => l switch

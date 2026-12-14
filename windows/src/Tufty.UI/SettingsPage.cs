@@ -326,10 +326,16 @@ public sealed class SettingsPage
     {
         var st = m.State;
         var rows = new List<UIElement>();
+        foreach (var se in st.Sensors)
+        {
+            if (rows.Count > 0) rows.Add(Div());
+            rows.Add(ToggleRow(se.Name, se.Detail, se.Symbol, se.IsOn, on => m.Send(new SettingsAction.SetSensor(se.Id, on)), DP.Sage));
+        }
         foreach (var l in st.Links)
         {
             if (rows.Count > 0) rows.Add(Div());
             rows.Add(LinkRow(l));
+            if (l.Id == "calendar" && l.IsOn && l.Ready) rows.Add(Indent(CalendarOptions()));
         }
         if (rows.Count > 0) rows.Add(Div());
         string quiet = Text.One("settings.links.quiet.detail") + (st.QuietNow is { } why ? "\n" + Text.One("settings.links.quiet.now", ("原因", why)) : "");
@@ -353,6 +359,125 @@ public sealed class SettingsPage
         t.VerticalAlignment = VerticalAlignment.Center;
         acc.Children.Add(t);
         return UI.SettingRow(l.Name, detail, l.Symbol, acc, DP.Sage);
+    }
+
+    /// 会议提醒打开后：提前几分钟、看哪些日历（Windows：贴订阅链接）
+    public static readonly int[] CalendarLeads = [1, 3, 5, 10, 15];
+    /// 正在输入的链接（整页重搭时留着，不丢、不掉焦点）
+    string calendarDraft = "";
+    bool calendarDraftFocused;
+
+    FrameworkElement CalendarOptions()
+    {
+        var st = m.State;
+        var sp = new StackPanel();
+        // 提前 [5 分钟] 提醒
+        var lead = new StackPanel { Orientation = Orientation.Horizontal };
+        var before = UI.Label(Text.One("settings.links.calendar.before"), DP.BodyText, DP.Ink2);
+        before.VerticalAlignment = VerticalAlignment.Center;
+        lead.Children.Add(before);
+        var pick = UI.Button(Text.One("settings.links.calendar.minutes", ("分钟", $"{st.CalendarLead}")), ButtonKind.Secondary, ButtonSize.Small, null, "chevron.down", symbolAfter: true);
+        pick.Margin = new Thickness(DP.Space.S, 0, DP.Space.S, 0);
+        var menu = new ContextMenu();
+        foreach (int mins in CalendarLeads)
+        {
+            var i = new MenuItem { Header = Text.One("settings.links.calendar.minutes", ("分钟", $"{mins}")), IsCheckable = true, IsChecked = mins == st.CalendarLead };
+            i.Click += (_, _) => { if (mins != m.State.CalendarLead) m.Send(new SettingsAction.SetCalendarLead(mins)); };
+            menu.Items.Add(i);
+        }
+        pick.ContextMenu = menu;
+        pick.Click += (_, _) => { menu.PlacementTarget = pick; menu.Placement = PlacementMode.Bottom; menu.IsOpen = true; };
+        AutomationProperties.SetName(pick, Text.One("settings.links.calendar.pickerLabel"));
+        lead.Children.Add(pick);
+        var after = UI.Label(Text.One("settings.links.calendar.after"), DP.BodyText, DP.Ink2);
+        after.VerticalAlignment = VerticalAlignment.Center;
+        lead.Children.Add(after);
+        sp.Children.Add(lead);
+
+        // 看哪些日历
+        var hint = UI.Label(Text.One(st.Calendars.Count == 0 ? "win.settings.calendar.empty" : "settings.links.calendar.hint"), DP.Caption, DP.Ink3, wrap: true, maxLines: 3);
+        hint.Margin = new Thickness(0, DP.Space.M, 0, DP.Space.XS);
+        sp.Children.Add(hint);
+        foreach (var c in st.Calendars) sp.Children.Add(CalendarItem(c));
+
+        // 加一个链接
+        var add = new DockPanel { Margin = new Thickness(0, DP.Space.S, 0, 0) };
+        var box = new TextBox
+        {
+            Text = calendarDraft,
+            FontFamily = DP.BodyText.Family, FontSize = DP.BodyText.Size,
+            Foreground = DP.B(DP.Ink), Background = DP.B(DP.Raised), CaretBrush = DP.B(DP.Ink),
+            BorderBrush = DP.B(DP.Hairline), BorderThickness = new Thickness(1), Padding = new Thickness(8, 5, 8, 5),
+            VerticalContentAlignment = VerticalAlignment.Center,
+        };
+        var placeholder = UI.Label(Text.One("win.settings.calendar.placeholder"), DP.BodyText, DP.Ink3);
+        placeholder.IsHitTestVisible = false;
+        placeholder.Margin = new Thickness(11, 0, 0, 0);
+        placeholder.VerticalAlignment = VerticalAlignment.Center;
+        placeholder.Visibility = calendarDraft.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        AutomationProperties.SetName(box, Text.One("win.settings.calendar.placeholder"));
+        void Submit()
+        {
+            if (box.Text.Trim().Length == 0) return;
+            var url = box.Text;
+            calendarDraft = "";
+            m.Send(new SettingsAction.AddCalendar(url));
+        }
+        box.TextChanged += (_, _) => { calendarDraft = box.Text; placeholder.Visibility = box.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed; };
+        box.GotKeyboardFocus += (_, _) => calendarDraftFocused = true;
+        box.LostKeyboardFocus += (_, _) => calendarDraftFocused = false;
+        box.KeyDown += (_, e) => { if (e.Key == Key.Enter) { Submit(); e.Handled = true; } };
+        if (calendarDraftFocused) box.Loaded += (_, _) => { box.Focus(); box.CaretIndex = box.Text.Length; };
+        var ok = UI.Button(Text.One("win.settings.calendar.add"), ButtonKind.Secondary, ButtonSize.Small, Submit, "plus");
+        ok.Margin = new Thickness(DP.Space.S, 0, 0, 0);
+        ok.VerticalAlignment = VerticalAlignment.Center;
+        DockPanel.SetDock(ok, Dock.Right);
+        add.Children.Add(ok);
+        var g = new Grid();
+        g.Children.Add(box);
+        g.Children.Add(placeholder);
+        add.Children.Add(g);
+        sp.Children.Add(add);
+        if (st.CalendarNote is { } note)
+        {
+            var w = Warning(note);
+            w.Margin = new Thickness(0, DP.Space.S, 0, 0);
+            sp.Children.Add(w);
+        }
+        var how = UI.Label(Text.One("win.settings.calendar.how"), DP.Caption, DP.Ink3, wrap: true, maxLines: 6);
+        how.Margin = new Thickness(0, DP.Space.S, 0, 0);
+        sp.Children.Add(how);
+        return sp;
+    }
+
+    /// 一个日历：勾选框 + 颜色点 + 名字，下面一行读没读到；右边「移除」
+    FrameworkElement CalendarItem(CalendarRow c)
+    {
+        var dock = new DockPanel { Margin = new Thickness(0, DP.Space.XS, 0, DP.Space.XS) };
+        var remove = UI.IconButton("xmark", Text.One("win.settings.calendar.remove", ("日历", c.Name)), 24, () => m.Send(new SettingsAction.RemoveCalendar(c.Id)));
+        remove.VerticalAlignment = VerticalAlignment.Center;
+        DockPanel.SetDock(remove, Dock.Right);
+        dock.Children.Add(remove);
+        var head = new StackPanel { Orientation = Orientation.Horizontal };
+        var dot = new Ellipse
+        {
+            Width = 9, Height = 9, Margin = new Thickness(6, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center,
+            Fill = new SolidColorBrush(Color.FromRgb((byte)(c.Color >> 16), (byte)(c.Color >> 8), (byte)c.Color)),
+        };
+        var name = UI.Label(c.Name, DP.BodyText, DP.Ink);
+        name.VerticalAlignment = VerticalAlignment.Center;
+        head.Children.Add(dot);
+        head.Children.Add(name);
+        var cb = new CheckBox { IsChecked = c.IsOn, Content = head, VerticalContentAlignment = VerticalAlignment.Center, Cursor = Cursors.Hand };
+        cb.Click += (_, _) => m.Send(new SettingsAction.SetCalendarOn(c.Id, cb.IsChecked == true));
+        AutomationProperties.SetName(cb, c.Name);
+        var col = new StackPanel();
+        col.Children.Add(cb);
+        var status = UI.Label(c.Status, DP.Caption, c.Problem ? DP.Brick : DP.Ink3, wrap: true, maxLines: 2);
+        status.Margin = new Thickness(22, 1, 0, 0);
+        col.Children.Add(status);
+        dock.Children.Add(col);
+        return dock;
     }
 
     // MARK: 快捷键
