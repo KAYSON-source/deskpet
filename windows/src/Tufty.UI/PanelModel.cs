@@ -108,6 +108,8 @@ public abstract record PetAction
     public sealed record Rename(Guid Id, string Name) : PetAction;
     /// 换性格
     public sealed record SetPersonality(Guid Id, PetPersonality Personality) : PetAction;
+    /// 番茄钟的按钮
+    public sealed record Pomodoro(PomodoroCommand Command) : PetAction;
     /// 重新修图（打开只有「修图」「头部」两步的向导）
     public sealed record EditCutout(Guid Id) : PetAction;
 }
@@ -126,6 +128,8 @@ public sealed class PanelModel
     public bool HasPetsPage { get; set; } = true;
     public bool HasSettingsPage { get; set; } = true;
     public bool HasCreate { get; set; } = true;
+    /// 番茄钟那一块；番茄钟在设置里关掉了是 null（不显示）
+    public PomodoroInfo? Pomodoro { get; private set; }
     /// 用户点了什么
     public Action<PetAction> Perform { get; set; } = _ => { };
     /// 内容变了（面板重新搭）
@@ -141,6 +145,13 @@ public sealed class PanelModel
         Pets = pets;
         Concealed = concealed;
         SelectedId = Pick(SelectedId, pets);
+        Changed?.Invoke();
+    }
+
+    public void SetPomodoro(PomodoroInfo? p)
+    {
+        if (p == Pomodoro) return;
+        Pomodoro = p;
         Changed?.Invoke();
     }
 

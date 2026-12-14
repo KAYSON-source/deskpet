@@ -57,6 +57,7 @@ sealed class TuftyApp : IDisposable
         PutPetsOnDesk();
         if (Settings.PetsHidden) Stage.SetConcealed(true);
         SetUpSensors();
+        SetUpPomodoro();
         // 风格：启动时读设置（认不出的用默认）；以后用户换了就记住、让一只桌宠说一句
         ThemeStore.Shared.Load(Settings.ThemeID);
         ThemeStore.Shared.Changed += ThemeChanged;
@@ -111,6 +112,7 @@ sealed class TuftyApp : IDisposable
 
     public void RefreshPanel()
     {
+        PanelModel.SetPomodoro(PomodoroInfoNow());
         PanelModel.HideKeys = HideKey is { } h ? WinHotKey.Display(h).Split('+') : null;
         PanelModel.Update(PetInfos(), Stage.IsConcealed);
     }
@@ -221,6 +223,9 @@ sealed class TuftyApp : IDisposable
                 break;
             case PetAction.Rename r:
                 Rename(r.Id, r.Name);
+                break;
+            case PetAction.Pomodoro pc:
+                Pomodoro(pc.Command);
                 break;
             case PetAction.Settings:
                 Panel.Close();
@@ -418,8 +423,14 @@ sealed class TuftyApp : IDisposable
         string tip = Stage.IsConcealed
             ? k != null ? Text.One("menu.status.tooltip.hidden.key", ("快捷键", k)) : Text.One("menu.status.tooltip.hidden")
             : k != null ? Text.One("menu.status.tooltip.key", ("快捷键", k)) : "Tufty";
+        // 番茄钟在走：Mac 在菜单栏图标旁边写剩余时间；Windows 托盘图标旁边放不了字，写在鼠标悬停的提示里
+        if (PomodoroInfoNow() is { Phase: not Core.Pomodoro.Phase.Idle } pi) tip = $"{tip}\n🍅 {pi.Summary}";
+        if (tip == lastTrayTip && Tray.IconShown) return;
+        lastTrayTip = tip;
         Tray.Show(Stage.IsConcealed, tip);
     }
+
+    string? lastTrayTip;
 
     // MARK: 托盘菜单（Mac 菜单栏右键的「完整菜单」里 W3 用得到的几项；左键的面板在 W5）
 
@@ -472,6 +483,7 @@ sealed class TuftyApp : IDisposable
         items.Add(new((int)Cmd.WindowPlay, Text.One("menu.status.window_play"), Stage.WindowPlay));
         items.Add(new((int)Cmd.Login, Text.One("menu.status.login_item"), Login.IsOn));
         items.Add(TrayItem.Separator);
+        if (PomodoroMenuItem() is { } pomo) items.Add(pomo);
         items.Add(ThemeMenu());
         items.Add(new((int)Cmd.Onboarding, Text.One("menu.status.onboarding")));
         items.Add(new((int)Cmd.About, Text.One("menu.status.about")));
@@ -542,6 +554,7 @@ sealed class TuftyApp : IDisposable
             case Cmd.NewPet: ShowCreate(); break;
             case Cmd.Onboarding: ShowOnboarding(); break;
             case Cmd.About: ShowAbout(); break;
+            case >= (Cmd)PomodoroBase and < (Cmd)(PomodoroBase + 5): Pomodoro((PomodoroCommand)((int)c - PomodoroBase)); break;
             case >= (Cmd)OnDeskBase when (int)c - OnDeskBase < menuPets.Count:
                 ToggleOnDesk(menuPets[(int)c - OnDeskBase]);
                 break;
@@ -592,6 +605,7 @@ sealed class TuftyApp : IDisposable
             loop.Fps = Stage.Step(now);
             Sensors.Tick(now);
             Links.Tick(now);
+            if (now - lastPomodoroTick >= 1) { lastPomodoroTick = now; PomodoroTick(); }
             // 面板开着：每半秒刷新一次（属性条、睡没睡、躲没躲）
             if (panelOpen && now - lastPanelRefresh >= 0.5) { lastPanelRefresh = now; RefreshPanel(); }
             // 我的桌宠开着：每秒刷新一次
@@ -631,6 +645,7 @@ sealed class TuftyApp : IDisposable
             if (Store.SourcePhotoPath(id) != null) items.Add(new((int)PetCmd.EditCutout, Text.One("menu.pet.edit_cutout")));
             items.Add(TrayItem.Separator);
         }
+        if (PomodoroMenuItem() is { } pomo) items.AddRange([pomo, TrayItem.Separator]);
         items.Add(new((int)PetCmd.Feed, Text.One("menu.common.feed")));
         items.Add(new((int)PetCmd.Awake, Text.One("menu.pet.awake"), !sleeping) { Radio = true });
         items.Add(new((int)PetCmd.Sleep, Text.One("menu.pet.sleep"), sleeping) { Radio = true });
@@ -653,6 +668,7 @@ sealed class TuftyApp : IDisposable
     /// 执行右键菜单里的一项（菜单和自测都走这里）
     public void RunPet(PetActor a, int cmd)
     {
+        if (cmd is >= PomodoroBase and < PomodoroBase + 5) { Pomodoro((PomodoroCommand)(cmd - PomodoroBase)); return; }
         bool sleeping = a.Mode == PetMode.Sleeping;
         Guid id = a.PetID ?? DefaultPetID;
         switch (cmd)
@@ -828,7 +844,98 @@ sealed class TuftyApp : IDisposable
         Settings.LinkSwitches[id] = on;
         Links.SetEnabled(l, on);
         if (!on) Stage.Forget(l);
+        if (l == PetLink.Pomodoro) { if (!on) PomodoroTurnedOff(); else PomodoroChanged(); }
         SaveSettings();
+    }
+
+    /// 设置页里能真的开关的联动：有感官的 + 番茄钟（它不用感官）
+    public IReadOnlySet<PetLink> ReadyLinks => Links.Ready.Append(PetLink.Pomodoro).ToHashSet();
+
+    // MARK: 番茄钟（和 Mac PomodoroClock.swift 一样：每秒走一下表、存盘、托盘提示里写剩余时间、把专注 / 休息派给桌宠。规则在 Tufty.Core 的 Pomodoro）
+
+    /// 菜单里番茄钟那几项的编号：PomodoroBase + PomodoroCommand
+    public const int PomodoroBase = 4000;
+    double lastPomodoroTick;
+    Pomodoro Pomo => Settings.Pomodoro;
+
+    /// 启动时：上次没走完的接着算（中间过了太久就停掉），专注中的话桌宠接着看书
+    void SetUpPomodoro()
+    {
+        if (!IsEnabled(PetLink.Pomodoro))
+        {
+            if (Pomo.IsActive) { Pomo.Stop(); SaveSettings(); }
+            return;
+        }
+        var caught = Pomo.Tick(DateTimeOffset.Now);
+        if (caught.Count > 0) SaveSettings();
+        if (Pomo.CurrentPhase == Core.Pomodoro.Phase.Focus && Pomo.IsRunning) Stage.Dispatch(new Happening.FocusStarted());
+        else foreach (var h in caught.Where(h => h is not Happening.FocusEnded)) Stage.Dispatch(h);
+        PomodoroChanged();
+    }
+
+    public void Pomodoro(PomodoroCommand c)
+    {
+        if (!IsEnabled(PetLink.Pomodoro)) return;
+        var now = DateTimeOffset.Now;
+        var hs = c switch
+        {
+            PomodoroCommand.Start => Pomo.Start(now),
+            PomodoroCommand.Pause => Pomo.Pause(now),
+            PomodoroCommand.Resume => Pomo.Resume(now),
+            PomodoroCommand.Skip => Pomo.Skip(now),
+            _ => Pomo.Stop(),
+        };
+        foreach (var h in hs) Stage.Dispatch(h);
+        SaveSettings();
+        PomodoroChanged();
+    }
+
+    /// 番茄钟这项联动被关掉：停下来，桌宠放下书
+    void PomodoroTurnedOff()
+    {
+        if (Pomo.IsActive) Pomo.Stop();
+        PomodoroChanged();
+    }
+
+    /// 每秒一次（只在番茄钟开着、在走的时候有事）
+    void PomodoroTick()
+    {
+        if (!IsEnabled(PetLink.Pomodoro) || !Pomo.IsRunning) return;
+        var hs = Pomo.Tick(DateTimeOffset.Now);
+        if (hs.Count > 0)
+        {
+            foreach (var h in hs) Stage.Dispatch(h);
+            SaveSettings();
+        }
+        PomodoroChanged();
+    }
+
+    /// 状态变了：刷新托盘提示和面板
+    void PomodoroChanged()
+    {
+        UpdateTrayIcon();
+        PanelModel.SetPomodoro(PomodoroInfoNow());
+    }
+
+    /// 面板、菜单里显示的那份；番茄钟关掉了是 null
+    public PomodoroInfo? PomodoroInfoNow() => IsEnabled(PetLink.Pomodoro) ? new PomodoroInfo(Pomo, DateTimeOffset.Now) : null;
+
+    /// 右键菜单（托盘、桌宠身上）里的「番茄钟」
+    public TrayItem? PomodoroMenuItem()
+    {
+        if (PomodoroInfoNow() is not { } info) return null;
+        var sub = new List<TrayItem>();
+        void Add(string title, PomodoroCommand? c) => sub.Add(new(c is { } x ? PomodoroBase + (int)x : 0, title, Enabled: c != null));
+        if (info.Phase == Core.Pomodoro.Phase.Idle) Add(Text.One("menu.pomodoro.start", ("分钟", $"{info.FocusMinutes}")), PomodoroCommand.Start);
+        else
+        {
+            Add(Text.One(info.Paused ? "menu.pomodoro.resume" : "menu.pomodoro.pause"), info.Paused ? PomodoroCommand.Resume : PomodoroCommand.Pause);
+            Add(Text.One(info.Phase == Core.Pomodoro.Phase.Focus ? "menu.pomodoro.skip.focus" : "menu.pomodoro.skip.rest"), PomodoroCommand.Skip);
+            Add(Text.One("menu.pomodoro.stop"), PomodoroCommand.Stop);
+        }
+        sub.Add(TrayItem.Separator);
+        Add(info.DoneText, null);
+        return new(0, info.Phase == Core.Pomodoro.Phase.Idle ? Text.One("menu.pomodoro.title") : Text.One("menu.pomodoro.title.running", ("状态", info.Summary))) { Sub = sub };
     }
 
     // MARK: 刚打开、新手介绍、关于（和 Mac applicationDidFinishLaunching、Onboarding.swift、About.swift 一样）
@@ -954,7 +1061,7 @@ sealed class TuftyApp : IDisposable
             Reminders = Settings.Reminders,
             // 真的感知在 W6：现在每项都只能演示，开关先灰着（存的开关值照样显示）
             Links = Enum.GetValues<PetLink>().Where(l => !Links.Unavailable.Contains(l))
-                .Select(l => new LinkInfo(Text.KeyOf(l), l.Name(), l.Detail(), SettingsSheet.LinkSymbol(l), IsEnabled(l), Ready: Links.Ready.Contains(l))).ToList(),
+                .Select(l => new LinkInfo(Text.KeyOf(l), l.Name(), l.Detail(), SettingsSheet.LinkSymbol(l), IsEnabled(l), Ready: ReadyLinks.Contains(l))).ToList(),
             Sensors = [SettingsSheet.SensorRow("idle", "zzz", Sensors.IsEnabled("idle")), SettingsSheet.SensorRow("lateNight", "moon.stars.fill", Sensors.IsEnabled("lateNight"))],
             QuietInFullscreen = Settings.QuietInFullscreen,
             QuietNow = Stage.Quiet.Reason?.Title(),

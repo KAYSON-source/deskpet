@@ -82,6 +82,7 @@ public static class Icons
         ["sparkles"] = 0xE9A3,
         ["arrow.right"] = 0xE72A,
         ["zzz"] = 0xE708,
+        ["cup.and.saucer.fill"] = 0xEC32,
         ["moon.stars.fill"] = 0xE823,
         ["hand.point.up.left.fill"] = 0xE815,
         ["hand.draw.fill"] = 0xE7C2,

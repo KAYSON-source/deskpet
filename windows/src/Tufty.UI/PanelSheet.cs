@@ -32,8 +32,13 @@ public static class PanelSheet
             ("收起来了", M([a, b, c], 2)),
             ("全部隐藏", M([P("小诗", PetStatus.Hidden), P("阿柒", PetStatus.Hidden, 18, 70), c], 0, true)),
             ("只有默认团子、名字很长", M([dango, P("一个名字特别特别长的桌宠朋友", PetStatus.Sleeping)], 1, false, false)),
+            ("番茄钟：没开始", WithPomodoro(M([a, b, c]), new PomodoroInfo { Phase = Pomodoro.Phase.Idle, FocusMinutes = 25, DoneToday = 2 })),
+            ("番茄钟：专注中", WithPomodoro(M([a, b, c]), new PomodoroInfo { Phase = Pomodoro.Phase.Focus, Clock = "18:24", RoundIndex = 2, DoneToday = 3, FocusMinutes = 25 })),
+            ("番茄钟：休息、暂停", WithPomodoro(M([a, b, c]), new PomodoroInfo { Phase = Pomodoro.Phase.ShortBreak, Clock = "3:10", Paused = true, RoundIndex = 2, FocusMinutes = 25 })),
         ];
     }
+
+    static PanelModel WithPomodoro(PanelModel m, PomodoroInfo p) { m.SetPomodoro(p); return m; }
 
     public static FrameworkElement Build(ImageSource? head)
     {

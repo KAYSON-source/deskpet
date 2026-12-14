@@ -103,6 +103,7 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
         foreach (var x in SettingsSection()) yield return x;
         foreach (var x in MenuSection()) yield return x;
         foreach (var x in SensorSection()) yield return x;
+        foreach (var x in PomodoroSection()) yield return x;
     }
 
     /// W3.2 任务栏当地面：用你电脑上真的任务栏（只读位置，不去挪它）
@@ -448,7 +449,7 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
         r.Check("记进设置（下次启动还是它）", app.Store.LoadSettings().ThemeID == pick.Id);
         r.Check("有一只桌宠说「换成……风格啦」", saidRightAway.Any(x => x == Text.One("app.say.theme_changed", ("风格", pick.Name))),
                 string.Join(" / ", stage.Actors.Select(p => p.LastSaid)));
-        r.Check("菜单里改成它打勾", app.TrayMenu().First(i => i.Sub != null).Sub!.Single(i => i.Checked).Id == TuftyApp.ThemeBase + other);
+        r.Check("菜单里改成它打勾", app.TrayMenu().First(i => i.Sub?.Any(x => x.Id == TuftyApp.ThemeBase) == true).Sub!.Single(i => i.Checked).Id == TuftyApp.ThemeBase + other);
         int saves = 0;
         void Count(DPTheme _) => saves++;
         ThemeStore.Shared.Changed += Count;
@@ -836,7 +837,7 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
         r.Check("显示的是现在的设置", st.ThemeID == ThemeStore.Shared.Theme.Id && st.PetScale == original.PetScale && st.AutoHide == original.AutoHide
                 && st.WindowPlay == original.WindowPlay && st.Reminders == original.Reminders && st.Language == original.Language);
         r.Check("每种电脑联动一行（这台用不上的不列）；有感官的能开关，其余只能演示", st.Links.Count == Enum.GetValues<PetLink>().Length - app.Links.Unavailable.Count
-                && st.Links.All(l => l.Name.Length > 0 && l.Ready == app.Links.Ready.Any(x => Text.KeyOf(x) == l.Id)));
+                && st.Links.All(l => l.Name.Length > 0 && l.Ready == app.ReadyLinks.Any(x => Text.KeyOf(x) == l.Id)));
         r.Check("离开时睡觉、深夜催睡两行", st.Sensors.Select(x => x.Id).SequenceEqual(["idle", "lateNight"]) && st.Sensors.All(x => x.Name.Length > 0 && x.Detail.Length > 0));
         r.Check("数据文件夹是这份副本", st.DataPath.Replace("%LOCALAPPDATA%", Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)) == app.Store.Root, st.DataPath);
         r.Check("测试副本：说明不注册全局快捷键", st.HotKeyState == HotKeyState.Unavailable && st.HotKeyDetail == Text.One("app.settings.hot_key.test_copy"), st.HotKeyDetail);
@@ -1020,7 +1021,7 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
         r.Check("「详情…」打开我的桌宠，就是这一只", app.PetsWin.IsShown && app.PetsModel.OpenId == a.PetID);
         app.PetsWin.Close();
         var dango = stage.Actor(null);
-        r.Check("默认团子：没有性格、收起、删除", dango == null || app.PetMenu(dango).All(i => i.Sub == null && i.Id != (int)TuftyApp.PetCmd.Delete && i.Id != (int)TuftyApp.PetCmd.PutAway));
+        r.Check("默认团子：没有性格、收起、删除", dango == null || app.PetMenu(dango).All(i => i.Sub?.Any(x => x.Id >= (int)TuftyApp.PetCmd.PersonalityBase && x.Id < TuftyApp.PomodoroBase) != true && i.Id != (int)TuftyApp.PetCmd.Delete && i.Id != (int)TuftyApp.PetCmd.PutAway));
 
         // 拖文件给它吃：窗口接得住，文件进回收站，说一句
         r.Check("桌宠的窗口接得住拖来的文件", stage.Actors.All(x => x.AcceptsFiles));
@@ -1052,13 +1053,13 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
         var bat = WinRead.Battery();
         r.Check("电量：有电池就读得到；没有就不在设置里出现", bat != null ? app.Links.Ready.Contains(PetLink.Battery) : app.Links.Unavailable.Contains(PetLink.Battery)
                 && app.SettingsStateNow().Links.All(l => l.Id != "battery"), bat is { } b ? $"{b.Percent}% 插电={b.OnAC}" : "这台没有电池");
-        r.Check("读得到剪贴板「变了几次」（不读内容）", WinRead.ClipboardCount() > 0, $"{WinRead.ClipboardCount()}");
+        r.Check("读得到剪贴板「变了几次」（不读内容；刚开机还没复制过是 0）", WinRead.ClipboardCount() >= 0, $"{WinRead.ClipboardCount()}");
         r.Note($"前台程序：{Path.GetFileName(WinRead.ForegroundExe() ?? "（读不到）")}；Game Bar 认得的游戏 {WinRead.KnownGames().Count} 个；正在用麦克风的会议程序：{WinRead.MeetingAppUsingMic() ?? "没有"}");
         r.Check("测试副本：看的是副本里的假文件夹，不碰你真的「下载」「屏幕截图」",
             app.DownloadsFolder.StartsWith(app.Store.Root) && app.ScreenshotsFolder.StartsWith(app.Store.Root));
         var ready = new[] { PetLink.Heat, PetLink.Apps, PetLink.Copy, PetLink.Screenshot, PetLink.Downloads };
-        r.Check("设置页：这几项能开关了，没做的（番茄钟、日历、打字）还写着「还在做」", ready.All(l => app.Links.Ready.Contains(l))
-            && app.SettingsStateNow().Links.Where(l => l.Ready).Select(l => l.Id).Order().SequenceEqual(app.Links.Ready.Select(Text.KeyOf).Order()));
+        r.Check("设置页：这几项能开关了，没做的（日历、打字）还写着「还在做」", ready.Append(PetLink.Pomodoro).All(l => app.ReadyLinks.Contains(l)) && ready.All(l => app.Links.Ready.Contains(l))
+            && app.SettingsStateNow().Links.Where(l => l.Ready).Select(l => l.Id).Order().SequenceEqual(app.ReadyLinks.Select(Text.KeyOf).Order()));
 
         // 设置里开关：感官跟着开、关
         app.SetLink("copy", true);
@@ -1108,6 +1109,54 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
         app.SetLink("downloads", false);
         yield return Until(5, () => stage.Actors.All(p => p.Prop is not Prop.File));
         r.Check("关掉「下载」：叼着的文件放下", ok);
+    }
+
+    /// 面板现在的样子（不打开面板窗口，直接把同一个界面画出来）
+    void PanelShot(string name)
+    {
+        var v = Tufty.UI.PanelView.Build(app.PanelModel);
+        v.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
+        v.Arrange(new System.Windows.Rect(v.DesiredSize));
+        SavePng(SettingsWindow.RenderView(v), name);
+    }
+
+    /// 番茄钟（每段缩短成几秒）：开始 → 桌宠安静陪着看书 → 时间到自动休息 → 暂停 / 继续 / 跳过 / 结束；菜单、托盘提示、面板都跟着变
+    IEnumerable<Pause> PomodoroSection()
+    {
+        r.Section("番茄钟");
+        app.SetLink("pomodoro", false);
+        r.Check("关着：面板、菜单里都没有番茄钟", app.PomodoroInfoNow() == null && app.PanelModel.Pomodoro == null && app.PomodoroMenuItem() == null);
+        app.Settings.Pomodoro = new Pomodoro(new Pomodoro.Lengths(3, 2, 3));
+        app.SetLink("pomodoro", true);
+        var menu = app.TrayMenu().FirstOrDefault(i => i.Sub?.Any(x => x.Id == TuftyApp.PomodoroBase + (int)PomodoroCommand.Start) == true);
+        r.Check("打开：托盘菜单有「番茄钟」，面板上有那一块", menu != null && app.PanelModel.Pomodoro?.Phase == Pomodoro.Phase.Idle, menu?.Text ?? "");
+        r.Check("桌宠右键菜单里也有", stage.Actors.Count > 0 && app.PetMenu(stage.Actors[0]).Any(i => i.Sub?.Any(x => x.Id == TuftyApp.PomodoroBase) == true));
+        foreach (var a in stage.Actors) { Here(a); a.NoteInteraction(); a.Force(PetMode.Idle, 30); }
+        stage.ResetLinkCooldowns();
+
+        app.Run((TuftyApp.Cmd)(TuftyApp.PomodoroBase + (int)PomodoroCommand.Start));
+        r.Check("开始专注：大家安静下来", stage.Quiet.Reasons.Contains(QuietReason.Focus) && app.Settings.Pomodoro.CurrentPhase == Pomodoro.Phase.Focus);
+        r.Check("托盘提示写着剩余时间", app.Tray.Tooltip.Contains("🍅"), app.Tray.Tooltip.Replace("\n", " / "));
+        r.Check("存进设置（下次打开接着算）", app.Store.LoadSettings().Pomodoro.CurrentPhase == Pomodoro.Phase.Focus);
+        yield return Sleep(0.6);
+        app.RefreshPanel();
+        PanelShot("番茄钟-专注中");
+        yield return Until(6, () => app.Settings.Pomodoro.CurrentPhase == Pomodoro.Phase.ShortBreak);
+        r.Check("时间到：自动开始休息、今天完成 1 个", ok && app.Settings.Pomodoro.DoneToday(DateTimeOffset.Now) == 1, $"{app.Settings.Pomodoro.CurrentPhase}");
+        r.Check("休息时不用安静了", !stage.Quiet.Reasons.Contains(QuietReason.Focus));
+        app.Perform(new PetAction.Pomodoro(PomodoroCommand.Pause));
+        r.Check("面板点暂停：停住了", app.Settings.Pomodoro.IsPaused && app.PanelModel.Pomodoro?.Paused == true);
+        app.RefreshPanel();
+        PanelShot("番茄钟-休息暂停");
+        yield return Sleep(2.5);
+        r.Check("暂停时不走", app.Settings.Pomodoro.CurrentPhase == Pomodoro.Phase.ShortBreak);
+        app.Perform(new PetAction.Pomodoro(PomodoroCommand.Skip));
+        r.Check("跳过休息：开始下一个专注", app.Settings.Pomodoro.CurrentPhase == Pomodoro.Phase.Focus && stage.Quiet.Reasons.Contains(QuietReason.Focus));
+        app.SetLink("pomodoro", false);
+        r.Check("在走的时候关掉番茄钟：停下来、不再安静、托盘提示恢复",
+            !app.Settings.Pomodoro.IsActive && !stage.Quiet.Reasons.Contains(QuietReason.Focus) && !app.Tray.Tooltip.Contains("🍅") && app.PanelModel.Pomodoro == null);
+        app.Settings.Pomodoro = new Pomodoro();
+        app.SaveSettings();
     }
 
     static bool Differs(System.Windows.Media.Imaging.BitmapSource x, System.Windows.Media.Imaging.BitmapSource y)
