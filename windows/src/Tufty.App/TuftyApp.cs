@@ -815,8 +815,10 @@ sealed class TuftyApp : IDisposable
     public LinkHub Links { get; private set; } = null!;
 
     /// 「下载」「屏幕截图」看哪个文件夹：你自己的；数据副本（自测、调试）绝不碰真的，用副本里的假文件夹
-    string WatchedFolder(Guid known, string fakeName, string fallback)
+    string WatchedFolder(Guid known, string fakeName, string fallback, string envName)
     {
+        // 和 Mac 一样：环境变量指定的文件夹优先（在测试副本上试真的下载、截图用；只看，不改里面的东西）
+        if (Environment.GetEnvironmentVariable(envName) is { Length: > 0 } env) return env;
         if (PetStore.IsTestCopy)
         {
             var d = Path.Combine(Store.Root, fakeName);
@@ -826,8 +828,8 @@ sealed class TuftyApp : IDisposable
         return WinRead.KnownFolder(known) ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), fallback);
     }
 
-    public string DownloadsFolder => WatchedFolder(WinRead.Downloads, "假的下载文件夹", "Downloads");
-    public string ScreenshotsFolder => WatchedFolder(WinRead.Screenshots, "假的截图文件夹", @"Pictures\Screenshots");
+    public string DownloadsFolder => WatchedFolder(WinRead.Downloads, "假的下载文件夹", "Downloads", "DESKPET_DOWNLOADS_DIR");
+    public string ScreenshotsFolder => WatchedFolder(WinRead.Screenshots, "假的截图文件夹", @"Pictures\Screenshots", "DESKPET_SCREENSHOTS_DIR");
 
     /// 会议前举牌提醒（读日历订阅链接）
     internal CalendarSensor Calendar = null!;
@@ -891,6 +893,15 @@ sealed class TuftyApp : IDisposable
 
     void SetUpSensors()
     {
+        // 测试副本：感知到的事记一笔（在真机上试联动时对照用）。只记事件的种类和桌宠用到的字，在副本自己的文件夹里
+        if (PetStore.IsTestCopy)
+        {
+            string log = Path.Combine(Store.Root, "联动记录.txt");
+            Bus.Subscribe(e =>
+            {
+                try { File.AppendAllText(log, $"{DateTime.Now:HH:mm:ss} {e}\n"); } catch (IOException) { }
+            });
+        }
         Calendar = new CalendarSensor(new CalendarFeedReader(() => Settings.CalendarFeeds), () => Settings.CalendarLead, () => Settings.CalendarsOff);
         Sensors = new SensorHub(Bus, [new IdleSensor(WinRead.SecondsSinceInput), new LateNightSensor(WinRead.SecondsSinceInput, () => DateTime.Now.Hour)]);
         Sensors.SetReminders(Settings.Reminders);
