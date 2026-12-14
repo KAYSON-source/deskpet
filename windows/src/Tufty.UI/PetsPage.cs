@@ -16,27 +16,83 @@ public sealed class PetsPage
 {
     readonly PetsModel m;
     readonly Border root = new();
+    /// 窗口里的东西：内容 + 浮在上面的分享 / 导入卡片、底部提示、拖进来时的提示
+    readonly Grid host = new();
+    readonly Grid overlays = new();
     bool editing;
+    /// 卡片上正在填的（重搭时留着）：分享的是哪只、导入的是哪个
+    ShareState shareState = new();
+    Guid? shareFor, importFor;
+    System.Windows.Threading.DispatcherTimer? noticeTimer;
+    Guid? noticeFor;
 
     public PetsPage(PetsModel model)
     {
         m = model;
+        host.Children.Add(root);
+        host.Children.Add(overlays);
         m.Changed += Rebuild;
         Rebuild();
     }
 
     /// 放进窗口里的东西
-    public FrameworkElement View => root;
+    public FrameworkElement View => host;
 
     /// 正在改名（自测用）
     public bool IsEditing => editing;
 
     public void Rebuild()
     {
-        if (editing) return;                  // 改完名 StopEditing 会再搭一次
-        root.Background = DP.B(DP.Canvas);
-        var body = m.Opened is { } p ? Detail(p) : Wall();
-        root.Child = UI.Scroll(body);
+        if (!editing)                         // 改完名 StopEditing 会再搭一次
+        {
+            root.Background = DP.B(DP.Canvas);
+            var body = m.Opened is { } p ? Detail(p) : Wall();
+            root.Child = UI.Scroll(body);
+        }
+        Overlays();
+    }
+
+    /// 分享 / 导入卡片、底部提示、拖进来的提示
+    void Overlays()
+    {
+        overlays.Children.Clear();
+        if (m.Dropping) overlays.Children.Add(ShareCards.DropHint());
+        bool focusNote = false;
+        if (m.Importing is { } d)
+        {
+            if (importFor != d.Id) { importFor = d.Id; shareState = new ShareState(); }
+            overlays.Children.Add(ShareCards.Import(m, d, shareState));
+        }
+        else if (m.Share is { } sd)
+        {
+            if (shareFor != sd.PetID) { shareFor = sd.PetID; shareState = new ShareState { WithPersona = sd.CanShareVoice }; focusNote = true; }
+            var pet = m.Pets.FirstOrDefault(x => x.Id == sd.PetID);
+            overlays.Children.Add(ShareCards.Share(m, sd, pet?.Head, shareState));
+            if (focusNote && shareState.Focus is { } box) box.Loaded += (_, _) => box.Focus();
+        }
+        if (m.Importing == null) importFor = null;
+        if (m.Share == null) shareFor = null;
+        if (m.Notice is { } n)
+        {
+            overlays.Children.Add(ShareCards.NoticeBar(m, n));
+            if (noticeFor != n.Id)
+            {
+                // 几秒后自己消失（出错的留久一点）
+                noticeFor = n.Id;
+                noticeTimer?.Stop();
+                noticeTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(n.IsError ? 8 : 6) };
+                noticeTimer.Tick += (_, _) => { noticeTimer?.Stop(); if (m.Notice?.Id == n.Id) m.SetNotice(null); };
+                noticeTimer.Start();
+            }
+        }
+    }
+
+    /// 有卡片开着（Esc 先关卡片）
+    public bool CloseCard()
+    {
+        if (m.Importing != null) { m.CancelImport(); return true; }
+        if (m.Share != null) { m.CancelShare(); return true; }
+        return false;
     }
 
     // MARK: 卡片墙
@@ -255,6 +311,8 @@ public sealed class PetsPage
         if (!p.IsDefault)
         {
             menu.Items.Add(new Separator());
+            menu.Items.Add(Item(Text.One("pets.menu.share"), () => m.Perform(new PetAction.Share(p.Id))));
+            menu.Items.Add(new Separator());
             menu.Items.Add(Item(Text.One("pets.menu.delete", ("名字", p.Name)), () => m.Perform(new PetAction.Delete(p.Id))));
         }
         return menu;
@@ -361,6 +419,12 @@ public sealed class PetsPage
                 pen.VerticalAlignment = VerticalAlignment.Center;
                 DockPanel.SetDock(name, Dock.Left);
                 DockPanel.SetDock(pen, Dock.Left);
+                var share = UI.Button(Text.One("pets.detail.share"), ButtonKind.Secondary, ButtonSize.Small, () => m.Perform(new PetAction.Share(p.Id)), "square.and.arrow.up");
+                share.ToolTip = Text.One("pets.detail.share.help");
+                share.VerticalAlignment = VerticalAlignment.Center;
+                share.Margin = new Thickness(8, 0, 0, 0);
+                DockPanel.SetDock(share, Dock.Right);
+                row.Children.Add(share);
                 row.Children.Add(name);
                 row.Children.Add(pen);
                 name.MouseLeftButtonDown += (_, e) => { if (e.ClickCount == 2) StartEditing(p); };

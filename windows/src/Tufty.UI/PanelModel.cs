@@ -102,6 +102,18 @@ public abstract record PetAction
     public sealed record NewPet : PetAction;
     /// 导入桌宠包：App 弹选文件
     public sealed record ImportPack : PetAction;
+    /// 分享一只：App 查一下有没有能带的人设，打开分享卡片
+    public sealed record Share(Guid Id) : PetAction;
+    /// 存成 .tufty 文件（App 弹存盘对话框）
+    public sealed record SavePack(Guid Id, string Note, bool Persona) : PetAction;
+    /// 复制成文件（去微信、QQ 里粘贴就能发出去）。Mac 上这里是系统的分享菜单
+    public sealed record CopyPack(Guid Id, string Note, bool Persona) : PetAction;
+    /// 打开一个桌宠包（拖进来的、双击的）
+    public sealed record ImportFile(string Path) : PetAction;
+    /// 确认导入（要勾了「照片里的人同意」）
+    public sealed record ConfirmImport(Guid Draft, bool Consented) : PetAction;
+    /// 在文件资源管理器里显示这个文件
+    public sealed record RevealFile(string Path) : PetAction;
     /// 齿轮：打开设置页
     public sealed record Settings : PetAction;
     /// 改名（已经整理过，见 PetsModel.CleanName）
