@@ -378,3 +378,96 @@ sealed class DownloadsSensor(string folder) : ILinkSensor
         if (DownloadRule.Happening(done, folder) is { } h) publish?.Invoke(h);
     }
 }
+
+// MARK: 打字节奏
+
+/// 全局按键计数：只在「陪你一起打字」开着时挂上，关掉马上摘下。
+/// 回调里只做一件事：计数 +1。不看是哪个键、不记任何内容（按下才算，松开、自动重复不算）
+internal sealed class KeyCounter : IDisposable
+{
+    delegate nint HookProc(int code, nint wParam, nint lParam);
+    [DllImport("user32.dll", SetLastError = true)] static extern nint SetWindowsHookExW(int id, HookProc fn, nint mod, uint thread);
+    [DllImport("user32.dll")] static extern bool UnhookWindowsHookEx(nint h);
+    [DllImport("user32.dll")] static extern nint CallNextHookEx(nint h, int code, nint wParam, nint lParam);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern nint GetModuleHandleW(string? name);
+
+    const int WH_KEYBOARD_LL = 13, WM_KEYDOWN = 0x100, WM_SYSKEYDOWN = 0x104;
+    const uint LLKHF_UP = 0x80;
+    [StructLayout(LayoutKind.Sequential)] struct KBDLLHOOKSTRUCT { public uint vkCode, scanCode, flags, time; public nint extra; }
+
+    readonly HookProc proc;      // 留着引用，免得被回收
+    nint hook;
+    uint count;
+    uint lastScan = uint.MaxValue;
+    public uint Count => count;
+    public bool Hooked => hook != 0;
+
+    public KeyCounter()
+    {
+        proc = Callback;
+        hook = SetWindowsHookExW(WH_KEYBOARD_LL, proc, GetModuleHandleW(null), 0);
+    }
+
+    nint Callback(int code, nint wParam, nint lParam)
+    {
+        if (code >= 0 && (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN))
+        {
+            // 按住不放时系统会一直发「按下」：同一个键连着来的只算一次（只比扫描码，不存）
+            var k = Marshal.PtrToStructure<KBDLLHOOKSTRUCT>(lParam);
+            if (k.scanCode != lastScan) count++;
+            lastScan = k.scanCode;
+        }
+        else if (code >= 0) lastScan = uint.MaxValue;   // 松开了：下次同一个键再按照样算
+        return CallNextHookEx(hook, code, wParam, lParam);
+    }
+
+    public void Dispose()
+    {
+        if (hook != 0) UnhookWindowsHookEx(hook);
+        hook = 0;
+    }
+}
+
+/// 陪你一起打字（和 Mac TypingSensor 一样每秒读一次计数；自测换成假的计数器，不碰真键盘）
+sealed class TypingSensor : ILinkSensor
+{
+    public PetLink Link => PetLink.Typing;
+    /// 自测：换成假的计数器（设了就不挂键盘监听）
+    public Func<uint>? FakeCounter;
+    public TypingRule.Tuning Tuning = TypingRule.Tuning.Standard;
+    KeyCounter? keys;
+    TypingRule rule = new();
+    readonly Every every = new(1);
+    Action<Happening>? publish;
+
+    public bool Listening => keys?.Hooked == true;
+    public bool IsTyping => rule.Typing;
+
+    uint Read() => FakeCounter?.Invoke() ?? keys?.Count ?? 0;
+
+    public void Start(Action<Happening> publish)
+    {
+        this.publish = publish;
+        if (FakeCounter == null) keys = new KeyCounter();
+        rule = new TypingRule(Tuning);
+        rule.Update(Read(), Now());
+        every.Reset();
+    }
+
+    public void Stop()
+    {
+        keys?.Dispose();
+        keys = null;
+        rule = new TypingRule(Tuning);
+        publish = null;
+    }
+
+    /// 打字规则用墙上时钟（电脑睡着也算歇着）
+    static double Now() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;
+
+    public void Tick(double now)
+    {
+        if (!every.Due(now)) return;
+        foreach (var h in rule.Update(Read(), Now())) publish?.Invoke(h);
+    }
+}

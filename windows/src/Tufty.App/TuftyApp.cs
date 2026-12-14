@@ -320,6 +320,7 @@ sealed class TuftyApp : IDisposable
     }
 
     /// 这项联动开着吗：设置里有开关就听开关的，没有就按默认（下载、日历、打字默认关）
+    public static bool IsEnabledByDefault(PetLink l) => l.DefaultOn();
     public bool IsEnabled(PetLink l) => Settings.LinkSwitches.TryGetValue(Text.KeyOf(l), out bool on) ? on : l.DefaultOn();
 
     // MARK: 上桌
@@ -827,13 +828,16 @@ sealed class TuftyApp : IDisposable
     public string DownloadsFolder => WatchedFolder(WinRead.Downloads, "假的下载文件夹", "Downloads");
     public string ScreenshotsFolder => WatchedFolder(WinRead.Screenshots, "假的截图文件夹", @"Pictures\Screenshots");
 
+    /// 陪你一起打字（自测要换假的计数器）
+    internal readonly TypingSensor Typing = new();
+
     void SetUpSensors()
     {
         Sensors = new SensorHub(Bus, [new IdleSensor(WinRead.SecondsSinceInput), new LateNightSensor(WinRead.SecondsSinceInput, () => DateTime.Now.Hour)]);
         Sensors.SetReminders(Settings.Reminders);
         Sensors.Start(Settings.DisabledSensors);
         Links = new LinkHub(Bus, [new HeatSensor(), new BatterySensor(), new AppsSensor(), new CopySensor(),
-            new ScreenshotSensor(ScreenshotsFolder), new DownloadsSensor(DownloadsFolder)]);
+            new ScreenshotSensor(ScreenshotsFolder), new DownloadsSensor(DownloadsFolder), Typing]);
         foreach (var l in Links.Ready.Where(IsEnabled)) Links.SetEnabled(l, true);
     }
 

@@ -104,6 +104,7 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
         foreach (var x in MenuSection()) yield return x;
         foreach (var x in SensorSection()) yield return x;
         foreach (var x in PomodoroSection()) yield return x;
+        foreach (var x in TypingSection()) yield return x;
     }
 
     /// W3.2 任务栏当地面：用你电脑上真的任务栏（只读位置，不去挪它）
@@ -1109,6 +1110,42 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
         app.SetLink("downloads", false);
         yield return Until(5, () => stage.Actors.All(p => p.Prop is not Prop.File));
         r.Check("关掉「下载」：叼着的文件放下", ok);
+    }
+
+    /// 陪你一起打字：按键计数换成假的（不碰真键盘）；时间缩短。另外真的挂一下键盘监听看挂得上、摘得掉
+    IEnumerable<Pause> TypingSection()
+    {
+        r.Section("陪你一起打字");
+        r.Check("默认关着（不监听键盘）", !TuftyApp.IsEnabledByDefault(PetLink.Typing) && !app.Links.IsEnabled(PetLink.Typing) && !app.Typing.Listening);
+        using (var real = new KeyCounter())
+            r.Check("真的键盘监听挂得上（只数次数）", real.Hooked);
+        uint fake = 0;
+        app.Typing.FakeCounter = () => fake;
+        app.Typing.Tuning = new TypingRule.Tuning { StopAfter = 3, LongAfter = 6, RestGap = 60 };
+        foreach (var a in stage.Actors) { Here(a); a.NoteInteraction(); a.Force(PetMode.Idle, 30); }
+        stage.ResetLinkCooldowns();
+        yield return Until(5, () => stage.Pending == 0);
+        app.SetLink("typing", true);
+        r.Check("打开：开始数（自测用的是假的计数器）", app.Links.IsEnabled(PetLink.Typing) && !app.Typing.Listening);
+        int before = app.Bus.History.Count;
+        bool Saw<T>() => app.Bus.History.Skip(before).Any(h => h.Event is PetEvent.Computer { Happening: T });
+        // 一下粘贴一大段（一次跳 40）：不算打字
+        fake += 40;
+        yield return Sleep(3.2);
+        r.Check("一下子跳很多（粘贴快捷键之类）不算打字", !Saw<Happening.TypingStarted>());
+        // 连着打：每 0.5 秒 3 下
+        for (int i = 0; i < 24; i++) { fake += 3; yield return Sleep(0.5); }
+        r.Check("连着打：有一只坐下来陪你敲键盘", Saw<Happening.TypingStarted>() && stage.Actors.Any(a => a.Prop is Prop.Keyboard),
+            string.Join("、", stage.Actors.Select(a => $"{a.Name} {a.Mode} {a.Prop?.GetType().Name}")));
+        r.Check("打了很久：提醒歇歇手", Saw<Happening.TypedLong>());
+        yield return Until(8, () => Saw<Happening.TypingStopped>());
+        r.Check("停下来一会儿：不打了", ok);
+        yield return Until(5, () => stage.Actors.All(a => a.Prop is not Prop.Keyboard));
+        r.Check("键盘收起来了", ok);
+        app.SetLink("typing", false);
+        r.Check("关掉：不数了", !app.Links.IsEnabled(PetLink.Typing));
+        app.Typing.FakeCounter = null;
+        app.Typing.Tuning = TypingRule.Tuning.Standard;
     }
 
     /// 面板现在的样子（不打开面板窗口，直接把同一个界面画出来）
