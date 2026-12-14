@@ -58,6 +58,25 @@ static unsafe class AppNative
 
     [DllImport("shell32.dll")] public static extern int Shell_NotifyIconW(uint msg, NOTIFYICONDATAW* data);
     [DllImport("user32.dll", SetLastError = true)] public static extern int RegisterHotKey(nint hwnd, int id, uint mods, uint vk);
+    public const uint WM_COPYDATA = 0x004A;
+    [StructLayout(LayoutKind.Sequential)] public struct COPYDATASTRUCT { public nint dwData; public int cbData; public nint lpData; }
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern nint FindWindowW(string cls, string title);
+    [DllImport("user32.dll")] public static extern nint SendMessageTimeoutW(nint h, uint msg, nint wp, COPYDATASTRUCT* lp, uint flags, uint timeout, out nint result);
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(nint h, out uint pid);
+    [DllImport("user32.dll")] public static extern int AllowSetForegroundWindow(uint pid);
+
+    /// 把桌宠包的路径交给已经在跑的那个 Tufty（同一份数据的）。交到了返回 true
+    public static bool ForwardOpen(string dataRoot, string path)
+    {
+        nint h = FindWindowW("TuftyTray", TrayWindow.TitleFor(dataRoot));
+        if (h == 0) return false;
+        if (GetWindowThreadProcessId(h, out uint pid) != 0) AllowSetForegroundWindow(pid);    // 让它能把「我的桌宠」拿到前面
+        fixed (char* p = path)
+        {
+            var cd = new COPYDATASTRUCT { dwData = TrayWindow.CopyDataTag, cbData = path.Length * 2, lpData = (nint)p };
+            return SendMessageTimeoutW(h, WM_COPYDATA, 0, &cd, 0x0002 /* SMTO_ABORTIFHUNG */, 5000, out nint r) != 0 && r == 1;
+        }
+    }
     [DllImport("user32.dll")] public static extern int UnregisterHotKey(nint hwnd, int id);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern uint RegisterWindowMessageW(string name);
     [DllImport("user32.dll")] public static extern nint CreateIconIndirect(ICONINFO* info);

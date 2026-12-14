@@ -24,6 +24,9 @@ static class Program
         // await 之后回到主线程（创建向导在后台抠图，抠好了要改界面）：消息循环会顺带处理 WPF 的派发
         SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext(System.Windows.Threading.Dispatcher.CurrentDispatcher));
         string? command = args.FirstOrDefault();
+        // 双击 .tufty（以前的 .deskpet）：第一个参数就是文件
+        string? openPack = command != null && !command.StartsWith("--") && Tufty.UI.ShareRules.IsPackFile(command) ? Path.GetFullPath(command) : null;
+        if (openPack != null) command = null;
         string outDir = Path.Combine(Path.GetTempPath(), "tufty-w3");
         for (int i = 0; i < args.Length - 1; i++) if (args[i] == "--out") outDir = args[i + 1];
 
@@ -34,6 +37,8 @@ static class Program
         nint mutex = AppNative.CreateMutexW(0, 1, mutexName);
         if (mutex != 0 && System.Runtime.InteropServices.Marshal.GetLastWin32Error() == AppNative.ERROR_ALREADY_EXISTS)
         {
+            // 已经在跑：把桌宠包交给它
+            if (openPack != null && AppNative.ForwardOpen(store.Root, openPack)) return 0;
             Console.WriteLine("Tufty 已经在运行了（看任务栏右下角的爪印图标）");
             return 3;
         }
@@ -45,6 +50,7 @@ static class Program
                 bool relaunch;
                 using (var app = new TuftyApp(store))
                 {
+                    app.PendingPack = openPack;
                     app.Run();
                     relaunch = app.RelaunchRequested;
                 }

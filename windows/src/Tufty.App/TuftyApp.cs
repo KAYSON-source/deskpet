@@ -11,7 +11,7 @@ namespace Tufty.App;
 /// Tufty 本体：从存档把桌宠放上桌面、驱动舞台、定时存属性、右键菜单。
 /// 照着 Mac 版 Sources/DeskPetApp/AppDelegate.swift 的启动和保存部分翻的。
 /// 托盘图标、全局快捷键、开机启动、隐藏全部（W3.3）也在这里；设置页、聊天、宠物管理在 W4–W6
-sealed class TuftyApp : IDisposable
+sealed partial class TuftyApp : IDisposable
 {
     public readonly PetStore Store;
     public AppSettings Settings;
@@ -21,7 +21,9 @@ sealed class TuftyApp : IDisposable
     readonly FrameLoop loop = new();
     double lastSave, lastScreenCheck;
     /// 托盘图标、快捷键、系统通知
-    public readonly TrayWindow Tray = new();
+    public readonly TrayWindow Tray;
+    /// 启动时就带着一个桌宠包（双击 .tufty 打开的）：启动好了再打开
+    public string? PendingPack;
     /// 开机自动启动（测试副本只记在内存里）
     public readonly ILoginItem Login = PetStore.IsTestCopy ? new MemoryLoginItem() : new RunKeyLoginItem();
     /// 隐藏 / 显示全部的快捷键现在用的是哪个（没开、注册不上、测试副本时是 null）
@@ -42,6 +44,7 @@ sealed class TuftyApp : IDisposable
     public TuftyApp(PetStore store)
     {
         Store = store;
+        Tray = new TrayWindow(TrayWindow.TitleFor(store.Root));
         Settings = store.LoadSettings();
         global::Tufty.Core.Text.Use(global::Tufty.Core.Text.Resolve(Settings.Language, CultureInfo.CurrentUICulture.Name));
         Stage = new Stage.Stage(Bus, Desk)
@@ -71,6 +74,7 @@ sealed class TuftyApp : IDisposable
         Tray.Clicked = TrayClicked;
         Tray.RightClicked = (x, y) => { Panel.Close(); ShowTrayMenu(x, y); };
         Tray.HotKeyPressed = TogglePetsHidden;
+        Tray.OpenFile = path => { if (Tufty.UI.ShareRules.IsPackFile(path)) OpenPackFromOutside(path); };
         Tray.WillSleep = () => { SaveAllStats(); Stage.WillSleep(); };
         Tray.DidWake = () => { Stage.DidWake(); screensDirty = true; };
         Tray.DisplayChanged = () => screensDirty = true;
@@ -240,6 +244,11 @@ sealed class TuftyApp : IDisposable
                 break;
             case PetAction.SetPersonality t:
                 SetPersonality(t.Id, t.Personality);
+                break;
+            case PetAction.Share or PetAction.SavePack or PetAction.CopyPack or PetAction.ImportPack or PetAction.ImportFile
+                or PetAction.ConfirmImport or PetAction.RevealFile:
+                Panel.Close();
+                PerformShare(action);
                 break;
         }
         RefreshUI();
@@ -1029,7 +1038,16 @@ sealed class TuftyApp : IDisposable
             foreach (var a in Stage.Actors)
                 a.Say(Text.One(a.PetID != null ? "app.say.launch.back" : firstRun ? "app.say.launch.first_run" : "app.say.launch.no_pets"),
                     a.PetID != null ? 3 : firstRun ? 4 : 7);
-        if (firstRun) ShowOnboarding();
+        // 双击桌宠包打开的：直接去导入（第一次打开也不先弹新手介绍）
+        if (PendingPack is { } pack) { PendingPack = null; OpenPackFromOutside(pack); }
+        else if (firstRun) ShowOnboarding();
+    }
+
+    /// 别处来的桌宠包（双击 .tufty、又开了一个 Tufty）：打开「我的桌宠」拿到前面，弹确认卡片
+    public void OpenPackFromOutside(string path)
+    {
+        ShowPets(null, focus: !PetStore.IsTestCopy);
+        OpenPack(path);
     }
 
     public OnboardingWindow? OnboardingWin { get; private set; }

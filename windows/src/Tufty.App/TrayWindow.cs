@@ -39,8 +39,19 @@ sealed unsafe class TrayWindow : IDisposable
     public Action<int, int>? RightClicked;
     public Action? HotKeyPressed;
     public Action? WillSleep, DidWake, DisplayChanged;
+    /// 又开了一个 Tufty 来打开桌宠包（双击 .tufty）：它把文件路径交过来
+    public Action<string>? OpenFile;
 
-    public TrayWindow()
+    /// 交文件路径时 WM_COPYDATA 里的暗号（别的程序发来的不认）
+    public const nint CopyDataTag = 0x54554654;   // "TUFT"
+
+    /// 这份数据的 Tufty 的托盘窗口叫什么（不同的测试副本各是各的）
+    public static string TitleFor(string dataRoot) =>
+        "Tufty-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(dataRoot.ToLowerInvariant())))[..16];
+
+    public TrayWindow() : this("Tufty") { }
+
+    public TrayWindow(string title)
     {
         proc = Proc;
         var inst = Native.GetModuleHandleW(null);
@@ -50,7 +61,7 @@ sealed unsafe class TrayWindow : IDisposable
             Native.RegisterClassExW(&wc);
         }
         // 普通的顶层窗口（从不显示）：只有顶层窗口才收得到睡眠、屏幕变化、任务栏重启这些广播
-        Hwnd = Native.CreateWindowExW(Native.WS_EX_TOOLWINDOW, ClassName, "Tufty", Native.WS_POPUP, 0, 0, 0, 0, 0, 0, inst, 0);
+        Hwnd = Native.CreateWindowExW(Native.WS_EX_TOOLWINDOW, ClassName, title, Native.WS_POPUP, 0, 0, 0, 0, 0, 0, inst, 0);
     }
 
     // MARK: 托盘图标
@@ -282,6 +293,15 @@ sealed unsafe class TrayWindow : IDisposable
         }
         switch (msg)
         {
+            case AppNative.WM_COPYDATA:
+            {
+                var cd = (AppNative.COPYDATASTRUCT*)lp;
+                if (cd == null || cd->dwData != CopyDataTag || cd->cbData <= 0 || cd->cbData > 4096 * 2) return 0;
+                var path = new string((char*)cd->lpData, 0, cd->cbData / 2);
+                // 收到了先回话，过一会儿再打开（这时候对方还在等着，不在这里弹窗）
+                System.Windows.Threading.Dispatcher.CurrentDispatcher.BeginInvoke(() => OpenFile?.Invoke(path));
+                return 1;
+            }
             case AppNative.WM_HOTKEY when (int)wp == HotKeyId:
                 HotKeyPressed?.Invoke();
                 return 0;

@@ -23,6 +23,8 @@ sealed class PetsWindow
     }
 
     public bool IsShown => win?.IsVisible == true;
+    /// 存盘、选文件对话框挂在它上面
+    public Window? Window => win;
     public nint Hwnd => win == null ? 0 : new WindowInteropHelper(win).Handle;
 
     /// 打开（已经开着就拿到前面）。带 id 直接进那只的详情，null = 卡片墙。
@@ -59,11 +61,25 @@ sealed class PetsWindow
             WindowStartupLocation = WindowStartupLocation.CenterScreen,     // 第一次在屏幕正中；以后关了再开还在原处
             Content = Page.View,
             UseLayoutRounding = true,
+            AllowDrop = true,
+        };
+        // 拖桌宠包进来：只认 .tufty（和以前的 .deskpet），别的不接
+        static string? PackIn(DragEventArgs e) =>
+            e.Data.GetData(DataFormats.FileDrop) is string[] files ? files.FirstOrDefault(ShareRules.IsPackFile) : null;
+        w.DragEnter += (_, e) => { bool ok = PackIn(e) != null; e.Effects = ok ? DragDropEffects.Copy : DragDropEffects.None; model.SetDropping(ok); e.Handled = true; };
+        w.DragOver += (_, e) => { e.Effects = PackIn(e) != null ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; };
+        w.DragLeave += (_, _) => model.SetDropping(false);
+        w.Drop += (_, e) =>
+        {
+            model.SetDropping(false);
+            if (PackIn(e) is { } path) model.Perform(new PetAction.ImportFile(path));
+            e.Handled = true;
         };
         System.Windows.Media.TextOptions.SetTextFormattingMode(w, System.Windows.Media.TextFormattingMode.Display);
         w.PreviewKeyDown += (_, e) =>
         {
             if (e.Key != Key.Escape || Page.IsEditing) return;
+            if (Page.CloseCard()) { e.Handled = true; return; }
             if (model.OpenId != null) { model.Open(null); e.Handled = true; }
         };
         // 关掉只是藏起来（下次打开位置、大小不变）

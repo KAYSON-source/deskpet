@@ -30,6 +30,9 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
         // 真的感官先停下（不存设置）：你几分钟没碰电脑、复制了东西，都不该打乱前面的检查；「感官」那节再一项项打开
         app.Sensors.StopAll();
         app.Links.StopAll();
+        // 你正在全屏看视频、玩游戏时，任务栏藏起来、桌宠都安静：先当作「不全屏」（「全屏免打扰」那节自己切换；系统真的状态另外看）
+        stage.TestFullscreen = false;
+        stage.CheckFullscreenNow();
         foreach (var f in Directory.GetFiles(outDir, "a*.png")) File.Delete(f);
     }
 
@@ -92,7 +95,14 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
         foreach (var p in stage.Actors.Skip(1)) { p.Recall(new Vec(Main.Visible.MaxX - 150 * Px, FloorY + 100 * Px)); }
 
         foreach (var x in TaskbarGround(a)) yield return x;
-        foreach (var x in WindowPlay(a, originalPlay)) yield return x;
+        // 你正全屏玩游戏、看视频：主屏被盖住，测试窗口在下面（桌宠本来就不该站到被盖住的窗口上）。不把测试窗口弹到你的游戏上面，这几节跳过
+        if (app.Desk.FullscreenScreen() is { } covered && covered == app.Desk.Screens.First(s => s.Primary).Frame)
+        {
+            r.Section("在窗口上玩");
+            r.Note("主屏上有全屏的程序（游戏、视频）盖着：测试窗口会被挡住，这一节跳过（不把测试窗口弹到你的程序上面）。关掉全屏再跑一次就会测");
+            if (!originalPlay) app.SetWindowPlay(false);
+        }
+        else foreach (var x in WindowPlay(a, originalPlay)) yield return x;
         foreach (var x in Together()) yield return x;
         foreach (var x in Links()) yield return x;
         foreach (var x in TrayAndHide()) yield return x;
@@ -106,6 +116,7 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
         foreach (var x in PomodoroSection()) yield return x;
         foreach (var x in TypingSection()) yield return x;
         foreach (var x in CalendarSection()) yield return x;
+        foreach (var x in ShareSection()) yield return x;
     }
 
     /// W3.2 任务栏当地面：用你电脑上真的任务栏（只读位置，不去挪它）
@@ -131,7 +142,8 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
             if (e is Taskbar.Edge.Left or Taskbar.Edge.Right && !hide)
                 r.Check("走不到任务栏上（脚离任务栏 40 点以上）", a.Feet.X - Main.Visible.MinX >= 40 * Px - 0.5 && Main.Visible.MaxX - a.Feet.X >= 40 * Px - 0.5);
         }
-        r.Check("没在全屏时不算全屏（系统回答 5 = 平常）", NotificationState() != Native.QUNS_ACCEPTS_NOTIFICATIONS || app.Desk.FullscreenScreen() == null);
+        r.Check("系统说「平常」时不算全屏（系统回答 5 = 平常）", NotificationState() != Native.QUNS_ACCEPTS_NOTIFICATIONS || app.Desk.FullscreenScreen() == null);
+        r.Check("系统说「全屏」时算全屏", !Native.IsFullscreenState(NotificationState()) || app.Desk.FullscreenScreen() != null);
         r.Note($"系统说的现在的状态（5 = 平常，2/3/4 = 全屏、全屏游戏、演示）：{NotificationState()}；现在算不算全屏：{(app.Desk.FullscreenScreen() == null ? "不算" : "算")}");
     }
 
@@ -1221,6 +1233,115 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
         app.SettingsModel.Send(new SettingsAction.SetCalendarLead(5));
         yield return Until(8, () => stage.Actors.All(a => a.Prop is not Prop.Sign));
         r.Check("关掉：牌子放下", ok);
+    }
+
+    /// 分享、导入：存成文件、复制文件、导入自己存的、导入 Mac 做的、坏文件、同意没勾不导入。对话框换成直接给路径（不弹窗）
+    IEnumerable<Pause> ShareSection()
+    {
+        r.Section("分享、导入");
+        var one = Make("分享一号", new SKColor(0xD8, 0x8F, 0x9F));
+        var m = app.PetsModel;
+        app.PetsWin.Show(null, focus: false);
+        yield return Sleep(0.4);
+        app.Perform(new PetAction.Share(one.Id));
+        yield return Sleep(0.4);
+        r.Check("「分享…」：打开它的详情，浮起分享卡片", m.OpenId == one.Id && m.Share?.PetID == one.Id && m.Share is { CanShareVoice: false });
+        SavePng(app.PetsWin.Render(), "share-card");
+        r.Check("默认团子不能分享", !PetsModel.CanShare(new PetInfo(Guid.Empty, "团子", null, 50, 50, PetStatus.OnDesk) { IsDefault = true }));
+
+        // 存成文件
+        string dir = Path.Combine(outDir, "share");
+        Directory.CreateDirectory(dir);
+        string? suggested = null;
+        app.TestSavePath = name => { suggested = name; return Path.Combine(dir, name); };
+        app.Perform(new PetAction.SavePack(one.Id, "这是你!", false));
+        app.TestSavePath = null;
+        string saved = Path.Combine(dir, suggested ?? "?");
+        PetPack? back = null;
+        try { back = PetPack.Read(saved); } catch (Exception) { }
+        r.Check("存成文件：默认文件名是名字、读得回来、留言在里面", suggested == "分享一号.tufty" && back is { Name: "分享一号", Note: "这是你!" }, suggested ?? "");
+        r.Check("卡片收起，底部提示「存好了」（带「在文件夹中显示」）", m.Share == null && m.Notice is { IsError: false, Reveal: not null } n1 && n1.Text.Contains("分享一号.tufty"));
+
+        // 复制文件：剪贴板空着就真的放进去（试完清空）；里面有你的东西就不碰
+        bool clipEmpty = false;
+        try { clipEmpty = !System.Windows.Clipboard.ContainsText() && !System.Windows.Clipboard.ContainsFileDropList() && !System.Windows.Clipboard.ContainsImage(); } catch (Exception) { }
+        string? copied = null;
+        if (!clipEmpty) app.TestClipboard = p => copied = p;
+        app.Perform(new PetAction.Share(one.Id));
+        app.Perform(new PetAction.CopyPack(one.Id, "", false));
+        app.TestClipboard = null;
+        if (clipEmpty)
+        {
+            // 剪贴板偶尔被别的程序（剪贴板历史、输入法）占着一下：多读几次
+            for (int tries = 0; tries < 5 && copied == null; tries++)
+            {
+                try { copied = System.Windows.Clipboard.GetFileDropList().Cast<string>().FirstOrDefault(); } catch (Exception) { }
+                if (copied == null) yield return Sleep(0.2);
+            }
+            try { System.Windows.Clipboard.Clear(); } catch (Exception) { }
+        }
+        r.Check("复制文件：剪贴板里是这个 .tufty 文件（到聊天窗口里粘贴就能发）", copied != null && copied == app.LastPackFile && File.Exists(copied)
+            && Path.GetFileName(copied) == "分享一号.tufty" && m.Notice?.Text == Text.One("win.app.share.copied"),
+            (clipEmpty ? "真的剪贴板（试完清空了）" : "剪贴板里有你的东西，没碰") + $" 读到 {copied ?? "空"} / 写的 {app.LastPackFile ?? "空"} / 提示 {m.Notice?.Text}");
+
+        // 导入自己存的：同一只，提醒「已经有了」
+        app.Perform(new PetAction.ImportFile(saved));
+        yield return Sleep(0.3);
+        r.Check("打开桌宠包：弹确认卡片，看得出是同一只", m.Importing is { Name: "分享一号" } d1 && d1.SameNames.Contains("分享一号") && d1.Note == "这是你!" && d1.Portrait != null);
+        SavePng(app.PetsWin.Render(), "import-card");
+        int before = app.Store.ListPets().Count;
+        app.Perform(new PetAction.ConfirmImport(m.Importing!.Id, false));
+        r.Check("没勾「照片里的人同意」：不导入", app.Store.ListPets().Count == before && m.Importing != null);
+        app.Perform(new PetAction.ConfirmImport(m.Importing!.Id, true));
+        yield return Sleep(0.5);
+        var got = app.Store.ListPets().Where(p => p.Name == "分享一号" && p.Id != one.Id).ToList();
+        r.Check("勾了再导入：多了一只，在桌面上，打开它的详情", app.Store.ListPets().Count == before + 1 && got.Count == 1 && stage.Actor(got[0].Id) != null && m.OpenId == got[0].Id && m.Importing == null);
+        r.Check("它说「嗨! 我是……」", got.Count == 1 && stage.Actor(got[0].Id)?.LastSaid == Text.One("app.say.imported", ("名字", "分享一号")));
+
+        // Mac 做的桌宠包
+        string? macPack = null;
+        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d != null && macPack == null; d = d.Parent)
+        {
+            var f = Path.Combine(d.FullName, "tests", "Tufty.Core.Tests", "Fixtures", "mac-pack.tufty");
+            if (File.Exists(f)) macPack = f;
+        }
+        if (macPack != null)
+        {
+            app.Perform(new PetAction.ImportFile(macPack));
+            var md = m.Importing;
+            r.Check("Mac 做的桌宠包：读得出来", md != null && md.Name.Length > 0 && md.Contents.Count > 0, md?.Name ?? "");
+            if (md != null) app.Perform(new PetAction.ConfirmImport(md.Id, true));
+            yield return Sleep(0.4);
+            r.Check("Mac 做的导进来了，在桌面上", md != null && app.Store.ListPets().Any(p => p.Name == md.Name) && stage.Actors.Any(a => a.Name == md.Name));
+        }
+        else r.Note("没找到 Mac 的桌宠包样本（tests/…/Fixtures/mac-pack.tufty），跳过");
+
+        // 双击 .tufty：又开一个 Tufty（同一份数据），它把文件交给已经在跑的这个，自己马上退出
+        m.CancelImport();
+        if (Environment.ProcessPath is { } exe)
+        {
+            var child = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, $"\"{saved}\"") { UseShellExecute = false, CreateNoWindow = true });
+            yield return Until(10, () => child != null && child.HasExited && m.Importing != null);
+            r.Check("双击 .tufty（Tufty 已经开着）：交给开着的这个，弹确认卡片", ok && child!.ExitCode == 0 && m.Importing is { Name: "分享一号" },
+                child is { HasExited: true } ? $"退出码 {child.ExitCode}" : "还没退出");
+            m.CancelImport();
+        }
+
+        // 坏文件
+        string bad = Path.Combine(dir, "坏的.tufty");
+        File.WriteAllText(bad, "不是桌宠包");
+        app.Perform(new PetAction.ImportFile(bad));
+        r.Check("坏文件：说明原因，什么都不导入", m.Importing == null && m.Notice is { IsError: true } n2 && n2.Text.Contains("坏的.tufty")
+            && n2.Text.Contains(PetPack.MessageFor(PetPack.ReadError.NotAPack)), m.Notice?.Text ?? "");
+        SavePng(app.PetsWin.Render(), "share-bad-notice");
+        m.SetDropping(true);
+        SavePng(app.PetsWin.Render(), "share-drop");
+        m.SetDropping(false);
+        r.Check("文件名规则：不能用的字符换掉、Windows 保留名换成「桌宠」",
+            ShareRules.FileName("a/b:c?") == "a-b-c-.tufty" && ShareRules.FileName("CON") == Text.One("share.fileName.fallback") + ".tufty"
+            && ShareRules.FileName("...  ") == Text.One("share.fileName.fallback") + ".tufty" && ShareRules.IsPackFile(@"C:\x\A.DESKPET") && !ShareRules.IsPackFile("a.png"));
+        m.SetNotice(null);
+        app.PetsWin.Close();
     }
 
     /// 整个设置页画成一张长图（滚到哪都看得到）

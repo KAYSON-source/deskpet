@@ -12,7 +12,9 @@
   "share.hint.notIncluded": "Not included: the original photo, chat history, or stats like hunger",
   "share.cancel": "Cancel",
   "share.send": "Send…",
+  "share.send@windows": "Copy file",
   "share.send.help": "AirDrop, Messages, Mail…",
+  "share.send.help@windows": "Copies it as a file. Paste it into a chat window (Ctrl+V) to send it.",
   "share.save": "Save as File…",
   "share.import.title": "A friend sent you a pet",
   "share.import.title.again": "Another “{名字}” arrived",
@@ -27,7 +29,10 @@
   "share.import.confirm": "Import",
   "share.import.confirm.again": "Import Another",
   "share.notice.reveal": "Show in Finder",
+  "share.notice.reveal@windows": "Show in folder",
   "share.notice.close": "Dismiss",
+  "win.app.share.filter": "Tufty pet",
+  "win.app.share.copied": "Copied. Paste it into a chat window (Ctrl+V) to send it.",
   "share.drop.title": "Drop to import the pet",
   "share.drop.detail": ".tufty file"
 }

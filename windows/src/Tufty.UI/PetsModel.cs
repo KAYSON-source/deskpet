@@ -42,6 +42,40 @@ public sealed class PetsModel
 
     public PetInfo? Opened => Pets.FirstOrDefault(p => p.Id == OpenId);
 
+    // MARK: 分享、导入（和 Mac 版 DPPetsModel 的 share / importing / notice 一样）
+
+    /// 正在分享哪一只（卡片开着）
+    public ShareDraft? Share { get; private set; }
+    /// 朋友发来的、正在确认要不要导入的
+    public ImportDraft? Importing { get; private set; }
+    /// 底部的提示
+    public Notice? Notice { get; private set; }
+    /// 正拖着桌宠包在窗口上
+    public bool Dropping { get; private set; }
+
+    /// 开始分享（默认团子不行）。canShareVoice：有能带的人设
+    public void StartShare(Guid id, bool canShareVoice)
+    {
+        if (Pets.FirstOrDefault(p => p.Id == id) is not { IsDefault: false } p) return;
+        Importing = null;
+        Share = new ShareDraft(id, p.Name, canShareVoice);
+        Changed?.Invoke();
+    }
+
+    public void CancelShare() { if (Share == null) return; Share = null; Changed?.Invoke(); }
+
+    /// 弹出导入确认卡片（分享卡片收起）
+    public void ShowImport(ImportDraft d) { Share = null; Importing = d; Changed?.Invoke(); }
+
+    public void CancelImport() { if (Importing == null) return; Importing = null; Changed?.Invoke(); }
+
+    public void SetNotice(Notice? n) { if (n == Notice) return; Notice = n; Changed?.Invoke(); }
+
+    public void SetDropping(bool on) { if (on == Dropping) return; Dropping = on; Changed?.Invoke(); }
+
+    /// 能不能分享（默认团子不行）
+    public static bool CanShare(PetInfo p) => !p.IsDefault;
+
     /// 卡片墙标题下面那行：「3 只 · 2 只在桌面上」
     public static string Summary(IReadOnlyList<PetInfo> pets, bool concealed)
     {

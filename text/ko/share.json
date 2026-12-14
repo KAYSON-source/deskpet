@@ -12,7 +12,9 @@
   "share.hint.notIncluded": "포함되지 않는 것: 원본 사진, 대화 기록, 포만감 같은 상태",
   "share.cancel": "취소",
   "share.send": "보내기…",
+  "share.send@windows": "파일 복사",
   "share.send.help": "AirDrop, 메시지, Mail…",
+  "share.send.help@windows": "파일로 복사해서 카카오톡 같은 채팅 창에 붙여 넣으면(Ctrl+V) 보낼 수 있어요",
   "share.save": "파일로 저장…",
   "share.import.title": "친구가 펫을 보냈어요",
   "share.import.title.again": "“{名字}” 펫이 또 왔어요",
@@ -27,7 +29,10 @@
   "share.import.confirm": "가져오기",
   "share.import.confirm.again": "하나 더 가져오기",
   "share.notice.reveal": "Finder에서 보기",
+  "share.notice.reveal@windows": "폴더에서 보기",
   "share.notice.close": "알림 닫기",
+  "win.app.share.filter": "Tufty 펫 파일",
+  "win.app.share.copied": "복사했어요. 카카오톡 같은 채팅 창에 붙여 넣으면(Ctrl+V) 보낼 수 있어요",
   "share.drop.title": "놓으면 펫을 가져와요",
   "share.drop.detail": ".tufty 파일"
 }

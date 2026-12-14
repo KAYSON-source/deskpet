@@ -12,7 +12,9 @@
   "share.hint.notIncluded": "不会带上：原照片、聊天记录、饿不饿这些属性",
   "share.cancel": "取消",
   "share.send": "发送…",
+  "share.send@windows": "复制文件",
   "share.send.help": "隔空投送、信息、邮件……",
+  "share.send.help@windows": "复制成文件，到微信、QQ 等聊天窗口里粘贴（Ctrl+V）就能发出去",
   "share.save": "存成文件…",
   "share.import.title": "朋友送来一只桌宠",
   "share.import.title.again": "又收到一只「{名字}」",
@@ -27,7 +29,10 @@
   "share.import.confirm": "导入",
   "share.import.confirm.again": "再导入一只",
   "share.notice.reveal": "在访达中显示",
+  "share.notice.reveal@windows": "在文件夹中显示",
   "share.notice.close": "关掉提示",
+  "win.app.share.filter": "Tufty 桌宠包",
+  "win.app.share.copied": "复制好了：到微信、QQ 的聊天窗口里粘贴（Ctrl+V）就能发出去",
   "share.drop.title": "松手导入桌宠",
   "share.drop.detail": ".tufty 文件"
 }
