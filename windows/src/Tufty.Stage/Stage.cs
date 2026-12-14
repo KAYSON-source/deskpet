@@ -8,7 +8,7 @@ namespace Tufty.Stage;
 /// - 统一驱动每一帧（Step 一帧调一次：先算食物，再让每只桌宠走一帧）
 /// - 食物是大家共享的：谁离得近谁去吃，被拖到谁身上就喂谁
 /// - EventBus 上的事件（电脑上发生的事）广播给每一只
-/// - 鼠标跟班（Mac 的 tagalong）在 W7 做
+/// - 鼠标跟班：最多一只去当跟班（桌面上的窗口收起来，缩小了跟着鼠标跑）
 public sealed class Stage : IDisposable
 {
     readonly IDesktop desk;
@@ -38,7 +38,7 @@ public sealed class Stage : IDisposable
     public double PetScale
     {
         get => petScale;
-        set { petScale = PetSize.Clamp(value); foreach (var a in actors) a.SetScale(petScale); }
+        set { petScale = PetSize.Clamp(value); foreach (var a in actors) a.SetScale(petScale); Tagalong?.SetScale(TagScale); }
     }
     ReminderFrequency reminders = ReminderFrequency.Normal;
     /// 提醒频率（设置页）：饿了多久念叨一次
@@ -94,6 +94,63 @@ public sealed class Stage : IDisposable
     double lastTS = -1;
     readonly EventBus bus;
 
+    // MARK: 鼠标跟班
+
+    /// 跟着指针跑的那只（最多一只）
+    public TagalongActor? Tagalong { get; private set; }
+    /// 当跟班的那只（它桌面上的窗口收起来了）
+    public PetActor? Follower { get; private set; }
+    TagalongSize tagalongSize = TagalongSize.Medium;
+    /// 跟班多大（设置页）
+    public TagalongSize TagalongSize
+    {
+        get => tagalongSize;
+        set { tagalongSize = value; Tagalong?.SetScale(TagScale); }
+    }
+    double TagScale => petScale * tagalongSize.Factor();
+    /// 自测：换成编好的指针路线（null = 真鼠标）
+    public Func<IPointerSource>? TagalongPointer;
+
+    /// 让某只去当跟班（null = 不要跟班）。换人时原来那只从跟班的位置掉回桌面；
+    /// 新的那只从它在桌面上的位置出发，跑到指针旁边
+    public void SetFollower(PetActor? a)
+    {
+        if (a == Follower) return;
+        if (Follower is { } old)
+        {
+            var p = Tagalong?.Feet ?? old.Feet;
+            SetTagalong(null);
+            Follower = null;
+            old.StopFollowing(p);
+        }
+        if (a == null || !actors.Contains(a)) return;
+        var t = new TagalongActor(this, desk, a.PetID, a.Head, TagScale, TagalongPointer?.Invoke());
+        t.Place(a.Feet);
+        Follower = a;
+        a.StartFollowing(t);
+        SetTagalong(t);
+    }
+
+    void SetTagalong(TagalongActor? t)
+    {
+        if (t == Tagalong) return;
+        Tagalong?.Dispose();
+        Tagalong = t;
+        SyncTagalong();
+    }
+
+    /// 跟班现在该不该露面：全部藏起来、全屏、开视频会议（可能在共享屏幕）时都先不跟
+    public bool TagalongPaused => IsConcealed || FullscreenNow || Quiet.Reasons.Contains(QuietReason.Meeting);
+
+    void SyncTagalong()
+    {
+        if (Tagalong is not { } t) return;
+        if (TagalongPaused) t.Hide(); else if (!t.Shown) t.Show();
+    }
+
+    /// 桌面上的（不算当跟班的那只）
+    public IEnumerable<PetActor> DeskActors => actors.Where(a => !a.IsFollowing);
+
     public Stage(EventBus bus, IDesktop desk)
     {
         this.bus = bus;
@@ -134,6 +191,7 @@ public sealed class Stage : IDisposable
 
     public void Remove(PetActor a)
     {
+        if (a == Follower) SetFollower(null);
         a.Stop();
         actors.Remove(a);
         a.Dispose();
@@ -180,6 +238,7 @@ public sealed class Stage : IDisposable
             if (missedPresence is { } e) foreach (var a in actors) a.Handle(e);
         }
         missedPresence = null;
+        SyncTagalong();
     }
 
     /// 接上 / 拔掉显示器、改分辨率、任务栏挪了：跑到已经不存在的屏幕上的桌宠叫回主屏幕
@@ -189,7 +248,7 @@ public sealed class Stage : IDisposable
         var screens = Ground.Select(s => s.Visible).ToList();
         var main = MainScreen;
         var home = new Vec(main.Visible.MidX, main.Visible.MaxY - 220 * main.Scale);
-        foreach (var a in actors) a.ScreensChanged(IsVisible(a.WindowFrame, screens), home);
+        foreach (var a in DeskActors) a.ScreensChanged(IsVisible(a.WindowFrame, screens), home);
     }
 
     /// 电脑要睡了：睡着的这段时间按「不在桌面上」算（每小时饿 25，最多饿到 20），和 App 关着时一样
@@ -216,23 +275,24 @@ public sealed class Stage : IDisposable
     {
         var main = MainScreen;
         var vf = main.Visible;
-        foreach (var (a, x) in actors.Zip(Spread(actors.Count, vf, main.Scale)))
+        var deskOnes = DeskActors.ToList();
+        foreach (var (a, x) in deskOnes.Zip(Spread(deskOnes.Count, vf, main.Scale)))
             a.Recall(new Vec(x, vf.MaxY - 220 * main.Scale));
     }
 
-    public bool AllHidden => actors.Count > 0 && actors.All(a => a.IsHidden);
+    public bool AllHidden => DeskActors.Any() && DeskActors.All(a => a.IsHidden);
 
     /// 全部躲起来；如果已经全躲着了，就全部出来
     public void ToggleHideAll()
     {
         bool hide = !AllHidden;
-        foreach (var a in actors) if (a.IsHidden != hide) a.ToggleHide();
+        foreach (var a in DeskActors) if (a.IsHidden != hide) a.ToggleHide();
     }
 
     /// 全部躲到边上 / 全部出来玩（已经是这样的不动）
     public void SetAllDocked(bool hide)
     {
-        foreach (var a in actors) if (a.IsHidden != hide) a.ToggleHide();
+        foreach (var a in DeskActors) if (a.IsHidden != hide) a.ToggleHide();
     }
 
     // MARK: 食物
@@ -243,7 +303,11 @@ public sealed class Stage : IDisposable
     public void SpawnFood(PetActor? near = null)
     {
         if (IsConcealed || actors.Count == 0) return;
-        var a = near ?? actors[Random.Shared.Next(actors.Count)];
+        var deskOnes = DeskActors.ToList();
+        var a = near ?? (deskOnes.Count > 0 ? deskOnes[Random.Shared.Next(deskOnes.Count)] : Follower);
+        if (a == null) return;
+        // 跟班（或者只剩跟班）：直接喂，不掉食物
+        if (a.IsFollowing) { a.FeedDirectly(); return; }
         var p = a.FoodDropPoint();
         SpawnFood(p, Snacks[Random.Shared.Next(Snacks.Length)]);
         a.NoticeFood();
@@ -303,6 +367,9 @@ public sealed class Stage : IDisposable
     /// 帧率：平时 60；全部安静时降到 30（和 Mac 一样）；连 emoji、气泡都没在动时 15。鼠标一靠近、有东西动起来，下一帧就回到 60
     public bool Calm { get; private set; }
     public bool Still { get; private set; }
+    /// 不算跟班的话，桌面上是不是都安静着
+    bool calmBeforeTag, skipParity;
+    double skippedDT;
 
     /// 走一帧（FrameLoop 每帧调）。返回下一帧想要的帧率
     public double Step(double now)
@@ -324,9 +391,21 @@ public sealed class Stage : IDisposable
         UpdateSocial(now);
         if (now - lastFullscreenCheck >= 1) { lastFullscreenCheck = now; CheckFullscreen(); }
         Func<nint, Box?>? frameOf = windowPlay ? id => FrameOfPerch(id) : null;
-        foreach (var a in actors.ToList()) a.Update(dt, now, Platforms, frameOf);
-        Calm = foods.Count == 0 && actors.All(a => a.IsCalm);
-        Still = Calm && actors.All(a => a.IsStill);
+        // 只有跟班在跑、桌面上的都安静着：桌面上的照旧一秒 30 帧（隔一帧更新一次），不被跟班拉到 60
+        var tag = Tagalong is { Shown: true } t ? t : null;      // 藏着的跟班不算、也不更新
+        bool halfRate = calmBeforeTag && tag?.IsCalm == false;
+        skipParity = halfRate && !skipParity;
+        if (skipParity) skippedDT += dt;
+        else
+        {
+            double adt = Math.Min(0.1, dt + skippedDT);
+            skippedDT = 0;
+            foreach (var a in actors.ToList()) a.Update(adt, now, Platforms, frameOf);
+        }
+        tag?.Update(dt, now, Ground);
+        calmBeforeTag = foods.Count == 0 && actors.All(a => a.IsCalm);
+        Calm = calmBeforeTag && tag?.IsCalm != false;
+        Still = Calm && actors.All(a => a.IsStill) && tag?.ParticleCount is null or 0;
         return Still ? 15 : Calm ? 30 : 60;
     }
 
@@ -386,7 +465,7 @@ public sealed class Stage : IDisposable
     /// 每帧：分食物、找挨着睡的地方；一秒五次看看有没有碰到的
     void UpdateSocial(double now)
     {
-        var live = actors.Where(a => !a.IsConcealed).ToList();
+        var live = actors.Where(a => !a.IsConcealed && !a.IsFollowing).ToList();
         if (live.Count == 0) return;
         var pets = live.Select(a => a.Social(a.Serial)).ToList();
 
@@ -442,7 +521,21 @@ public sealed class Stage : IDisposable
         if (ends) ApplyQuiet(h);
         try
         {
-            var live = actors.Where(a => !a.IsConcealed).ToList();
+            // 跟班不派：它专心跟着指针。状态类的（电脑热、没电）悄悄告诉它，不跟班了照样知道
+            var live = actors.Where(a => !a.IsConcealed && !a.IsFollowing).ToList();
+            if (Follower is { IsConcealed: false } f)
+            {
+                if (live.Count == 0)
+                {
+                    // 桌面上没别的了：在跟班旁边冒个气泡
+                    var solo = dispatcher.Plan(h, [new Dispatcher.Pet(0, Tagalong?.Feet.X ?? f.Feet.X, true, true)], desk.Cursor.X, desk.Now,
+                                               Quiet.IsQuiet, reminders, Random.Shared.Next(60));
+                    if (solo.Count > 0) f.Notice(h, solo[0].Cue);
+                    LastDispatch = solo.Take(1).Select(p => (f, p.Cue)).ToList();
+                    return;
+                }
+                if (h.IsState && h is not Happening.TypingStarted) f.Perform(h, new Cue(Quiet: true));
+            }
             if (live.Count == 0)
             {
                 // 都藏起来了：状态类的悄悄记下（显示出来时照样热、照样没电），一次性的就算了
@@ -512,6 +605,7 @@ public sealed class Stage : IDisposable
     void QuietChanged()
     {
         foreach (var a in actors) a.Quiet = Quiet.IsQuiet;
+        SyncTagalong();
         OnQuietChange?.Invoke(Quiet.Reason);
     }
 
@@ -528,7 +622,9 @@ public sealed class Stage : IDisposable
         bool on = fullscreenScreen != null;
         UpdateGround();
         SetQuiet(QuietReason.Fullscreen, on && quietInFullscreen);
+        bool changed = FullscreenNow != on;
         FullscreenNow = on;
+        if (changed) SyncTagalong();
     }
 
     /// 自测：马上看一次全屏（不用等一秒一次）
@@ -536,6 +632,8 @@ public sealed class Stage : IDisposable
 
     public void Dispose()
     {
+        Tagalong?.Dispose();
+        Tagalong = null;
         foreach (var a in actors) a.Dispose();
         foreach (var f in foods) f.Dispose();
         actors.Clear();

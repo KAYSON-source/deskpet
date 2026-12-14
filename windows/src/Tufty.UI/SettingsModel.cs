@@ -28,6 +28,10 @@ public sealed record SettingsState
     public bool AutoHide { get; init; } = true;
     public bool WindowPlay { get; init; } = true;
     public ReminderFrequency Reminders { get; init; } = ReminderFrequency.Normal;
+    /// 鼠标跟班：现在是谁（null = 不要跟班）、能选谁（桌面上的）、多大
+    public Guid? TagalongID { get; init; }
+    public IReadOnlyList<(Guid Id, string Name)> TagalongOptions { get; init; } = [];
+    public TagalongSize TagalongSize { get; init; } = TagalongSize.Medium;
     public IReadOnlyList<LinkInfo> Links { get; init; } = [];
     public IReadOnlyList<SensorInfo> Sensors { get; init; } = [];
     public bool QuietInFullscreen { get; init; } = true;
@@ -88,6 +92,8 @@ public abstract record SettingsAction
     public sealed record SetAutoHide(bool On) : SettingsAction;
     public sealed record SetWindowPlay(bool On) : SettingsAction;
     public sealed record SetReminders(ReminderFrequency F) : SettingsAction;
+    public sealed record SetTagalong(Guid? Id) : SettingsAction;
+    public sealed record SetTagalongSize(TagalongSize Size) : SettingsAction;
     public sealed record SetLink(string Id, bool On) : SettingsAction;
     /// 让桌宠演示一下这项联动的反应
     public sealed record DemoLink(string Id) : SettingsAction;

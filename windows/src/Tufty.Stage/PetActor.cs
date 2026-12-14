@@ -8,7 +8,7 @@ namespace Tufty.Stage;
 ///
 /// 每帧：读鼠标 → 大脑决定想干什么 → 身体按状态移动 → 身体的反馈交回大脑 → 画出来。
 /// 这里只做「读系统状态」和「执行效果」，行为逻辑都在 PetBrain / PetBody 里。
-/// 鼠标跟班（Mac 的 TagalongActor）在 W7 做
+/// 当鼠标跟班时（TagalongActor）：桌面上的窗口收起来，大脑照常走，说的话、冒的 emoji 都到跟班那边
 public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
 {
     /// 桌宠窗口的大小和脚底的位置（点）：窗口跟着桌宠移动，只比桌宠本身大一圈（留给气泡和特效）。和 Mac 的 K 一样
@@ -92,8 +92,76 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
     {
         body.Place(p, ScreenAt(p));
         brain.Start();
-        if (!IsConcealed) window.Show();
+        if (!IsConcealed && !IsFollowing) window.Show();
         Render();
+    }
+
+    // MARK: 鼠标跟班
+
+    /// 正在当鼠标跟班：桌面上的窗口收起来，大脑照常走（会饿、会念叨），说的话冒在跟班旁边
+    public bool IsFollowing { get; private set; }
+    /// 跟班（当跟班时舞台给的）
+    TagalongActor? tagalong;
+
+    /// 去当跟班：拿走桌面上的窗口。拖着的时候先松手
+    internal void StartFollowing(TagalongActor t)
+    {
+        if (brain.Mode == PetMode.Dragging) EndDrag(desk.Cursor);
+        tagalong = t;
+        IsFollowing = true;
+        bubble.Hide();
+        particles.Clear();
+        window.Hide();
+    }
+
+    /// 不当跟班了：从 p（跟班所在的地方）掉回桌面
+    internal void StopFollowing(Vec p)
+    {
+        if (!IsFollowing) return;
+        tagalong?.Hush();
+        tagalong = null;
+        IsFollowing = false;
+        dockScreen = null;
+        body.Place(p, ScreenAt(p));
+        brain.Recall();
+        Flush();
+        Render();
+        if (!IsConcealed) window.Show();
+    }
+
+    /// 跟班期间直接喂（跟班摸不到、食物也掉不到它旁边）：算亲手喂
+    internal void FeedDirectly()
+    {
+        brain.Interacted();
+        brain.Ate(true, null);
+        Flush();
+    }
+
+    /// 当跟班、桌面上又没别的桌宠时：状态悄悄记下，再在指针旁边说一声
+    internal void Notice(Happening h, Cue cue)
+    {
+        if (h.IsState) { brain.Perform(h, cue with { Quiet = true }); Flush(); }
+        if (cue.Quiet || h.TagalongLine is not { } s) return;
+        Say(s, 3.2, flavored: false);
+    }
+
+    /// 当跟班时的一帧：大脑照常走（饿、念叨、困了），身子在看不见的地方照常走（大脑想去哪儿都走得到，不会卡住），
+    /// 不读鼠标（窗口收起来了，不能摸），不画
+    void FollowTick(double dt, double now)
+    {
+        var screen = CurrentScreen();
+        var vf = screen.Visible;
+        // 跟着你就算在陪它玩（不会自己跑去躲边，饿了照样念叨）
+        brain.Tick(new BrainInput(dt)
+        {
+            FeetX = body.Feet.X,
+            Area = new RectD(vf.MinX, vf.MinY, vf.Width, vf.Height),
+            MouseOverPet = true,
+        });
+        Flush();
+        var events = body.Step(dt, now, brain.Mode, brain.Goal, screen, ShapePx, brain.WalkSpeed, null, brain.WantsReveal, [], null);
+        foreach (var e in events) if (e is not BodyEvent.ReachedFood) brain.Handle(e);
+        Flush();
     }
 
     /// 隐藏：拿走窗口，属性停在这一刻（之后按离线补算）
@@ -116,6 +184,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
         bubble.Hide();
         brain.Interacted();
         Flush();
+        if (IsFollowing) return;
         Render();
         window.Show();
     }
@@ -194,6 +263,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
         headImage = head;
         look = new MochiPainter(head);
         old.Dispose();
+        tagalong?.SetHead(head);
     }
 
     public void SetStyle(PetStyle s)
@@ -215,8 +285,9 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
     }
 
     public void Celebrate() { brain.Celebrate(); Flush(); }
-    public void ToggleSleep() { brain.ToggleSleep(); Flush(); }
-    public void ToggleHide() { brain.ToggleHide(); Flush(); }
+    /// 当跟班时这两样不做（桌面上看不见它；鼠标停久了跟班自己会睡）
+    public void ToggleSleep() { if (IsFollowing) return; brain.ToggleSleep(); Flush(); }
+    public void ToggleHide() { if (IsFollowing) return; brain.ToggleHide(); Flush(); }
     public void NoteInteraction() { brain.Interacted(); Flush(); }
 
     /// 电脑上发生了什么（来自 EventBus）
@@ -228,7 +299,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
     /// 免打扰：自己不主动说话
     internal bool Quiet { get => brain.Quiet; set => brain.Quiet = value; }
     /// 能被派去做反应：在桌面上、没被你拎着
-    internal bool CanReact => !IsConcealed && brain.Mode != PetMode.Dragging;
+    internal bool CanReact => !IsConcealed && !IsFollowing && brain.Mode != PetMode.Dragging;
     internal bool IsAwake => brain.Mode != PetMode.Sleeping;
     public PetBrain.Activity? Activity => brain.CurrentActivity;
     public Prop? Prop => brain.Prop;
@@ -238,6 +309,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
 
     public void Recall(Vec p)
     {
+        if (IsFollowing) return;
         body.Place(p, ScreenAt(p));
         brain.Recall();
         Flush();
@@ -257,6 +329,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
     {
         if (flavored) s = PersonaFlavor.Apply(s, Persona, voiceRng);
         LastSaid = s;
+        if (IsFollowing) { tagalong?.Say(s, duration); return; }
         // 气泡只放在屏幕内可见的那部分窗口里（躲边时窗口有一半在屏幕外）
         var vf = CurrentScreen().Visible;
         double px = body.Px, w = WinPoints.W;
@@ -273,7 +346,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
     public bool BookDetails { get => brain.BookDetails; set => brain.BookDetails = value; }
 
     /// 收起气泡（比如「…」等到一半出错了）
-    public void Hush() => bubble.Hide();
+    public void Hush() { bubble.Hide(); tagalong?.Hush(); }
 
     // MARK: 聊天
 
@@ -293,6 +366,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
     {
         get
         {
+            if (IsFollowing && tagalong != null) return tagalong.BodyRect;
             var s = ShapePx;
             return new Box(body.Feet.X + s.MinX, body.Feet.Y + s.MinY, body.Feet.X + s.MaxX, body.Feet.Y + s.MaxY);
         }
@@ -322,6 +396,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
     internal void Update(double dt, double now, IReadOnlyList<Platform> platforms, Func<nint, Box?>? frameOf)
     {
         if (IsConcealed) return;
+        if (IsFollowing) { FollowTick(dt, now); return; }
         var mouse = desk.Cursor;
         bool over = UpdateMouse(mouse, dt);
 
@@ -367,12 +442,16 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
             {
                 case PetEffect.Say s: if (!Chatting && !Holding) Say(s.Text, s.Duration); break;
                 case PetEffect.SayAsIs s: if (!Chatting && !Holding) Say(s.Text, s.Duration, flavored: false); break;
-                case PetEffect.Burst b: Burst(b.Emoji, b.Count, b.Size, b.Rise); break;
+                case PetEffect.Burst b:
+                    // 跟班睡不睡看指针停了多久，大脑那边的 Zzz 不搬过去
+                    if (IsFollowing) { if (b.Emoji != "💤") tagalong?.Puff(b.Emoji, b.Count, b.Size, b.Rise); }
+                    else Burst(b.Emoji, b.Count, b.Size, b.Rise);
+                    break;
                 case PetEffect.Squash q: body.Impulse(q.Amount); break;
                 case PetEffect.Hop h: body.Hop(h.Speed); break;
                 case PetEffect.Jump j: body.Jump(new Vec(j.To.X, j.To.Y)); break;
                 case PetEffect.Undock: body.Undock(); break;
-                case PetEffect.HideBubble: if (!Chatting) bubble.Hide(); break;
+                case PetEffect.HideBubble: if (!Chatting) { bubble.Hide(); tagalong?.Hush(); } break;
                 case PetEffect.RevealFile r: stage.RevealFile(r.Path); break;
                 case PetEffect.ChooseDockSide:
                     var scr = ScreenAt(body.Feet);
@@ -483,6 +562,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
     /// 要去吃的那份：舞台分给它的（还在地上的话），否则最近的
     FoodItem? Food()
     {
+        if (IsFollowing) return null;
         if (TargetFood is { OnGround: true, Held: false } f && stage.EdibleFoods.Contains(f)) return f;
         double x = body.Feet.X;
         return stage.EdibleFoods.MinBy(f => Math.Abs(f.Pos.X - x));
@@ -491,7 +571,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
     /// 食物被拖到它身上松手 = 亲手喂。返回是否吃了
     internal bool TryHandFeed(FoodItem f)
     {
-        if (IsConcealed || brain.Mode == PetMode.Dragging) return false;
+        if (IsConcealed || IsFollowing || brain.Mode == PetMode.Dragging) return false;
         double px = body.Px;
         var r = Offset(ShapePx).Inset(-12 * px, -12 * px);
         if (!r.Contains(new Vec(f.Pos.X, f.Pos.Y + 24 * px))) return false;
@@ -689,14 +769,14 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
 
     /// 更安静：除了安静，也没有 emoji 在飘、气泡没在淡入淡出。这时只剩呼吸、晃脑袋这种很慢的动作，
     /// 舞台降到 15 帧（一帧最多挪零点几个像素，看不出一跳一跳）
-    internal bool IsStill => IsConcealed || (IsCalm && particles.Count == 0 && !bubble.Animating);
+    internal bool IsStill => IsConcealed || IsFollowing || (IsCalm && particles.Count == 0 && !bubble.Animating);
 
     /// 安静：站着 / 睡着 / 躲在边上，身子不在动，鼠标也不在旁边，气泡和 emoji 都没在动。全部安静时舞台降到 30 帧，省电
     internal bool IsCalm
     {
         get
         {
-            if (IsConcealed) return true;
+            if (IsConcealed || IsFollowing) return true;      // 桌面上看不见它，跟班自己另算
             switch (brain.Mode)
             {
                 case PetMode.Idle or PetMode.Sleeping or PetMode.Docked or PetMode.Lying: break;

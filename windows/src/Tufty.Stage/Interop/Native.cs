@@ -99,7 +99,7 @@ public static unsafe partial class Native
         WM_COMMAND = 0x0111, WM_RBUTTONDOWN = 0x0204, WM_POWERBROADCAST = 0x0218, WM_TIMER = 0x0113, WM_USER = 0x0400;
     public const int PBT_APMSUSPEND = 0x4, PBT_APMRESUMEAUTOMATIC = 0x12, PBT_APMRESUMESUSPEND = 0x7;
     public const int VK_LBUTTON = 0x01, VK_RBUTTON = 0x02;
-    public const int SM_CXDOUBLECLK = 36, SM_CYDOUBLECLK = 37;
+    public const int SM_CXDOUBLECLK = 36, SM_CYDOUBLECLK = 37, SM_SWAPBUTTON = 23;
     public const int MA_NOACTIVATE = 3;
 
     // ShowWindow
@@ -188,6 +188,23 @@ public static unsafe partial class Native
     /// 这个回答是不是「全屏 / 演示」
     public static bool IsFullscreenState(int state) => state is QUNS_BUSY or QUNS_RUNNING_D3D_FULL_SCREEN or QUNS_PRESENTATION_MODE;
     [DllImport("user32.dll")] public static extern uint GetDoubleClickTime();
+    [DllImport("user32.dll")] static extern int SystemParametersInfoW(uint action, uint param, int* value, uint winIni);
+    /// 设置 → 辅助功能 → 视觉效果 → 动画效果（关掉 = Mac 的「减弱动态效果」）
+    public static bool ClientAreaAnimation()
+    {
+        int on = 1;
+        return SystemParametersInfoW(0x1042 /* SPI_GETCLIENTAREAANIMATION */, 0, &on, 0) == 0 || on != 0;
+    }
+    /// 鼠标指针多大（设置 → 辅助功能 → 鼠标指针和触控 → 大小）：32 = 标准，最大 256
+    public static int CursorBaseSize()
+    {
+        try
+        {
+            using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Control Panel\Cursors");
+            return k?.GetValue("CursorBaseSize") is int v && v >= 32 ? v : 32;
+        }
+        catch (Exception) { return 32; }
+    }
     [DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(nint hwnd, uint* pid);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassNameW(nint hwnd, char* name, int max);

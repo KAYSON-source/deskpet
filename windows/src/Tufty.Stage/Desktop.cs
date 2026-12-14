@@ -58,4 +58,6 @@ public interface IPetWindow : IDisposable
     nint Handle { get; }
     /// 现在这一帧画的东西（自测出图用：只截自己画的）
     SKImage? Snapshot();
+    /// 摆到别的置顶窗口（桌宠们）上面
+    void Raise() { }
 }

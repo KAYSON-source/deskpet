@@ -117,6 +117,7 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
         foreach (var x in TypingSection()) yield return x;
         foreach (var x in CalendarSection()) yield return x;
         foreach (var x in ShareSection()) yield return x;
+        foreach (var x in TagalongSection()) yield return x;
     }
 
     /// W3.2 任务栏当地面：用你电脑上真的任务栏（只读位置，不去挪它）
@@ -1342,6 +1343,270 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
             && ShareRules.FileName("...  ") == Text.One("share.fileName.fallback") + ".tufty" && ShareRules.IsPackFile(@"C:\x\A.DESKPET") && !ShareRules.IsPackFile("a.png"));
         m.SetNotice(null);
         app.PetsWin.Close();
+    }
+
+    // MARK: 鼠标跟班
+
+    /// 编好的指针路线（不动真鼠标）：At 随时间变（Path），按键一次给一下
+    sealed class ScriptPointer : IPointerSource
+    {
+        public Func<double, Vec> Path = _ => default;
+        public readonly List<PointerClick> Clicks = [];
+        public bool Down;
+        public Vec Last;
+        public PointerInput Read(double now)
+        {
+            Last = Path(now);
+            var c = Clicks.ToArray();
+            Clicks.Clear();
+            return new PointerInput(Last, c, Down);
+        }
+        public void Stop() { }
+    }
+
+    /// 跟班的窗口（加上桌面上的桌宠）拼成一张图，指针画成一个小箭头（看挡没挡住）。只截 Tufty 自己的窗口
+    void TagShot(string name, TagalongActor t, Vec tip, IEnumerable<PetActor>? pets = null)
+    {
+        var parts = new List<(SKImage Img, Box Frame)>();
+        foreach (var a in pets ?? []) if (a.Snapshot() is { } pi) parts.Add((pi, a.WindowFrame));
+        if (t.Snapshot() is { } img) parts.Add((img, t.WindowFrame));
+        if (parts.Count == 0) return;
+        double pad = 30 * Px;
+        var box = parts.Select(p => p.Frame).Aggregate((x, y) => new Box(Math.Min(x.MinX, y.MinX), Math.Min(x.MinY, y.MinY), Math.Max(x.MaxX, y.MaxX), Math.Max(x.MaxY, y.MaxY)));
+        box = new Box(Math.Min(box.MinX, tip.X), Math.Min(box.MinY, tip.Y - 30 * Px), Math.Max(box.MaxX, tip.X + 20 * Px), Math.Max(box.MaxY, tip.Y)).Inset(-pad, -pad);
+        using var surface = SKSurface.Create(new SKImageInfo((int)Math.Ceiling(box.Width), (int)Math.Ceiling(box.Height)));
+        var c = surface.Canvas;
+        c.Clear(new SKColor(219, 227, 237));
+        foreach (var (pimg, f) in parts)
+            c.DrawImage(pimg, SKRect.Create((float)(f.MinX - box.MinX), (float)(box.MaxY - f.MaxY), (float)f.Width, (float)f.Height), new SKSamplingOptions(SKFilterMode.Linear));
+        // Windows 的箭头指针（标准大小）
+        float k = (float)Px, x0 = (float)(tip.X - box.MinX), y0 = (float)(box.MaxY - tip.Y);
+        using var pb = new SKPathBuilder();
+        pb.MoveTo(0, 0); pb.LineTo(0, 17); pb.LineTo(4, 13); pb.LineTo(7, 20); pb.LineTo(9.5f, 19); pb.LineTo(6.5f, 12); pb.LineTo(12, 12); pb.Close();
+        using var arrow = pb.Detach();
+        c.Save(); c.Translate(x0, y0); c.Scale(k);
+        using (var fill = new SKPaint { IsAntialias = true, Color = SKColors.White }) c.DrawPath(arrow, fill);
+        using (var edge = new SKPaint { IsAntialias = true, Color = SKColors.Black, Style = SKPaintStyle.Stroke, StrokeWidth = 1 }) c.DrawPath(arrow, edge);
+        c.Restore();
+        shotIndex++;
+        using var png = surface.Snapshot().Encode(SKEncodedImageFormat.Png, 100);
+        File.WriteAllBytes(Path.Combine(outDir, $"a{shotIndex:00}-{name}.png"), png.ToArray());
+        foreach (var p in parts) p.Img.Dispose();
+    }
+
+    /// 鼠标跟班：从右键菜单派一只去、跟着编好的指针路线跑、按键、晃晕、睡着、说话、贴着屏幕边、大小、
+    /// 隐藏 / 全屏时不露面、托盘菜单和设置、换回桌面。指针是编好的路线，不动你的真鼠标
+    IEnumerable<Pause> TagalongSection()
+    {
+        r.Section("鼠标跟班");
+        var vf = Main.Visible;
+        var ptr = new ScriptPointer();
+        var home = new Vec(vf.MidX, vf.MidY + 100 * Px);
+        ptr.Path = _ => home;
+        stage.TagalongPointer = () => ptr;
+        var prof = Make("跟班一号", new SKColor(0x9C, 0xC8, 0x8E));
+        app.PutOnDesk(prof);
+        var a = stage.Actor(prof.Id)!;
+        yield return Until(8, () => OnFloor(a));
+        Here(a);
+        var deskStart = a.Feet;
+
+        // 右键菜单「当鼠标跟班」
+        var menu = app.PetMenu(a);
+        r.Check("右键菜单有「当鼠标跟班」", menu.Any(i => i.Id == (int)TuftyApp.PetCmd.Follow && i.Text == Text.One("menu.pet.follow")));
+        nint fg = Native.GetForegroundWindow();
+        app.RunPet(a, (int)TuftyApp.PetCmd.Follow);
+        var t = stage.Tagalong;
+        if (t == null) { r.Check("派出了跟班", false); yield break; }
+        r.Check("桌面上的窗口收起来，跟班的窗口出来", a.IsFollowing && !a.WindowVisible && t.WindowVisible && Native.IsWindowVisible(t.WindowHandle) != 0);
+        long ex = Native.GetWindowLongPtrW(t.WindowHandle, Native.GWL_EXSTYLE);
+        r.Check("跟班的窗口点不到（鼠标穿过去）、在最上面、不抢焦点",
+            (ex & Native.WS_EX_TRANSPARENT) != 0 && (ex & Native.WS_EX_TOPMOST) != 0 && (ex & Native.WS_EX_NOACTIVATE) != 0 && Native.GetForegroundWindow() == fg);
+        r.Check("出发时说一句（气泡在跟班旁边）", Text.Lines("app.say.follow.start").Any(l => t.LastSaid.Contains(l.TrimEnd('!', '！', '~'))) && t.BubbleText != null, t.LastSaid);
+        var saved = app.Store.LoadSettings();
+        r.Check("记下来了（重开还是它）", saved.TagalongOn && saved.TagalongID == prof.Id);
+        r.Check("面板、我的桌宠里是「当跟班中」", app.PetInfos().First(p => p.Id == prof.Id).Status == PetStatus.Following);
+        yield return Sleep(0.15);
+        TagShot("跟班-出发", t, home, stage.DeskActors);
+        r.Check("从桌面上那只的位置出发（跑过去，不是直接出现）", (t.Feet - deskStart).Length < (t.Motion.Spot(home) - deskStart).Length - 10 * Px);
+        yield return Until(5, () => t.Motion.Pose == TagPose.Sit && (t.Feet - t.Motion.Spot(home)).Length < 1);
+        r.Check("跑到指针右下坐下", ok, $"{t.Motion.Pose} {t.Feet} → {t.Motion.Spot(home)}");
+        r.Check("没挡住箭头尖", !t.BodyRect.Inset(-9 * Px, -9 * Px).Contains(home));
+        yield return Until(4, () => t.BubbleText == null);
+        yield return Sleep(0.4);
+        TagShot("跟班-坐着", t, home);
+
+        // 指针划过去：跑（远了冲刺）
+        var to = new Vec(vf.MinX + vf.Width * 0.25, vf.MidY);
+        double t0 = app.Now;
+        ptr.Path = now => { double q = Math.Clamp((now - t0) / 0.6, 0, 1); return new Vec(home.X + (to.X - home.X) * q, home.Y + (to.Y - home.Y) * q); };
+        var poses = new HashSet<TagPose>();
+        bool shotRun = false;
+        yield return Until(4, () =>
+        {
+            poses.Add(t.Motion.Pose);
+            if (!shotRun && t.Motion.Pose is TagPose.Run or TagPose.Dash && app.Now - t0 > 0.25) { shotRun = true; TagShot("跟班-跑", t, ptr.Last); }
+            return app.Now - t0 > 1 && t.Motion.Pose == TagPose.Sit;
+        });
+        r.Check("追过去：跑、冲刺，追上了坐下", poses.Contains(TagPose.Run) || poses.Contains(TagPose.Dash), string.Join(",", poses));
+        r.Check("追上了", ok && (t.Feet - t.Motion.Spot(to)).Length < 1);
+
+        // 按住拖东西：小跑帮忙搬（顶个小纸箱）
+        ptr.Down = true;
+        t0 = app.Now;
+        var to2 = new Vec(vf.MidX, vf.MidY - 60 * Px);
+        ptr.Path = now => { double q = Math.Clamp((now - t0) / 1.2, 0, 1); return new Vec(to.X + (to2.X - to.X) * q, to.Y + (to2.Y - to.Y) * q); };
+        yield return Until(2, () => t.Motion.Pose == TagPose.Carry && app.Now - t0 > 0.4);
+        r.Check("按着鼠标拖着走：小跑帮忙搬", ok);
+        TagShot("跟班-帮忙搬", t, ptr.Last);
+        ptr.Down = false;
+        yield return Until(4, () => t.Motion.Pose == TagPose.Sit);
+
+        // 按鼠标：单击蹦、双击转圈、右键歪头
+        ptr.Clicks.Add(PointerClick.Single);
+        yield return Until(1, () => t.Motion.Action == TagAction.Hop && t.Motion.Lift > t.Motion.Size.Y * 0.15);
+        r.Check("单击：蹦一下", ok);
+        TagShot("跟班-蹦", t, ptr.Last);
+        yield return Until(1, () => t.Motion.Action == null && t.Motion.Lift == 0);
+        ptr.Clicks.Add(PointerClick.Double);
+        yield return Until(1, () => t.Motion.Action == TagAction.Spin && t.Motion.ActionProgress > 0.2);
+        r.Check("双击：转个圈", ok);
+        TagShot("跟班-转圈", t, ptr.Last);
+        yield return Until(1.5, () => t.Motion.Action == null);
+        ptr.Clicks.Add(PointerClick.Right);
+        yield return Until(1, () => t.Motion.Action == TagAction.Tilt && t.Motion.ActionProgress > 0.4);
+        r.Check("右键：歪头看", ok);
+        TagShot("跟班-歪头", t, ptr.Last);
+        yield return Until(1.5, () => t.Motion.Action == null);
+
+        // 快速来回晃指针：晕了（冒星星）
+        var mid = ptr.Last;
+        t0 = app.Now;
+        int spawned = t.ParticlesSpawned;
+        ptr.Path = now => new Vec(mid.X + 150 * Px * Math.Sin((now - t0) * 2 * Math.PI * 3), mid.Y);
+        yield return Until(3, () => t.Motion.Pose == TagPose.Dizzy);
+        r.Check("快速来回晃：晕了", ok);
+        yield return Sleep(0.3);
+        ptr.Path = _ => mid;
+        yield return Sleep(0.1);
+        TagShot("跟班-晕了", t, mid);
+        r.Check("晕的时候冒 💫", t.ParticlesSpawned > spawned);
+        yield return Until(4, () => t.Motion.Pose == TagPose.Sit);
+        r.Check("过一会儿缓过来", ok);
+
+        // 停久了：趴下、睡着（假装停了 30 秒、2 分钟，不真等）；挪一下醒
+        t.Motion.PretendIdle(31, app.Now);
+        yield return Until(1, () => t.Motion.Pose == TagPose.Lie);
+        r.Check("停了 30 秒：打个哈欠趴下", ok);
+        yield return Sleep(0.5);
+        TagShot("跟班-趴着", t, mid);
+        t.Motion.PretendIdle(121, app.Now);
+        yield return Until(1, () => t.Motion.Pose == TagPose.Sleep);
+        r.Check("停了 2 分钟：睡着", ok);
+        yield return Until(3.5, () => t.ParticleCount > 0);
+        r.Check("睡着冒 💤", ok);
+        yield return Sleep(0.5);
+        TagShot("跟班-睡着", t, mid);
+        var near = new Vec(mid.X + 40 * Px, mid.Y);
+        ptr.Path = _ => near;
+        yield return Until(1, () => t.Motion.Pose != TagPose.Sleep);
+        r.Check("指针挪开：吓一跳醒过来", ok && t.Motion.Action == TagAction.Startle);
+        yield return Until(3, () => t.Motion.Pose == TagPose.Sit && t.Motion.Action == null);
+
+        // 说话：气泡在跟班头上，不压着箭头，窗口把气泡框进去
+        a.Say("我跟着你呢，去哪都行!", 4, flavored: false);
+        yield return Sleep(0.4);
+        var bf = t.BubbleFrame;
+        r.Check("说的话冒在跟班头上", t.BubbleText == "我跟着你呢，去哪都行!" && a.BubbleText == null && bf != null);
+        if (bf is { } b1)
+        {
+            var arrowBox = new Box(near.X, near.Y - 20 * Px, near.X + 12 * Px, near.Y);
+            r.Check("气泡不压着箭头", b1.Intersect(arrowBox) == null, $"{b1} 箭头 {arrowBox}");
+            var wf = t.WindowFrame;
+            r.Check("窗口把气泡框进去", wf.MinX <= b1.MinX && wf.MaxX >= b1.MaxX && wf.MinY <= b1.MinY && wf.MaxY >= b1.MaxY);
+        }
+        TagShot("跟班-说话", t, near);
+
+        // 贴着屏幕右下角：换到指针左上
+        var corner = new Vec(vf.MaxX - 20 * Px, vf.MinY + 30 * Px);
+        t0 = app.Now;
+        ptr.Path = now => { double q = Math.Clamp((now - t0) / 0.5, 0, 1); return new Vec(near.X + (corner.X - near.X) * q, near.Y + (corner.Y - near.Y) * q); };
+        yield return Until(4, () => app.Now - t0 > 0.6 && t.Motion.Pose == TagPose.Sit);
+        r.Check("屏幕右下角：换到指针左上，整个在屏幕里", ok && t.Motion.Side == (-1, 1) && t.BodyRect.MinX >= vf.MinX && t.BodyRect.MaxX <= vf.MaxX && t.BodyRect.MinY >= vf.MinY - 0.5,
+            $"{t.Motion.Side} {t.BodyRect}");
+        a.Say("角落里也跟着!", 3, flavored: false);
+        yield return Sleep(0.4);
+        r.Check("角落里气泡也在屏幕里", t.BubbleFrame is { } b2 && b2.MinX >= vf.MinX && b2.MaxX <= vf.MaxX && b2.MaxY <= vf.MaxY);
+        TagShot("跟班-屏幕角上说话", t, corner);
+        yield return Until(4, () => t.BubbleText == null);
+
+        // 大小三档
+        ptr.Path = _ => home;
+        yield return Until(4, () => t.Motion.Pose == TagPose.Sit && (t.Feet - t.Motion.Spot(home)).Length < 1);
+        foreach (var s in new[] { TagalongSize.Small, TagalongSize.Large, TagalongSize.Medium })
+        {
+            app.Run((TuftyApp.Cmd)(TuftyApp.TagSizeBase + (int)s));
+            yield return Until(2, () => (t.Feet - t.Motion.Spot(home)).Length < 1 && t.Motion.Pose == TagPose.Sit);
+            yield return Sleep(0.2);
+            r.Check($"托盘菜单换大小：{s.Title()}", Math.Abs(t.Scale - stage.PetScale * s.Factor()) < 1e-6 && app.Settings.TagalongSize == s && app.Store.LoadSettings().TagalongSize == s);
+            TagShot($"跟班-大小-{Text.KeyOf(s)}", t, home);
+        }
+
+        // 托盘菜单、设置
+        var fm = app.FollowerMenu();
+        r.Check("托盘菜单「鼠标跟班：跟班一号」，它那项打勾", fm.Text == Text.One("menu.status.follower.title", ("名字", "跟班一号"))
+            && fm.Sub!.Any(i => i.Text == "跟班一号" && i.Checked) && app.TrayMenu().Any(i => i.Text == fm.Text));
+        var st = app.SettingsStateNow();
+        r.Check("设置页：跟班是它", st.TagalongID == prof.Id && st.TagalongOptions.Any(o => o.Id == prof.Id));
+        r.Check("右键别的桌宠能叫它回来", stage.DeskActors.FirstOrDefault() is { } other && app.PetMenu(other).Any(i => i.Id == (int)TuftyApp.PetCmd.FollowBack));
+        app.RefreshSettings(force: true);
+        SettingsShot("跟班-设置");
+        app.RefreshPanel();
+        app.PanelModel.Select(prof.Id);
+        r.Check("面板上它的那一行：开关在「跟着鼠标」", app.PanelModel.Selected?.Status == PetStatus.Following);
+        PanelShot("跟班-面板");
+        app.ShowPets(prof.Id, focus: false);
+        yield return Sleep(0.4);
+        SavePng(app.PetsWin.Render(), "跟班-我的桌宠");
+        app.PetsWin.Close();
+
+        // 隐藏全部、全屏时不露面
+        app.SetPetsHidden(true);
+        yield return Sleep(0.2);
+        r.Check("隐藏全部桌宠：跟班也不见", !t.Shown && Native.IsWindowVisible(t.WindowHandle) == 0);
+        app.SetPetsHidden(false);
+        yield return Sleep(0.2);
+        r.Check("显示出来：跟班回来", t.Shown && Native.IsWindowVisible(t.WindowHandle) != 0);
+        stage.TestFullscreen = true; stage.CheckFullscreenNow();
+        r.Check("全屏看视频、玩游戏时先不跟", !t.Shown);
+        stage.TestFullscreen = false; stage.CheckFullscreenNow();
+        r.Check("退出全屏接着跟", t.Shown);
+
+        // 投喂：直接喂（不掉食物）
+        int foods = stage.FoodCount;
+        var hs = a.Stats; hs.Hunger = 30; a.Stats = hs;
+        app.Perform(new PetAction.Feed(prof.Id));
+        r.Check("投喂跟班：直接吃（不掉食物）", stage.FoodCount == foods && a.Hunger > 30);
+
+        // 真鼠标：只读位置（不按、不挪）
+        var real = new SystemPointer().Read(app.Now);
+        r.Check("真鼠标读得到位置（和系统说的一样）", (real.Location - app.Desk.Cursor).Length < 2, $"{real.Location} / {app.Desk.Cursor}");
+
+        // 托盘菜单「不要跟班」：从跟班那儿掉回桌面
+        var at = t.Feet;
+        app.Run((TuftyApp.Cmd)TuftyApp.FollowerBase);
+        r.Check("不要跟班：跟班的窗口没了，桌面上的回来", stage.Tagalong == null && !a.IsFollowing && a.WindowVisible && Math.Abs(a.Feet.X - at.X) < 2);
+        yield return Until(5, () => OnFloor(a));
+        r.Check("从跟班那儿掉回地上", ok);
+        saved = app.Store.LoadSettings();
+        r.Check("记下来了：不要跟班", !saved.TagalongOn);
+
+        // 设置页选回来、收起这只时跟班也没了
+        app.PerformSetting(new SettingsAction.SetTagalong(prof.Id));
+        r.Check("设置页选它当跟班", stage.Follower == a);
+        app.Perform(new PetAction.PutAway(prof.Id));
+        r.Check("把它收起来：跟班也没了，记下来", stage.Tagalong == null && stage.Follower == null && !app.Store.LoadSettings().TagalongOn);
+        stage.TagalongPointer = null;
     }
 
     /// 整个设置页画成一张长图（滚到哪都看得到）

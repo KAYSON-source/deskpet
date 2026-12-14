@@ -177,8 +177,8 @@ public static class PanelView
         return g;
     }
 
-    /// 「鼠标跟班」那一行：说明 + 开关（W7 做好跟班以后才显示）
-    static FrameworkElement FollowRow(PetInfo pet, string? follower, bool disabled, Action<PetAction> perform)
+    /// 「鼠标跟班」那一行：说明 + 开关
+    public static FrameworkElement FollowRow(PetInfo pet, string? follower, bool disabled, Action<PetAction> perform)
     {
         bool on = pet.Status == PetStatus.Following;
         var dock = new DockPanel();

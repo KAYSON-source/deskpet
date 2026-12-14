@@ -289,9 +289,52 @@ public sealed class SettingsPage
             ToggleRow(Text.One("settings.behavior.windowPlay.title"), Text.One("settings.behavior.windowPlay.detail"), "macwindow",
                 st.WindowPlay, on => m.Send(new SettingsAction.SetWindowPlay(on))),
             Div(),
+            TagalongRow(),
+            Div(),
             UI.SettingRow(Text.One("settings.behavior.reminders.title"), st.Reminders.Detail(), "bell.fill",
                 Segmented(Enum.GetValues<ReminderFrequency>(), st.Reminders, f => f.Title(), f => m.Send(new SettingsAction.SetReminders(f)),
                     Text.One("settings.behavior.reminders.title")), DP.Amber));
+    }
+
+    /// 鼠标跟班：选谁（不要跟班 / 桌面上的每一只），下面一行选大小
+    FrameworkElement TagalongRow()
+    {
+        var st = m.State;
+        string? who = st.TagalongOptions.Where(o => o.Id == st.TagalongID).Select(o => o.Name).FirstOrDefault();
+        string none = Text.One("settings.behavior.tagalong.none");
+        var pick = UI.Button(who ?? none, ButtonKind.Secondary, ButtonSize.Small, null, "chevron.down", symbolAfter: true);
+        var menu = new ContextMenu();
+        var off = new MenuItem { Header = none, IsCheckable = true, IsChecked = who == null };
+        off.Click += (_, _) => { if (m.State.TagalongID != null) m.Send(new SettingsAction.SetTagalong(null)); };
+        menu.Items.Add(off);
+        if (st.TagalongOptions.Count > 0) menu.Items.Add(new Separator());
+        foreach (var (id, name) in st.TagalongOptions)
+        {
+            var i = new MenuItem { Header = name, IsCheckable = true, IsChecked = id == st.TagalongID };
+            i.Click += (_, _) => { if (m.State.TagalongID != id) m.Send(new SettingsAction.SetTagalong(id)); };
+            menu.Items.Add(i);
+        }
+        pick.ContextMenu = menu;
+        pick.Click += (_, _) => { menu.PlacementTarget = pick; menu.Placement = PlacementMode.Bottom; menu.IsOpen = true; };
+        AutomationProperties.SetName(pick, Text.One("settings.behavior.tagalong.title"));
+        var sp = new StackPanel();
+        sp.Children.Add(UI.SettingRow(Text.One("settings.behavior.tagalong.title"),
+            who != null ? Text.One("settings.behavior.tagalong.detailWho", ("名字", who)) : Text.One("settings.behavior.tagalong.detailNone"),
+            "cursorarrow.motionlines", pick, DP.Accent));
+        var size = new WrapPanel { Margin = new Thickness(40, DP.Space.S, 0, 0) };
+        var label = UI.Label(Text.One("settings.behavior.tagalong.size"), DP.Caption, DP.Ink3);
+        label.VerticalAlignment = VerticalAlignment.Center;
+        label.Margin = new Thickness(0, 0, DP.Space.M, 0);
+        size.Children.Add(label);
+        var seg = Segmented(Enum.GetValues<TagalongSize>(), st.TagalongSize, s => s.Title(), s => m.Send(new SettingsAction.SetTagalongSize(s)),
+            Text.One("settings.behavior.tagalong.size"));
+        size.Children.Add(seg);
+        var hint = UI.Label(Text.One("settings.behavior.tagalong.sizeHint"), DP.Caption, DP.Ink3);
+        hint.VerticalAlignment = VerticalAlignment.Center;
+        hint.Margin = new Thickness(DP.Space.M, 0, 0, 0);
+        size.Children.Add(hint);
+        sp.Children.Add(size);
+        return sp;
     }
 
     /// 几个选项选一个（灰底 + 浮起来的选中项）
