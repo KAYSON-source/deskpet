@@ -8,6 +8,8 @@ namespace Tufty.UI;
 
 /// 电脑联动的一行（开关 + 演示）
 public sealed record LinkInfo(string Id, string Name, string Detail, string Symbol, bool IsOn, bool Ready);
+/// 离开时睡觉、深夜催睡这种「感官」（不算电脑联动那九项，但放在同一区）
+public sealed record SensorInfo(string Id, string Name, string Detail, string Symbol, bool IsOn);
 
 /// 快捷键现在能不能用
 public enum HotKeyState { Active, Off, Unavailable }
@@ -24,6 +26,7 @@ public sealed record SettingsState
     public bool WindowPlay { get; init; } = true;
     public ReminderFrequency Reminders { get; init; } = ReminderFrequency.Normal;
     public IReadOnlyList<LinkInfo> Links { get; init; } = [];
+    public IReadOnlyList<SensorInfo> Sensors { get; init; } = [];
     public bool QuietInFullscreen { get; init; } = true;
     /// 现在正安静着的原因（「全屏中」）；null = 没有
     public string? QuietNow { get; init; }
@@ -57,7 +60,7 @@ public sealed record SettingsState
 
     // record 自带的相等比较不会比较列表里的内容
     public bool Equals(SettingsState? o) => o is not null && ThemeID == o.ThemeID && PetScale == o.PetScale && AutoHide == o.AutoHide
-        && WindowPlay == o.WindowPlay && Reminders == o.Reminders && Links.SequenceEqual(o.Links) && QuietInFullscreen == o.QuietInFullscreen
+        && WindowPlay == o.WindowPlay && Reminders == o.Reminders && Links.SequenceEqual(o.Links) && Sensors.SequenceEqual(o.Sensors) && QuietInFullscreen == o.QuietInFullscreen
         && QuietNow == o.QuietNow && HotKey == o.HotKey && HotKeyOn == o.HotKeyOn && HotKeyState == o.HotKeyState && HotKeyWhy == o.HotKeyWhy
         && HotKeyNote == o.HotKeyNote && Login == o.Login && DataPath == o.DataPath && Version == o.Version && Language == o.Language
         && SystemLanguage == o.SystemLanguage;
@@ -93,6 +96,7 @@ public abstract record SettingsAction
     public sealed record SetLanguage(string? Language) : SettingsAction;
     /// 换了语言后：现在重开
     public sealed record Relaunch : SettingsAction;
+    public sealed record SetSensor(string Id, bool On) : SettingsAction;
     /// 再看一遍新手介绍
     public sealed record ShowOnboarding : SettingsAction;
     /// 关于 Tufty
@@ -131,6 +135,7 @@ public sealed class SettingsModel(SettingsState? state = null)
             case SettingsAction.SetWindowPlay w: st = st with { WindowPlay = w.On }; break;
             case SettingsAction.SetReminders r: st = st with { Reminders = r.F }; break;
             case SettingsAction.SetLink l: st = st with { Links = st.Links.Select(x => x.Id == l.Id ? x with { IsOn = l.On } : x).ToList() }; break;
+            case SettingsAction.SetSensor se: st = st with { Sensors = st.Sensors.Select(x => x.Id == se.Id ? x with { IsOn = se.On } : x).ToList() }; break;
             case SettingsAction.SetQuietInFullscreen q: st = st with { QuietInFullscreen = q.On }; break;
             case SettingsAction.SetHotKey k: st = st with { HotKey = k.Key, HotKeyNote = null }; break;
             case SettingsAction.SetHotKeyOn o:

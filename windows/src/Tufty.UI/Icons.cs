@@ -81,6 +81,8 @@ public static class Icons
         ["bell"] = 0xEA8F,
         ["sparkles"] = 0xE9A3,
         ["arrow.right"] = 0xE72A,
+        ["zzz"] = 0xE708,
+        ["moon.stars.fill"] = 0xE823,
         ["hand.point.up.left.fill"] = 0xE815,
         ["hand.draw.fill"] = 0xE7C2,
         ["doc.fill"] = 0xE8A5,

@@ -56,6 +56,7 @@ sealed class TuftyApp : IDisposable
         };
         PutPetsOnDesk();
         if (Settings.PetsHidden) Stage.SetConcealed(true);
+        SetUpSensors();
         // 风格：启动时读设置（认不出的用默认）；以后用户换了就记住、让一只桌宠说一句
         ThemeStore.Shared.Load(Settings.ThemeID);
         ThemeStore.Shared.Changed += ThemeChanged;
@@ -589,6 +590,8 @@ sealed class TuftyApp : IDisposable
                 if (Desk.RefreshScreens()) Stage.ScreensChanged();
             }
             loop.Fps = Stage.Step(now);
+            Sensors.Tick(now);
+            Links.Tick(now);
             // 面板开着：每半秒刷新一次（属性条、睡没睡、躲没躲）
             if (panelOpen && now - lastPanelRefresh >= 0.5) { lastPanelRefresh = now; RefreshPanel(); }
             // 我的桌宠开着：每秒刷新一次
@@ -788,6 +791,46 @@ sealed class TuftyApp : IDisposable
         RefreshUI();
     }
 
+    // MARK: 感官（和 Mac setUpLinks / SensorHub 一样：按设置开关，每帧 Tick）
+
+    public SensorHub Sensors { get; private set; } = null!;
+    public LinkHub Links { get; private set; } = null!;
+
+    /// 「下载」「屏幕截图」看哪个文件夹：你自己的；数据副本（自测、调试）绝不碰真的，用副本里的假文件夹
+    string WatchedFolder(Guid known, string fakeName, string fallback)
+    {
+        if (PetStore.IsTestCopy)
+        {
+            var d = Path.Combine(Store.Root, fakeName);
+            Directory.CreateDirectory(d);
+            return d;
+        }
+        return WinRead.KnownFolder(known) ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), fallback);
+    }
+
+    public string DownloadsFolder => WatchedFolder(WinRead.Downloads, "假的下载文件夹", "Downloads");
+    public string ScreenshotsFolder => WatchedFolder(WinRead.Screenshots, "假的截图文件夹", @"Pictures\Screenshots");
+
+    void SetUpSensors()
+    {
+        Sensors = new SensorHub(Bus, [new IdleSensor(WinRead.SecondsSinceInput), new LateNightSensor(WinRead.SecondsSinceInput, () => DateTime.Now.Hour)]);
+        Sensors.SetReminders(Settings.Reminders);
+        Sensors.Start(Settings.DisabledSensors);
+        Links = new LinkHub(Bus, [new HeatSensor(), new BatterySensor(), new AppsSensor(), new CopySensor(),
+            new ScreenshotSensor(ScreenshotsFolder), new DownloadsSensor(DownloadsFolder)]);
+        foreach (var l in Links.Ready.Where(IsEnabled)) Links.SetEnabled(l, true);
+    }
+
+    /// 设置里开 / 关一项联动：存下来，感官跟着开关；关掉的话大家把它带来的道具收起来
+    public void SetLink(string id, bool on)
+    {
+        if (Enum.GetValues<PetLink>().Where(x => Text.KeyOf(x) == id).Select(x => (PetLink?)x).FirstOrDefault() is not { } l) return;   // 不认识的不理
+        Settings.LinkSwitches[id] = on;
+        Links.SetEnabled(l, on);
+        if (!on) Stage.Forget(l);
+        SaveSettings();
+    }
+
     // MARK: 刚打开、新手介绍、关于（和 Mac applicationDidFinishLaunching、Onboarding.swift、About.swift 一样）
 
     public static string AppVersion => typeof(TuftyApp).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "";
@@ -910,7 +953,9 @@ sealed class TuftyApp : IDisposable
             WindowPlay = Settings.WindowPlay,
             Reminders = Settings.Reminders,
             // 真的感知在 W6：现在每项都只能演示，开关先灰着（存的开关值照样显示）
-            Links = Enum.GetValues<PetLink>().Select(l => new LinkInfo(Text.KeyOf(l), l.Name(), l.Detail(), SettingsSheet.LinkSymbol(l), IsEnabled(l), Ready: false)).ToList(),
+            Links = Enum.GetValues<PetLink>().Where(l => !Links.Unavailable.Contains(l))
+                .Select(l => new LinkInfo(Text.KeyOf(l), l.Name(), l.Detail(), SettingsSheet.LinkSymbol(l), IsEnabled(l), Ready: Links.Ready.Contains(l))).ToList(),
+            Sensors = [SettingsSheet.SensorRow("idle", "zzz", Sensors.IsEnabled("idle")), SettingsSheet.SensorRow("lateNight", "moon.stars.fill", Sensors.IsEnabled("lateNight"))],
             QuietInFullscreen = Settings.QuietInFullscreen,
             QuietNow = Stage.Quiet.Reason?.Title(),
             HotKey = hk,
@@ -951,11 +996,17 @@ sealed class TuftyApp : IDisposable
                 if (r.F == Settings.Reminders) break;
                 Settings.Reminders = r.F;
                 Stage.Reminders = r.F;
+                Sensors.SetReminders(r.F);
                 SaveSettings();
                 break;
             case SettingsAction.SetLink l:
-                if (!Enum.GetValues<PetLink>().Any(x => Text.KeyOf(x) == l.Id)) break;   // 不认识的不理
-                Settings.LinkSwitches[l.Id] = l.On;
+                SetLink(l.Id, l.On);
+                break;
+            case SettingsAction.SetSensor se:
+                if (Sensors.Sensors.All(x => x.Id != se.Id)) break;
+                Sensors.SetEnabled(se.Id, se.On);
+                Settings.DisabledSensors.Remove(se.Id);
+                if (!se.On) Settings.DisabledSensors.Add(se.Id);
                 SaveSettings();
                 break;
             case SettingsAction.DemoLink d:
@@ -1035,6 +1086,8 @@ sealed class TuftyApp : IDisposable
 
     public void Dispose()
     {
+        Sensors.StopAll();
+        Links.StopAll();
         SettingsWin.Close();
         OnboardingWin?.Close();
         AboutWin.Close();

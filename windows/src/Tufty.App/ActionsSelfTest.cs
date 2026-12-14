@@ -27,6 +27,9 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
         // 这份自测不看新手介绍（另有 --self-test-onboarding）：先记成看过了，免得空副本上它自己弹出来
         app.Settings.Onboarded = true;
         app.SaveSettings();
+        // 真的感官先停下（不存设置）：你几分钟没碰电脑、复制了东西，都不该打乱前面的检查；「感官」那节再一项项打开
+        app.Sensors.StopAll();
+        app.Links.StopAll();
         foreach (var f in Directory.GetFiles(outDir, "a*.png")) File.Delete(f);
     }
 
@@ -99,6 +102,7 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
         foreach (var x in CreateSection()) yield return x;
         foreach (var x in SettingsSection()) yield return x;
         foreach (var x in MenuSection()) yield return x;
+        foreach (var x in SensorSection()) yield return x;
     }
 
     /// W3.2 任务栏当地面：用你电脑上真的任务栏（只读位置，不去挪它）
@@ -242,6 +246,10 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
         stage.TestPlatformWindows = [];
     }
 
+    /// first 先打招呼（带对方名字）、second 回应
+    static bool Greeted(PetActor first, PetActor second) =>
+        first.Personality.GreetLines(second.Name).Any(l => first.LastSaid.Contains(l) || l.Contains(first.LastSaid)) && second.Personality.ReplyLines().Any(l => second.LastSaid.Contains(l));
+
     /// 几只之间：碰到打招呼、抢一份食物、走过去挨着睡。用桌面上的头两只
     IEnumerable<Pause> Together()
     {
@@ -264,7 +272,8 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
         yield return Until(3, () => a.Mode == PetMode.Happy && b.Mode == PetMode.Happy);
         r.Check("对方也挥手回应", ok, $"a={a.Mode} {a.LastSaid} / b={b.Mode} {b.LastSaid}");
         r.Check("说的是打招呼的话（带名字或回应）",
-                b.Personality.GreetLines(a.Name).Any(l => b.LastSaid.Contains(l) || l.Contains(b.LastSaid)) && a.Personality.ReplyLines().Any(l => a.LastSaid.Contains(l)),
+                // 谁先开口看谁先「看见」对方（差一帧的事）：两种顺序都算
+                Greeted(b, a) || Greeted(a, b),
                 $"{b.Name}：{b.LastSaid} / {a.Name}：{a.LastSaid}");
         r.Check("面对面", (b.Feet.X - a.Feet.X) * a.Facing > 0 && (a.Feet.X - b.Feet.X) * b.Facing > 0, $"a 朝 {a.Facing} b 朝 {b.Facing}");
         yield return Sleep(0.4);
@@ -826,7 +835,9 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
         var st = m.State;
         r.Check("显示的是现在的设置", st.ThemeID == ThemeStore.Shared.Theme.Id && st.PetScale == original.PetScale && st.AutoHide == original.AutoHide
                 && st.WindowPlay == original.WindowPlay && st.Reminders == original.Reminders && st.Language == original.Language);
-        r.Check("每种电脑联动一行（现在都只能演示）", st.Links.Count == Enum.GetValues<PetLink>().Length && st.Links.All(l => !l.Ready && l.Name.Length > 0));
+        r.Check("每种电脑联动一行（这台用不上的不列）；有感官的能开关，其余只能演示", st.Links.Count == Enum.GetValues<PetLink>().Length - app.Links.Unavailable.Count
+                && st.Links.All(l => l.Name.Length > 0 && l.Ready == app.Links.Ready.Any(x => Text.KeyOf(x) == l.Id)));
+        r.Check("离开时睡觉、深夜催睡两行", st.Sensors.Select(x => x.Id).SequenceEqual(["idle", "lateNight"]) && st.Sensors.All(x => x.Name.Length > 0 && x.Detail.Length > 0));
         r.Check("数据文件夹是这份副本", st.DataPath.Replace("%LOCALAPPDATA%", Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)) == app.Store.Root, st.DataPath);
         r.Check("测试副本：说明不注册全局快捷键", st.HotKeyState == HotKeyState.Unavailable && st.HotKeyDetail == Text.One("app.settings.hot_key.test_copy"), st.HotKeyDetail);
         r.Check("开机启动的状态和系统一致", (st.Login == LoginState.On) == app.Login.IsOn);
@@ -1025,6 +1036,78 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
         r.Note("吃掉的测试文件在回收站里（名字带「Tufty 自测」），可以清掉");
         a.EatFiles([Path.Combine(outDir, "也没有.txt")]);
         r.Check("一个都没吃成：说咬不动", a.LastSaid == Text.One("pet.cannotEat"), a.LastSaid);
+    }
+
+    /// 真的感官（W6）：读得到系统的读数；下载、截图在副本自己的假文件夹里真的放文件，看桌宠有没有反应。
+    /// 不碰你的剪贴板（复制只看读不读得到计数），不读文件内容
+    IEnumerable<Pause> SensorSection()
+    {
+        r.Section("电脑联动（真的感官）");
+        r.Check("读得到多久没碰键鼠", WinRead.SecondsSinceInput() >= 0, $"{WinRead.SecondsSinceInput():0.0} 秒");
+        var t1 = WinRead.CpuTicks();
+        yield return Sleep(1.0);
+        var t2 = WinRead.CpuTicks();
+        double load = t1 is { } a1 && t2 is { } a2 && a2.Total > a1.Total ? (double)(a2.Busy - a1.Busy) / (a2.Total - a1.Total) : -1;
+        r.Check("读得到 CPU 占用（0~100%）", load is >= 0 and <= 1, $"{load:P0}");
+        var bat = WinRead.Battery();
+        r.Check("电量：有电池就读得到；没有就不在设置里出现", bat != null ? app.Links.Ready.Contains(PetLink.Battery) : app.Links.Unavailable.Contains(PetLink.Battery)
+                && app.SettingsStateNow().Links.All(l => l.Id != "battery"), bat is { } b ? $"{b.Percent}% 插电={b.OnAC}" : "这台没有电池");
+        r.Check("读得到剪贴板「变了几次」（不读内容）", WinRead.ClipboardCount() > 0, $"{WinRead.ClipboardCount()}");
+        r.Note($"前台程序：{Path.GetFileName(WinRead.ForegroundExe() ?? "（读不到）")}；Game Bar 认得的游戏 {WinRead.KnownGames().Count} 个；正在用麦克风的会议程序：{WinRead.MeetingAppUsingMic() ?? "没有"}");
+        r.Check("测试副本：看的是副本里的假文件夹，不碰你真的「下载」「屏幕截图」",
+            app.DownloadsFolder.StartsWith(app.Store.Root) && app.ScreenshotsFolder.StartsWith(app.Store.Root));
+        var ready = new[] { PetLink.Heat, PetLink.Apps, PetLink.Copy, PetLink.Screenshot, PetLink.Downloads };
+        r.Check("设置页：这几项能开关了，没做的（番茄钟、日历、打字）还写着「还在做」", ready.All(l => app.Links.Ready.Contains(l))
+            && app.SettingsStateNow().Links.Where(l => l.Ready).Select(l => l.Id).Order().SequenceEqual(app.Links.Ready.Select(Text.KeyOf).Order()));
+
+        // 设置里开关：感官跟着开、关
+        app.SetLink("copy", true);
+        r.Check("打开「复制」：感官开始读", app.Links.IsEnabled(PetLink.Copy) && app.Store.LoadSettings().LinkSwitches["copy"]);
+        app.SetLink("copy", false);
+        r.Check("关掉：感官停了、存下来了", !app.Links.IsEnabled(PetLink.Copy) && !app.Store.LoadSettings().LinkSwitches["copy"]);
+        app.SettingsModel.Send(new SettingsAction.SetSensor("idle", false));
+        r.Check("关掉「离开时睡觉」：存进设置", !app.Sensors.IsEnabled("idle") && app.Store.LoadSettings().DisabledSensors.Contains("idle"));
+        app.SettingsModel.Send(new SettingsAction.SetSensor("idle", true));
+        r.Check("再打开", app.Sensors.IsEnabled("idle") && !app.Store.LoadSettings().DisabledSensors.Contains("idle"));
+        app.Sensors.SetEnabled("idle", false);                // 下面还要测，先不让它管
+
+        foreach (var p in stage.Actors) { Here(p); p.NoteInteraction(); p.Force(PetMode.Idle, 30); }
+        stage.ResetLinkCooldowns();
+        yield return Until(5, () => stage.Pending == 0);
+
+        // 截图：在假的「屏幕截图」文件夹里放一张新图
+        app.SetLink("screenshot", true);
+        yield return Sleep(0.3);
+        int before = app.Bus.History.Count;
+        File.WriteAllBytes(Path.Combine(app.ScreenshotsFolder, $"屏幕截图 {DateTime.Now:yyyy-MM-dd HHmmss}.png"), [0x89, 0x50, 0x4E, 0x47]);
+        yield return Until(4, () => app.Bus.History.Skip(before).Any(h => h.Event is PetEvent.Computer { Happening: Happening.Screenshot }));
+        r.Check("新截图：有一只比耶", ok);
+        File.WriteAllBytes(Path.Combine(app.ScreenshotsFolder, "说明.txt"), [1]);
+        yield return Sleep(1.0);
+        r.Check("不是图片的不算", app.Bus.History.Skip(before).Count(h => h.Event is PetEvent.Computer { Happening: Happening.Screenshot }) == 1);
+        app.SetLink("screenshot", false);
+
+        // 下载：像 Chrome 那样先是 .crdownload，改名、加上「从网上下载的」标记，大小 2 秒不变才算
+        app.SetLink("downloads", true);
+        yield return Sleep(0.5);
+        before = app.Bus.History.Count;
+        string dl = app.DownloadsFolder, name = $"自测下载 {Guid.NewGuid():N}.zip";
+        File.WriteAllText(Path.Combine(dl, "拖进来的.txt"), "没有网络标记：不算");
+        string part = Path.Combine(dl, name + ".crdownload");
+        File.WriteAllBytes(part, new byte[2000]);
+        yield return Sleep(1.2);
+        r.Check("下到一半（.crdownload）：不算", !app.Bus.History.Skip(before).Any(h => h.Event is PetEvent.Computer { Happening: Happening.Downloaded }));
+        File.WriteAllText(part + ":Zone.Identifier", "[ZoneTransfer]\r\nZoneId=3\r\n");
+        File.Move(part, Path.Combine(dl, name));
+        yield return Until(8, () => app.Bus.History.Skip(before).Any(h => h.Event is PetEvent.Computer { Happening: Happening.Downloaded }));
+        var got = app.Bus.History.Skip(before).Select(h => h.Event).OfType<PetEvent.Computer>().Select(c => c.Happening).OfType<Happening.Downloaded>().ToList();
+        r.Check("下完了：说的是这个文件（自己拖进来的那个不算）", got.Count == 1 && got[0].Name == name && got[0].Path == Path.Combine(dl, name), string.Join("、", got.Select(g => g.Name)));
+        r.Check("派了一只去叼", stage.LastDispatch.Count == 1, $"{stage.LastDispatch.Count}");
+        yield return Until(30, () => stage.Actors.Any(p => p.Prop is Prop.File));    // 要先跑到屏幕边再回来，屏幕宽的话要一会儿
+        r.Check("有一只把文件叼来了", ok, string.Join("、", stage.Actors.Select(p => $"{p.Name} {p.Mode}")));
+        app.SetLink("downloads", false);
+        yield return Until(5, () => stage.Actors.All(p => p.Prop is not Prop.File));
+        r.Check("关掉「下载」：叼着的文件放下", ok);
     }
 
     static bool Differs(System.Windows.Media.Imaging.BitmapSource x, System.Windows.Media.Imaging.BitmapSource y)

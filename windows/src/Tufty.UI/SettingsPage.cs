@@ -326,6 +326,11 @@ public sealed class SettingsPage
     {
         var st = m.State;
         var rows = new List<UIElement>();
+        foreach (var se in st.Sensors)
+        {
+            if (rows.Count > 0) rows.Add(Div());
+            rows.Add(ToggleRow(se.Name, se.Detail, se.Symbol, se.IsOn, on => m.Send(new SettingsAction.SetSensor(se.Id, on)), DP.Sage));
+        }
         foreach (var l in st.Links)
         {
             if (rows.Count > 0) rows.Add(Div());
