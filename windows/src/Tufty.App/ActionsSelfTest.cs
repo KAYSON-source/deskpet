@@ -105,6 +105,7 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
         foreach (var x in SensorSection()) yield return x;
         foreach (var x in PomodoroSection()) yield return x;
         foreach (var x in TypingSection()) yield return x;
+        foreach (var x in CalendarSection()) yield return x;
     }
 
     /// W3.2 任务栏当地面：用你电脑上真的任务栏（只读位置，不去挪它）
@@ -1146,6 +1147,97 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
         r.Check("关掉：不数了", !app.Links.IsEnabled(PetLink.Typing));
         app.Typing.FakeCounter = null;
         app.Typing.Tuning = TypingRule.Tuning.Standard;
+    }
+
+    /// 会议前举牌提醒：在测试副本里放一个假的 .ics 文件当订阅链接（不上网）；1 分钟后开始的会，提前 1 分钟提醒
+    IEnumerable<Pause> CalendarSection()
+    {
+        r.Section("会议前举牌提醒");
+        r.Check("默认关着", !TuftyApp.IsEnabledByDefault(PetLink.Calendar));
+        app.SetLink("calendar", true);
+        app.RefreshSettings(force: true);
+        r.Check("打开：设置里出现提前几分钟、加链接", app.SettingsModel.State.Calendars.Count == 0 && app.Links.IsEnabled(PetLink.Calendar));
+        app.SettingsModel.Send(new SettingsAction.AddCalendar("会议链接"));
+        app.RefreshSettings(force: true);
+        r.Check("不像链接的：说一声、不加", app.Settings.CalendarFeeds.Count == 0 && app.SettingsModel.State.CalendarNote == Text.One("win.settings.calendar.bad"));
+
+        string dir = Path.Combine(app.Store.Root, "假日历");
+        Directory.CreateDirectory(dir);
+        string file = Path.Combine(dir, "工作.ics");
+        static string Utc(DateTimeOffset t) => t.UtcDateTime.ToString("yyyyMMdd'T'HHmmss'Z'");
+        void Write(params (string Uid, string Title, DateTimeOffset Start, string Extra)[] evs)
+        {
+            var sb = new System.Text.StringBuilder("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nX-WR-CALNAME:自测日历\r\n");
+            foreach (var (uid, title, start, extra) in evs)
+                sb.Append($"BEGIN:VEVENT\r\nUID:{uid}\r\nDTSTART:{Utc(start)}\r\nDTEND:{Utc(start.AddMinutes(30))}\r\nSUMMARY:{title}\r\n{extra}END:VEVENT\r\n");
+            sb.Append("END:VCALENDAR\r\n");
+            File.WriteAllText(file, sb.ToString());
+        }
+        var soon = DateTimeOffset.Now.AddSeconds(66);
+        Write(("a", "自测周会", soon, ""), ("b", "取消了的会", soon, "STATUS:CANCELLED\r\n"), ("c", "明天的会", soon.AddHours(20), ""));
+        foreach (var a in stage.Actors) { Here(a); a.NoteInteraction(); a.Force(PetMode.Idle, 30); }
+        stage.ResetLinkCooldowns();
+        yield return Until(5, () => stage.Pending == 0);
+        int before = app.Bus.History.Count;
+        app.SettingsModel.Send(new SettingsAction.SetCalendarLead(1));
+        app.SettingsModel.Send(new SettingsAction.AddCalendar(new Uri(file).AbsoluteUri));
+        app.SettingsModel.Send(new SettingsAction.AddCalendar(new Uri(file).AbsoluteUri));
+        app.RefreshSettings(force: true);
+        r.Check("加了一个（同一个加两次只算一个）", app.Settings.CalendarFeeds.Count == 1 && app.SettingsModel.State.CalendarNote == Text.One("win.settings.calendar.dup")
+            && app.Store.LoadSettings().CalendarFeeds.Count == 1 && app.Store.LoadSettings().CalendarLead == 1);
+        bool Loaded()
+        {
+            app.RefreshSettings(force: true);
+            return app.SettingsModel.State.Calendars is [{ Name: "自测日历" } c] && c.Status == Text.One("win.settings.calendar.status.ok", ("个数", "2"));
+        }
+        yield return Until(6, Loaded);
+        r.Check("读到了：日历名字、接下来有 2 个会（取消的不算）", ok, string.Join(" / ", app.SettingsModel.State.Calendars.Select(c => $"{c.Name} {c.Status}")));
+        yield return Until(7, () => app.Store.LoadSettings().CalendarFeeds[0].Name == "自测日历");
+        r.Check("日历名字记进设置（下次没联网也知道叫什么）", ok);
+        SettingsShot("settings-calendar");
+        bool Signed() => app.Bus.History.Skip(before).Any(h => h.Event is PetEvent.Computer { Happening: Happening.MeetingSoon });
+        yield return Until(12, Signed);
+        var sign = app.Bus.History.Skip(before).Select(h => h.Event).OfType<PetEvent.Computer>().Select(c => c.Happening).OfType<Happening.MeetingSoon>().FirstOrDefault();
+        r.Check("开会前 1 分钟：举牌，写着会名和时间（取消的那个不算）", sign != null && sign.Title == "自测周会" && sign.Time == $"{soon.ToLocalTime().Hour}:{soon.ToLocalTime().Minute:00}",
+            sign is null ? "没举牌" : $"{sign.Title} {sign.Time}");
+        yield return Until(10, () => stage.Actors.Any(a => a.Prop is Prop.Sign));
+        r.Check("有一只举着牌子", ok);
+        yield return Sleep(2.5);
+        r.Check("同一个会只提醒一次", app.Bus.History.Skip(before).Count(h => h.Event is PetEvent.Computer { Happening: Happening.MeetingSoon }) == 1);
+
+        // 不看这个日历：新加的会不提醒
+        string id = app.Settings.CalendarFeeds[0].Id;
+        app.SettingsModel.Send(new SettingsAction.SetCalendarOn(id, false));
+        r.Check("取消勾选：记进设置", app.Store.LoadSettings().CalendarsOff.Contains(id));
+        Write(("d", "不该提醒的会", DateTimeOffset.Now.AddSeconds(63), ""));
+        app.Calendar.Reader.LoadSoon(app.Settings.CalendarFeeds[0].Url);
+        before = app.Bus.History.Count;
+        yield return Sleep(6);
+        r.Check("不看的日历：不提醒", !Signed());
+        app.SettingsModel.Send(new SettingsAction.RemoveCalendar(id));
+        app.RefreshSettings(force: true);
+        r.Check("移除：链接和勾选都清掉", app.Settings.CalendarFeeds.Count == 0 && !app.Settings.CalendarsOff.Contains(id) && app.SettingsModel.State.Calendars.Count == 0);
+        app.SetLink("calendar", false);
+        app.SettingsModel.Send(new SettingsAction.SetCalendarLead(5));
+        yield return Until(8, () => stage.Actors.All(a => a.Prop is not Prop.Sign));
+        r.Check("关掉：牌子放下", ok);
+    }
+
+    /// 整个设置页画成一张长图（滚到哪都看得到）
+    void SettingsShot(string name)
+    {
+        var page = new Tufty.UI.SettingsPage(app.SettingsModel);
+        var v = page.View;
+        v.Width = 640;
+        v.Measure(new System.Windows.Size(640, double.PositiveInfinity));
+        if (v is System.Windows.Controls.Panel p && p.Children[0] is System.Windows.Controls.ScrollViewer sv && sv.Content is System.Windows.FrameworkElement content)
+        {
+            content.Measure(new System.Windows.Size(640, double.PositiveInfinity));
+            v.Height = content.DesiredSize.Height;
+        }
+        v.Measure(new System.Windows.Size(640, v.Height));
+        v.Arrange(new System.Windows.Rect(0, 0, 640, v.Height));
+        SavePng(SettingsWindow.RenderView(v), name);
     }
 
     /// 面板现在的样子（不打开面板窗口，直接把同一个界面画出来）

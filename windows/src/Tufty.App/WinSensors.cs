@@ -471,3 +471,159 @@ sealed class TypingSensor : ILinkSensor
         foreach (var h in rule.Update(Read(), Now())) publish?.Invoke(h);
     }
 }
+
+// MARK: 会议前举牌提醒
+
+/// 读日历订阅链接：每个链接 10 分钟读一次（读不到 2 分钟后再试），在后台读，不卡界面。
+/// 只拿标题和时间；链接也可以是本机的 .ics 文件（自测、导出的日历）
+sealed class CalendarFeedReader : IDisposable
+{
+    public const double Every = 600, RetryAfter = 120;
+    public const long MaxBytes = 8 * 1024 * 1024;
+
+    public sealed class State
+    {
+        public IcsCalendar? Calendar;
+        public bool Loading, Failed, NotCalendar;
+        public double NextAt = double.NegativeInfinity;
+    }
+
+    readonly Func<IReadOnlyList<CalendarFeed>> feeds;
+    readonly Dictionary<string, State> states = [];
+    readonly object gate = new();
+    readonly HttpClient http;
+    /// 读到的东西变了几次（日程清单要不要重算）
+    public int Version { get; private set; }
+    int pending;
+
+    public CalendarFeedReader(Func<IReadOnlyList<CalendarFeed>> feeds)
+    {
+        this.feeds = feeds;
+        http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("Tufty-Calendar/1.0");
+    }
+
+    public State? StateOf(string url) { lock (gate) return states.GetValueOrDefault(url); }
+
+    /// 到点的去读（帧循环里调）
+    public void Tick(double now)
+    {
+        if (Interlocked.Exchange(ref pending, 0) > 0) Version++;
+        var list = feeds();
+        lock (gate)
+        {
+            foreach (var gone in states.Keys.Except(list.Select(f => f.Url)).ToList()) states.Remove(gone);
+            foreach (var f in list)
+            {
+                if (!states.TryGetValue(f.Url, out var s)) states[f.Url] = s = new State();
+                if (s.Loading || now < s.NextAt) continue;
+                s.Loading = true;
+                s.NextAt = now + Every;
+                var url = f.Url;
+                _ = Task.Run(() => Load(url, s, now));
+            }
+        }
+    }
+
+    /// 马上再读一次（刚加的链接）
+    public void LoadSoon(string url) { lock (gate) if (states.TryGetValue(url, out var s)) s.NextAt = double.NegativeInfinity; }
+
+    async Task Load(string url, State s, double startedAt)
+    {
+        string? text = null;
+        try
+        {
+            var u = new Uri(url);
+            if (u.IsFile)
+            {
+                if (new FileInfo(u.LocalPath).Length <= MaxBytes) text = await File.ReadAllTextAsync(u.LocalPath);
+            }
+            else
+            {
+                using var resp = await http.GetAsync(u, HttpCompletionOption.ResponseHeadersRead);
+                if (resp.IsSuccessStatusCode && (resp.Content.Headers.ContentLength ?? 0) <= MaxBytes)
+                {
+                    using var stream = await resp.Content.ReadAsStreamAsync();
+                    using var limited = new MemoryStream();
+                    var buf = new byte[81920];
+                    int n;
+                    while ((n = await stream.ReadAsync(buf)) > 0)
+                    {
+                        if (limited.Length + n > MaxBytes) { limited.SetLength(0); break; }
+                        limited.Write(buf, 0, n);
+                    }
+                    if (limited.Length > 0) text = System.Text.Encoding.UTF8.GetString(limited.ToArray());
+                }
+            }
+        }
+        catch (Exception) { text = null; }
+        IcsCalendar? cal = null;
+        bool notCal = false;
+        if (text != null)
+        {
+            if (text.Contains("BEGIN:VCALENDAR", StringComparison.OrdinalIgnoreCase)) cal = Ics.Parse(text);
+            else notCal = true;
+        }
+        lock (gate)
+        {
+            s.Loading = false;
+            s.NotCalendar = notCal;
+            s.Failed = cal == null;
+            if (cal != null) s.Calendar = cal;           // 读不到时留着上一次读到的
+            else s.NextAt = startedAt + RetryAfter;
+        }
+        Interlocked.Increment(ref pending);
+    }
+
+    /// from–to 之间的日程（所有链接的）
+    public List<CalendarEvent> Events(DateTimeOffset from, DateTimeOffset to)
+    {
+        var o = new List<CalendarEvent>();
+        foreach (var f in feeds())
+        {
+            IcsCalendar? cal;
+            lock (gate) cal = states.GetValueOrDefault(f.Url)?.Calendar;
+            if (cal != null) o.AddRange(cal.Between(from, to, f.Id));
+        }
+        return o;
+    }
+
+    public void Dispose() => http.Dispose();
+}
+
+/// 会议前举牌提醒：每秒对照一下手里的日程清单（便宜），清单在读到新的、或者每分钟重算一次
+sealed class CalendarSensor(CalendarFeedReader reader, Func<int> leadMinutes, Func<ICollection<string>> calendarsOff) : ILinkSensor
+{
+    public PetLink Link => PetLink.Calendar;
+    public CalendarFeedReader Reader => reader;
+    MeetingReminderRule rule = new();
+    readonly Every every = new(1);
+    List<CalendarEvent> cache = [];
+    int cachedVersion = -1;
+    DateTimeOffset cachedAt = DateTimeOffset.MinValue;
+    Action<Happening>? publish;
+
+    public void Start(Action<Happening> publish) { this.publish = publish; rule = new(); cachedVersion = -1; every.Reset(); }
+    public void Stop() { publish = null; cache = []; }
+
+    /// 设置改了（提前几分钟、看哪些日历）：马上重算
+    public void Changed() => cachedVersion = -1;
+
+    public void Tick(double now)
+    {
+        reader.Tick(now);
+        if (!every.Due(now)) return;
+        var t = DateTimeOffset.Now;
+        if (cachedVersion != reader.Version || t - cachedAt > TimeSpan.FromMinutes(1))
+        {
+            cache = reader.Events(t.AddMinutes(-1), t.AddHours(36));
+            cachedVersion = reader.Version;
+            cachedAt = t;
+        }
+        var due = rule.Due(cache, t, leadMinutes() * 60.0, calendarsOff());
+        if (MeetingReminderRule.Happening(due) is { } h) publish?.Invoke(h);
+    }
+
+    /// 接下来一天半某个日历有几个（设置页那一行写）
+    public int CountFor(string calendarID) => cache.Count(e => e.CalendarID == calendarID && !e.Canceled);
+}

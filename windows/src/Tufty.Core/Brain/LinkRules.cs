@@ -303,6 +303,57 @@ public sealed class DownloadRule
     }
 }
 
+// MARK: 会议前举牌提醒
+
+/// 一个日程（只有标题、时间、在哪个日历；不读地点、参会人、备注）
+public sealed record CalendarEvent(string Id, string Title, DateTimeOffset Start, DateTimeOffset End, bool AllDay = false,
+    string CalendarID = "", bool Declined = false, bool Canceled = false);
+
+/// 一个日历（设置里选看哪些）。Color：0xRRGGBB
+public sealed record CalendarInfo(string Id, string Name, int Color);
+
+/// 哪些日程提醒、什么时候提醒：有具体时间的（全天的不算、跨一整天的不算、拒绝了 / 取消了的不算），
+/// 开始前 lead 秒内提醒一次；已经开始了的不再提醒（电脑刚醒、App 刚开时不补）。同一个日程只提醒一次（改了时间算新的）
+public sealed class MeetingReminderRule
+{
+    public const double Longest = 20 * 3600;
+    HashSet<string> reminded = [];
+
+    static string Key(CalendarEvent e) => $"{e.Id}|{e.Start.ToUnixTimeMilliseconds()}";
+
+    /// 现在该提醒的（按开始时间排）；返回的都记成提醒过了
+    public List<CalendarEvent> Due(IEnumerable<CalendarEvent> events, DateTimeOffset now, double lead, ICollection<string>? calendarsOff = null)
+    {
+        var o = events.Where(e =>
+        {
+            double left = (e.Start - now).TotalSeconds;
+            return !e.AllDay && !e.Declined && !e.Canceled && !(calendarsOff?.Contains(e.CalendarID) ?? false)
+                && (e.End - e.Start).TotalSeconds < Longest
+                && left > 0 && left <= lead && !reminded.Contains(Key(e));
+        }).OrderBy(e => e.Start).ToList();
+        foreach (var e in o) reminded.Add(Key(e));
+        if (reminded.Count > 2000) reminded = o.Select(Key).ToHashSet();
+        return o;
+    }
+
+    /// 举的牌子上写什么：同一时间好几个会只举一块。时间按 zone（默认本机时区）写「9:05」
+    public static Happening? Happening(IReadOnlyList<CalendarEvent> due, TimeZoneInfo? zone = null)
+    {
+        if (due.Count == 0) return null;
+        var first = due[0];
+        string title = first.Title.Trim();
+        // 按「字」截（不把表情、生僻字切成两半）
+        var chars = System.Globalization.StringInfo.GetTextElementEnumerator(title);
+        var sb = new System.Text.StringBuilder();
+        int n = 0;
+        while (n < 24 && chars.MoveNext()) { sb.Append(chars.GetTextElement()); n++; }
+        string one = title.Length == 0 ? Text.One("sensor.calendar.untitled") : sb.ToString();
+        string name = due.Count > 1 ? Text.One("sensor.calendar.many", ("会议", one), ("个数", $"{due.Count}"), ("其余", $"{due.Count - 1}")) : one;
+        var local = TimeZoneInfo.ConvertTime(first.Start, zone ?? TimeZoneInfo.Local);
+        return new Happening.MeetingSoon(name, $"{local.Hour}:{local.Minute:00}");
+    }
+}
+
 // MARK: 打字节奏
 
 /// 按键计数（只有「一共按了几次」，不知道按了哪个键）每秒读一次：

@@ -46,6 +46,8 @@ public sealed class AppSettings : Stored
     public int CalendarLead = 5;
     /// 会议提醒：不看的日历
     public List<string> CalendarsOff = [];
+    /// 会议提醒（只有 Windows）：日历订阅链接。Mac 读系统日历，用不着；Mac 读到这一项会忽略
+    public List<CalendarFeed> CalendarFeeds = [];
     /// 会说话的设置（API Key 不在这里）
     public VoiceSettings Voice = new();
     /// 会说话花了多少钱
@@ -94,6 +96,7 @@ public sealed class AppSettings : Stored
             ["tagalongSize"] = Raw.Node(TagalongSize),
         };
         if (TagalongID is { } t) o["tagalongID"] = SwiftJson.Uuid(t);
+        if (CalendarFeeds.Count > 0) o["calendarFeeds"] = new JsonArray([.. CalendarFeeds.Select(f => f.ToJson())]);
         if (SeenCrashAt is { } c) o["seenCrashAt"] = SwiftJson.Date(c);
         if (Language is { } l) o["language"] = l;
         return o;
@@ -130,6 +133,7 @@ public sealed class AppSettings : Stored
             TagalongSize = o.Loose("tagalongSize", Raw.Strict<TagalongSize>) ?? TagalongSize.Medium,
             SeenCrashAt = o.Loose("seenCrashAt", SwiftJson.Date),
             Language = o.LooseRef("language", SwiftJson.String),
+            CalendarFeeds = o.LooseRef("calendarFeeds", x => SwiftJson.List(x, CalendarFeed.From)) ?? [],
         };
         // 旧版（只能放一只）存的是 activePetID
         s.ActivePetIDs = o.StrictRef("activePetIDs", x => SwiftJson.List(x, SwiftJson.Uuid))
@@ -620,5 +624,40 @@ public sealed class DayTally : Stored
     {
         var o = SwiftJson.Object(n);
         return new DayTally { Day = o.Required("day", SwiftJson.String), Counts = o.Required("counts", x => SwiftJson.Dict(x, Int)) };
+    }
+}
+
+/// 一个日历订阅链接（.ics）。Name：读到的日历名字（日历自己写的），没读到过是 null
+public sealed record CalendarFeed(string Url, string? Name = null)
+{
+    /// 在设置里（「不看的日历」）、日程上用的编号：链接的摘要（不把链接本身到处存）
+    public string Id => "feed:" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Url)))[..12].ToLowerInvariant();
+
+    public JsonNode ToJson()
+    {
+        var o = new JsonObject { ["url"] = Url };
+        if (Name is { } n) o["name"] = n;
+        return o;
+    }
+
+    public static CalendarFeed From(JsonNode n)
+    {
+        var o = SwiftJson.Object(n);
+        return new(o.Required("url", SwiftJson.String), o.LooseRef("name", SwiftJson.String));
+    }
+
+    /// 你粘贴进来的东西整理成能读的链接：webcal:// 换成 https://；本机的 .ics 文件也行。不像链接的返回 null
+    public static string? Normalize(string? input)
+    {
+        var s = input?.Trim().Trim('"', '\'', '<', '>') ?? "";
+        if (s.Length == 0) return null;
+        if (s.StartsWith("webcal://", StringComparison.OrdinalIgnoreCase)) s = "https://" + s[9..];
+        else if (s.StartsWith("webcals://", StringComparison.OrdinalIgnoreCase)) s = "https://" + s[10..];
+        if (Uri.TryCreate(s, UriKind.Absolute, out var u))
+        {
+            if ((u.Scheme == Uri.UriSchemeHttps || u.Scheme == Uri.UriSchemeHttp) && u.Host.Length > 0) return u.AbsoluteUri;
+            if (u.IsFile && u.LocalPath.EndsWith(".ics", StringComparison.OrdinalIgnoreCase)) return u.AbsoluteUri;
+        }
+        return null;
     }
 }

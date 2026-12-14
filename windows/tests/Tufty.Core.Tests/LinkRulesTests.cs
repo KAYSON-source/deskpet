@@ -294,6 +294,54 @@ public class LinkRulesTests
         Assert.Empty(r.Update([I("~$报告.docx", 162)], 4));
     }
 
+    // MARK: 会议前提醒
+
+    static readonly DateTimeOffset Base = new(2026, 3, 2, 9, 0, 0, TimeSpan.FromHours(8));
+
+    static CalendarEvent Ev(string id, double inMinutes, string title = "周会", bool allDay = false, double longMinutes = 30,
+        bool declined = false, bool canceled = false, string cal = "work") =>
+        new(id, title, Base.AddMinutes(inMinutes), Base.AddMinutes(inMinutes + longMinutes), allDay, cal, declined, canceled);
+
+    [Fact]
+    public void RemindsOnceInsideLead()
+    {
+        var r = new MeetingReminderRule();
+        var e = Ev("a", 10);
+        Assert.Empty(r.Due([e], Base, 300));
+        Assert.Empty(r.Due([e], Base.AddSeconds(5 * 60 - 1), 300));
+        Assert.Equal([e], r.Due([e], Base.AddSeconds(5 * 60), 300));
+        Assert.Empty(r.Due([e], Base.AddSeconds(6 * 60), 300));
+        var moved = Ev("a", 20);
+        Assert.Equal([moved], r.Due([moved], Base.AddSeconds(16 * 60), 300));
+    }
+
+    [Fact]
+    public void SkipsWhatShouldNotRemind()
+    {
+        var r = new MeetingReminderRule();
+        CalendarEvent[] events = [Ev("allday", 3, allDay: true), Ev("long", 3, longMinutes: 24 * 60), Ev("no", 3, declined: true),
+            Ev("gone", 3, canceled: true), Ev("home", 3, cal: "life"), Ev("started", -1), Ev("ok", 3)];
+        Assert.Equal(["ok"], r.Due(events, Base, 300, ["life"]).Select(e => e.Id));
+    }
+
+    [Fact]
+    public void LeadAndSignText()
+    {
+        var r = new MeetingReminderRule();
+        var a = Ev("a", 9, "产品评审"); var b = Ev("b", 9, "1:1");
+        Assert.Empty(r.Due([a, b], Base, 300));
+        var due = r.Due([a, b], Base, 600);
+        Assert.Equal(2, due.Count);
+        var shanghai = TimeZoneInfo.CreateCustomTimeZone("t", TimeSpan.FromHours(8), "t", "t");
+        Assert.Equal(new Happening.MeetingSoon("产品评审 等 2 个", "9:09"), MeetingReminderRule.Happening(due, shanghai));
+        var tokyo = TimeZoneInfo.CreateCustomTimeZone("j", TimeSpan.FromHours(9), "j", "j");
+        Assert.Equal("10:09", ((Happening.MeetingSoon)MeetingReminderRule.Happening([a], tokyo)!).Time);
+        var longTitle = (Happening.MeetingSoon)MeetingReminderRule.Happening([Ev("l", 1, string.Concat(Enumerable.Repeat("很长的标题", 10)))])!;
+        Assert.Equal(24, longTitle.Title.Length);
+        Assert.Equal("（没有标题的日程）", ((Happening.MeetingSoon)MeetingReminderRule.Happening([Ev("x", 1, "  ")])!).Title);
+        Assert.Null(MeetingReminderRule.Happening([]));
+    }
+
     // MARK: 打字节奏
 
     static List<(double T, Happening H)> TypeAlong(TypingRule r, double t0, int[] keys, ref uint count)

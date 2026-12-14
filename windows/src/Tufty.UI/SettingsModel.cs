@@ -11,6 +11,9 @@ public sealed record LinkInfo(string Id, string Name, string Detail, string Symb
 /// 离开时睡觉、深夜催睡这种「感官」（不算电脑联动那九项，但放在同一区）
 public sealed record SensorInfo(string Id, string Name, string Detail, string Symbol, bool IsOn);
 
+/// 会议提醒看的一个日历（一个订阅链接）。Status：「读到了，接下来有 3 个会」「读不到……」
+public sealed record CalendarRow(string Id, string Name, int Color, bool IsOn, string Status, bool Problem = false);
+
 /// 快捷键现在能不能用
 public enum HotKeyState { Active, Off, Unavailable }
 
@@ -28,6 +31,10 @@ public sealed record SettingsState
     public IReadOnlyList<LinkInfo> Links { get; init; } = [];
     public IReadOnlyList<SensorInfo> Sensors { get; init; } = [];
     public bool QuietInFullscreen { get; init; } = true;
+    /// 会议提醒：提前几分钟、看哪些日历；刚才加链接的结果（「这不像日历链接」）
+    public int CalendarLead { get; init; } = 5;
+    public IReadOnlyList<CalendarRow> Calendars { get; init; } = [];
+    public string? CalendarNote { get; init; }
     /// 现在正安静着的原因（「全屏中」）；null = 没有
     public string? QuietNow { get; init; }
     public HotKeySpec HotKey { get; init; } = WinHotKey.HidePetsDefault;
@@ -61,6 +68,7 @@ public sealed record SettingsState
     // record 自带的相等比较不会比较列表里的内容
     public bool Equals(SettingsState? o) => o is not null && ThemeID == o.ThemeID && PetScale == o.PetScale && AutoHide == o.AutoHide
         && WindowPlay == o.WindowPlay && Reminders == o.Reminders && Links.SequenceEqual(o.Links) && Sensors.SequenceEqual(o.Sensors) && QuietInFullscreen == o.QuietInFullscreen
+        && CalendarLead == o.CalendarLead && Calendars.SequenceEqual(o.Calendars) && CalendarNote == o.CalendarNote
         && QuietNow == o.QuietNow && HotKey == o.HotKey && HotKeyOn == o.HotKeyOn && HotKeyState == o.HotKeyState && HotKeyWhy == o.HotKeyWhy
         && HotKeyNote == o.HotKeyNote && Login == o.Login && DataPath == o.DataPath && Version == o.Version && Language == o.Language
         && SystemLanguage == o.SystemLanguage;
@@ -97,6 +105,11 @@ public abstract record SettingsAction
     /// 换了语言后：现在重开
     public sealed record Relaunch : SettingsAction;
     public sealed record SetSensor(string Id, bool On) : SettingsAction;
+    public sealed record SetCalendarLead(int Minutes) : SettingsAction;
+    public sealed record SetCalendarOn(string Id, bool On) : SettingsAction;
+    /// 加一个日历订阅链接（App 检查、去读）
+    public sealed record AddCalendar(string Url) : SettingsAction;
+    public sealed record RemoveCalendar(string Id) : SettingsAction;
     /// 再看一遍新手介绍
     public sealed record ShowOnboarding : SettingsAction;
     /// 关于 Tufty
@@ -135,6 +148,9 @@ public sealed class SettingsModel(SettingsState? state = null)
             case SettingsAction.SetWindowPlay w: st = st with { WindowPlay = w.On }; break;
             case SettingsAction.SetReminders r: st = st with { Reminders = r.F }; break;
             case SettingsAction.SetLink l: st = st with { Links = st.Links.Select(x => x.Id == l.Id ? x with { IsOn = l.On } : x).ToList() }; break;
+            case SettingsAction.SetCalendarLead cl: st = st with { CalendarLead = cl.Minutes }; break;
+            case SettingsAction.SetCalendarOn co: st = st with { Calendars = st.Calendars.Select(x => x.Id == co.Id ? x with { IsOn = co.On } : x).ToList() }; break;
+            case SettingsAction.RemoveCalendar rc: st = st with { Calendars = st.Calendars.Where(x => x.Id != rc.Id).ToList(), CalendarNote = null }; break;
             case SettingsAction.SetSensor se: st = st with { Sensors = st.Sensors.Select(x => x.Id == se.Id ? x with { IsOn = se.On } : x).ToList() }; break;
             case SettingsAction.SetQuietInFullscreen q: st = st with { QuietInFullscreen = q.On }; break;
             case SettingsAction.SetHotKey k: st = st with { HotKey = k.Key, HotKeyNote = null }; break;

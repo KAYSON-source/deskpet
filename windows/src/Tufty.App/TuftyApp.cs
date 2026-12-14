@@ -606,6 +606,7 @@ sealed class TuftyApp : IDisposable
             loop.Fps = Stage.Step(now);
             Sensors.Tick(now);
             Links.Tick(now);
+            if (now - lastNameCheck >= 5) { lastNameCheck = now; RememberCalendarNames(); }
             if (now - lastPomodoroTick >= 1) { lastPomodoroTick = now; PomodoroTick(); }
             // 面板开着：每半秒刷新一次（属性条、睡没睡、躲没躲）
             if (panelOpen && now - lastPanelRefresh >= 0.5) { lastPanelRefresh = now; RefreshPanel(); }
@@ -828,16 +829,74 @@ sealed class TuftyApp : IDisposable
     public string DownloadsFolder => WatchedFolder(WinRead.Downloads, "假的下载文件夹", "Downloads");
     public string ScreenshotsFolder => WatchedFolder(WinRead.Screenshots, "假的截图文件夹", @"Pictures\Screenshots");
 
+    /// 会议前举牌提醒（读日历订阅链接）
+    internal CalendarSensor Calendar = null!;
+    /// 设置页「加日历链接」的结果（这不像链接、已经加过了）
+    string? calendarNote;
+    static readonly int[] CalendarColors = [0x4F86C6, 0xE0884A, 0x6BA368, 0xB86FC4, 0xD25F6B, 0x3FA7A3];
+
+    /// 设置页里日历那几行
+    List<CalendarRow> CalendarRows() => Settings.CalendarFeeds.Select((f, i) =>
+    {
+        var st = Calendar.Reader.StateOf(f.Url);
+        string name = f.Name ?? st?.Calendar?.Name ?? Text.One("win.settings.calendar.unnamed", ("网站", Uri.TryCreate(f.Url, UriKind.Absolute, out var u) && !u.IsFile ? u.Host : Path.GetFileName(new Uri(f.Url).LocalPath)));
+        int color = st?.Calendar?.Color ?? CalendarColors[i % CalendarColors.Length];
+        (string status, bool bad) = st switch
+        {
+            null or { Loading: true, Calendar: null } or { Failed: false, Calendar: null } => (Text.One("win.settings.calendar.status.loading"), false),
+            { NotCalendar: true } => (Text.One("win.settings.calendar.status.notCalendar"), true),
+            { Calendar: null } => (Text.One("win.settings.calendar.status.failed"), true),
+            _ => Calendar.CountFor(f.Id) is var n and > 0 ? (Text.One("win.settings.calendar.status.ok", ("个数", $"{n}")), false) : (Text.One("win.settings.calendar.status.none"), false),
+        };
+        return new CalendarRow(f.Id, name, color, !Settings.CalendarsOff.Contains(f.Id), status, bad);
+    }).ToList();
+
+    /// 加一个日历订阅链接（设置页）：整理、查重、存下来、马上去读
+    public void AddCalendar(string input)
+    {
+        if (CalendarFeed.Normalize(input) is not { } url) calendarNote = Text.One("win.settings.calendar.bad");
+        else if (Settings.CalendarFeeds.Any(f => f.Url == url)) calendarNote = Text.One("win.settings.calendar.dup");
+        else
+        {
+            calendarNote = null;
+            Settings.CalendarFeeds.Add(new CalendarFeed(url));
+            SaveSettings();
+            Calendar.Changed();
+        }
+    }
+
+    public void RemoveCalendar(string id)
+    {
+        Settings.CalendarFeeds.RemoveAll(f => f.Id == id);
+        Settings.CalendarsOff.Remove(id);
+        calendarNote = null;
+        SaveSettings();
+        Calendar.Changed();
+    }
+
+    /// 读到了日历的名字：记下来（下次没联网也知道叫什么）
+    void RememberCalendarNames()
+    {
+        bool changed = false;
+        for (int i = 0; i < Settings.CalendarFeeds.Count; i++)
+        {
+            var f = Settings.CalendarFeeds[i];
+            if (f.Name == null && Calendar.Reader.StateOf(f.Url)?.Calendar?.Name is { } n) { Settings.CalendarFeeds[i] = f with { Name = n }; changed = true; }
+        }
+        if (changed) SaveSettings();
+    }
+
     /// 陪你一起打字（自测要换假的计数器）
     internal readonly TypingSensor Typing = new();
 
     void SetUpSensors()
     {
+        Calendar = new CalendarSensor(new CalendarFeedReader(() => Settings.CalendarFeeds), () => Settings.CalendarLead, () => Settings.CalendarsOff);
         Sensors = new SensorHub(Bus, [new IdleSensor(WinRead.SecondsSinceInput), new LateNightSensor(WinRead.SecondsSinceInput, () => DateTime.Now.Hour)]);
         Sensors.SetReminders(Settings.Reminders);
         Sensors.Start(Settings.DisabledSensors);
         Links = new LinkHub(Bus, [new HeatSensor(), new BatterySensor(), new AppsSensor(), new CopySensor(),
-            new ScreenshotSensor(ScreenshotsFolder), new DownloadsSensor(DownloadsFolder), Typing]);
+            new ScreenshotSensor(ScreenshotsFolder), new DownloadsSensor(DownloadsFolder), Typing, Calendar]);
         foreach (var l in Links.Ready.Where(IsEnabled)) Links.SetEnabled(l, true);
     }
 
@@ -859,7 +918,7 @@ sealed class TuftyApp : IDisposable
 
     /// 菜单里番茄钟那几项的编号：PomodoroBase + PomodoroCommand
     public const int PomodoroBase = 4000;
-    double lastPomodoroTick;
+    double lastPomodoroTick, lastNameCheck;
     Pomodoro Pomo => Settings.Pomodoro;
 
     /// 启动时：上次没走完的接着算（中间过了太久就停掉），专注中的话桌宠接着看书
@@ -1068,6 +1127,9 @@ sealed class TuftyApp : IDisposable
                 .Select(l => new LinkInfo(Text.KeyOf(l), l.Name(), l.Detail(), SettingsSheet.LinkSymbol(l), IsEnabled(l), Ready: ReadyLinks.Contains(l))).ToList(),
             Sensors = [SettingsSheet.SensorRow("idle", "zzz", Sensors.IsEnabled("idle")), SettingsSheet.SensorRow("lateNight", "moon.stars.fill", Sensors.IsEnabled("lateNight"))],
             QuietInFullscreen = Settings.QuietInFullscreen,
+            CalendarLead = Settings.CalendarLead,
+            Calendars = CalendarRows(),
+            CalendarNote = calendarNote,
             QuietNow = Stage.Quiet.Reason?.Title(),
             HotKey = hk,
             HotKeyOn = Settings.HideHotKeyOn,
@@ -1112,6 +1174,24 @@ sealed class TuftyApp : IDisposable
                 break;
             case SettingsAction.SetLink l:
                 SetLink(l.Id, l.On);
+                break;
+            case SettingsAction.SetCalendarLead cl:
+                if (!SettingsPage.CalendarLeads.Contains(cl.Minutes)) break;
+                Settings.CalendarLead = cl.Minutes;
+                SaveSettings();
+                Calendar.Changed();
+                break;
+            case SettingsAction.SetCalendarOn co:
+                Settings.CalendarsOff.Remove(co.Id);
+                if (!co.On) Settings.CalendarsOff.Add(co.Id);
+                SaveSettings();
+                Calendar.Changed();
+                break;
+            case SettingsAction.AddCalendar ac:
+                AddCalendar(ac.Url);
+                break;
+            case SettingsAction.RemoveCalendar rc:
+                RemoveCalendar(rc.Id);
                 break;
             case SettingsAction.SetSensor se:
                 if (Sensors.Sensors.All(x => x.Id != se.Id)) break;
@@ -1199,6 +1279,7 @@ sealed class TuftyApp : IDisposable
     {
         Sensors.StopAll();
         Links.StopAll();
+        Calendar.Reader.Dispose();
         SettingsWin.Close();
         OnboardingWin?.Close();
         AboutWin.Close();
