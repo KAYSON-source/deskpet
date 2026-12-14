@@ -15,6 +15,8 @@ public sealed class PetsModel
     /// 新建一只、导入做好了没有（没做好的按钮不摆出来）
     public bool HasCreate { get; set; } = true;
     public bool HasImport { get; set; } = true;
+    /// 详情页显示「鼠标跟班」那一行
+    public bool CanFollow { get; set; }
     /// 内容变了（页面重搭）
     public event Action? Changed;
     bool filled;

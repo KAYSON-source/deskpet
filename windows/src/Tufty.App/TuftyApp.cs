@@ -52,6 +52,7 @@ sealed partial class TuftyApp : IDisposable
             AutoHide = Settings.AutoHide,
             PetScale = Settings.PetScale,
             Reminders = Settings.Reminders,
+            TagalongSize = Settings.TagalongSize,
             WindowPlay = Settings.WindowPlay,
             QuietInFullscreen = Settings.QuietInFullscreen,
             LinkEnabled = IsEnabled,
@@ -59,6 +60,9 @@ sealed partial class TuftyApp : IDisposable
         };
         PutPetsOnDesk();
         if (Settings.PetsHidden) Stage.SetConcealed(true);
+        // 上次的鼠标跟班：还是它（它不在桌面上了就算了）
+        if (Settings.TagalongOn && Stage.Actor(Settings.TagalongID) is { } follower) Stage.SetFollower(follower);
+        SaveDesk();
         SetUpSensors();
         SetUpPomodoro();
         // 风格：启动时读设置（认不出的用默认）；以后用户换了就记住、让一只桌宠说一句
@@ -86,9 +90,9 @@ sealed partial class TuftyApp : IDisposable
 
     // MARK: 托盘面板（左键；和 Mac 菜单栏面板一样）
 
-    public readonly PanelModel PanelModel = new() { HasPetsPage = true, HasSettingsPage = true, HasCreate = true };
-    /// 「我的桌宠」（导入桌宠包在分享做好后打开）
-    public readonly PetsModel PetsModel = new() { HasCreate = true, HasImport = false };
+    public readonly PanelModel PanelModel = new() { HasPetsPage = true, HasSettingsPage = true, HasCreate = true, CanFollow = true };
+    /// 「我的桌宠」
+    public readonly PetsModel PetsModel = new() { HasCreate = true, HasImport = true, CanFollow = true };
     public readonly PetsWindow PetsWin;
     double lastPetsRefresh;
     public readonly PanelWindow Panel;
@@ -153,7 +157,7 @@ sealed partial class TuftyApp : IDisposable
         {
             var s = a.Stats;
             return new PetInfo(a.PetID ?? DefaultPetID, a.Name, HeadOf(a.PetID, a.Head), Math.Round(a.Hunger), Math.Round(s.Affection),
-                Stage.IsConcealed ? PetStatus.Hidden : a.Mode == PetMode.Sleeping ? PetStatus.Sleeping : a.IsHidden ? PetStatus.Docked : PetStatus.OnDesk)
+                Stage.IsConcealed ? PetStatus.Hidden : a.IsFollowing ? PetStatus.Following : a.Mode == PetMode.Sleeping ? PetStatus.Sleeping : a.IsHidden ? PetStatus.Docked : PetStatus.OnDesk)
             {
                 IsDefault = a.PetID == null,
                 Style = a.Style.RawValue,
@@ -227,6 +231,10 @@ sealed partial class TuftyApp : IDisposable
                 break;
             case PetAction.Rename r:
                 Rename(r.Id, r.Name);
+                break;
+            case PetAction.SetFollower sf:
+                Panel.Close();          // 收起面板，看它跑过来 / 掉回桌面
+                SetFollower(sf.Id is Guid fid ? ActorFor(fid) : null);
                 break;
             case PetAction.Pomodoro pc:
                 Pomodoro(pc.Command);
@@ -305,6 +313,9 @@ sealed partial class TuftyApp : IDisposable
     void SaveDesk()
     {
         Settings.ActivePetIDs = Stage.Actors.Select(a => a.PetID).OfType<Guid>().ToList();
+        // 跟班的那只被收起、删掉、团子让位了：跟班也就没了
+        Settings.TagalongOn = Stage.Follower != null;
+        Settings.TagalongID = Stage.Follower?.PetID;
         SaveSettings();
     }
 
@@ -452,7 +463,7 @@ sealed partial class TuftyApp : IDisposable
     /// 菜单最上面那行：名字 · 饱食度 · 亲密度 · 心情（灰的，只看）
     TrayItem InfoItem(PetActor a)
     {
-        string mood = a.IsConcealed ? Text.One("menu.info.mood.hidden") : a.IsHidden ? Text.One("menu.info.mood.docked")
+        string mood = a.IsConcealed ? Text.One("menu.info.mood.hidden") : a.IsFollowing ? Text.One("menu.info.mood.following") : a.IsHidden ? Text.One("menu.info.mood.docked")
             : a.Mode == PetMode.Sleeping ? Text.One("menu.info.mood.sleeping") : a.Hunger < 25 ? Text.One("menu.info.mood.hungry") : Text.One("menu.info.mood.happy");
         string love = a.PetID == null ? "" : Text.One("menu.info.affection", ("亲密度", $"{(int)a.Stats.Affection}"));
         return new(0, Text.One("menu.info.line", ("名字", a.Name), ("饱食度", $"{(int)a.Hunger}"), ("亲密度", love), ("心情", mood)), Enabled: false);
@@ -480,6 +491,7 @@ sealed partial class TuftyApp : IDisposable
                     return new TrayItem(OnDeskBase + i, p.Name, on, !(on && Stage.Actors.Count == 1));   // 至少留一只在桌面上
                 }).ToList(),
             });
+        items.Add(FollowerMenu());
         items.Add(TrayItem.Separator);
         items.Add(new((int)Cmd.Feed, Text.One("menu.common.feed"), Enabled: shown));
         // 出来玩 / 躲到边上：两项都在，全部一样时打勾
@@ -501,6 +513,45 @@ sealed partial class TuftyApp : IDisposable
         items.Add(new((int)Cmd.Settings, Text.One("menu.common.settings")));
         items.Add(new((int)Cmd.Quit, Text.One("menu.status.quit")));
         return items;
+    }
+
+    /// 「鼠标跟班」子菜单：FollowerBase = 不要跟班，FollowerBase + 1 + 第几只（桌面上的顺序）；TagSizeBase + 第几档
+    public const int FollowerBase = 4100, TagSizeBase = 4200;
+
+    /// 托盘的「鼠标跟班」子菜单：不要跟班 / 桌面上的每一只（现在是谁就打勾），再加大小三档
+    public TrayItem FollowerMenu()
+    {
+        var sub = new List<TrayItem> { new(FollowerBase, Text.One("menu.status.follower.none"), Stage.Follower == null) { Radio = true }, TrayItem.Separator };
+        sub.AddRange(Stage.Actors.Select((a, i) => new TrayItem(FollowerBase + 1 + i, a.Name, a == Stage.Follower) { Radio = true }));
+        sub.Add(TrayItem.Separator);
+        sub.Add(new(0, Text.One("menu.status.follower.size"), Enabled: false));
+        sub.AddRange(Enum.GetValues<TagalongSize>().Select((s, i) => new TrayItem(TagSizeBase + i,
+            s == TagalongSize.Medium ? Text.One("menu.status.follower.size.medium", ("大小", s.Title())) : s.Title(), Settings.TagalongSize == s) { Radio = true }));
+        return new(0, Text.One("menu.status.follower.title", ("名字", Stage.Follower?.Name ?? Text.One("menu.status.follower.title.none")))) { Sub = sub };
+    }
+
+    /// 让某只当鼠标跟班（null = 不要跟班，原来那只掉回桌面）。全部隐藏着的时候先显示出来，不然看不见跟班
+    public void SetFollower(PetActor? a)
+    {
+        if (a == Stage.Follower) return;
+        if (a != null) SetPetsHidden(false);
+        Stage.SetFollower(a);
+        if (a != null)
+        {
+            var lines = Text.Lines("app.say.follow.start");
+            a.SayImportant(lines[Random.Shared.Next(lines.Length)], 3.5, flavored: true);
+        }
+        SaveDesk();
+        RefreshUI();
+    }
+
+    public void SetTagalongSize(TagalongSize s)
+    {
+        if (s == Settings.TagalongSize) return;
+        Settings.TagalongSize = s;
+        Stage.TagalongSize = s;
+        SaveSettings();
+        RefreshUI();
     }
 
     /// 菜单里风格那几项的编号：ThemeBase + 在 DPTheme.All 里的位置
@@ -565,6 +616,11 @@ sealed partial class TuftyApp : IDisposable
             case Cmd.Onboarding: ShowOnboarding(); break;
             case Cmd.About: ShowAbout(); break;
             case >= (Cmd)PomodoroBase and < (Cmd)(PomodoroBase + 5): Pomodoro((PomodoroCommand)((int)c - PomodoroBase)); break;
+            case (Cmd)FollowerBase: SetFollower(null); break;
+            case > (Cmd)FollowerBase and < (Cmd)TagSizeBase when (int)c - FollowerBase - 1 < Stage.Actors.Count:
+                SetFollower(Stage.Actors[(int)c - FollowerBase - 1]);
+                break;
+            case >= (Cmd)TagSizeBase and < (Cmd)(TagSizeBase + 3): SetTagalongSize((TagalongSize)((int)c - TagSizeBase)); break;
             case >= (Cmd)OnDeskBase when (int)c - OnDeskBase < menuPets.Count:
                 ToggleOnDesk(menuPets[(int)c - OnDeskBase]);
                 break;
@@ -636,7 +692,7 @@ sealed partial class TuftyApp : IDisposable
     const uint MF_CHECKED = 0x8, MF_SEPARATOR = 0x800;
 
     /// 右键某一只的菜单（和 Mac petMenu 一样；跟它说话、造型、装扮、跟班、分享等那几项随 W2 / W7 加）
-    public enum PetCmd { Detail = 500, EditCutout, Feed, Awake, Sleep, Undock, Dock, Recall, PutAway, Delete, NewPet, PersonalityBase = 600 }
+    public enum PetCmd { Detail = 500, EditCutout, Feed, Awake, Sleep, Undock, Dock, Recall, PutAway, Delete, NewPet, Follow, FollowBack, PersonalityBase = 600 }
 
     public List<TrayItem> PetMenu(PetActor a)
     {
@@ -663,6 +719,10 @@ sealed partial class TuftyApp : IDisposable
         items.Add(new((int)PetCmd.Undock, Text.One("menu.common.undock"), !a.IsHidden) { Radio = true });
         items.Add(new((int)PetCmd.Dock, Text.One("menu.common.dock"), a.IsHidden) { Radio = true });
         items.Add(new((int)PetCmd.Recall, Text.One("menu.common.recall")));
+        items.Add(TrayItem.Separator);
+        // 跟班自己点不到（右键菜单只会出现在桌面上的这些身上），所以这里顺便能让现在的跟班回来
+        items.Add(new((int)PetCmd.Follow, Text.One("menu.pet.follow")));
+        if (Stage.Follower is { } f) items.Add(new((int)PetCmd.FollowBack, Text.One("menu.pet.follow.back", ("名字", f.Name))));
         items.Add(TrayItem.Separator);
         items.AddRange(HideItems());
         if (a.PetID != null)
@@ -698,6 +758,8 @@ sealed partial class TuftyApp : IDisposable
             case (int)PetCmd.PutAway: Perform(new PetAction.PutAway(id)); break;
             case (int)PetCmd.Delete: DeletePet(id); break;
             case (int)PetCmd.NewPet: ShowCreate(); break;
+            case (int)PetCmd.Follow: SetFollower(a); break;
+            case (int)PetCmd.FollowBack: SetFollower(null); break;
             case (int)Cmd.Show or (int)Cmd.Hide: Run((Cmd)cmd); break;
             case >= (int)PetCmd.PersonalityBase when cmd - (int)PetCmd.PersonalityBase < Enum.GetValues<PetPersonality>().Length:
                 if (a.PetID is Guid pid) SetPersonality(pid, (PetPersonality)(cmd - (int)PetCmd.PersonalityBase));
@@ -1151,6 +1213,9 @@ sealed partial class TuftyApp : IDisposable
             AutoHide = Settings.AutoHide,
             WindowPlay = Settings.WindowPlay,
             Reminders = Settings.Reminders,
+            TagalongID = Stage.Follower is { } fo ? fo.PetID ?? DefaultPetID : null,
+            TagalongOptions = Stage.Actors.Select(x => (x.PetID ?? DefaultPetID, x.Name)).ToList(),
+            TagalongSize = Settings.TagalongSize,
             // 真的感知在 W6：现在每项都只能演示，开关先灰着（存的开关值照样显示）
             Links = Enum.GetValues<PetLink>().Where(l => !Links.Unavailable.Contains(l))
                 .Select(l => new LinkInfo(Text.KeyOf(l), l.Name(), l.Detail(), SettingsSheet.LinkSymbol(l), IsEnabled(l), Ready: ReadyLinks.Contains(l))).ToList(),
@@ -1193,6 +1258,8 @@ sealed partial class TuftyApp : IDisposable
                 break;
             }
             case SettingsAction.SetAutoHide h: SetAutoHide(h.On); break;
+            case SettingsAction.SetTagalong t: SetFollower(t.Id is Guid tid ? ActorFor(tid) : null); break;
+            case SettingsAction.SetTagalongSize ts: SetTagalongSize(ts.Size); break;
             case SettingsAction.SetWindowPlay w: if (w.On != Settings.WindowPlay) SetWindowPlay(w.On); break;
             case SettingsAction.SetReminders r:
                 if (r.F == Settings.Reminders) break;

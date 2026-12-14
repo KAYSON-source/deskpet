@@ -84,6 +84,7 @@ public sealed unsafe class Win32PetWindow : IPetWindow
     }
 
     public void Show() { visible = true; win.Show(); }
+    public void Raise() => Native.SetWindowPos(win.Hwnd, Native.HWND_TOPMOST, 0, 0, 0, 0, Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
     public void Hide() { visible = false; win.Hide(); }
     public bool Visible => visible;
     public Box Frame => Box.FromScreen(left, top, left + win.Width, top + win.Height);

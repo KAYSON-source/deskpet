@@ -577,6 +577,12 @@ public sealed class PetsPage
         var sp = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left, Width = 360 };
         var grid = PanelView.ActionGrid(p, m.Pets, m.Concealed, m.Perform, m.HasCreate);
         sp.Children.Add(grid);
+        if (m.CanFollow)
+        {
+            var follow = PanelView.FollowRow(p, m.Pets.FirstOrDefault(x => x.Status == PetStatus.Following)?.Name, m.Concealed, m.Perform);
+            follow.Margin = new Thickness(0, 10, 0, 0);
+            sp.Children.Add(follow);
+        }
         if (m.Concealed)
         {
             // 说明在左边（放不下折行），开关在右边；都在按钮那么宽里
