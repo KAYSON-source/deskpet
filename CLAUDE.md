@@ -10,6 +10,9 @@ Windows 版按 [WINDOWS_PLAN.md](WINDOWS_PLAN.md) 做，代码放在 `windows/`�
 
 ## 每一步都提交推送
 
+- 先读 [同步流程](SYNC.md)。每次开发使用独立副本和唯一的 `claude/<任务>` 分支，不与 Codex 在同一目录编辑。只提交本任务文件。提交前检查差异，合并前运行适用测试并核对 GitHub 检查。
+- 主线更新后整合并复测，冲突时保留双方工作。禁止强推、覆盖本地改动或自动清空工作区。应用更新先验证新包、备份当前安装，文档变更无需重装。
+
 - 用户已经同意：每做完一步就提交、推送到私有仓库 KAYSON-source/deskpet，不用每次问
 - 做法：新建分支 → 提交（提交说明最后一行 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`）→ 推送分支 → `git merge --no-ff` 回 main（合并说明带同样的最后一行）→ 推送 main
 - 对外公开的事（建公开仓库、放网页、上架商店、发给别人）**要先问用户**
