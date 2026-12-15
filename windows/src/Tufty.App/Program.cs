@@ -32,7 +32,7 @@ static class Program
         string outDir = Path.Combine(Path.GetTempPath(), "tufty-w3");
         for (int i = 0; i < args.Length - 1; i++) if (args[i] == "--out") outDir = args[i + 1];
 
-        var store = new PetStore(PetStore.DefaultRoot());
+        var store = new PetStore(Packaged.DataRoot());
         // 崩的那一刻记一份（「出问题时」导出的诊断报告里用）
         TuftyApp.WatchForCrashes(store);
         // 自测用：故意崩一次（不占「只开一个」：正在跑的自测就是要等它崩完再看）
