@@ -67,7 +67,7 @@ public sealed class Bubble : IDisposable
         SKTypeface.FromFamilyName(family, SKFontStyleWeight.Medium, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright) ?? fallback ?? SKTypeface.Default;
 
     /// 这个字用哪个字体：中文雅黑、韩文 Malgun Gothic、西文 Segoe UI；这几个都没有的字（emoji 之类）让系统找
-    static SKTypeface FaceFor(int cp)
+    internal static SKTypeface FaceFor(int cp)
     {
         latin ??= Face("Segoe UI");
         han ??= Face("Microsoft YaHei UI", latin);

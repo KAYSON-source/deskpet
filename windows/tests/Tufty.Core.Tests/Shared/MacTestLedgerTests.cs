@@ -13,11 +13,11 @@ public partial class MacTestLedgerTests
     {
         ["bodyColorFallsBackOnNeutralShirts"] = "W2 外表：身体颜色从照片里取",
         ["hsvRoundTrips"] = "W2 外表：颜色换算",
-        ["migrationRetryIsIdempotent"] = "仅 Mac 有旧版单桌宠迁移和重试标记，Windows 没有这条升级路径",
         ["migrationTurnsLegacyPetIntoFirstPet"] = "只在 Mac 上：从很早的单只桌宠版本升级（Windows 版没有旧版本）",
         ["migrationWithOnlyConfigKeepsSettings"] = "只在 Mac 上：从很早的单只桌宠版本升级",
         ["migrationDoesNotOverrideExistingSettings"] = "只在 Mac 上：从很早的单只桌宠版本升级",
         ["migrationWithoutLegacyFilesIsNoop"] = "只在 Mac 上：从很早的单只桌宠版本升级",
+        ["migrationRetryIsIdempotent"] = "只在 Mac 上：从很早的单只桌宠版本升级（Mac 审计加的：中途失败再来一次不会多出一只）",
         ["moveFromOldNameCopiesEverything"] = "只在 Mac 上：从旧名字 DeskPet 的文件夹搬过来",
         ["moveFromOldNameNothingToMove"] = "只在 Mac 上：从旧名字 DeskPet 的文件夹搬过来",
         ["moveFromOldNameFailureLeavesNothingHalfDone"] = "只在 Mac 上：从旧名字 DeskPet 的文件夹搬过来",

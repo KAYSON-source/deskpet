@@ -41,12 +41,15 @@ sealed partial class TuftyApp : IDisposable
     /// 多久存一次属性（秒）。和 Mac 一样
     const double SaveEvery = 30;
 
+    /// 自测时固定用的语言（Program 设）
+    public static string? ForcedLanguage;
+
     public TuftyApp(PetStore store)
     {
         Store = store;
         Tray = new TrayWindow(TrayWindow.TitleFor(store.Root));
         Settings = store.LoadSettings();
-        global::Tufty.Core.Text.Use(global::Tufty.Core.Text.Resolve(Settings.Language, CultureInfo.CurrentUICulture.Name));
+        global::Tufty.Core.Text.Use(ForcedLanguage ?? global::Tufty.Core.Text.Resolve(Settings.Language, CultureInfo.CurrentUICulture.Name));
         Stage = new Stage.Stage(Bus, Desk)
         {
             AutoHide = Settings.AutoHide,
@@ -59,6 +62,8 @@ sealed partial class TuftyApp : IDisposable
             MenuOpener = ShowMenu,
         };
         Stage.ChatOpener = OpenChat;
+        // 今天的小事（喂了几次、摸了几次、下载了几个……）：记进设置，聊天时告诉模型（和 Mac 一样，跟属性一起每 30 秒存）
+        Stage.OnTally = (k, n) => { Settings.Today.Bump(k, DateTimeOffset.Now, n); tallyDirty = true; };
         PutPetsOnDesk();
         if (Settings.PetsHidden) Stage.SetConcealed(true);
         // 上次的鼠标跟班：还是它（它不在桌面上了就算了）
@@ -166,6 +171,7 @@ sealed partial class TuftyApp : IDisposable
                 TimesPetted = s.TimesPetted, FoodsEaten = s.FoodsEaten, FilesEaten = s.FilesEaten,
                 Personality = a.Personality,
                 CanEditCutout = a.PetID is Guid id && Store.SourcePhotoPath(id) != null,
+                Persona = a.Persona,
             };
         }).ToList();
         foreach (var p in profiles.Where(p => Stage.Actor(p.Id) == null))
@@ -178,6 +184,7 @@ sealed partial class TuftyApp : IDisposable
                 TimesPetted = s.TimesPetted, FoodsEaten = s.FoodsEaten, FilesEaten = s.FilesEaten,
                 Personality = p.Temper,
                 CanEditCutout = Store.SourcePhotoPath(p.Id) != null,
+                Persona = p.Voice,
             });
         }
         return list;
@@ -254,6 +261,12 @@ sealed partial class TuftyApp : IDisposable
             case PetAction.SetPersonality t:
                 SetPersonality(t.Id, t.Personality);
                 break;
+            case PetAction.SetPersona sp:
+                SetPersona(sp.Id, sp.Persona);
+                break;
+            case PetAction.TryPersona tp:
+                TryPersona(tp.Id);
+                break;
             case PetAction.Share or PetAction.SavePack or PetAction.CopyPack or PetAction.ImportPack or PetAction.ImportFile
                 or PetAction.ConfirmImport or PetAction.RevealFile:
                 Panel.Close();
@@ -294,8 +307,32 @@ sealed partial class TuftyApp : IDisposable
         }
     }
 
-    static void Alert(string title, string detail) =>
+    /// 改人设：整理一下（去空白、截长度）再存档，桌面上的马上生效（和 Mac setPersona 一样）
+    public void SetPersona(Guid id, PetPersona raw)
+    {
+        var persona = raw.Cleaned();
+        if (Store.Profile(id) is not { } p || p.Voice.Equals(persona)) return;
+        p.Persona = persona.IsEmpty ? null : persona;
+        try { Store.SaveProfile(p); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Alert(Text.One("app.alert.persona_failed"), e.Message); return; }
+        if (Stage.Actor(id) is { } a) a.Persona = persona;
+        ScheduleBooks();
+        RefreshUI();
+    }
+
+    /// 试听：桌面上的它按人设说一句（一定带上称呼或口头禅）
+    public void TryPersona(Guid id)
+    {
+        if (Stage.Actor(id) is not { } a || Stage.IsConcealed) return;
+        a.Say(PersonaFlavor.Sample(a.Persona, a.Personality), 3.5, flavored: false);
+    }
+
+    static void Alert(string title, string detail)
+    {
+        // 测试副本不弹窗（不抢焦点、自测不会卡在这里；Mac 审计加的），打到输出里
+        if (PetStore.IsTestCopy) { Console.WriteLine($"Tufty test alert: {title}：{detail}"); return; }
         System.Windows.MessageBox.Show(detail, title, System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
+    }
 
     /// 收起来的放回桌面：从屏幕上方掉下来，说一句（全部隐藏着就先显示出来）
     public void PutOnDesk(PetProfile p)
@@ -339,8 +376,9 @@ sealed partial class TuftyApp : IDisposable
             return;
         }
         heads.Remove(id);
+        CancelChats(id);
         if (a != null) Stage.Remove(a);
-        if (Stage.Actors.Count == 0) PutDefault();
+        RefillIfEmpty();
         SaveDesk();
     }
 
@@ -360,18 +398,70 @@ sealed partial class TuftyApp : IDisposable
         foreach (var p in chosen) Put(p);
     }
 
+    /// 桌面空了：放剩下的第一只（说一句「换它上场」），一只都没有才放默认团子（和 Mac refillIfEmpty 一样）
+    void RefillIfEmpty()
+    {
+        if (Stage.Actors.Count > 0) return;
+        if (Store.ListPets().FirstOrDefault() is { } p)
+        {
+            var a = Put(p, dropIn: true);
+            if (!Stage.IsConcealed) a.Say(Text.One("app.say.refill", ("名字", p.Name)));
+        }
+        else PutDefault();
+    }
+
+    /// 找五官专用（和抠图那个分开；后台一只一只排队做，模型不同时跑两份）
+    PhotoCutter? faceCutter;
+    readonly SemaphoreSlim faceGate = new(1, 1);
+    /// 自测：后台还有几只在补表情图
+    public int FacesPending { get; private set; }
+
+    /// 照片还没有表情图：后台在头图和全身照上找眼睛和嘴、做出眨眼 / 张嘴的几张图，做好了换上
+    /// （这期间照片被换掉了、它被收起来了就作废）。全身照的给纸片人用（Mac PetController.makeFace）
+    async void MakeFaces(PetActor a, PetAssets? assets)
+    {
+        if (assets is not { HasFace: true, Face: null, BodyFace: null }) return;
+        SKImage head = assets.Head, body = assets.Body;
+        FacesPending++;
+        try
+        {
+            await faceGate.WaitAsync();
+            (FaceFrames? Face, FaceFrames? Body) made;
+            try
+            {
+                if (!Stage.Actors.Contains(a) || a.Head != head) return;
+                made = await Task.Run(() =>
+                {
+                    faceCutter ??= new PhotoCutter(ModelsDir);
+                    return (faceCutter.Faces(head), faceCutter.Faces(body));
+                });
+            }
+            finally { faceGate.Release(); }
+            if (made.Face == null && made.Body == null) return;
+            if (!Stage.Actors.Contains(a) || a.Head != head || a.BodyImage != body) return;
+            a.SetLook(head, a.Shirt, a.Skin, body, made.Face, made.Body);
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            // 找不到模型、模型出错：就不眨眼，别的照常
+            Console.Error.WriteLine($"Tufty: 表情图没做出来（{a.Name}）：{e.Message}");
+        }
+        finally { FacesPending--; }
+    }
+
     void PutDefault() => Stage.Add(null, Text.One("app.default_pet.name"), null, PetStyle.Hoodie);
 
     PetActor Put(PetProfile p, bool dropIn = false)
     {
         var assets = Store.LoadAssets(p);
-        var a = Stage.Add(p.Id, p.Name, assets?.Head, p.Style, dropIn);
+        var a = Stage.Add(p.Id, p.Name, assets?.Head, p.Style, dropIn, assets?.Shirt, assets?.Skin, assets?.Body, assets?.Face, assets?.BodyFace);
         a.Personality = p.Temper;
         a.Persona = p.Voice;
         // 读回属性，补算不在桌面上的这段时间
         a.Stats = (Store.LoadStats(p.Id) ?? new PetStats()).CaughtUp(DateTimeOffset.UtcNow);
         ApplyBook(a, DateTimeOffset.Now);
         ScheduleBooks();
+        MakeFaces(a, assets);
         return a;
     }
 
@@ -387,7 +477,12 @@ sealed partial class TuftyApp : IDisposable
         catch (Exception e) { LogDiag($"保存属性失败：{e.GetType().Name}"); }
     }
 
-    public void SaveAllStats() { foreach (var a in Stage.Actors) SaveStats(a); }
+    bool tallyDirty;
+    public void SaveAllStats()
+    {
+        foreach (var a in Stage.Actors) SaveStats(a);
+        if (tallyDirty) { tallyDirty = false; SaveSettings(); }
+    }
 
     public void SaveSettings()
     {
@@ -407,9 +502,7 @@ sealed partial class TuftyApp : IDisposable
     public void DemoLink(PetLink l)
     {
         if (Stage.IsConcealed) return;
-        Stage.ResetLinkCooldowns();
-        foreach (var h in Happening.Demo(l)) Stage.Dispatch(h, force: true);
-        if (Happening.DemoEnd(l) is var (after, end)) Stage.After(after, () => Stage.Dispatch(end, force: true));
+        Stage.Preview(l);
     }
 
     // MARK: 隐藏全部（托盘、快捷键）
@@ -705,7 +798,7 @@ sealed partial class TuftyApp : IDisposable
     const uint MF_CHECKED = 0x8, MF_SEPARATOR = 0x800;
 
     /// 右键某一只的菜单（和 Mac petMenu 一样；跟它说话、造型、装扮、跟班、分享等那几项随 W2 / W7 加）
-    public enum PetCmd { Chat = 499, Detail = 500, EditCutout, Feed, Awake, Sleep, Undock, Dock, Recall, PutAway, Delete, NewPet, Follow, FollowBack, PersonalityBase = 600 }
+    public enum PetCmd { Chat = 499, Detail = 500, EditCutout, Feed, Awake, Sleep, Undock, Dock, Recall, PutAway, Delete, NewPet, Follow, FollowBack, Share, PersonalityBase = 600 }
 
     public List<TrayItem> PetMenu(PetActor a)
     {
@@ -742,6 +835,7 @@ sealed partial class TuftyApp : IDisposable
         if (a.PetID != null)
         {
             items.Add(TrayItem.Separator);
+            items.Add(new((int)PetCmd.Share, Text.One("menu.pet.share")));
             items.Add(new((int)PetCmd.PutAway, Text.One("menu.pet.put_away"), Enabled: Stage.Actors.Count > 1));
             items.Add(new((int)PetCmd.Delete, Text.One("menu.pet.delete", ("名字", a.Name))));
         }
@@ -761,6 +855,7 @@ sealed partial class TuftyApp : IDisposable
             case (int)PetCmd.Chat: OpenChat(a); break;
             case (int)PetCmd.Detail: ShowPets(id, focus: !PetStore.IsTestCopy); break;
             case (int)PetCmd.EditCutout: ShowEditCutout(id); break;
+            case (int)PetCmd.Share: Perform(new PetAction.Share(id)); break;
             case (int)PetCmd.Feed: Stage.SpawnFood(a); break;
             case (int)PetCmd.Awake when sleeping: a.ToggleSleep(); break;
             case (int)PetCmd.Sleep when !sleeping: a.ToggleSleep(); break;
@@ -877,6 +972,7 @@ sealed partial class TuftyApp : IDisposable
     {
         try
         {
+            // 素材和修图记录一起换：要么都换上，要么都不变（Mac 审计加的）
             Store.UpdateAssets(id, assets, PhotoCutter.Version, edits);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -888,7 +984,8 @@ sealed partial class TuftyApp : IDisposable
         heads.Remove(id);
         if (Stage.Actor(id) is { } a)
         {
-            a.SetHead(assets.Head);
+            a.SetLook(assets.Head, assets.Shirt, assets.Skin, assets.Body, assets.Face, assets.BodyFace);
+            MakeFaces(a, assets);       // 新的头图还没有表情图：后台补上
             if (!Stage.IsConcealed) a.Say(Text.One("app.say.cutout_saved"));
         }
         RefreshUI();
@@ -902,14 +999,14 @@ sealed partial class TuftyApp : IDisposable
     /// 「下载」「屏幕截图」看哪个文件夹：你自己的；数据副本（自测、调试）绝不碰真的，用副本里的假文件夹
     string WatchedFolder(Guid known, string fakeName, string fallback, string envName)
     {
-        // 和 Mac 一样：环境变量指定的文件夹优先（在测试副本上试真的下载、截图用；只看，不改里面的东西）
-        if (Environment.GetEnvironmentVariable(envName) is { Length: > 0 } env) return env;
+        // 和 Mac 一样（Mac 审计以后）：测试副本一律只看副本里的假文件夹，绝不碰真的；环境变量只在平时有用
         if (PetStore.IsTestCopy)
         {
             var d = Path.Combine(Store.Root, fakeName);
             Directory.CreateDirectory(d);
             return d;
         }
+        if (Environment.GetEnvironmentVariable(envName) is { Length: > 0 } env) return env;
         return WinRead.KnownFolder(known) ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), fallback);
     }
 
@@ -988,6 +1085,7 @@ sealed partial class TuftyApp : IDisposable
             });
         }
         Calendar = new CalendarSensor(new CalendarFeedReader(() => Settings.CalendarFeeds), () => Settings.CalendarLead, () => Settings.CalendarsOff);
+        PropLayer.FileIcon = FileIcon.For;   // 叼来的文件用系统的图标
         Sensors = new SensorHub(Bus, [new IdleSensor(WinRead.SecondsSinceInput), new LateNightSensor(WinRead.SecondsSinceInput, () => DateTime.Now.Hour)]);
         Sensors.SetReminders(Settings.Reminders);
         Sensors.Start(Settings.DisabledSensors);
@@ -1124,6 +1222,12 @@ sealed partial class TuftyApp : IDisposable
     public void OpenPackFromOutside(string path)
     {
         ShowPets(null, focus: !PetStore.IsTestCopy);
+        // 一次只导入一个（Mac 审计加的）：上一个还在问「要不要导入」，就先说一声
+        if (PetsModel.Importing != null)
+        {
+            PetsModel.SetNotice(new Notice(Text.One("app.share.one_at_a_time"), IsError: true));
+            return;
+        }
         OpenPack(path);
     }
 
@@ -1169,10 +1273,11 @@ sealed partial class TuftyApp : IDisposable
         OnboardingWin = null;
     }
 
-    /// 团子站着的全身照（介绍第一页的插图）
+    /// 默认团子穿卫衣站着的全身照（介绍第一页的插图，和 Mac 一样）
     static System.Windows.Media.ImageSource MascotImage()
     {
-        using var still = MochiPainter.Still(null, 340);
+        using var look = PetLooks.Make(PetStyle.Hoodie, null, PetDefaults.Shirt, PetDefaults.Skin);
+        using var still = Portrait.Render(look, 2)!;
         using var data = still.Encode(SKEncodedImageFormat.Png, 100);
         var bmp = new System.Windows.Media.Imaging.BitmapImage();
         bmp.BeginInit();
@@ -1394,7 +1499,7 @@ sealed partial class TuftyApp : IDisposable
     public void Dispose()
     {
         CloseChat();
-        chatTask?.Cancel();
+        CancelChats();
         voiceTask?.Cancel();
         Sensors.StopAll();
         Links.StopAll();
@@ -1404,6 +1509,7 @@ sealed partial class TuftyApp : IDisposable
         AboutWin.Close();
         CreateWin?.Close();
         cutter?.Dispose();
+        if (faceGate.Wait(0)) faceCutter?.Dispose();      // 后台还在找五官就不拆（马上退出了）
         ThemeStore.Shared.Changed -= ThemeChanged;
         Panel.Close();
         PetsWin.Close();
