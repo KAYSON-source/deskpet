@@ -34,13 +34,27 @@ public sealed class PetStore
     /// 默认位置 %LOCALAPPDATA%\Tufty；设了 DESKPET_DATA_DIR 就用它
     public static string DefaultRoot()
     {
-        string? custom = Environment.GetEnvironmentVariable(DataDirVariable);
-        if (!string.IsNullOrEmpty(custom)) return Path.GetFullPath(custom);
-        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), FolderName);
+        return ResolveRoot(Environment.GetEnvironmentVariable(DataDirVariable),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), FolderName));
     }
 
-    /// 用的是测试副本（不碰真的数据、全局快捷键）
-    public static bool IsTestCopy => Environment.GetEnvironmentVariable(DataDirVariable) != null;
+    internal static string ResolveRoot(string? custom, string production)
+    {
+        if (custom == null) return production;
+        if (string.IsNullOrWhiteSpace(custom)) throw new ArgumentException(nameof(custom));
+        string full = Path.GetFullPath(custom);
+        string candidate = Path.TrimEndingDirectorySeparator(full) + Path.DirectorySeparatorChar;
+        string real = Path.TrimEndingDirectorySeparator(Path.GetFullPath(production)) + Path.DirectorySeparatorChar;
+        if (Path.GetPathRoot(full) == Path.TrimEndingDirectorySeparator(full) ||
+            candidate.StartsWith(real, StringComparison.OrdinalIgnoreCase) ||
+            real.StartsWith(candidate, StringComparison.OrdinalIgnoreCase))
+            throw new IOException("测试目录不能与正式存档重叠");
+        for (DirectoryInfo? d = new DirectoryInfo(Path.Combine(full, "pets")); d != null; d = d.Parent)
+            if (d.LinkTarget != null) throw new IOException("测试目录不能经过链接");
+        return full;
+    }
+
+    public static bool IsTestCopy => !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(DataDirVariable));
 
     string PetsDir => Path.Combine(Root, "pets");
     string SettingsPath => Path.Combine(Root, "settings.json");
@@ -52,9 +66,20 @@ public sealed class PetStore
 
     // MARK: 设置
 
-    public AppSettings LoadSettings() => Load(SettingsPath, AppSettings.From) ?? new AppSettings();
+    string BackupPath => Path.Combine(Root, "settings.previous.json");
+    public AppSettings LoadSettings() => !File.Exists(SettingsPath) ? new AppSettings() :
+        Load(SettingsPath, AppSettings.From) ?? Load(BackupPath, AppSettings.From) ?? new AppSettings { PetsHidden = true };
 
-    public void SaveSettings(AppSettings s) => WriteAtomic(SettingsPath, s.ToJson());
+    public void SaveSettings(AppSettings s)
+    {
+        if (File.Exists(SettingsPath))
+        {
+            string path = Load(SettingsPath, AppSettings.From) != null ? BackupPath :
+                Path.Combine(Root, $"settings.invalid-{Guid.NewGuid():N}.json");
+            WriteAtomic(path, File.ReadAllBytes(SettingsPath));
+        }
+        WriteAtomic(SettingsPath, s.ToJson());
+    }
 
     // MARK: 桌宠
 
@@ -142,11 +167,19 @@ public sealed class PetStore
             Personality = personality,
         };
         Directory.CreateDirectory(Dir(p.Id));
-        WriteImages(assets, p.Id);
-        if (sourcePhoto != null) CopyReplacing(sourcePhoto, FileOf(p.Id, "source.img"));
-        if (edits != null) SaveEdits(p.Id, edits);
-        SaveProfile(p);
-        return p;
+        try
+        {
+            WriteImages(assets, p.Id);
+            if (sourcePhoto != null) CopyReplacing(sourcePhoto, FileOf(p.Id, "source.img"));
+            if (edits != null) SaveEdits(p.Id, edits);
+            SaveProfile(p);
+            return p;
+        }
+        catch
+        {
+            Directory.Delete(Dir(p.Id), recursive: true);
+            throw;
+        }
     }
 
     // MARK: 桌宠包
@@ -189,12 +222,39 @@ public sealed class PetStore
     public List<PetProfile> SamePets(Guid origin) => ListPets().Where(p => p.Id == origin || p.Origin == origin).ToList();
 
     /// 重新抠图后替换素材
-    public PetProfile UpdateAssets(Guid id, PetAssets assets, int? algo)
+    public PetProfile UpdateAssets(Guid id, PetAssets assets, int? algo, CutoutEdits? edits = null)
     {
         var p = Profile(id) ?? throw new FileNotFoundException("没有这只桌宠", FileOf(id, "profile.json"));
-        WriteImages(assets, id);
+        // 所有新内容先编码成功，再逐个原子替换。后续失败时倒序恢复已替换的文件。
         p.Shirt = assets.Shirt; p.Skin = assets.Skin; p.HasFace = assets.HasFace; p.Algo = algo;
-        SaveProfile(p);
+        var changes = new List<(string Name, byte[]? Data)>
+        {
+            ("head.png", EncodePng(assets.Head)), ("body.png", EncodePng(assets.Body)),
+            ("profile.json", SwiftJson.WriteBytes(p.ToJson()))
+        };
+        if (edits != null) changes.Add(("edits.json", edits.IsEmpty ? null : SwiftJson.WriteBytes(edits.ToJson())));
+        var rollback = new Stack<(string Path, byte[]? Data)>();
+        static void Apply(string path, byte[]? data)
+        {
+            if (data == null) File.Delete(path);
+            else WriteAtomic(path, data);
+        }
+        try
+        {
+            foreach (var (name, data) in changes)
+            {
+                string path = FileOf(id, name);
+                if (Directory.Exists(path)) throw new IOException(name);
+                byte[]? old = File.Exists(path) ? File.ReadAllBytes(path) : null;
+                Apply(path, data);
+                rollback.Push((path, old));
+            }
+        }
+        catch
+        {
+            foreach (var entry in rollback) Apply(entry.Path, entry.Data);
+            throw;
+        }
         return p;
     }
 
@@ -247,10 +307,12 @@ public sealed class PetStore
         WritePng(a.Body, FileOf(id, "body.png"));
     }
 
-    public static void WritePng(SKImage img, string path)
+    public static void WritePng(SKImage img, string path) => WriteAtomic(path, EncodePng(img));
+
+    static byte[] EncodePng(SKImage img)
     {
         using var data = img.Encode(SKEncodedImageFormat.Png, 100);
-        WriteAtomic(path, data.ToArray());
+        return data?.ToArray() ?? throw new IOException("PNG");
     }
 
     public static SKImage? LoadImage(string path)

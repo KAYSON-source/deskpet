@@ -97,22 +97,26 @@ public sealed class AppSettings : Stored
         };
         if (TagalongID is { } t) o["tagalongID"] = SwiftJson.Uuid(t);
         if (CalendarFeeds.Count > 0) o["calendarFeeds"] = new JsonArray([.. CalendarFeeds.Select(f => f.ToJson())]);
-        if (SeenCrashAt is { } c) o["seenCrashAt"] = SwiftJson.Date(c);
+        if (SeenCrashAt is { } c)
+        {
+            o["seenCrashAt"] = SwiftJson.Date(c);
+            if (c.Ticks % TimeSpan.TicksPerSecond != 0)
+                o["seenCrashSeconds"] = (c - DateTimeOffset.UnixEpoch).TotalSeconds;
+        }
         if (Language is { } l) o["language"] = l;
         return o;
     }
 
-    /// 读的时候缺字段就用默认值。和 Mac 版一样：前几项（Mac 写的是 try）类型不对整个设置读不出来；
-    /// 后加的那些（Mac 写的是 try?）坏了只影响它自己
+    /// 每个字段独立恢复，损坏的隐藏开关按隐藏处理。
     public static AppSettings From(JsonNode n)
     {
         var o = SwiftJson.Object(n);
         var s = new AppSettings
         {
-            AutoHide = o.Strict("autoHide", Bool) ?? true,
-            DisabledSensors = o.StrictRef("disabledSensors", x => SwiftJson.List(x, SwiftJson.String)) ?? [],
-            PetsHidden = o.Strict("petsHidden", Bool) ?? false,
-            ThemeID = o.StrictRef("themeID", SwiftJson.String) ?? "mist",
+            AutoHide = o.Loose("autoHide", Bool) ?? true,
+            DisabledSensors = o.LooseRef("disabledSensors", x => SwiftJson.List(x, SwiftJson.String)) ?? [],
+            PetsHidden = o.Loose("petsHidden", Bool) ?? o.Raw.ContainsKey("petsHidden"),
+            ThemeID = o.LooseRef("themeID", SwiftJson.String) ?? "mist",
             PetScale = o.Loose("petScale", Double) ?? PetSize.Standard,
             Reminders = o.Loose("reminders", x => Raw.Or(x, ReminderFrequency.Normal)) ?? ReminderFrequency.Normal,
             // 存坏了的快捷键（缺字段、不合规）就用默认的
@@ -136,8 +140,12 @@ public sealed class AppSettings : Stored
             CalendarFeeds = o.LooseRef("calendarFeeds", x => SwiftJson.List(x, CalendarFeed.From)) ?? [],
         };
         // 旧版（只能放一只）存的是 activePetID
-        s.ActivePetIDs = o.StrictRef("activePetIDs", x => SwiftJson.List(x, SwiftJson.Uuid))
-            ?? (o.Strict("activePetID", SwiftJson.Uuid) is { } one ? [one] : []);
+        if (o.Loose("seenCrashSeconds", Double) is double seconds && seconds > -62135596800 && seconds < 253402300799)
+            s.SeenCrashAt = DateTimeOffset.UnixEpoch.AddTicks((long)Math.Round(seconds * TimeSpan.TicksPerSecond));
+        s.ActivePetIDs = o.LooseRef("activePetIDs", x => SwiftJson.List(x, SwiftJson.String))?
+            .Select(text => Guid.TryParse(text, out var id) ? id : (Guid?)null)
+            .OfType<Guid>().Distinct().ToList()
+            ?? (o.Loose("activePetID", SwiftJson.Uuid) is { } one ? [one] : []);
         return s;
     }
 }

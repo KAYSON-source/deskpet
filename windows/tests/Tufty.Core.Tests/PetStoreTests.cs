@@ -33,14 +33,100 @@ public class PetStoreTests
     }
 
     [Fact]
-    public void BrokenEarlySettingMakesTheWholeFileDefault()
+    public void SettingsRecoverPerField()
     {
-        // Mac 版前几项写的是 try：类型不对整个设置读不出来，用默认的（两边一样）
         using var t = new TempStore();
-        t.Write("settings.json", """{"autoHide": "no", "themeID": "mint"}""");
-        Assert.Equal(new AppSettings(), t.Store.LoadSettings());
+        t.Write("settings.json", """{"autoHide":"no","themeID":"mint","petsHidden":true}""");
+        var s = t.Store.LoadSettings();
+        Assert.True(s.AutoHide);
+        Assert.True(s.PetsHidden);
+        Assert.Equal("mint", s.ThemeID);
         t.Write("settings.json", "这不是 JSON");
-        Assert.Equal(new AppSettings(), t.Store.LoadSettings());
+        Assert.True(t.Store.LoadSettings().PetsHidden);
+    }
+
+    [Fact]
+    public void RepeatedActiveIDs()
+    {
+        using var t = new TempStore();
+        var id = Guid.NewGuid();
+        t.Store.SaveSettings(new AppSettings { ActivePetIDs = [id, id] });
+        Assert.Equal([id], t.Store.LoadSettings().ActivePetIDs);
+    }
+
+    [Fact]
+    public void CrashCursorSurvivesRestart()
+    {
+        using var t = new TempStore();
+        var when = DateTimeOffset.FromUnixTimeMilliseconds(1800000000560);
+        t.Store.SaveSettings(new AppSettings { SeenCrashAt = when });
+        Assert.Equal(when.ToUnixTimeMilliseconds(), new PetStore(t.Dir).LoadSettings().SeenCrashAt?.ToUnixTimeMilliseconds());
+    }
+
+    [Fact]
+    public void InvalidSettingsRetainedAndRecovered()
+    {
+        using var t = new TempStore();
+        var s = new AppSettings { PetsHidden = true, ThemeID = "clay" };
+        t.Store.SaveSettings(s);
+        t.Store.SaveSettings(new AppSettings());
+        t.Write("settings.json", "{");
+        Assert.Equal(s, t.Store.LoadSettings());
+        t.Store.SaveSettings(s);
+        Assert.Equal("{", File.ReadAllText(Assert.Single(Directory.GetFiles(t.Dir, "settings.invalid-*"))));
+    }
+
+    [Fact]
+    public void RejectUnsafeTestLocations()
+    {
+        using var t = new TempStore();
+        string real = t.PathOf("Tufty");
+        Assert.Throws<ArgumentException>(() => PetStore.ResolveRoot(" ", real));
+        foreach (string dir in new[] { real, t.Dir, Path.Combine(real, "child") })
+            Assert.Throws<IOException>(() => PetStore.ResolveRoot(dir, real));
+        Assert.Equal(t.PathOf("copy"), PetStore.ResolveRoot(t.PathOf("copy"), real));
+    }
+
+    [Fact]
+    public void SourceIsIndependent()
+    {
+        using var t = new TempStore();
+        t.Write("original.jpg", "pixels");
+        var p = t.Store.CreatePet("A", PetStyle.Paper, Img.Assets(), 1, t.PathOf("original.jpg"));
+        File.Delete(t.PathOf("original.jpg"));
+        Assert.Equal("pixels", File.ReadAllText(t.Store.SourcePhotoPath(p.Id)!));
+    }
+
+    [Fact]
+    public void FailedCreationRollsBack()
+    {
+        using var t = new TempStore();
+        Assert.ThrowsAny<IOException>(() => t.Store.CreatePet("A", PetStyle.Paper, Img.Assets(), 1, t.PathOf("missing.jpg")));
+        Assert.Empty(Directory.GetDirectories(t.PathOf("pets")));
+    }
+
+    [Fact]
+    public void UpdateDetectsWriteFailure()
+    {
+        using var t = new TempStore();
+        var p = t.Store.CreatePet("A", PetStyle.Paper, Img.Assets(), 1, null);
+        string path = t.PathOf("pets", PetStore.Name(p.Id), "body.png");
+        File.Delete(path);
+        Directory.CreateDirectory(path);
+        Assert.Throws<IOException>(() => t.Store.UpdateAssets(p.Id, Img.Assets(), 2));
+        Assert.Equal(1, t.Store.Profile(p.Id)?.Algo);
+    }
+
+    [Fact]
+    public void RollbackIfEditsCannotBeWritten()
+    {
+        using var t = new TempStore();
+        var p = t.Store.CreatePet("A", PetStyle.Paper, Img.Assets(), 1, null);
+        string folder = t.PathOf("pets", PetStore.Name(p.Id));
+        Directory.CreateDirectory(Path.Combine(folder, "edits.json"));
+        var edits = new CutoutEdits { HeadBox = (0.1, 0.1, 0.4, 0.3) };
+        Assert.Throws<IOException>(() => t.Store.UpdateAssets(p.Id, Img.Assets(), 2, edits));
+        Assert.Equal(1, t.Store.Profile(p.Id)?.Algo);
     }
 
     // MARK: 桌宠

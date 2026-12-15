@@ -877,8 +877,7 @@ sealed partial class TuftyApp : IDisposable
     {
         try
         {
-            Store.UpdateAssets(id, assets, PhotoCutter.Version);
-            Store.SaveEdits(id, edits);
+            Store.UpdateAssets(id, assets, PhotoCutter.Version, edits);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
