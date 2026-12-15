@@ -25,7 +25,7 @@ sealed partial class TuftyApp : IDisposable
     /// 启动时就带着一个桌宠包（双击 .tufty 打开的）：启动好了再打开
     public string? PendingPack;
     /// 开机自动启动（测试副本只记在内存里）
-    public readonly ILoginItem Login = PetStore.IsTestCopy ? new MemoryLoginItem() : new RunKeyLoginItem();
+    public readonly ILoginItem Login = PetStore.IsTestCopy ? new MemoryLoginItem() : Packaged.IsPackaged ? new StartupTaskLoginItem() : new RunKeyLoginItem();
     /// 隐藏 / 显示全部的快捷键现在用的是哪个（没开、注册不上、测试副本时是 null）
     public HotKeySpec? HideKey { get; private set; }
     /// 快捷键想开但注册不上（被别的程序占了）
@@ -1112,9 +1112,10 @@ sealed partial class TuftyApp : IDisposable
             SaveSettings();
         }
         if (!Stage.IsConcealed)
+            // 打招呼的这几秒里不让大脑自己的闲话（比如困了说「晚安」）盖掉它
             foreach (var a in Stage.Actors)
-                a.Say(Text.One(a.PetID != null ? "app.say.launch.back" : firstRun ? "app.say.launch.first_run" : "app.say.launch.no_pets"),
-                    a.PetID != null ? 3 : firstRun ? 4 : 7);
+                a.SayImportant(Text.One(a.PetID != null ? "app.say.launch.back" : firstRun ? "app.say.launch.first_run" : "app.say.launch.no_pets"),
+                    a.PetID != null ? 3 : firstRun ? 4 : 7, flavored: true);
         // 双击桌宠包打开的：直接去导入（第一次打开也不先弹新手介绍）
         if (PendingPack is { } pack) { PendingPack = null; OpenPackFromOutside(pack); }
         else if (firstRun) ShowOnboarding();

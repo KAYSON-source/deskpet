@@ -12,5 +12,7 @@
     <PlatformTarget>x64</PlatformTarget>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
+    <!-- .NET 自己的提示文字只要 Tufty 有的三种语言（打包时少带十几种用不上的） -->
+    <SatelliteResourceLanguages>zh-Hans;ko;en</SatelliteResourceLanguages>
   </PropertyGroup>
 </Project>

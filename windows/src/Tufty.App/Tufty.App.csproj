@@ -8,6 +8,8 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyName>Tufty</AssemblyName>
     <RootNamespace>Tufty.App</RootNamespace>
+    <!-- 图标：windows/packaging/make-assets.ps1 从 Mac 的 AppIcon.icns 生成 -->
+    <ApplicationIcon>..\..\packaging\Tufty.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
