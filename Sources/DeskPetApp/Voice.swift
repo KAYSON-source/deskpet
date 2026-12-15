@@ -7,7 +7,49 @@ import PetVoice
 // 会说话（第 4 阶段）：选哪张嘴、拼发出去的文字、记账、设置页的「试一试」「看看会发什么」。
 // 测试副本一律用假模型（不联网、不花钱），Key 也只放在内存里
 
+// 流可能在 UI 逐字显示时已收到计费数据。保留服务器已报告的增量，取消也要结算。
+final class VoiceMeter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var total = VoiceUsage()
+    func add(_ usage: VoiceUsage) { lock.withLock { total = total + usage } }
+    var usage: VoiceUsage { lock.withLock { total } }
+}
+
+struct VoiceRequest {
+    let id = UUID()
+    var engine: VoiceEngine
+    let paid: ClaudeModel?
+    let meter = VoiceMeter()
+}
+
 extension AppDelegate {
+    /// 所有入口在主线程先预留，再启动请求。输入按 UTF-8 字节与协议开销保守估算。
+    func reserveVoice(bytes: Int, book: Bool = false) -> Result<VoiceRequest, VoiceError> {
+        voiceEngine().flatMap { picked in
+            var request = VoiceRequest(engine: picked.engine, paid: picked.paid)
+            guard let model = picked.paid else { return .success(request) }
+            let output = book ? ClaudeVoiceEngine.bookMaxTokens : ClaudeVoiceEngine.maxTokens
+            let estimate = model.price.cost(VoiceUsage(output: output, cacheWrite: bytes + 1024))
+            if let cap = settings.voice.dailyCap,
+               settings.voiceSpend.today(now: Date()) + voiceReservations.values.reduce(0, +) + estimate > cap {
+                return .failure(.unavailable(Tr.s("app.voice.estimate_limit", ["金额": VoiceLedger.money(cap)])))
+            }
+            voiceReservations[request.id] = estimate
+            if var remote = request.engine as? ClaudeVoiceEngine {
+                let meter = request.meter
+                remote.onUsage = { meter.add($0) }
+                request.engine = remote
+            }
+            return .success(request)
+        }
+    }
+
+    func settleVoice(_ request: VoiceRequest, usage: VoiceUsage) {
+        guard voiceReservations.removeValue(forKey: request.id) != nil else { return }
+        let reported = request.meter.usage
+        charge(request.paid, reported == VoiceUsage() ? usage : reported)
+    }
+
     /// 「试一试」时替你说的那句
     static var voiceTryMessage: String { Tr.s("prompt.chat.try") }
 
@@ -130,7 +172,15 @@ extension AppDelegate {
             rewriteBooks()
             return
         case .clearChats:
-            store.deleteAllChats()
+            for task in chatTasks.values { task.cancel() }
+            chatTasks.removeAll()
+            chatWindow?.model.waiting = false
+            lastChatTurns = []
+            for a in stage.actors { a.hush() }
+            let failures = store.deleteAllChats()
+            if failures > 0 {
+                alert(Tr.s("talk.history.confirm.clear"), Tr.s("app.chat.clear_failed", ["个数": String(failures)]))
+            }
             return
         case .openClaudeConsole:
             open(URL(string: "https://console.anthropic.com/settings/keys")!)
@@ -178,8 +228,10 @@ extension AppDelegate {
             voiceTry = DPVoiceTry(ok: false, text: Tr.s("app.voice.try.no_pet"))
             return
         }
-        let picked: (engine: VoiceEngine, paid: ClaudeModel?)
-        switch voiceEngine() {
+        let system = voiceSystem(for: a)
+        let turns = VoicePrompt.chat(history: [], message: Self.voiceTryMessage, today: voiceToday())
+        let picked: VoiceRequest
+        switch reserveVoice(bytes: system.utf8.count + turns.reduce(0) { $0 + $1.text.utf8.count }) {
         case .failure(let e):
             voiceTrying = false
             voiceTry = DPVoiceTry(ok: false, text: e.message, detail: Self.voiceHint(e))
@@ -188,22 +240,22 @@ extension AppDelegate {
             picked = p
         }
         voiceTrying = true
-        let system = voiceSystem(for: a)
-        let turns = VoicePrompt.chat(history: [], message: Self.voiceTryMessage, today: voiceToday())
         let engineName = isTestCopy ? Tr.s("app.voice.engine.fake") : settings.voice.engine == .claude ? picked.paid?.title ?? "Claude" : Tr.s("app.voice.engine.apple")
         let start = Date()
         if !stage.isConcealed { a.say("…", duration: 40, flavored: false) }
         voiceTask = Task { [weak self] in
+            var usage = VoiceUsage()
+            defer { self?.settleVoice(picked, usage: usage) }
             do {
+                try Task.checkCancellation()
                 let r = try await picked.engine.complete(system: system, turns: turns)
+                usage = r.usage
                 guard let self, !Task.isCancelled else { return }
                 let text = VoicePrompt.tidy(r.text)
                 let secs = Tr.s("app.voice.try.seconds", ["秒数": String(format: "%.1f", Date().timeIntervalSince(start))])
                 var detail = "\(engineName) · \(secs)"
                 if let m = picked.paid {
                     let cost = m.price.cost(r.usage)
-                    self.settings.voiceSpend.add(cost, now: Date())
-                    self.saveSettings()
                     let inTokens = r.usage.input + r.usage.cacheRead + r.usage.cacheWrite
                     detail += Tr.s("app.voice.try.tokens", ["输入": "\(inTokens)", "输出": "\(r.usage.output)", "费用": Self.voiceCost(cost)])
                     if self.isTestCopy { detail += Tr.s("app.voice.try.test_copy") }

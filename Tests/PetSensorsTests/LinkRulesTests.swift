@@ -173,7 +173,7 @@ private func item(_ name: String, _ size: Int64 = 1000, q: Bool = true, dir: Boo
     let done = r.update(mixed, now: 3.2)
     #expect(done == ["a.png", "b.png"])
     let h = DownloadRule.happening(done, folder: URL(fileURLWithPath: "/tmp/dl"))
-    #expect(h == .downloaded(name: "a.png 等 2 个", path: "/tmp/dl/a.png"))
+    #expect(h == .downloaded(name: "a.png 等 2 个", path: "/tmp/dl/a.png", count: 2))
     #expect(DownloadRule.happening(["c.pdf"], folder: URL(fileURLWithPath: "/tmp/dl"))
             == .downloaded(name: "c.pdf", path: "/tmp/dl/c.pdf"))
 }

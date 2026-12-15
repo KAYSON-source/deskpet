@@ -106,6 +106,7 @@ import PetRender
     /// 放一只桌宠到桌面上。dropIn = 从屏幕上方掉下来（运行中新加的）；否则在地面附近出现（启动时）
     @discardableResult
     package func add(id: UUID?, name: String, assets: PetAssets, style: PetStyle, dropIn: Bool = false) -> PetController {
+        if let id, let existing = actor(id: id) { return existing }
         let a = PetController(id: id, name: name, assets: assets, style: style, stage: self)
         a.autoHide = autoHide
         a.setScale(petScale)
@@ -338,6 +339,9 @@ import PetRender
     /// 把食物拖到某只桌宠身上松手 = 亲手喂它
     func foodReleased(_ f: FoodItem) {
         for a in actors.reversed() where a.tryHandFeed(f) { return }
+        let area = screen(containing: f.pos).visibleFrame
+        f.pos.x = min(max(f.pos.x, area.minX + 60), area.maxX - 60)
+        f.applyPosition()
     }
 
     // MARK: 每帧
@@ -473,31 +477,61 @@ import PetRender
 
     // MARK: 电脑联动
 
+    private var activeLinks = Set<PetLink>()
+    private var previewGeneration: [PetLink: Int] = [:]
+
+    /// 预览不参与统计、真实冷却和免打扰。真实状态优先，过期的收尾不能撤销新状态。
+    package func preview(_ link: PetLink) {
+        guard !activeLinks.contains(link), !isConcealed else { return }
+        previewGeneration[link, default: 0] += 1
+        let token = previewGeneration[link]
+        for h in Happening.demo(link) { dispatch(h, force: true, previewing: true) }
+        if let (delay, end) = Happening.demoEnd(link) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                guard let self, self.previewGeneration[link] == token else { return }
+                self.dispatch(end, force: true, previewing: true)
+            }
+        }
+    }
+
     /// 一件电脑上的事：按规则派一只或几只去（几只一起的错开一点时间、台词不重样）
-    /// - force: 演示用，不管设置里的开关
-    package func dispatch(_ h: Happening, force: Bool = false) {
+    /// - force: 自测时可绕过设置开关
+    package func dispatch(_ h: Happening, force: Bool = false, previewing: Bool = false) {
         lastDispatch = []
         guard force || linkEnabled(h.link) else { return }
         // 开视频会议时不陪你打字（大家都躲在边上，会议里打字不该把谁叫出来）
         if h == .typingStarted && quiet.reasons.contains(.meeting) { return }
-        switch h {
-        case .downloaded: onTally?(.downloaded, 1)
-        case .screenshot: onTally?(.screenshot, 1)
-        case .meetingStarted: onTally?(.meeting, 1)
-        case .typedLong: onTally?(.typedLong, 1)
-        default: break
+        if !previewing {
+            if h.isState {
+                previewGeneration[h.link, default: 0] += 1
+                switch h {
+                case .busy, .overheated, .batteryLow, .focusStarted, .typingStarted, .meetingStarted:
+                    activeLinks.insert(h.link)
+                default: activeLinks.remove(h.link)
+                }
+            }
+            switch h {
+            case .downloaded(_, _, let count): onTally?(.downloaded, count)
+            case .screenshot: onTally?(.screenshot, 1)
+            case .meetingStarted: onTally?(.meeting, 1)
+            case .typedLong: onTally?(.typedLong, 1)
+            default: break
+            }
         }
+        let previewToken = previewGeneration[h.link]
+        var routing = previewing ? Dispatcher() : dispatcher
+        defer { if !previewing { dispatcher = routing } }
         // 结束免打扰的事（开完会、休息时间到）先解除再派，好让它说出来；开始的派完再进入
         let ends: Bool
         switch h { case .meetingEnded, .breakStarted, .focusEnded: ends = true; default: ends = false }
-        if ends { quiet.apply(h) }
-        defer { if !ends { quiet.apply(h) } }
+        if ends && !previewing { quiet.apply(h) }
+        defer { if !ends && !previewing { quiet.apply(h) } }
         // 跟班不派：它专心跟着指针。状态类的（电脑热、没电）悄悄告诉它，不跟班了照样知道
         let live = actors.filter { !$0.isConcealed && !$0.isFollowing }
         if let f = follower, !f.isConcealed {
             if live.isEmpty {
                 // 桌面上没别的了：在跟班旁边冒个气泡
-                let plan = dispatcher.plan(h, pets: [Dispatcher.Pet(id: 0, x: tagalong?.feet.x ?? f.feet.x, free: true, awake: true)],
+                let plan = routing.plan(h, pets: [Dispatcher.Pet(id: 0, x: tagalong?.feet.x ?? f.feet.x, free: true, awake: true)],
                                            mouseX: NSEvent.mouseLocation.x, now: CACurrentMediaTime(),
                                            quiet: quiet.isQuiet, frequency: reminders, seed: Int.random(in: 0..<60))
                 if let p = plan.first { f.notice(h, cue: p.cue) }
@@ -513,7 +547,7 @@ import PetRender
             return
         }
         let pets = live.enumerated().map { i, a in Dispatcher.Pet(id: i, x: a.feet.x, free: a.canReact, awake: a.isAwake) }
-        var plan = dispatcher.plan(h, pets: pets, mouseX: NSEvent.mouseLocation.x, now: CACurrentMediaTime(),
+        var plan = routing.plan(h, pets: pets, mouseX: NSEvent.mouseLocation.x, now: CACurrentMediaTime(),
                                    quiet: quiet.isQuiet, frequency: reminders, seed: Int.random(in: 0..<60))
         // 「歇会儿手吧」让正在敲键盘的那只说（不一定是离鼠标最近的）
         if h == .typedLong, let first = plan.first, let i = live.firstIndex(where: { $0.activity == .typing }) {
@@ -526,6 +560,7 @@ import PetRender
                 // 晚到的那几只：这段时间里这项联动被关掉过（哪怕马上又打开了）就不去了
                 DispatchQueue.main.asyncAfter(deadline: .now() + p.delay) { [weak self, weak a] in
                     guard let self, self.linkGeneration[h.link, default: 0] == gen, force || self.linkEnabled(h.link) else { return }
+                    guard (!previewing && !h.isState) || self.previewGeneration[h.link] == previewToken else { return }
                     a?.perform(h, cue: p.cue)
                 }
             }
@@ -539,6 +574,8 @@ import PetRender
     /// 某项联动在设置里关掉了：大家把它带来的道具、状态收起来
     package func forget(_ l: PetLink) {
         linkGeneration[l, default: 0] += 1
+        activeLinks.remove(l)
+        previewGeneration[l, default: 0] += 1
         for a in actors { a.forget(l) }
         switch l {
         case .apps: quiet.set(.meeting, false)

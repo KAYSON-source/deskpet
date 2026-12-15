@@ -18,10 +18,11 @@ package enum Bitmap {
         return c.makeImage()!
     }
 
-    package static func writePNG(_ img: CGImage, to url: URL) {
-        guard let d = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else { return }
+    @discardableResult
+    package static func writePNG(_ img: CGImage, to url: URL) -> Bool {
+        guard let d = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else { return false }
         CGImageDestinationAddImage(d, img, nil)
-        CGImageDestinationFinalize(d)
+        return CGImageDestinationFinalize(d)
     }
 
     package static func loadCG(_ url: URL) -> CGImage? {

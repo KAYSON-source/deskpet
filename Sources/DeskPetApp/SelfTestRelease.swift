@@ -3,6 +3,7 @@ import EventKit
 import PetCore
 import PetUI
 import Security
+import PetSensors
 
 /// `Tufty --self-test-release [--phase 2] [--shots <目录>]`：发布前整理（第 7.1 步）。
 ///
@@ -154,6 +155,8 @@ import Security
         let old = URL(fileURLWithPath: base).appendingPathComponent(PetStore.oldFolderName)
         check("数据在新的 Tufty 文件夹", root.lastPathComponent == "Tufty" && root.deletingLastPathComponent().path == URL(fileURLWithPath: base).path, root.path)
         check("没出错", PetStore.moveError == nil, PetStore.moveError ?? "")
+        check("测试迁移只用副本的下载目录", app.downloadsFolder().deletingLastPathComponent().standardizedFileURL.path == root.standardizedFileURL.path)
+        check("测试迁移只用假日历", app.calendarSource() is FakeCalendarSource)
         let oldPets = PetStore(root: old).listPets().map(\.id)
         let newPets = app.store.listPets().map(\.id)
         check("旧文件夹还在（当备份）", FileManager.default.fileExists(atPath: old.path))

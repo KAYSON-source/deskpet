@@ -141,6 +141,7 @@ import PetUI
         }
         await until(30) { app.createWindow == nil }
         let pets = app.store.listPets()
+        check("原图已独立保存", pets.first.flatMap { app.store.sourcePhotoURL($0.id) }.flatMap(Bitmap.loadCG) != nil)
         check("做好了第一只", pets.count == 1, "\(pets.count)")
         check("团子让位：桌面上是新的那只", app.stage.actors.count == 1 && app.stage.actors[0].petID == pets.first?.id)
         check("以后启动不会再弹介绍", !AppSettings.needsOnboarding(saved, petCount: pets.count) && saved.onboarded)

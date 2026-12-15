@@ -25,7 +25,7 @@ import PetStage
             print("自测会修改数据，只能在数据副本上跑：DESKPET_DATA_DIR=<副本目录> Tufty --self-test-actions")
             exit(2)
         }
-        SelfTestWatchdog.arm("actions", seconds: 300)
+        SelfTestWatchdog.arm("actions", seconds: 420)
         Task { @MainActor in
             await run()
             fake?.orderOut(nil)
@@ -553,6 +553,15 @@ import PetStage
         await downloadsRun(a, b)
         await calendarRun(a, b)
         await typingRun(a, b)
+        let downloads = app.settings.today.count(.downloaded, now: Date())
+        app.demoLink("downloads")
+        check("演示下载不计数", app.settings.today.count(.downloaded, now: Date()) == downloads)
+        app.settings.pomodoro = Pomodoro()
+        app.pomodoro(.start)
+        app.demoLink("pomodoro")
+        await wait(8500)
+        check("演示结束仍保持真实专注", app.settings.pomodoro.isRunning && stage.quiet.reasons.contains(.focus))
+        app.pomodoro(.stop)
     }
 
     /// 3.5 会议提醒：数据副本里的假日程（不碰你真的日历、不弹权限框）。会在 5 分钟 + 几秒后开始，看它到点举牌
@@ -627,7 +636,7 @@ import PetStage
     private func typingRun(_ a: PetController, _ b: PetController) async {
         section("打字节奏：假的按键计数器")
         guard let sensor = app.linkHub.typing else { check("有打字的感官", false); return }
-        final class Keys { var count: UInt32 = 1000; var perTick: UInt32 = 0; var timer: Timer? }
+        @MainActor final class Keys { var count: UInt32 = 1000; var perTick: UInt32 = 0; var timer: Timer? }
         let keys = Keys()
         sensor.counter = { keys.count }
         var tuning = TypingRule.Tuning(); tuning.stopAfter = 4; tuning.longAfter = 14; tuning.restGap = 30
