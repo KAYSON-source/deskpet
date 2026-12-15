@@ -64,7 +64,7 @@ public sealed class TagalongActor : IPetWindowEvents, IDisposable
     readonly Stage stage;
     readonly IDesktop desk;
     readonly IPetWindow window;
-    MochiPainter look;
+    IPetLook look;
     readonly Bubble bubble = new();
     readonly List<Particle> particles = [];
     readonly Random fxRng = new();
@@ -93,13 +93,14 @@ public sealed class TagalongActor : IPetWindowEvents, IDisposable
     public int ParticlesSpawned { get; private set; }
     public int ParticleCount => particles.Count;
 
-    internal TagalongActor(Stage stage, IDesktop desk, Guid? id, SKImage? head, double scale, IPointerSource? pointer)
+    internal TagalongActor(Stage stage, IDesktop desk, Guid? id, SKImage? head, double scale, IPointerSource? pointer,
+                           PetStyle? style = null, Rgb? shirt = null, Rgb? skin = null, SKImage? body = null)
     {
         this.stage = stage;
         this.desk = desk;
         PetID = id;
         Scale = scale;
-        look = new MochiPainter(head);
+        look = PetLooks.Make(style ?? PetStyle.Hoodie, head, shirt ?? PetLooks.DefaultShirt, skin ?? PetLooks.DefaultSkin, body);
         this.pointer = pointer ?? new SystemPointer();
         window = desk.CreateWindow(this);
         window.ClickThrough = true;          // 永远点不到：鼠标直接穿过去
@@ -111,18 +112,18 @@ public sealed class TagalongActor : IPetWindowEvents, IDisposable
 
     public void SetScale(double s) => Scale = s;
 
-    /// 换了照片：换一个团子（位置不变）
-    public void SetHead(SKImage? head)
+    /// 换了照片或造型：换一个样子（位置不变）
+    public void SetLook(SKImage? head, PetStyle style, Rgb shirt, Rgb skin, SKImage? body = null)
     {
         var old = look;
-        look = new MochiPainter(head);
+        look = PetLooks.Make(style, head, shirt, skin, body);
         old.Dispose();
     }
 
     /// 身子的大小（像素）：头 ∪ 身子，左右对称
     void UpdateSize()
     {
-        var h = look.HeadRect; var b = MochiPainter.HitRect;
+        var h = look.HeadRect; var b = look.HitRect;
         double minX = Math.Min(h.MinX, b.MinX), maxX = Math.Max(h.MaxX, b.MaxX), maxY = Math.Max(h.MaxY, b.MaxY);
         double u = px * Scale;
         Motion.Size = new Vec(2 * Math.Max(-minX, maxX) * u, maxY * u);

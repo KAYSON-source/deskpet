@@ -179,6 +179,12 @@ public static class MattingLab
         });
         var path = Path.Combine(outDir, "assets.png");
         sheet.SavePng(path);
+        // 头、全身单独存一份（出图工具 --render-looks 拿去画各种造型）
+        foreach (var (img, name) in new[] { (a.Head, "head.png"), (a.Body, "body.png") })
+        {
+            using var png = img.Encode(SKEncodedImageFormat.Png, 100);
+            File.WriteAllBytes(Path.Combine(outDir, name), png.ToArray());
+        }
         log.WriteLine($"  表情：头 {(a.Face == null ? "没有" : "有")}，全身照 {(a.BodyFace == null ? "没有" : "有")}");
         foreach (var (name, ff) in new[] { ("faces-head.png", a.Face), ("faces-body.png", a.BodyFace) })
         {

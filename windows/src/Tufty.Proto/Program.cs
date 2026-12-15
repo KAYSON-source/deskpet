@@ -51,6 +51,7 @@ switch (opts.Command)
     case "--self-test-walk": return SelfTests.Walk(opts);
     case "--self-test-perch": return SelfTests.Perch(opts);
     case "--self-test-screens": return SelfTests.ScreensTest(opts);
+    case "--render-looks": return SelfTests.RenderLooks(opts.Rest.FirstOrDefault() ?? opts.Out, opts.Rest.Skip(1).FirstOrDefault());
     case "--render-poses": return SelfTests.RenderPoses(opts.Rest.FirstOrDefault() ?? opts.Out);
     case "--bench-draw": return SelfTests.BenchDraw();
     case "--ui-sample" when args.Length >= 2:
@@ -65,7 +66,8 @@ switch (opts.Command)
     case "--ui-onboarding" when args.Length >= 2:
     {
         string[]? Pick(int i) => args.Length > i && args[i] != "all" ? args[i].Split(',') : null;
-        using var still = Tufty.Stage.MochiPainter.Still(null, 340);
+        using var mascotLook = Tufty.Stage.PetLooks.Make(Tufty.Core.PetStyle.Hoodie, null, Tufty.Core.PetDefaults.Shirt, Tufty.Core.PetDefaults.Skin);
+        using var still = Tufty.Stage.Portrait.Render(mascotLook, 2)!;
         using var data = still.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
         var bmp = new System.Windows.Media.Imaging.BitmapImage();
         bmp.BeginInit(); bmp.StreamSource = new MemoryStream(data.ToArray()); bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad; bmp.EndInit(); bmp.Freeze();
