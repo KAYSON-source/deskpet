@@ -112,6 +112,8 @@ import PetVoice
         app.chatIdleOverride = 0           // 跑自测时你多半不在电脑前：先当你一直在
         stage.autoHide = false
         a.handle(.userBack)
+        app.settings.today = DayTally()
+        app.settings.voiceSpend = VoiceLedger()
         app.settings.voice = VoiceSettings()
         app.saveSettings()
         app.store.deleteAllChats()
@@ -259,6 +261,42 @@ import PetVoice
         app.settingsModel.send(.clearChats)
         check("清空", app.store.chatCount() == 0 && app.settingsModel.state.voice.chatCount == 0)
         app.settingsWindow.close()
+
+        section("生成期间清空和切换")
+        app.performVoiceSetting(.setVoiceEngine(.apple))
+        app.performVoiceSetting(.setVoiceOn(true))
+        app.openChat(a)
+        app.sendChat("audit-clear", to: a)
+        await wait(120)
+        app.performVoiceSetting(.clearChats)
+        await wait(1200)
+        check("清空后旧回复不再写回", app.store.chatCount() == 0 && box?.waiting == false)
+        if let p = app.store.listPets().first(where: { $0.id != a.petID }) {
+            if stage.actor(id: p.id) == nil { app.putOnDesk(p) }
+            if let b = stage.actor(id: p.id) {
+                app.sendChat("audit-a", to: a)
+                await wait(120)
+                app.openChat(b)
+                app.sendChat("audit-b", to: b)
+                let done = await waitUntil(6) { app.chatTasks.isEmpty }
+                check("两只各自完成一问一答", done && app.store.loadChat(a.petID).count == 2 && app.store.loadChat(b.petID).count == 2)
+            }
+        }
+        app.performVoiceSetting(.clearChats)
+        app.closeChat()
+        app.performVoiceSetting(.setVoiceEngine(.claude))
+        app.performVoiceSetting(.setVoiceCap(0.07))
+        app.settings.voiceSpend = VoiceLedger()
+        if case .success(let pending) = app.reserveVoice(bytes: 100) {
+            if case .success(let other) = app.reserveVoice(bytes: 100) {
+                check("并发预算受限", false)
+                app.settleVoice(other, usage: VoiceUsage())
+            } else { check("并发预算受限", true) }
+            pending.meter.add(VoiceUsage(input: 100))
+            app.settleVoice(pending, usage: VoiceUsage())
+            app.settleVoice(pending, usage: VoiceUsage())
+            check("取消后结算已知用量且只记一次", app.settings.voiceSpend.requestsToday(now: Date()) == 1 && app.voiceReservations.isEmpty)
+        } else { check("首次预算预留", false) }
 
         section("收尾")
         app.performVoiceSetting(.deleteVoiceKey)

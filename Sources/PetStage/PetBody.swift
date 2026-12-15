@@ -128,12 +128,23 @@ package final class PetBody {
             let target: CGFloat?
             switch goal {
             case .wander(let x), .snuggle(let x): target = x
-            case .food: target = foodX
+            case .food:
+                // 地上的食物要先落地才能吃。离开当前顶边，避免下一帧又落回同一条边。
+                if perch != nil {
+                    standingOn = nil
+                    perch = nil
+                    ground = floor
+                    feet.y -= 1
+                    target = nil
+                } else {
+                    let inset = 40 * scale
+                    target = foodX.map { min(max($0, vf.minX + inset), vf.maxX - inset) }
+                }
             case .dock: target = dockSide > 0 ? vf.maxX - 50 * scale : vf.minX + 50 * scale
             }
             guard let tx = target else { break }
             let dx = tx - feet.x
-            if goal == .food && abs(dx) < 24 {
+            if goal == .food && abs(dx) < 24 && abs(feet.y - floor) < 3 {
                 events.append(.reachedFood)
             } else if abs(dx) < 2 {
                 if goal == .dock {

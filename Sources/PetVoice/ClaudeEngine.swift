@@ -14,6 +14,7 @@ package struct ClaudeVoiceEngine: VoiceEngine {
     package let apiKey: String
     package let model: ClaudeModel
     package var timeout: TimeInterval = 40
+    package var onUsage: (@Sendable (VoiceUsage) -> Void)?
 
     package init(apiKey: String, model: ClaudeModel) {
         self.apiKey = apiKey; self.model = model
@@ -52,7 +53,10 @@ package struct ClaudeVoiceEngine: VoiceEngine {
                     }
                     var parser = ClaudeStreamParser()
                     for try await line in bytes.lines {
-                        for e in try parser.feed(line) { c.yield(e) }
+                        for e in try parser.feed(line) {
+                            if case .usage(let delta) = e { onUsage?(delta) }
+                            c.yield(e)
+                        }
                         if parser.done { break }
                     }
                     try parser.finish()

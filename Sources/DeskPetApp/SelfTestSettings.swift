@@ -262,7 +262,9 @@ import PetUI
         model.send(.setCalendarLead(5))
         model.send(.setLink("calendar", false))
         check("关掉会议提醒：选项收起来", !hub.isEnabled(.calendar) && model.state.calendars.isEmpty)
+        let tally = app.settings.today
         model.send(.demoLink("screenshot"))
+        check("演示不进入聊天统计", app.settings.today == tally)
         let demoed = app.stage.lastDispatch.count == 1
         check("点「演示」派一只去反应", demoed || app.stage.isConcealed)
         await wait(600)

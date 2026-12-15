@@ -47,9 +47,21 @@ import Testing
     }
 
     @Test func noKeysThatChineseDoesNotHave() {
+        for platform in ["mac", "windows"] {
+            let base = Tr.load(language: Tr.base, platform: platform)
+            for lang in Tr.available {
+                let t = Tr.load(language: lang, platform: platform)
+                #expect(t.problems.isEmpty && t.duplicates.isEmpty)
+                #expect(Set(t.entries.keys) == Set(base.entries.keys))
+                for key in t.fileOf.keys where key.contains("@") {
+                    let parts = key.components(separatedBy: "@")
+                    #expect(parts.count == 2 && ["mac", "windows"].contains(parts[1]))
+                }
+            }
+        }
         for lang in Self.others {
             let t = Tr.load(language: lang)
-            let extra = Set(t.fileOf.keys).subtracting(Self.base.fileOf.keys).sorted()
+            let extra = Set(t.entries.keys).subtracting(Self.base.entries.keys).sorted()
             #expect(extra.isEmpty, "\(lang) 多出来的键（中文里没有）：\(extra.prefix(20))")
         }
     }
@@ -62,11 +74,12 @@ import Testing
         }
     }
 
-    @Test func samePlaceholders() {
+    @Test(arguments: ["mac", "windows"]) func samePlaceholders(_ platform: String) {
         for lang in Self.others {
-            let t = Tr.load(language: lang)
+            let t = Tr.load(language: lang, platform: platform)
+            let base = Tr.load(language: Tr.base, platform: platform)
             for (k, lines) in t.entries {
-                guard let zh = Self.base.entries[k] else { continue }
+                guard let zh = base.entries[k] else { continue }
                 let zhNames = zh.reduce(into: Set<String>()) { $0.formUnion(Self.placeholders($1)) }
                 // 可以少用（英语不用显示人民币），不能用中文里没有的——除非代码专门为别的语言多给了（extras）
                 let ok = zhNames.union(Self.extras[k] ?? [])
