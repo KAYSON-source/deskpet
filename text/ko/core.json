@@ -63,6 +63,7 @@
   "diag.settings.tagalong": "커서 친구: {跟班}",
   "diag.settings.voice": "AI 대화: {会说话}",
   "diag.settings.links": "Mac 반응: {联动}",
+  "diag.settings.links@windows": "PC 반응: {联动}",
   "diag.settings.onboarded": "처음 안내 봄: {是否}",
 
   "diag.redactedName": "(펫 이름)",

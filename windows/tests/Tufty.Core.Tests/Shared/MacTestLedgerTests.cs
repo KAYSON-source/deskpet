@@ -13,12 +13,6 @@ public partial class MacTestLedgerTests
     {
         ["bodyColorFallsBackOnNeutralShirts"] = "W2 外表：身体颜色从照片里取",
         ["hsvRoundTrips"] = "W2 外表：颜色换算",
-        ["crashReportParse"] = "W7 出问题时：诊断报告（Windows 的崩溃信息和 Mac 不一样，要另做）",
-        ["crashReportFind"] = "W7 出问题时：诊断报告",
-        ["crashReportOnlyFromSamePlace"] = "W7 出问题时：诊断报告",
-        ["diagLogRotates"] = "W7 出问题时：运行记录",
-        ["diagReportHasNoPrivateBits"] = "W7 出问题时：诊断报告里没有名字",
-        ["seenCrashAtRoundTrips"] = "W7 出问题时：诊断报告",
         ["migrationTurnsLegacyPetIntoFirstPet"] = "只在 Mac 上：从很早的单只桌宠版本升级（Windows 版没有旧版本）",
         ["migrationWithOnlyConfigKeepsSettings"] = "只在 Mac 上：从很早的单只桌宠版本升级",
         ["migrationDoesNotOverrideExistingSettings"] = "只在 Mac 上：从很早的单只桌宠版本升级",

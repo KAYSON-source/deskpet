@@ -10,6 +10,8 @@ using Tufty.Core;
 //       先设 DESKPET_DATA_DIR=<副本文件夹>（和 Mac 一样）
 //   Tufty --watch-desktops [--seconds 180] [--out <文件夹>]
 //       看着你自己切虚拟桌面，记下桌宠跟没跟过去、站在窗口上的掉没掉下来（也只能在数据副本上跑）
+//   Tufty --crash-for-test
+//       在数据副本上故意崩一次（看下次打开能不能发现、诊断报告里有没有）
 //   Tufty --self-test-power [--seconds 15] [--out <文件夹>]
 //       耗电自测：走、站、睡、躲边、全部隐藏各量一会儿处理器时间和帧率（也只能在数据副本上跑）
 // 开发时运行一律设 DESKPET_DATA_DIR，不碰真的数据
@@ -31,6 +33,14 @@ static class Program
         for (int i = 0; i < args.Length - 1; i++) if (args[i] == "--out") outDir = args[i + 1];
 
         var store = new PetStore(PetStore.DefaultRoot());
+        // 崩的那一刻记一份（「出问题时」导出的诊断报告里用）
+        TuftyApp.WatchForCrashes(store);
+        // 自测用：故意崩一次（不占「只开一个」：正在跑的自测就是要等它崩完再看）
+        if (command == "--crash-for-test")
+        {
+            if (!PetStore.IsTestCopy) { Console.WriteLine($"只能在测试副本里崩：先设 {PetStore.DataDirVariable}=<副本文件夹>"); return 2; }
+            TuftyApp.CrashForTest(store);
+        }
 
         // 只开一个：同一份数据只能有一个 Tufty 在跑（不同的测试副本各算各的，自测可以和你平时用的那个同时跑）
         string mutexName = "Local\\Tufty-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(store.Root.ToLowerInvariant())))[..16];
