@@ -17,7 +17,11 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
     readonly Stage stage;
     readonly IDesktop desk;
     readonly IPetWindow window;
-    MochiPainter look;
+    IPetLook look;
+    Rgb shirt = PetLooks.DefaultShirt, skin = PetLooks.DefaultSkin;
+    /// 抠好的全身（纸片人用）；归调用的人管
+    SKImage? bodyImage;
+    public SKImage? BodyImage => bodyImage;
     SKImage? headImage;
     readonly PetBrain brain = new();
     readonly PetBody body = new();
@@ -74,15 +78,18 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
     /// 桌宠大小（1 = 标准）
     public double Scale { get; private set; } = 1;
 
-    internal PetActor(Stage stage, IDesktop desk, Guid? id, string name, SKImage? head, PetStyle style)
+    internal PetActor(Stage stage, IDesktop desk, Guid? id, string name, SKImage? head, PetStyle style, Rgb? shirt = null, Rgb? skin = null, SKImage? body = null)
     {
+        bodyImage = body;
+        if (shirt is { } sh) this.shirt = sh;
+        if (skin is { } sk) this.skin = sk;
         this.stage = stage;
         this.desk = desk;
         PetID = id;
         Name = name;
         Style = style;
         headImage = head;
-        look = new MochiPainter(head);
+        look = PetLooks.Make(style, head, this.shirt, this.skin, body);
         window = desk.CreateWindow(this);
     }
 
@@ -253,23 +260,38 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
 
     // MARK: 公开操作（菜单调用）
 
+    public Rgb Shirt => shirt;
+    public Rgb Skin => skin;
+
     /// 头像（默认团子没有）
     public SKImage? Head => headImage;
 
     /// 换头像（换了照片）
     public void SetHead(SKImage? head)
     {
+        SetLook(head, shirt, skin);
+    }
+
+    /// 换照片（头和从照片里取的颜色）
+    public void SetLook(SKImage? head, Rgb shirt, Rgb skin, SKImage? body = null)
+    {
         var old = look;
         headImage = head;
-        look = new MochiPainter(head);
+        bodyImage = body;
+        this.shirt = shirt; this.skin = skin;
+        look = PetLooks.Make(Style, head, shirt, skin, body);
         old.Dispose();
-        tagalong?.SetHead(head);
+        tagalong?.SetLook(head, Style, shirt, skin, body);
     }
 
     public void SetStyle(PetStyle s)
     {
         if (s == Style) return;
         Style = s;
+        var old = look;
+        look = PetLooks.Make(s, headImage, shirt, skin, bodyImage);
+        old.Dispose();
+        tagalong?.SetLook(headImage, s, shirt, skin, bodyImage);
         body.Impulse(-3);
     }
 
@@ -658,7 +680,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
 
     Box Scaled(Box b) { double u = body.Unit; return new Box(b.MinX * u, b.MinY * u, b.MaxX * u, b.MaxY * u); }
     Box HeadPx => Scaled(look.HeadRect);
-    Box HitPx => Scaled(MochiPainter.HitRect);
+    Box HitPx => Scaled(look.HitRect);
     /// 身体外形（头 ∪ 身子）
     Box ShapePx
     {
@@ -706,6 +728,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
         T = brain.T, Mode = brain.Mode, ModeTime = brain.ModeTime, WalkPhase = body.WalkPhase, Facing = body.Facing,
         Squash = body.Squash, Swing = body.Swing, Perched = body.Perch != null, Reveal = body.Reveal,
         Holding = brain.Prop is { } p && p.Kind.Shown(brain.Mode) ? p.Kind : null,
+        Variant = brain.Variant,
     };
 
     /// 画和贴到屏幕上各花了多少时间（耗电自测看哪里费）

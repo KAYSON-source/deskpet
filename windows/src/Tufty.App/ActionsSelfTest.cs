@@ -30,6 +30,8 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         // 真的感官先停下（不存设置）：你几分钟没碰电脑、复制了东西，都不该打乱前面的检查；「感官」那节再一项项打开
         app.Sensors.StopAll();
         app.Links.StopAll();
+        // 聊天框你几分钟不碰电脑会自己收起：自测时当你一直在（「离开电脑一阵」那项自己改）
+        app.ChatIdleOverride = 0;
         // 你正在全屏看视频、玩游戏时，任务栏藏起来、桌宠都安静：先当作「不全屏」（「全屏免打扰」那节自己切换；系统真的状态另外看）
         stage.TestFullscreen = false;
         stage.CheckFullscreenNow();

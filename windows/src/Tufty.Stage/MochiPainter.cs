@@ -16,6 +16,7 @@ public struct RigState
     public bool Perched;        // 坐在窗口顶边上
     public double Reveal;       // 躲边时探出来的程度 0…1
     public PropKind? Holding;   // 手里拿着什么（扇扇子、举牌、捧着、敲键盘）；拿不住的姿势下是 null
+    public int Variant;         // 同一个状态的第几种样子（躺下：侧躺 / 趴着）
 
     public readonly double Ease(double seconds) => Math.Min(1, ModeTime / seconds) is var k ? k * k * (3 - 2 * k) : 0;
 
@@ -47,7 +48,7 @@ public struct MochiPose
 ///
 /// 照着 Mac 版 MochiBodyPainter + MochiRig + DefaultPet 翻的：坐标、颜色、线宽、高光、腮红都一样。
 /// 坐标原点 = 脚底中心，y 朝上，单位是「点」；画的时候乘上缩放
-public sealed class MochiPainter : IDisposable
+public sealed class MochiPainter : IPetLook
 {
     public const double NeckY = 34, RadiusX = 29, RadiusY = 25;
     static readonly (double X, double Y) Center = (0, 27), BodyPivot = (0, 3);
@@ -103,9 +104,17 @@ public sealed class MochiPainter : IDisposable
     }
 
     /// 头占的地方（点，相对脚底，y 朝上；Mac HeadLayer.rect）：摸头、点头用
-    public Box HeadRect => new(-HeadImgW / 2 * HeadScale, NeckY, HeadImgW / 2 * HeadScale, NeckY + HeadImgH * HeadScale);
+    public Box HeadRect => UprightHead.Tilted(tilted);
+    /// 没转过的头框（算轮廓用）
+    Box UprightHead => new(-HeadImgW / 2 * HeadScale, NeckY, HeadImgW / 2 * HeadScale, NeckY + HeadImgH * HeadScale);
+    /// 打滚时头和身子跟着转（Mac MochiRig.tilted）
+    SKMatrix tilted = SKMatrix.Identity;
     /// 身子能点到的地方（Mac MochiRig.hitRect）
-    public static Box HitRect => new(-34, 0, 34, NeckY + 8);
+    public static Box HitBox => new(-34, 0, 34, NeckY + 8);
+    public Box HitRect => HitBox.Tilted(tilted);
+
+    /// 默认团子的蘑菇头（别的造型也用）
+    internal static SKImage DefaultHead() => DrawHeadImage();
 
     public void Dispose()
     {
@@ -301,7 +310,7 @@ public sealed class MochiPainter : IDisposable
         var b = BodyInk(new MochiPose());
         b.Inflate(-5, -5);
         var pts = new List<SKPoint> { new(b.Left, 0), new(b.Right, 0), new(b.Left, b.Bottom), new(b.Right, b.Bottom) };
-        var hr = HeadRect;
+        var hr = UprightHead;
         const int n = 48;
         int w = Math.Max(1, Math.Min(n, head.Width)), h = Math.Max(1, Math.Min(n, head.Height));
         using (var bmp = new SKBitmap(w, h, SKColorType.Bgra8888, SKAlphaType.Premul))
@@ -371,7 +380,8 @@ public sealed class MochiPainter : IDisposable
         c.Translate(feet.X, feet.Y);
         c.Scale(u, -u);                                    // 从这里起是「点」、y 朝上（和 Mac 一样）
         c.Translate(0, (float)hop);
-        c.Concat(Turn(s));
+        tilted = Turn(s);
+        c.Concat(tilted);
         c.RotateRadians((float)lean);
         c.Scale((float)(2 - s.Squash), (float)s.Squash);
         var root = c.TotalMatrix;

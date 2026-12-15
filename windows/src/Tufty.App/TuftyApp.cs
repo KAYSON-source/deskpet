@@ -415,7 +415,7 @@ sealed partial class TuftyApp : IDisposable
     PetActor Put(PetProfile p, bool dropIn = false)
     {
         var assets = Store.LoadAssets(p);
-        var a = Stage.Add(p.Id, p.Name, assets?.Head, p.Style, dropIn);
+        var a = Stage.Add(p.Id, p.Name, assets?.Head, p.Style, dropIn, assets?.Shirt, assets?.Skin, assets?.Body);
         a.Personality = p.Temper;
         a.Persona = p.Voice;
         // 读回属性，补算不在桌面上的这段时间
@@ -944,7 +944,7 @@ sealed partial class TuftyApp : IDisposable
         heads.Remove(id);
         if (Stage.Actor(id) is { } a)
         {
-            a.SetHead(assets.Head);
+            a.SetLook(assets.Head, assets.Shirt, assets.Skin, assets.Body);
             if (!Stage.IsConcealed) a.Say(Text.One("app.say.cutout_saved"));
         }
         RefreshUI();
@@ -1231,10 +1231,11 @@ sealed partial class TuftyApp : IDisposable
         OnboardingWin = null;
     }
 
-    /// 团子站着的全身照（介绍第一页的插图）
+    /// 默认团子穿卫衣站着的全身照（介绍第一页的插图，和 Mac 一样）
     static System.Windows.Media.ImageSource MascotImage()
     {
-        using var still = MochiPainter.Still(null, 340);
+        using var look = PetLooks.Make(PetStyle.Hoodie, null, PetDefaults.Shirt, PetDefaults.Skin);
+        using var still = Portrait.Render(look, 2)!;
         using var data = still.Encode(SKEncodedImageFormat.Png, 100);
         var bmp = new System.Windows.Media.Imaging.BitmapImage();
         bmp.BeginInit();
