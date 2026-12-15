@@ -36,10 +36,15 @@ package enum PlatformFinder {
             let f = w.frame
             guard f.width >= minWindowWidth, f.height >= 40 else { continue }
             let y = f.maxY
-            guard let area = areas.first(where: { y >= $0.minY + 20 && y <= $0.maxY - headroom && $0.maxX > f.minX && $0.minX < f.maxX })
-            else { continue }
-            // 顶边在屏幕里的部分，减去被前面窗口挡住的部分
-            var segs = [(max(f.minX, area.minX), min(f.maxX, area.maxX))]
+            // 同一顶边可以跨屏，先合并相邻的可用区，再减掉遮挡。
+            var segs: [(CGFloat, CGFloat)] = []
+            for area in areas.sorted(by: { $0.minX < $1.minX }) where y >= area.minY + 20 && y <= area.maxY - headroom {
+                let lo = max(f.minX, area.minX), hi = min(f.maxX, area.maxX)
+                guard lo < hi else { continue }
+                if let last = segs.last, last.1 >= lo {
+                    segs[segs.count - 1] = (last.0, max(last.1, hi))
+                } else { segs.append((lo, hi)) }
+            }
             for front in windows[..<i] where front.frame.minY < y + 2 && front.frame.maxY > y - 2 {
                 segs = subtract(segs, front.frame.minX, front.frame.maxX)
             }

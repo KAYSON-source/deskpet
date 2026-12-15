@@ -110,7 +110,7 @@ package struct AppSettings: Codable, Equatable {
         case petScale, reminders, hideHotKey, hideHotKeyOn, onboarded, windowPlay, linkSwitches, quietInFullscreen, pomodoro, calendarLead, calendarsOff
         case voice, voiceSpend, today
         case tagalongOn, tagalongID, tagalongSize
-        case seenCrashAt
+        case seenCrashAt, seenCrashSeconds
         case language
         case activePetID    // 旧版（只能放一只）的字段，只读不写
     }
@@ -118,15 +118,16 @@ package struct AppSettings: Codable, Equatable {
     // 读的时候缺字段就用默认值：以后加新设置项，旧的 settings.json 依然能读
     package init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        autoHide = try c.decodeIfPresent(Bool.self, forKey: .autoHide) ?? true
-        if let ids = try c.decodeIfPresent([UUID].self, forKey: .activePetIDs) {
-            activePetIDs = ids
+        autoHide = (try? c.decode(Bool.self, forKey: .autoHide)) ?? true
+        var seen = Set<UUID>()
+        if let ids = try? c.decode([String].self, forKey: .activePetIDs) {
+            activePetIDs = ids.compactMap(UUID.init(uuidString:)).filter { seen.insert($0).inserted }
         } else {
-            activePetIDs = (try c.decodeIfPresent(UUID.self, forKey: .activePetID)).map { [$0] } ?? []
+            activePetIDs = (try? c.decode(UUID.self, forKey: .activePetID)).map { [$0] } ?? []
         }
-        disabledSensors = try c.decodeIfPresent([String].self, forKey: .disabledSensors) ?? []
-        petsHidden = try c.decodeIfPresent(Bool.self, forKey: .petsHidden) ?? false
-        themeID = try c.decodeIfPresent(String.self, forKey: .themeID) ?? "mist"
+        disabledSensors = (try? c.decode([String].self, forKey: .disabledSensors)) ?? []
+        petsHidden = (try? c.decode(Bool.self, forKey: .petsHidden)) ?? c.contains(.petsHidden)
+        themeID = (try? c.decode(String.self, forKey: .themeID)) ?? "mist"
         petScale = PetSize.clamp((try? c.decodeIfPresent(Double.self, forKey: .petScale)) ?? PetSize.standard)
         reminders = (try? c.decodeIfPresent(ReminderFrequency.self, forKey: .reminders)) ?? .normal
         // 存坏了的快捷键（缺字段、改了以后不合规）就用默认的，不让整个设置读不出来
@@ -146,7 +147,8 @@ package struct AppSettings: Codable, Equatable {
         tagalongOn = (try? c.decodeIfPresent(Bool.self, forKey: .tagalongOn)) ?? false
         tagalongID = (try? c.decodeIfPresent(UUID.self, forKey: .tagalongID)) ?? nil
         tagalongSize = (try? c.decodeIfPresent(TagalongSize.self, forKey: .tagalongSize)) ?? .medium
-        seenCrashAt = (try? c.decodeIfPresent(Date.self, forKey: .seenCrashAt)) ?? nil
+        seenCrashAt = (try? c.decode(Double.self, forKey: .seenCrashSeconds)).map(Date.init(timeIntervalSince1970:))
+            ?? (try? c.decode(Date.self, forKey: .seenCrashAt))
         language = (try? c.decodeIfPresent(String.self, forKey: .language)) ?? nil
     }
 
@@ -175,6 +177,7 @@ package struct AppSettings: Codable, Equatable {
         try c.encodeIfPresent(tagalongID, forKey: .tagalongID)
         try c.encode(tagalongSize, forKey: .tagalongSize)
         try c.encodeIfPresent(seenCrashAt, forKey: .seenCrashAt)
+        try c.encodeIfPresent(seenCrashAt?.timeIntervalSince1970, forKey: .seenCrashSeconds)
         try c.encodeIfPresent(language, forKey: .language)
     }
 }

@@ -4,6 +4,15 @@ import PetStage
 import PetStudio
 
 let args = CommandLine.arguments
+if args.contains(where: { $0.hasPrefix("--self-test-") || $0 == "--crash-for-test" }), !PetStore.isTestCopy {
+    fputs("Tufty self-tests require an isolated data directory\n", stderr)
+    exit(2)
+}
+
+// 内置场景的文案断言使用中文。普通运行和语言预览仍遵循用户设置。
+if args.contains(where: { $0.hasPrefix("--self-test-") }) {
+    setenv("TUFTY_LANG", "zh-Hans", 1)
+}
 
 // 调试模式：把两种造型（A/B）的各个动作渲染成一张图，方便不启动 App 就检查外观
 //   Tufty --snapshot <输出目录> [--photo <照片路径> | --pet <桌宠名字或 id>]
@@ -113,7 +122,7 @@ if args.contains("--list-platforms") {
 LanguageSetup.start(setting: PetStore(root: PetStore.defaultRoot()).loadSettings().language)
 
 // 数据副本（自测、截图）上遇到 Objective-C 异常直接崩溃留下报告，不让 AppKit 吞掉后带着半截状态继续跑
-if ProcessInfo.processInfo.environment["DESKPET_DATA_DIR"] != nil {
+if PetStore.isTestCopy {
     UserDefaults.standard.register(defaults: ["NSApplicationCrashOnExceptions": true])
 }
 

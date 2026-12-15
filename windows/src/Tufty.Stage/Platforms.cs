@@ -26,9 +26,18 @@ public static class PlatformFinder
         {
             var f = windows[i].Frame;
             double y = f.MaxY;
-            if (AreaFor(f, areas, headroom, unit) is not { } ar) continue;
-            // 顶边在屏幕里的部分，减去被前面窗口挡住的部分
-            var segs = new List<(double a, double b)> { (Math.Max(f.MinX, ar.MinX), Math.Min(f.MaxX, ar.MaxX)) };
+            if (f.Width < MinWindowWidth * unit || f.Height < MinHeight * unit) continue;
+            // 顶边可以横跨几块屏幕（Mac 审计加的）：每块屏幕里能站的那段接起来，再减去被前面窗口挡住的部分
+            var segs = new List<(double a, double b)>();
+            foreach (var ar in areas.OrderBy(a => a.MinX))
+            {
+                if (y < ar.MinY + 20 * unit || y > ar.MaxY - headroom) continue;
+                double lo = Math.Max(f.MinX, ar.MinX), hi = Math.Min(f.MaxX, ar.MaxX);
+                if (lo >= hi) continue;
+                if (segs.Count > 0 && segs[^1].b >= lo) segs[^1] = (segs[^1].a, Math.Max(segs[^1].b, hi));
+                else segs.Add((lo, hi));
+            }
+            if (segs.Count == 0) continue;
             for (int j = 0; j < i; j++)
             {
                 var front = windows[j].Frame;

@@ -87,6 +87,7 @@ sealed class PetsWindow
         {
             e.Cancel = true;
             Page.CancelEditing();
+            Page.CommitPersona();
             w.Hide();
         };
         w.SourceInitialized += (_, _) => DarkTitleBar();

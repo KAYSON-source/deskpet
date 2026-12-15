@@ -97,22 +97,27 @@ public sealed class AppSettings : Stored
         };
         if (TagalongID is { } t) o["tagalongID"] = SwiftJson.Uuid(t);
         if (CalendarFeeds.Count > 0) o["calendarFeeds"] = new JsonArray([.. CalendarFeeds.Select(f => f.ToJson())]);
-        if (SeenCrashAt is { } c) o["seenCrashAt"] = SwiftJson.Date(c);
+        if (SeenCrashAt is { } c)
+        {
+            o["seenCrashAt"] = SwiftJson.Date(c);
+            // 精确到小数的那份（Mac 审计修过）：只存到秒的话，重开以后同一次崩溃又算「新的」
+            o["seenCrashSeconds"] = (c.UtcTicks - DateTimeOffset.UnixEpoch.UtcTicks) / (double)TimeSpan.TicksPerSecond;
+        }
         if (Language is { } l) o["language"] = l;
         return o;
     }
 
-    /// 读的时候缺字段就用默认值。和 Mac 版一样：前几项（Mac 写的是 try）类型不对整个设置读不出来；
-    /// 后加的那些（Mac 写的是 try?）坏了只影响它自己
+    /// 读的时候缺字段就用默认值；哪一项坏了只影响它自己（和 Mac 版一样，Mac 审计以后前几项也改成了这样）
     public static AppSettings From(JsonNode n)
     {
         var o = SwiftJson.Object(n);
         var s = new AppSettings
         {
-            AutoHide = o.Strict("autoHide", Bool) ?? true,
-            DisabledSensors = o.StrictRef("disabledSensors", x => SwiftJson.List(x, SwiftJson.String)) ?? [],
-            PetsHidden = o.Strict("petsHidden", Bool) ?? false,
-            ThemeID = o.StrictRef("themeID", SwiftJson.String) ?? "mist",
+            AutoHide = o.Loose("autoHide", Bool) ?? true,
+            DisabledSensors = o.LooseRef("disabledSensors", x => SwiftJson.List(x, SwiftJson.String)) ?? [],
+            // 有这一项但读不懂：宁可先藏起来（和 Mac 一样）
+            PetsHidden = o.Loose("petsHidden", Bool) ?? o.Raw.ContainsKey("petsHidden"),
+            ThemeID = o.LooseRef("themeID", SwiftJson.String) ?? "mist",
             PetScale = o.Loose("petScale", Double) ?? PetSize.Standard,
             Reminders = o.Loose("reminders", x => Raw.Or(x, ReminderFrequency.Normal)) ?? ReminderFrequency.Normal,
             // 存坏了的快捷键（缺字段、不合规）就用默认的
@@ -131,13 +136,15 @@ public sealed class AppSettings : Stored
             TagalongOn = o.Loose("tagalongOn", Bool) ?? false,
             TagalongID = o.Loose("tagalongID", SwiftJson.Uuid),
             TagalongSize = o.Loose("tagalongSize", Raw.Strict<TagalongSize>) ?? TagalongSize.Medium,
-            SeenCrashAt = o.Loose("seenCrashAt", SwiftJson.Date),
+            SeenCrashAt = o.Loose("seenCrashSeconds", x => DateTimeOffset.UnixEpoch.AddTicks((long)Math.Round(Double(x) * TimeSpan.TicksPerSecond)))
+                ?? o.Loose("seenCrashAt", SwiftJson.Date),
             Language = o.LooseRef("language", SwiftJson.String),
             CalendarFeeds = o.LooseRef("calendarFeeds", x => SwiftJson.List(x, CalendarFeed.From)) ?? [],
         };
-        // 旧版（只能放一只）存的是 activePetID
-        s.ActivePetIDs = o.StrictRef("activePetIDs", x => SwiftJson.List(x, SwiftJson.Uuid))
-            ?? (o.Strict("activePetID", SwiftJson.Uuid) is { } one ? [one] : []);
+        // 认不出的 id 跳过、重复的只留一个；旧版（只能放一只）存的是 activePetID
+        s.ActivePetIDs = o.LooseRef("activePetIDs", x => SwiftJson.List(x, SwiftJson.String)) is { } ids
+            ? ids.Select(t => Guid.TryParse(t, out var g) ? g : (Guid?)null).OfType<Guid>().Distinct().ToList()
+            : o.Loose("activePetID", SwiftJson.Uuid) is { } one ? [one] : [];
         return s;
     }
 }
@@ -554,7 +561,7 @@ public sealed class VoiceLedger : Stored
     public static string Money(double usd)
     {
         if (usd <= 0) return "$0";
-        if (usd < 0.01) return "不到 $0.01";
+        if (usd < 0.01) return Text.One("voice.cost.underCent");
         return "$" + usd.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
     }
 

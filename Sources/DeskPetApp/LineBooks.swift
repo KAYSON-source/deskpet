@@ -80,8 +80,13 @@ extension AppDelegate {
 
     private func writeBook(for a: PetController) {
         let key = bookKey(a)
-        let picked: (engine: VoiceEngine, paid: ClaudeModel?)
-        switch voiceEngine() {
+        let details = settings.voice.shareDetails
+        let fp = bookFingerprint(a)
+        let system = LineBookPrompt.system(name: a.name, personality: a.personality, persona: a.persona)
+        let prompt = LineBookPrompt.request(details: details)
+        let bytes = system.utf8.count + prompt.utf8.count + LineBookPrompt.schema.utf8.count
+        let picked: VoiceRequest
+        switch reserveVoice(bytes: bytes, book: true) {
         case .failure(let e):
             // 没 Key、到上限、本机模型不能用：这一轮谁都写不了，记下原因，过一会儿再试
             for x in stage.actors { bookFailed[bookKey(x)] = (Date(), e.message) }
@@ -91,10 +96,6 @@ extension AppDelegate {
         case .success(let p):
             picked = p
         }
-        let details = settings.voice.shareDetails
-        let fp = bookFingerprint(a)
-        let system = LineBookPrompt.system(name: a.name, personality: a.personality, persona: a.persona)
-        let prompt = LineBookPrompt.request(details: details)
         let author = isTestCopy ? Tr.s("app.voice.engine.fake") : picked.paid.map { "Claude \($0.title)" } ?? Tr.s("app.voice.engine.apple")
         bookWriting = key
         refreshSettings()
@@ -102,13 +103,14 @@ extension AppDelegate {
             var result: Result<LineBook, VoiceError>
             do {
                 let r = try await picked.engine.write(system: system, prompt: prompt, schema: LineBookPrompt.schema)
-                self?.charge(picked.paid, r.usage)
+                self?.settleVoice(picked, usage: r.usage)
                 if let lines = LineBook.parse(r.text, details: details) {
                     result = .success(LineBook(lines: lines, createdAt: Date(), fingerprint: fp, author: author))
                 } else {
                     result = .failure(.server(0, Tr.s("app.books.bad_format")))
                 }
             } catch {
+                self?.settleVoice(picked, usage: VoiceUsage())
                 result = .failure(error as? VoiceError ?? .server(0, error.localizedDescription))
             }
             guard let self else { return }

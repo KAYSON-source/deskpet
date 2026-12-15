@@ -16,7 +16,14 @@ public static class PetsSheet
             new(Guid.NewGuid(), name, head, hunger, aff, s) { CreatedAt = now.AddDays(-days), Personality = t, CanEditCutout = days != 0, TimesPetted = 128, FoodsEaten = 37, FilesEaten = 4 };
         return
         [
-            P("小诗", PetStatus.OnDesk, 72, 46, PetPersonality.Lively, 12),
+            P("小诗", PetStatus.OnDesk, 72, 46, PetPersonality.Lively, 12) with
+            {
+                Persona = new PetPersona
+                {
+                    Nickname = "老板", Catchphrases = ["绝了", "冲鸭", "好耶"], Style = "说话短，爱抬杠，但很照顾人",
+                    Relationship = "大学室友，一起熬过很多夜", Examples = ["你又熬夜？明天别喊困啊", "饭点了，先吃饭"],
+                },
+            },
             P("阿柒", PetStatus.Sleeping, 18, 93, PetPersonality.Tsundere, 400),
             P("一个名字特别长的桌宠", PetStatus.Docked, 55, 100, PetPersonality.Lazy, 0),
             P("团团", PetStatus.Stored, 80, 8, PetPersonality.Clingy, 30),

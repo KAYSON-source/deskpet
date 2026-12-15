@@ -24,7 +24,8 @@ public abstract record Happening
     public sealed record BreakStarted : Happening;
     public sealed record FocusEnded : Happening;
     // 下载、日历
-    public sealed record Downloaded(string Name, string Path) : Happening;
+    /// Count：一次下好了几个（今天的小事按这个数记；Mac 审计加的）
+    public sealed record Downloaded(string Name, string Path, int Count = 1) : Happening;
     public sealed record MeetingSoon(string Title, string Time) : Happening;
     // 打字
     public sealed record TypingStarted : Happening;
@@ -89,12 +90,12 @@ public abstract record Happening
     {
         PetLink.Heat => [new Busy()],
         PetLink.Battery => [new BatteryLow(18)],
-        PetLink.Apps => [new GameOpened("小游戏")],
+        PetLink.Apps => [new GameOpened(Text.One("link.demo.game"))],
         PetLink.Copy => [new Copied(false)],
         PetLink.Screenshot => [new Screenshot()],
         PetLink.Pomodoro => [new FocusStarted()],
-        PetLink.Downloads => [new Downloaded("旅行照片.zip", Path.Combine(Path.GetTempPath(), "旅行照片.zip"))],
-        PetLink.Calendar => [new MeetingSoon("产品评审", "10:30")],
+        PetLink.Downloads => [new Downloaded(Text.One("link.demo.fileName"), Path.Combine(Path.GetTempPath(), Text.One("link.demo.fileName")))],
+        PetLink.Calendar => [new MeetingSoon(Text.One("link.demo.meeting"), "10:30")],
         _ => [new TypingStarted()],
     };
 

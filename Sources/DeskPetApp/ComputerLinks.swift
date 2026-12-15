@@ -13,7 +13,13 @@ extension AppDelegate {
         stage.onQuietChange = { [weak self] _ in self?.refreshSettings() }
         linkHub = LinkHub.standard(bus: bus, downloads: downloadsFolder(), calendar: calendarSource())
         applyCalendarSettings()
-        for l in linkHub.ready where settings.isOn(l) { linkHub.setEnabled(l, true) }
+        let args = CommandLine.arguments
+        let scripted = isTestCopy && (args.contains("--self-test-chat") || args.contains("--self-test-follow")
+                                     || args.contains("--self-test-lines"))
+        for l in linkHub.ready where settings.isOn(l) {
+            if scripted && (l == .screenshot || l == .copy) { continue }
+            linkHub.setEnabled(l, true)
+        }
     }
 
     /// 能开关的联动：有感官的 + 番茄钟（App 自己的计时器，不是感官）
@@ -22,20 +28,20 @@ extension AppDelegate {
     /// 「下载完成」看哪个文件夹：你的「下载」；数据副本（自测、调试）绝不碰真的，用副本里的假文件夹
     func downloadsFolder() -> URL {
         let env = ProcessInfo.processInfo.environment
-        if let d = env["DESKPET_DOWNLOADS_DIR"] { return URL(fileURLWithPath: d, isDirectory: true) }
-        if isTestCopy, let data = env["DESKPET_DATA_DIR"] {
-            let u = URL(fileURLWithPath: data, isDirectory: true).appendingPathComponent("假的下载文件夹", isDirectory: true)   // tr:keep 数据副本里的文件夹名（只给自测用）
+        if isTestCopy {
+            let u = store.root.appendingPathComponent("假的下载文件夹", isDirectory: true)   // tr:keep 数据副本里的文件夹名（只给自测用）
             try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
             return u
         }
+        if let d = env["DESKPET_DOWNLOADS_DIR"] { return URL(fileURLWithPath: d, isDirectory: true) }
         return FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
             ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads")
     }
 
     /// 日程从哪来：系统日历；数据副本（自测、调试）绝不碰真的日历，用副本里的假日程（也不会弹权限框）
     func calendarSource() -> CalendarSource {
-        guard isTestCopy, let data = ProcessInfo.processInfo.environment["DESKPET_DATA_DIR"] else { return EventKitSource() }
-        let dir = URL(fileURLWithPath: data, isDirectory: true).appendingPathComponent("假日历", isDirectory: true)   // tr:keep 数据副本里的文件夹名（只给自测用）
+        guard isTestCopy else { return EventKitSource() }
+        let dir = store.root.appendingPathComponent("假日历", isDirectory: true)   // tr:keep 数据副本里的文件夹名（只给自测用）
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return FakeCalendarSource(url: dir.appendingPathComponent("日程.json"))   // tr:keep 数据副本里的文件名（只给自测用）
     }
@@ -89,14 +95,9 @@ extension AppDelegate {
         saveSettings()
     }
 
-    /// 让桌宠演示一下：不管开关、不管冷却，马上派一只（或大家）去；状态类的过几秒自己收尾
     func demoLink(_ id: String) {
         guard let l = PetLink(rawValue: id), !stage.isConcealed else { return }
-        stage.resetLinkCooldowns()
-        for h in Happening.demo(l) { stage.dispatch(h, force: true) }
-        if let (after, end) = Happening.demoEnd(l) {
-            DispatchQueue.main.asyncAfter(deadline: .now() + after) { [weak self] in self?.stage.dispatch(end, force: true) }
-        }
+        stage.preview(l)
     }
 
     func setQuietInFullscreen(_ on: Bool) {

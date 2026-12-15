@@ -41,9 +41,25 @@ public sealed class PetsPage
     /// 正在改名（自测用）
     public bool IsEditing => editing;
 
+    /// 详情里的人设编辑框：同一只一直用同一个（整页重搭时搬过去），离开这只时存一下
+    PersonaEditor? persona;
+    public PersonaEditor? Persona => persona;
+
+    /// 存下人设里还没存的（关窗口、离开详情时）
+    public void CommitPersona() => persona?.Commit();
+
     public void Rebuild()
     {
-        if (!editing)                         // 改完名 StopEditing 会再搭一次
+        var opened = m.Opened;
+        if (persona != null && (opened == null || opened.Id != persona.PetId || opened.IsDefault))
+        {
+            persona.Commit();
+            persona = null;
+        }
+        // 正在人设里输入：不重搭（每秒的刷新会把输入框冲掉），和改名一样
+        bool typing = persona?.IsTyping == true;
+        if (typing && opened != null) persona!.Update(opened);
+        if (!editing && !typing)              // 改完名 StopEditing 会再搭一次
         {
             root.Background = DP.B(DP.Canvas);
             var body = m.Opened is { } p ? Detail(p) : Wall();
@@ -354,6 +370,14 @@ public sealed class PetsPage
         Add(BondBlock(p));
         Add(Actions(p));
         Add(Record(p));
+        if (!p.IsDefault)
+        {
+            if (persona?.PetId != p.Id)
+                persona = new PersonaEditor(p, x => m.Perform(new PetAction.SetPersona(p.Id, x)), () => m.Perform(new PetAction.TryPersona(p.Id)));
+            else persona.Update(p);
+            if (persona.View.Parent is Panel old) old.Children.Remove(persona.View);
+            Add(persona.View);
+        }
         Add(Footer(p));
         System.Windows.Controls.Grid.SetColumn(right, 2);
         cols.Children.Add(right);

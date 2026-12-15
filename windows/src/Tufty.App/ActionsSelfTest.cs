@@ -120,6 +120,7 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         foreach (var x in TagalongSection()) yield return x;
         foreach (var x in VoiceSection()) yield return x;
         foreach (var x in DiagnosticsSection()) yield return x;
+        foreach (var x in AuditSection()) yield return x;
     }
 
     /// W3.2 任务栏当地面：用你电脑上真的任务栏（只读位置，不去挪它）
@@ -273,6 +274,7 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
     {
         r.Section("几只之间");
         PetActor a = stage.Actors[0], b = stage.Actors[1];
+        foreach (var p in stage.Actors) p.Hush();   // 启动时的招呼是要紧的话、不让别的盖掉：先收住，看它们之间说的
         var vf = Main.Visible;
         double px = Px, mid = vf.MidX;
         Pause Settle() => Until(5, () => OnFloor(a) && OnFloor(b) && a.Mode != PetMode.Falling && b.Mode != PetMode.Falling);

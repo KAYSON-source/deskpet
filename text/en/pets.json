@@ -92,6 +92,7 @@
   "pets.persona.nickname.placeholder": "Boss, babe, Sam… (leave empty for “you”)",
   "pets.persona.catchphrases": "Catchphrases",
   "pets.persona.catchphrase.placeholder.first": "Like “No way!” Press Return to add",
+  "pets.persona.catchphrase.placeholder.first@windows": "Like “No way!” Press Enter to add",
   "pets.persona.catchphrase.placeholder.more": "Add another",
   "pets.persona.catchphrase.remove.help": "Remove “{口头禅}”",
   "pets.persona.catchphrase.remove.a11y": "Remove catchphrase {口头禅}",

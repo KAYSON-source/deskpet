@@ -24,7 +24,7 @@ package enum Happening: Equatable, Sendable {
     case breakStarted
     case focusEnded              // 番茄钟停了 / 一轮结束不再继续
     // 下载、日历
-    case downloaded(name: String, path: String)
+    case downloaded(name: String, path: String, count: Int = 1)
     case meetingSoon(title: String, time: String)   // time = "10:30"
     // 打字
     case typingStarted
@@ -61,7 +61,7 @@ package enum Happening: Equatable, Sendable {
     /// 只有跟班一只的时候，在指针旁边冒的那句（跟班不跑去取快递、不举牌，只说一声）。nil = 不说
     package var tagalongLine: String? {
         switch self {
-        case .downloaded(let name, _): return Tr.s("tagalong.downloaded", ["文件名": name])
+        case .downloaded(let name, _, _): return Tr.s("tagalong.downloaded", ["文件名": name])
         case .meetingSoon(let title, let time): return Tr.s("tagalong.meetingSoon", ["时间": time, "会议": title])
         case .batteryLow(let p): return Tr.s("tagalong.batteryLow", ["百分比": "\(p)"])
         case .pluggedIn: return Tr.s("tagalong.pluggedIn")

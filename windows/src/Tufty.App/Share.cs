@@ -54,12 +54,19 @@ sealed partial class TuftyApp
         File.Move(tmp, path, overwrite: true);
     }
 
-    /// 「复制文件」用的文件：写到临时文件夹（每次一个新的子文件夹，文件名就是桌宠的名字），旧的清掉
+    /// 「复制文件」用的文件：写到临时文件夹（每次一个新的子文件夹，文件名就是桌宠的名字）。
+    /// 只清掉一天以前的：上一份可能还在剪贴板里没粘贴（Mac 审计加的）；测试副本用另一个文件夹
     public string? PackFile(Guid id, string note, bool persona)
     {
         if (Store.Profile(id) is not { } p) return null;
-        var root = Path.Combine(Path.GetTempPath(), "Tufty-share");
-        try { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        var root = Path.Combine(Path.GetTempPath(), PetStore.IsTestCopy ? "Tufty-share-tests" : "Tufty-share");
+        try
+        {
+            if (Directory.Exists(root))
+                foreach (var old in new DirectoryInfo(root).EnumerateDirectories())
+                    if (Guid.TryParseExact(old.Name, "N", out _) && old.CreationTimeUtc < DateTime.UtcNow.AddDays(-1)) old.Delete(recursive: true);
+        }
+        catch (IOException) { } catch (UnauthorizedAccessException) { }
         var dir = Path.Combine(root, Guid.NewGuid().ToString("N"));
         try
         {

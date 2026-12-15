@@ -35,6 +35,7 @@ import PetVoice
     /// 启动完了（之前双击打开的桌宠包先记在 pendingOpen）
     var launched = false
     var pendingOpen: URL?
+    var pendingPackWarning = false
     /// 收起来的桌宠现算的表情图（全身照戴眼镜要用眼睛位置）
     private var faceCache: [UUID: (FaceFrames?, FaceFrames?)] = [:]
     let store = PetStore(root: PetStore.defaultRoot())
@@ -74,7 +75,9 @@ import PetVoice
     var chatWindow: DPChatWindow?
     weak var chatPet: PetController?
     var chatFollow: Timer?
-    var chatTask: Task<Void, Never>?
+    var chatTasks: [UUID: Task<Void, Never>] = [:]
+    var voiceReservations: [UUID: Double] = [:]
+    var rematchTokens: [UUID: UUID] = [:]
     /// 今天的小事有新的次数还没存
     var tallyDirty = false
     /// 自测用：假模型报这个错（nil = 正常回答）；上一次聊天发给模型的聊天记录
@@ -347,7 +350,10 @@ import PetVoice
         }
         // 双击桌宠包启动的：现在打开
         launched = true
-        if let u = pendingOpen {
+        if pendingPackWarning {
+            pendingPackWarning = false
+            showPackWarning()
+        } else if let u = pendingOpen {
             pendingOpen = nil
             NSApp.activate()
             openPack(u)
@@ -751,8 +757,8 @@ import PetVoice
     /// 修图保存：换素材、记下修改，桌面上那只马上换
     private func saveCutout(_ id: UUID, edits: CutoutEdits, assets: PetAssets) {
         do {
-            try store.updateAssets(id, assets: assets, algo: Matting.version)
-            try store.saveEdits(id, edits)
+            try store.updateAssets(id, assets: assets, algo: Matting.version, edits: edits)
+            rematchTokens[id] = nil
         } catch {
             createWindow?.model.failed(Tr.s("app.create.save_failed", ["原因": error.localizedDescription]))
             return
@@ -801,8 +807,11 @@ import PetVoice
         guard p.algo != Matting.version, let src = store.sourcePhotoURL(p.id) else { return false }
         let speaker = stage.actor(id: p.id)
         speaker?.say(Tr.s("app.say.rematch.started"), duration: 30)
+        let token = UUID()
+        rematchTokens[p.id] = token
         runMatting(src, edits: store.loadEdits(p.id), speaker: speaker) { [weak self] a in
-            guard let self else { return }
+            guard let self, self.rematchTokens[p.id] == token else { return }
+            self.rematchTokens[p.id] = nil
             try self.store.updateAssets(p.id, assets: a, algo: Matting.version)
             self.forgetImages(p.id)
             if let actor = self.stage.actor(id: p.id) {
@@ -887,6 +896,8 @@ import PetVoice
             (a ?? stage.actors.first)?.say(Tr.s("app.say.delete_failed", ["原因": error.localizedDescription]), duration: 4)
             return
         }
+        rematchTokens[id] = nil
+        chatTasks.removeValue(forKey: id)?.cancel()
         if let a { stage.remove(a) }
         forgetImages(id)
         refillIfEmpty()
@@ -899,18 +910,26 @@ import PetVoice
     private func actor(_ sender: NSMenuItem) -> PetController? { sender.representedObject as? PetController }
 
     private func setStyle(_ a: PetController, _ s: PetStyle) {
-        a.setStyle(s)
-        guard let id = a.petID, var p = store.profile(id) else { return }
-        p.style = s
-        try? store.saveProfile(p)
+        guard let id = a.petID else { a.setStyle(s); return }
+        if persistStyle(id, s) { a.setStyle(s) }
     }
 
-    /// 换造型：桌面上的马上换；收起来的只改档案，下次放上桌面就是新造型
+    private func persistStyle(_ id: UUID, _ s: PetStyle) -> Bool {
+        do {
+            guard var p = store.profile(id) else { throw CocoaError(.fileReadCorruptFile) }
+            if p.style == s { return true }
+            p.style = s
+            try store.saveProfile(p)
+            return true
+        } catch {
+            alert(Tr.s("app.alert.outfit_failed"), error.localizedDescription)
+            return false
+        }
+    }
+
     private func setStyle(_ id: UUID, _ s: PetStyle) {
         if let a = actor(for: id) { setStyle(a, s); return }
-        guard var p = store.profile(id), p.style != s else { return }
-        p.style = s
-        try? store.saveProfile(p)
+        _ = persistStyle(id, s)
     }
 
     @objc private func pickPersonality(_ sender: NSMenuItem) {
@@ -1067,6 +1086,7 @@ import PetVoice
     }
 
     func alert(_ title: String, _ text: String) {
+        if isTestCopy { print("Tufty test alert: " + title); return }
         NSApp.activate()
         let a = NSAlert()
         a.messageText = title

@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 import CoreGraphics
 
 /// 多桌宠存储。目录结构：
@@ -26,33 +27,73 @@ package final class PetStore {
     /// - DESKPET_DATA_DIR：直接指定数据文件夹（不搬家）
     /// - DESKPET_SUPPORT_DIR：代替「应用支持」文件夹（里面放一份旧的 DeskPet 文件夹，就能试搬家）
     /// 第一次用到时，新文件夹还没有、旧的 DeskPet 文件夹在：先整个复制过去（见 moveFromOldName）
-    package static func defaultRoot() -> URL {
-        let env = ProcessInfo.processInfo.environment
-        if let custom = env["DESKPET_DATA_DIR"], !custom.isEmpty {
-            return URL(fileURLWithPath: custom, isDirectory: true)
-        }
-        let base = env["DESKPET_SUPPORT_DIR"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true) }
-            ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        let root = base.appendingPathComponent(folderName, isDirectory: true)
-        if !checkedOldName {
-            checkedOldName = true
-            do {
-                movedFromOldName = try moveFromOldName(old: base.appendingPathComponent(oldFolderName, isDirectory: true), new: root)
-            } catch {
-                moveError = "\(error)"
-                NSLog("Tufty: 从 DeskPet 文件夹搬数据没成功（继续用旧文件夹，旧数据一点没动）: \(error)")
-            }
-        }
-        // 搬失败了：继续读写旧文件夹，桌宠一只都不丢；下次打开再试
-        if moveError != nil { return base.appendingPathComponent(oldFolderName, isDirectory: true) }
-        return root
+    struct Location {
+        let root: URL
+        let legacy: URL?
+        let testing: Bool
     }
 
-    /// 用的是测试副本（不碰真的数据、钥匙串、全局快捷键）
-    package static var isTestCopy: Bool {
-        let env = ProcessInfo.processInfo.environment
-        return env["DESKPET_DATA_DIR"] != nil || env["DESKPET_SUPPORT_DIR"] != nil
+    static func resolve(_ env: [String: String], support: URL) throws -> Location {
+        let data = env["DESKPET_DATA_DIR"], base = env["DESKPET_SUPPORT_DIR"]
+        guard data != nil || base != nil else {
+            return Location(root: support.appendingPathComponent(folderName),
+                            legacy: support.appendingPathComponent(oldFolderName), testing: false)
+        }
+        guard (data == nil || base == nil), let raw = data ?? base,
+              !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw CocoaError(.fileWriteInvalidFileName)
+        }
+        let url = URL(fileURLWithPath: raw, isDirectory: true).standardizedFileURL
+        let root = data == nil ? url.appendingPathComponent(folderName) : url
+        let old = data == nil ? url.appendingPathComponent(oldFolderName) : nil
+        // 目录可能尚未创建，先解析已经存在的父目录。
+        func canonical(_ u: URL) -> String {
+            var u = u.standardizedFileURL, tail: [String] = []
+            while u.path != "/", !FileManager.default.fileExists(atPath: u.path) {
+                tail.append(u.lastPathComponent)
+                u.deleteLastPathComponent()
+            }
+            return tail.reversed().reduce(u.resolvingSymlinksInPath()) { $0.appendingPathComponent($1) }
+                .path.lowercased() + "/"
+        }
+        for test in [root, old].compactMap({ $0 }) {
+            // 测试目录里的宠物条目不能借由链接指回正式存档。
+            let pets = test.appendingPathComponent("pets")
+            if let entries = try? FileManager.default.contentsOfDirectory(at: pets, includingPropertiesForKeys: [.isSymbolicLinkKey]) {
+                for entry in entries where try entry.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink == true {
+                    throw CocoaError(.fileWriteNoPermission)
+                }
+            }
+            for name in [folderName, oldFolderName] {
+                let real = canonical(support.appendingPathComponent(name))
+                for item in [test, test.appendingPathComponent("pets")] {
+                    let candidate = canonical(item)
+                    guard item.path != "/", !candidate.hasPrefix(real), !real.hasPrefix(candidate) else {
+                        throw CocoaError(.fileWriteNoPermission)
+                    }
+                }
+            }
+        }
+        return Location(root: root, legacy: old, testing: true)
     }
+
+    private static let location: Location = {
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        do { return try resolve(ProcessInfo.processInfo.environment, support: support) }
+        catch { fputs("Invalid Tufty test directory\n", stderr); exit(2) }
+    }()
+
+    package static func defaultRoot() -> URL {
+        guard let old = location.legacy else { return location.root }
+        if !checkedOldName {
+            checkedOldName = true
+            do { movedFromOldName = try moveFromOldName(old: old, new: location.root) }
+            catch { moveError = "\(error)" }
+        }
+        return moveError == nil ? location.root : old
+    }
+
+    package static var isTestCopy: Bool { location.testing }
 
     nonisolated(unsafe) private static var checkedOldName = false
     /// 这次打开时刚从 DeskPet 文件夹搬过来（桌宠说一句「搬家啦」）
@@ -88,15 +129,25 @@ package final class PetStore {
 
     // MARK: 设置
 
+    private var previousSettings: URL { root.appendingPathComponent("settings.previous.json") }
+
     package func loadSettings() -> AppSettings {
-        guard let d = try? Data(contentsOf: settingsURL), let s = try? Self.decoder.decode(AppSettings.self, from: d) else {
-            return AppSettings()
-        }
-        return s
+        guard fm.fileExists(atPath: settingsURL.path) else { return AppSettings() }
+        if let d = try? Data(contentsOf: settingsURL), let s = try? Self.decoder.decode(AppSettings.self, from: d) { return s }
+        if let d = try? Data(contentsOf: previousSettings), let s = try? Self.decoder.decode(AppSettings.self, from: d) { return s }
+        return AppSettings(petsHidden: true)
     }
 
     package func saveSettings(_ s: AppSettings) throws {
-        try Self.encoder.encode(s).write(to: settingsURL, options: .atomic)
+        let data = try Self.encoder.encode(s)
+        if fm.fileExists(atPath: settingsURL.path) {
+            let old = try Data(contentsOf: settingsURL)
+            if old == data { return }
+            let valid = (try? Self.decoder.decode(AppSettings.self, from: old)) != nil
+            let backup = valid ? previousSettings : root.appendingPathComponent("settings.invalid-\(UUID()).json")
+            try old.write(to: backup, options: .atomic)
+        }
+        try data.write(to: settingsURL, options: .atomic)
     }
 
     // MARK: 桌宠
@@ -175,25 +226,44 @@ package final class PetStore {
     }
 
     /// 清空全部聊天记录
-    package func deleteAllChats() {
-        try? fm.removeItem(at: chatURL(nil))
-        for p in listPets() { try? fm.removeItem(at: chatURL(p.id)) }
+    @discardableResult
+    package func deleteAllChats() -> Int {
+        var failures = 0
+        var files = [chatURL(nil)]
+        do {
+            let dirs = try fm.contentsOfDirectory(at: petsDir, includingPropertiesForKeys: [.isSymbolicLinkKey])
+            for dir in dirs where UUID(uuidString: dir.lastPathComponent) != nil {
+                guard try dir.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink != true else {
+                    failures += 1
+                    continue
+                }
+                files.append(dir.appendingPathComponent("chat.json"))
+            }
+        } catch { failures += 1 }
+        for file in files {
+            do {
+                guard try file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
+                    failures += 1
+                    continue
+                }
+                try fm.removeItem(at: file)
+            } catch let e as CocoaError where e.code == .fileReadNoSuchFile || e.code == .fileNoSuchFile {
+                continue
+            } catch { failures += 1 }
+        }
+        return failures
     }
 
     /// 新建一只：写图片、复制原图、写档案
     @discardableResult
     package func createPet(name: String, style: PetStyle, assets: PetAssets, algo: Int?, sourcePhoto: URL?,
                            personality: PetPersonality? = nil, edits: CutoutEdits? = nil,
-                           createdAt: Date = Date()) throws -> PetProfile {
+                           createdAt: Date = Date(), id: UUID = UUID()) throws -> PetProfile {
         // 取整到秒：JSON 里的 ISO8601 时间只精确到秒，这样存进去和读出来完全一致
         let created = Date(timeIntervalSince1970: createdAt.timeIntervalSince1970.rounded(.down))
-        let p = PetProfile(name: name, style: style, shirt: assets.shirt, skin: assets.skin,
+        let p = PetProfile(id: id, name: name, style: style, shirt: assets.shirt, skin: assets.skin,
                            hasFace: assets.hasFace, algo: algo, createdAt: created, personality: personality)
-        try fm.createDirectory(at: dir(p.id), withIntermediateDirectories: true)
-        writeImages(assets, for: p.id)
-        if let src = sourcePhoto { try copyReplacing(src, to: file(p.id, "source.img")) }
-        if let edits { try saveEdits(p.id, edits) }
-        try saveProfile(p)
+        try publish(p, assets: assets, source: sourcePhoto, edits: edits)
         return p
     }
 
@@ -212,13 +282,7 @@ package final class PetStore {
     package func importPet(_ pack: PetPack, now: Date = Date()) throws -> PetProfile {
         guard let a = pack.assets() else { throw CocoaError(.fileReadCorruptFile) }
         let p = pack.profile(now: now)
-        try fm.createDirectory(at: dir(p.id), withIntermediateDirectories: true)
-        writeImages(a, for: p.id)
-        guard loadAssets(p) != nil else {
-            try? fm.removeItem(at: dir(p.id))
-            throw CocoaError(.fileWriteUnknown)
-        }
-        try saveProfile(p)
+        try publish(p, assets: a)
         return p
     }
 
@@ -229,11 +293,10 @@ package final class PetStore {
 
     /// 重新抠图后替换素材
     @discardableResult
-    package func updateAssets(_ id: UUID, assets: PetAssets, algo: Int?) throws -> PetProfile {
+    package func updateAssets(_ id: UUID, assets: PetAssets, algo: Int?, edits: CutoutEdits? = nil) throws -> PetProfile {
         guard var p = profile(id) else { throw CocoaError(.fileNoSuchFile) }
-        writeImages(assets, for: id)
         p.shirt = assets.shirt; p.skin = assets.skin; p.hasFace = assets.hasFace; p.algo = algo
-        try saveProfile(p)
+        try publish(p, assets: assets, edits: edits, replacing: true)
         return p
     }
 
@@ -303,14 +366,22 @@ package final class PetStore {
         let hadSettings = fm.fileExists(atPath: settingsURL.path)
         if !hadSettings, let a = cfg?.autoHide { settings.autoHide = a }
 
+        let marker = root.appendingPathComponent(".legacy-migration-id")
         var migrated: PetProfile?
         if let head = Bitmap.loadCG(root.appendingPathComponent("head.png")),
            let body = Bitmap.loadCG(root.appendingPathComponent("body.png")) {
             let assets = PetAssets(head: head, body: body, shirt: cfg?.shirt ?? PetDefaults.shirt,
                                    skin: cfg?.skin ?? PetDefaults.skin, hasFace: cfg?.hasFace ?? false)
             let src = root.appendingPathComponent("source.img")
-            let p = try createPet(name: Tr.s("store.legacyName"), style: cfg?.style ?? .hoodie, assets: assets, algo: cfg?.algo,
-                                  sourcePhoto: fm.fileExists(atPath: src.path) ? src : nil, createdAt: now)
+            let id: UUID
+            if fm.fileExists(atPath: marker.path) {
+                id = try Self.decoder.decode(UUID.self, from: Data(contentsOf: marker))
+            } else {
+                id = UUID()
+                try Self.encoder.encode(id).write(to: marker, options: .atomic)
+            }
+            let p = try profile(id) ?? createPet(name: Tr.s("store.legacyName"), style: cfg?.style ?? .hoodie, assets: assets, algo: cfg?.algo,
+                                  sourcePhoto: fm.fileExists(atPath: src.path) ? src : nil, createdAt: now, id: id)
             if !settings.activePetIDs.contains(p.id) { settings.activePetIDs.append(p.id) }
             migrated = p
         }
@@ -320,24 +391,53 @@ package final class PetStore {
         let backup = root.appendingPathComponent("legacy-backup", isDirectory: true)
         try fm.createDirectory(at: backup, withIntermediateDirectories: true)
         for name in present {
-            let dst = backup.appendingPathComponent(name)
-            try? fm.removeItem(at: dst)
+            var dst = backup.appendingPathComponent(name)
+            if fm.fileExists(atPath: dst.path) { dst = backup.appendingPathComponent(UUID().uuidString + "-" + name) }
             try fm.moveItem(at: root.appendingPathComponent(name), to: dst)
         }
+        try? fm.removeItem(at: marker)
         return migrated
     }
 
     // MARK: 工具
 
-    private func writeImages(_ a: PetAssets, for id: UUID) {
-        Bitmap.writePNG(a.head, to: file(id, "head.png"))
-        Bitmap.writePNG(a.body, to: file(id, "body.png"))
-    }
-
-    private func copyReplacing(_ src: URL, to dst: URL) throws {
-        if src.standardizedFileURL == dst.standardizedFileURL { return }
-        try? fm.removeItem(at: dst)
-        try fm.copyItem(at: src, to: dst)
+    /// 在同一卷暂存完整版本。新建用原子移动，更新用交换，失败时原目录仍可用。
+    private func publish(_ p: PetProfile, assets: PetAssets, source: URL? = nil,
+                         edits: CutoutEdits? = nil, replacing: Bool = false) throws {
+        let target = dir(p.id)
+        let temp = root.appendingPathComponent(".pending-\(UUID())", isDirectory: true)
+        defer { try? fm.removeItem(at: temp) }
+        if replacing {
+            try fm.copyItem(at: target, to: temp)
+        } else {
+            try fm.createDirectory(at: temp, withIntermediateDirectories: false)
+        }
+        for (name, image) in [("head.png", assets.head), ("body.png", assets.body)] {
+            let file = temp.appendingPathComponent(name)
+            if fm.fileExists(atPath: file.path) {
+                guard try file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
+                    throw CocoaError(.fileWriteUnknown)
+                }
+                try fm.removeItem(at: file)
+            }
+            guard Bitmap.writePNG(image, to: file), let saved = Bitmap.loadCG(file),
+                  saved.width == image.width, saved.height == image.height else { throw CocoaError(.fileWriteUnknown) }
+        }
+        if let source {
+            try Data(contentsOf: source.resolvingSymlinksInPath()).write(to: temp.appendingPathComponent("source.img"))
+        }
+        if let edits {
+            let url = temp.appendingPathComponent("edits.json")
+            if edits.isEmpty {
+                if fm.fileExists(atPath: url.path) { try fm.removeItem(at: url) }
+            } else { try Self.encoder.encode(edits).write(to: url, options: .atomic) }
+        }
+        try Self.encoder.encode(p).write(to: temp.appendingPathComponent("profile.json"), options: .atomic)
+        if replacing {
+            guard renamex_np(temp.path, target.path, UInt32(RENAME_SWAP)) == 0 else {
+                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+            }
+        } else { try fm.moveItem(at: temp, to: target) }
     }
 
     private static let encoder: JSONEncoder = {
