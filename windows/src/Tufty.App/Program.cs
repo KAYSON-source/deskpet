@@ -10,6 +10,8 @@ using Tufty.Core;
 //       先设 DESKPET_DATA_DIR=<副本文件夹>（和 Mac 一样）
 //   Tufty --watch-desktops [--seconds 180] [--out <文件夹>]
 //       看着你自己切虚拟桌面，记下桌宠跟没跟过去、站在窗口上的掉没掉下来（也只能在数据副本上跑）
+//   Tufty --self-test-package
+//       装成 App 包以后：数据放哪、开机启动、双击 .tufty 对不对（见 packaging/build-msix.ps1 -TestAlias）
 //   Tufty --crash-for-test
 //       在数据副本上故意崩一次（看下次打开能不能发现、诊断报告里有没有）
 //   Tufty --self-test-power [--seconds 15] [--out <文件夹>]
@@ -35,6 +37,8 @@ static class Program
         var store = new PetStore(Packaged.DataRoot());
         // 崩的那一刻记一份（「出问题时」导出的诊断报告里用）
         TuftyApp.WatchForCrashes(store);
+        // 装成 App 包以后的自测：不开桌宠，查完就退出
+        if (command == "--self-test-package") return PackageSelfTest.Run();
         // 自测用：故意崩一次（不占「只开一个」：正在跑的自测就是要等它崩完再看）
         if (command == "--crash-for-test")
         {
