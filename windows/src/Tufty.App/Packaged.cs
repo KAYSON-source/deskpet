@@ -63,3 +63,63 @@ sealed class StartupTaskLoginItem : ILoginItem
         catch (Exception) { return false; }
     }
 }
+
+/// 装成 App 包以后的自测（Tufty --self-test-package，要以包的身份启动，见 packaging/build-msix.ps1 -TestAlias）：
+/// 不开桌宠、不弹窗口（不抢焦点），只查这几件事，结果写进 App 自己的数据文件夹（package-self-test.txt），然后退出
+static partial class PackageSelfTest
+{
+    [LibraryImport("shlwapi.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int AssocQueryStringW(int flags, int str, string assoc, string? extra, [Out] char[] outBuf, ref uint outLen);
+
+    const int ASSOCSTR_EXECUTABLE = 2, ASSOCSTR_FRIENDLYDOCNAME = 3;
+
+    static string Assoc(int what, string ext)
+    {
+        var buf = new char[1024];
+        uint len = (uint)buf.Length;
+        return AssocQueryStringW(0, what, ext, null, buf, ref len) == 0 ? new string(buf, 0, (int)Math.Max(0, len - 1)) : "";
+    }
+
+    public static int Run()
+    {
+        var lines = new List<string>();
+        int failed = 0;
+        void Check(string name, bool ok, string detail = "")
+        {
+            if (!ok) failed++;
+            lines.Add($"{(ok ? "✓" : "✗")} {name}{(detail.Length > 0 ? "  " + detail : "")}");
+        }
+        Text.Use(Text.Resolve(null, System.Globalization.CultureInfo.CurrentUICulture.Name));
+        Check("以 App 包的身份在跑", Packaged.IsPackaged);
+        string local = "";
+        try
+        {
+            var id = Windows.ApplicationModel.Package.Current.Id;
+            lines.Add($"  包：{id.Name} {id.Version.Major}.{id.Version.Minor}.{id.Version.Build}.{id.Version.Revision}");
+            lines.Add($"  装在：{Windows.ApplicationModel.Package.Current.InstalledLocation.Path}");
+            local = Windows.Storage.ApplicationData.Current.LocalFolder.Path;
+        }
+        catch (Exception e) { Check("读得到包的信息", false, e.Message); }
+        string root = Packaged.DataRoot();
+        Check("数据放在 App 自己的文件夹（LocalState）", local.Length > 0 && root == local && root.EndsWith("LocalState"), root);
+        bool writable = false;
+        try { File.WriteAllText(Path.Combine(root, "probe.txt"), "ok"); writable = File.ReadAllText(Path.Combine(root, "probe.txt")) == "ok"; File.Delete(Path.Combine(root, "probe.txt")); }
+        catch (Exception) { }
+        Check("那里能存东西，资源管理器也看得到（真的路径）", writable && Directory.Exists(root));
+
+        var login = new StartupTaskLoginItem();
+        Check("开机启动：一开始是关的", !login.IsOn);
+        Check("开机启动：打开", login.Set(true) && login.IsOn);
+        Check("开机启动：关掉", login.Set(false) && !login.IsOn);
+
+        string kind = Assoc(ASSOCSTR_FRIENDLYDOCNAME, ".tufty"), exe = Assoc(ASSOCSTR_EXECUTABLE, ".tufty");
+        Check("双击 .tufty：文件类型名是这种语言的", kind == Text.One("system.filetype.pet"), kind);
+        Check("双击 .tufty：用这个 Tufty 打开", exe.Length > 0, exe);
+        Check("以前的 .deskpet 也认", Assoc(ASSOCSTR_FRIENDLYDOCNAME, ".deskpet") == kind);
+
+        lines.Add(failed == 0 ? $"全部通过（{lines.Count(l => l.StartsWith('✓'))} 项）" : $"没过 {failed} 项");
+        try { File.WriteAllLines(Path.Combine(root, "package-self-test.txt"), lines); } catch (Exception) { }
+        foreach (var l in lines) Console.WriteLine(l);
+        return failed == 0 ? 0 : 1;
+    }
+}

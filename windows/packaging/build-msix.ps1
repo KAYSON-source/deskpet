@@ -11,6 +11,8 @@ param(
   [string]$Version = "",
   [string]$Tools = "",
   [switch]$Register,
+  # 只给本机测试：加一个命令行名字（比如 tufty-localtest），用它启动才是「以包的身份」，能跑 --self-test-package
+  [string]$TestAlias = "",
   [switch]$SkipPublish
 )
 $ErrorActionPreference = 'Stop'
@@ -54,6 +56,9 @@ if (-not $SkipPublish) {
 # 2. 清单、图标
 $m = Get-Content "$here\AppxManifest.xml" -Raw -Encoding UTF8
 $m = $m.Replace('$IdentityName$', $IdentityName).Replace('$Publisher$', $Publisher).Replace('$PublisherDisplayName$', $PublisherDisplayName).Replace('$Version$', $Version)
+$alias = ""
+if ($TestAlias) { $alias = "        <uap3:Extension Category=`"windows.appExecutionAlias`" Executable=`"Tufty.exe`" EntryPoint=`"Windows.FullTrustApplication`"><uap3:AppExecutionAlias><desktop:ExecutionAlias xmlns:desktop=`"http://schemas.microsoft.com/appx/manifest/desktop/windows10`" Alias=`"$TestAlias.exe`" /></uap3:AppExecutionAlias></uap3:Extension>" }
+$m = $m.Replace('<!--TestAlias-->', $alias)
 [IO.File]::WriteAllText("$layout\AppxManifest.xml", $m, (New-Object Text.UTF8Encoding $false))
 if (Test-Path "$layout\Assets") { Remove-Item -Recurse -Force "$layout\Assets" }
 Copy-Item -Recurse "$here\Assets" "$layout\Assets"
@@ -85,6 +90,11 @@ Copy-Item -Recurse -Force "$strings\Strings" "$layout\Strings"
 $cfg = Join-Path $out "priconfig.xml"
 & $makepri createconfig /cf $cfg /dq "zh-CN_en-US_ko-KR" /pv 10.0.0 /o | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "makepri createconfig 没成功" }
+# 只打一个包：不按语言、缩放拆成几个文件（拆开是给商店分包用的，一个 .msix 里要整份）
+[xml]$cx = Get-Content $cfg
+$null = $cx.resources.RemoveChild($cx.resources.packaging)
+$cx.Save($cfg)
+Get-ChildItem $layout -Filter resources*.pri | Remove-Item
 & $makepri new /pr $layout /cf $cfg /mn "$layout\AppxManifest.xml" /of "$layout\resources.pri" /o
 if ($LASTEXITCODE -ne 0) { throw "makepri new 没成功" }
 Remove-Item -Recurse -Force "$layout\Strings"
