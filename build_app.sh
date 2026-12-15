@@ -130,13 +130,13 @@ SIGN=(--force --options runtime --entitlements Resources/Tufty.entitlements --ti
 IDENTITY="DeskPet Local Signing"
 if security find-identity -p codesigning 2>/dev/null | grep -q "\"$IDENTITY\"" \
    && codesign "${SIGN[@]}" --sign "$IDENTITY" "$APP" >/dev/null 2>&1; then
-  echo "🔏 用本地证书「$IDENTITY」签名（加固运行时）"
+  echo "🔏 用本地证书「${IDENTITY}」签名（加固运行时）"
 else
   codesign "${SIGN[@]}" --sign - "$APP" >/dev/null
   echo "⚠️  没找到本地证书，用临时签名（加固运行时；重新打包后系统权限可能要重新给）"
 fi
 codesign --verify --strict "$APP"
-echo "✅ 已生成 $APP（$VERSION，内部版本 $BUILD）"
+echo "✅ 已生成 ${APP}（${VERSION}，内部版本 ${BUILD}）"
 
 LSREG=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 
