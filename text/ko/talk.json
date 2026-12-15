@@ -75,5 +75,6 @@
   "talk.chatBox.fieldLabel": "{名字}에게 보낼 말",
   "talk.chatBox.thinking": "{名字:이/가} 생각하는 중",
   "talk.chatBox.sendHelp": "보내기(Return)",
+  "talk.chatBox.sendHelp@windows": "보내기(Enter)",
   "talk.chatBox.send": "보내기"
 }

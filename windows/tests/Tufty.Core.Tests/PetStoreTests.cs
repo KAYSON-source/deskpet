@@ -33,14 +33,17 @@ public class PetStoreTests
     }
 
     [Fact]
-    public void BrokenEarlySettingMakesTheWholeFileDefault()
+    public void BrokenEarlySettingOnlyLosesItself()
     {
-        // Mac 版前几项写的是 try：类型不对整个设置读不出来，用默认的（两边一样）
+        // Mac 审计以后：哪一项类型不对只影响它自己（以前是整个设置用默认的）
         using var t = new TempStore();
         t.Write("settings.json", """{"autoHide": "no", "themeID": "mint"}""");
-        Assert.Equal(new AppSettings(), t.Store.LoadSettings());
+        var s = t.Store.LoadSettings();
+        Assert.True(s.AutoHide);
+        Assert.Equal("mint", s.ThemeID);
+        // 整个不是 JSON、也没有上一份：用默认的，但先把桌宠藏起来
         t.Write("settings.json", "这不是 JSON");
-        Assert.Equal(new AppSettings(), t.Store.LoadSettings());
+        Assert.Equal(new AppSettings { PetsHidden = true }, t.Store.LoadSettings());
     }
 
     // MARK: 桌宠

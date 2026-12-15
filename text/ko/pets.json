@@ -92,6 +92,7 @@
   "pets.persona.nickname.placeholder": "사장님, 자기, 민수… (비워 두면 ‘너’)",
   "pets.persona.catchphrases": "말버릇",
   "pets.persona.catchphrase.placeholder.first": "예: “대박”, Return 키로 추가",
+  "pets.persona.catchphrase.placeholder.first@windows": "예: “대박”, Enter 키로 추가",
   "pets.persona.catchphrase.placeholder.more": "하나 더 추가",
   "pets.persona.catchphrase.remove.help": "“{口头禅}” 지우기",
   "pets.persona.catchphrase.remove.a11y": "말버릇 {口头禅} 지우기",

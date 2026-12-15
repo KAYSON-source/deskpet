@@ -92,6 +92,7 @@
   "pets.persona.nickname.placeholder": "老板、宝、小王…（空着就说「你」）",
   "pets.persona.catchphrases": "口头禅",
   "pets.persona.catchphrase.placeholder.first": "比如「绝了」，回车加上",
+  "pets.persona.catchphrase.placeholder.first@windows": "比如「绝了」，回车加上",
   "pets.persona.catchphrase.placeholder.more": "再加一句",
   "pets.persona.catchphrase.remove.help": "删掉「{口头禅}」",
   "pets.persona.catchphrase.remove.a11y": "删掉口头禅{口头禅}",

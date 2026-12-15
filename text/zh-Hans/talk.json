@@ -74,5 +74,6 @@
   "talk.chatBox.fieldLabel": "跟{名字}说的话",
   "talk.chatBox.thinking": "{名字}在想",
   "talk.chatBox.sendHelp": "发送（回车）",
+  "talk.chatBox.sendHelp@windows": "发送（回车）",
   "talk.chatBox.send": "发送"
 }

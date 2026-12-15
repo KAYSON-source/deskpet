@@ -17,6 +17,7 @@ public partial class MacTestLedgerTests
         ["migrationWithOnlyConfigKeepsSettings"] = "只在 Mac 上：从很早的单只桌宠版本升级",
         ["migrationDoesNotOverrideExistingSettings"] = "只在 Mac 上：从很早的单只桌宠版本升级",
         ["migrationWithoutLegacyFilesIsNoop"] = "只在 Mac 上：从很早的单只桌宠版本升级",
+        ["migrationRetryIsIdempotent"] = "只在 Mac 上：从很早的单只桌宠版本升级（Mac 审计加的：中途失败再来一次不会多出一只）",
         ["moveFromOldNameCopiesEverything"] = "只在 Mac 上：从旧名字 DeskPet 的文件夹搬过来",
         ["moveFromOldNameNothingToMove"] = "只在 Mac 上：从旧名字 DeskPet 的文件夹搬过来",
         ["moveFromOldNameFailureLeavesNothingHalfDone"] = "只在 Mac 上：从旧名字 DeskPet 的文件夹搬过来",

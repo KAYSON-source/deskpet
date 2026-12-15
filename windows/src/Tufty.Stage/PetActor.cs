@@ -346,7 +346,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
     public bool BookDetails { get => brain.BookDetails; set => brain.BookDetails = value; }
 
     /// 收起气泡（比如「…」等到一半出错了）
-    public void Hush() { bubble.Hide(); tagalong?.Hush(); }
+    public void Hush() { bubble.Hide(); tagalong?.Hush(); heldUntil = 0; }
 
     // MARK: 聊天
 
@@ -563,9 +563,11 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
     FoodItem? Food()
     {
         if (IsFollowing) return null;
-        if (TargetFood is { OnGround: true, Held: false } f && stage.EdibleFoods.Contains(f)) return f;
+        // 只去够自己这块屏幕上的（Mac 审计加的：别的屏幕上的走不过去）
+        var area = CurrentScreen().Visible;
+        if (TargetFood is { OnGround: true, Held: false } f && area.Contains(f.Pos, 1) && stage.EdibleFoods.Contains(f)) return f;
         double x = body.Feet.X;
-        return stage.EdibleFoods.MinBy(f => Math.Abs(f.Pos.X - x));
+        return stage.EdibleFoods.Where(f => area.Contains(f.Pos, 1)).MinBy(f => Math.Abs(f.Pos.X - x));
     }
 
     /// 食物被拖到它身上松手 = 亲手喂。返回是否吃了
