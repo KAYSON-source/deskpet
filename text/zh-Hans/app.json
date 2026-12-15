@@ -76,14 +76,17 @@
   "app.voice.over_cap": "今天已经花到上限（{金额}）了，明天自动恢复。也可以在下面调高上限",
   "app.voice.engine.fake": "假模型",
   "app.voice.engine.apple": "Apple 本机模型",
+  "app.voice.engine.apple@windows": "本机模型",
   "app.voice.preview.no_pet": "桌面上没有桌宠",
   "app.voice.preview.to.claude": "Claude {型号}（api.anthropic.com，用你的 Key）",
   "app.voice.preview.to.apple": "Apple 本机模型（在这台 Mac 上，不出电脑）",
+  "app.voice.preview.to.apple@windows": "本机模型（在这台电脑上，不出电脑）",
   "app.voice.preview.line.you": "你：{话}",
   "app.voice.preview.line.pet": "{名字}：{话}",
   "app.voice.preview.text": "发给：{发给}\n\n── 人设和说话规则 ──\n{人设}\n\n── 聊天 ──\n{聊天}",
   "app.voice.key.not_a_key": "看起来不像 API Key：应该是 sk-ant- 开头的一长串英文和数字",
   "app.voice.key.save_failed": "存不进钥匙串，再试一次",
+  "app.voice.key.save_failed@windows": "存不进 Windows 凭据管理器，再试一次",
   "app.voice.key.saved_odd": "已保存。不过 Claude 的 Key 一般是 sk-ant- 开头，点「试一试」看看通不通",
   "app.voice.try.no_pet": "桌面上没有桌宠，先从「我的桌宠」里放一只出来",
   "app.voice.try.seconds": "{秒数} 秒",
@@ -92,6 +95,7 @@
   "app.voice.try.free": " · 免费",
   "app.voice.try.reply": "{名字}：{话}",
   "app.voice.hint.no_key": "先在上面填 Claude 的 API Key，或者换成 Apple 本机模型",
+  "app.voice.hint.no_key@windows": "先在上面填 Claude 的 API Key",
   "app.voice.hint.bad_key": "去 Claude 控制台看看这个 Key 还在不在，删掉重新填一个",
   "app.voice.hint.no_credit": "去 Claude 控制台充值后再试",
   "app.voice.hint.offline": "联网后再试；没网时桌宠照常用内置台词",
@@ -106,5 +110,6 @@
   "app.books.time.written": "{时间} 写好",
   "app.books.sample.app": "游戏",
   "app.books.sample.file": "报告.pdf",
-  "app.books.sample.meeting": "周会"
+  "app.books.sample.meeting": "周会",
+  "win.voice.local.unavailable": "这台电脑上用不了：Windows 的本机模型（Phi Silica）只有带 NPU 的 Copilot+ 电脑才有，Tufty 这一版还没接上它。先用 Claude 吧"
 }
