@@ -91,8 +91,13 @@ sealed partial class TuftyApp
     void WriteBook(PetActor a)
     {
         var key = BookKey(a);
-        var (engine, paid, err) = PickVoice();
-        if (engine == null)
+        bool details = Settings.Voice.ShareDetails;
+        var fp = BookFingerprint(a);
+        var system = LineBookPrompt.System(a.Name, a.Personality, a.Persona);
+        var prompt = LineBookPrompt.Request(details);
+        int bytes = System.Text.Encoding.UTF8.GetByteCount(system + prompt + LineBookPrompt.Schema);
+        var (req, err) = ReserveVoice(bytes, book: true);
+        if (req == null)
         {
             // 没 Key、到上限、本机模型不能用：这一轮谁都写不了，记下原因，过一会儿再试
             foreach (var x in Stage.Actors) bookFailed[BookKey(x)] = (DateTimeOffset.Now, err!.Why);
@@ -100,10 +105,7 @@ sealed partial class TuftyApp
             RefreshSettings();
             return;
         }
-        bool details = Settings.Voice.ShareDetails;
-        var fp = BookFingerprint(a);
-        var system = LineBookPrompt.System(a.Name, a.Personality, a.Persona);
-        var prompt = LineBookPrompt.Request(details);
+        var (engine, paid) = (req.Engine, req.Paid);
         var author = PetStore.IsTestCopy ? Text.One("app.voice.engine.fake")
             : paid is { } pm ? "Claude " + pm.Title() : Text.One("app.voice.engine.apple");
         var id = a.PetID;
@@ -115,10 +117,11 @@ sealed partial class TuftyApp
         {
             LineBook? made = null;
             VoiceError? failed = null;
+            var used = new VoiceUsage();
             try
             {
                 var r = await engine.Write(system, prompt, LineBookPrompt.Schema);
-                Charge(paid, r.Usage);
+                used = r.Usage;
                 if (LineBook.Parse(r.Text, details) is { } lines) made = new LineBook(lines, DateTimeOffset.Now, fp, author);
                 else failed = VoiceError.Server(0, Text.One("app.books.bad_format"));
             }
@@ -126,6 +129,7 @@ sealed partial class TuftyApp
             {
                 failed = ex as VoiceError ?? VoiceError.Server(0, ex.Message);
             }
+            finally { SettleVoice(req, used); }
             if (made != null)
             {
                 try { Store.SaveBook(id, made); } catch (Exception) { }

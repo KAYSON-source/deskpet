@@ -31,12 +31,80 @@ public sealed class PetStore
     /// 开发、测试用：指定数据文件夹（和 Mac 版同一个名字），不碰真的数据
     public const string DataDirVariable = "DESKPET_DATA_DIR";
 
-    /// 默认位置 %LOCALAPPDATA%\Tufty；设了 DESKPET_DATA_DIR 就用它
-    public static string DefaultRoot()
+    /// 真的数据在哪（%LOCALAPPDATA%\Tufty）
+    public static string RealRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), FolderName);
+
+    /// 默认位置 %LOCALAPPDATA%\Tufty；设了 DESKPET_DATA_DIR 就用它（不安全的测试位置会抛 UnsafeTestLocation）
+    public static string DefaultRoot() => Resolve(Environment.GetEnvironmentVariable(DataDirVariable), RealRoot, PackagesDir);
+
+    /// 装成 App 包的那些（商店装的 Tufty 的数据就在这下面）
+    static string PackagesDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages");
+
+    public sealed class UnsafeTestLocation(string why) : Exception(why);
+
+    /// 测试副本放哪（Mac 审计加的规矩）：空的、就是真的数据、在真的数据里面、把真的数据包在里面、
+    /// 绕个链接指回真的数据、pets 里有链接的，都不行——自测会改数据，不能碰到你真的桌宠
+    public static string Resolve(string? custom, string real, params string[] alsoForbidden)
     {
-        string? custom = Environment.GetEnvironmentVariable(DataDirVariable);
-        if (!string.IsNullOrEmpty(custom)) return Path.GetFullPath(custom);
-        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), FolderName);
+        if (custom == null) return Path.GetFullPath(real);
+        if (string.IsNullOrWhiteSpace(custom)) throw new UnsafeTestLocation($"{DataDirVariable} 是空的");
+        string root = Path.GetFullPath(custom.Trim());
+        string pets = Path.Combine(root, "pets");
+        if (Directory.Exists(pets))
+            foreach (var e in new DirectoryInfo(pets).EnumerateFileSystemInfos())
+                if (e.Attributes.HasFlag(FileAttributes.ReparsePoint)) throw new UnsafeTestLocation($"{pets} 里有链接：{e.Name}");
+        foreach (var bad in alsoForbidden.Prepend(real))
+        {
+            string b = Canonical(bad);
+            foreach (var item in new[] { root, pets })
+            {
+                string c = Canonical(item);
+                if (c.StartsWith(b, StringComparison.OrdinalIgnoreCase) || b.StartsWith(c, StringComparison.OrdinalIgnoreCase))
+                    throw new UnsafeTestLocation($"{custom} 碰到了真的数据（{bad}）");
+            }
+        }
+        return root;
+    }
+
+    /// 真实路径（链接、连接点都解开；还没建的那几层接在后面），小写，以 \ 结尾
+    static string Canonical(string path)
+    {
+        string p = Path.GetFullPath(path).TrimEnd('\\');
+        var tail = new Stack<string>();
+        while (!Directory.Exists(p) && !File.Exists(p) && Path.GetDirectoryName(p) is { } up)
+        {
+            tail.Push(Path.GetFileName(p));
+            p = up;
+        }
+        if (p.EndsWith(':')) p += "\\";   // 盘符本身（C: 是「C 盘的当前文件夹」，C:\ 才是根）
+        string head = FinalPath(p) ?? p;
+        foreach (var t in tail) head = Path.Combine(head, t);
+        return head.TrimEnd('\\').ToLowerInvariant() + "\\";
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern nint CreateFileW(string name, uint access, uint share, nint sec, uint disposition, uint flags, nint template);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern uint GetFinalPathNameByHandleW(nint file, char[] path, uint len, uint flags);
+    [DllImport("kernel32.dll")]
+    static extern bool CloseHandle(nint h);
+
+    static string? FinalPath(string path)
+    {
+        const uint OPEN_EXISTING = 3, FILE_FLAG_BACKUP_SEMANTICS = 0x02000000, SHARE_ALL = 7;
+        nint h = CreateFileW(path, 0, SHARE_ALL, 0, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, 0);
+        if (h == -1) return null;
+        try
+        {
+            var buf = new char[1024];
+            uint n = GetFinalPathNameByHandleW(h, buf, (uint)buf.Length, 0);
+            if (n == 0 || n >= buf.Length) return null;
+            string r = new(buf, 0, (int)n);
+            if (r.StartsWith(@"\\?\UNC\")) r = @"\\" + r[8..];
+            else if (r.StartsWith(@"\\?\")) r = r[4..];
+            return r;
+        }
+        finally { CloseHandle(h); }
     }
 
     /// 用的是测试副本（不碰真的数据、全局快捷键）
@@ -52,9 +120,28 @@ public sealed class PetStore
 
     // MARK: 设置
 
-    public AppSettings LoadSettings() => Load(SettingsPath, AppSettings.From) ?? new AppSettings();
+    string PreviousSettingsPath => Path.Combine(Root, "settings.previous.json");
 
-    public void SaveSettings(AppSettings s) => WriteAtomic(SettingsPath, s.ToJson());
+    /// 没有 → 默认的；坏了 → 用上一份好的；两份都坏了 → 默认的，但先把桌宠藏起来（和 Mac 一样）
+    public AppSettings LoadSettings()
+    {
+        if (!File.Exists(SettingsPath)) return new AppSettings();
+        return Load(SettingsPath, AppSettings.From) ?? Load(PreviousSettingsPath, AppSettings.From) ?? new AppSettings { PetsHidden = true };
+    }
+
+    /// 存之前把原来那份留一下：好的放 settings.previous.json，坏的另起名字留着（不覆盖掉，方便查）
+    public void SaveSettings(AppSettings s)
+    {
+        byte[] data = SwiftJson.WriteBytes(s.ToJson());
+        if (File.Exists(SettingsPath))
+        {
+            byte[] old = File.ReadAllBytes(SettingsPath);
+            if (old.AsSpan().SequenceEqual(data)) return;
+            bool valid = Load(SettingsPath, AppSettings.From) != null;
+            WriteAtomic(valid ? PreviousSettingsPath : Path.Combine(Root, $"settings.invalid-{Guid.NewGuid().ToString("D").ToUpperInvariant()}.json"), old);
+        }
+        WriteAtomic(SettingsPath, data);
+    }
 
     // MARK: 桌宠
 
@@ -109,11 +196,30 @@ public sealed class PetStore
     /// 全部聊天记录一共几句
     public int ChatCount() => ListPets().Aggregate(LoadChat(null).Count, (n, p) => n + LoadChat(p.Id).Count);
 
-    /// 清空全部聊天记录
-    public void DeleteAllChats()
+    /// 清空全部聊天记录。返回没删掉的有几处（链接、删不掉的；Mac 审计加的，界面上要告诉你）
+    public int DeleteAllChats()
     {
-        TryDelete(ChatPath(null));
-        foreach (var p in ListPets()) TryDelete(ChatPath(p.Id));
+        int failures = 0;
+        var files = new List<string> { ChatPath(null) };
+        try
+        {
+            foreach (var d in new DirectoryInfo(PetsDir).EnumerateDirectories())
+            {
+                if (!Guid.TryParse(d.Name, out _)) continue;
+                if (d.Attributes.HasFlag(FileAttributes.ReparsePoint)) { failures++; continue; }
+                files.Add(Path.Combine(d.FullName, "chat.json"));
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { failures++; }
+        foreach (var f in files)
+        {
+            var info = new FileInfo(f);
+            if (!info.Exists) { if (Directory.Exists(f)) failures++; continue; }
+            if (info.Attributes.HasFlag(FileAttributes.ReparsePoint)) { failures++; continue; }
+            try { info.Delete(); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { failures++; }
+        }
+        return failures;
     }
 
     // MARK: 台词本（每只一个文件；默认团子存在根目录）
@@ -132,20 +238,17 @@ public sealed class PetStore
 
     /// 新建一只：写图片、复制原图、写档案
     public PetProfile CreatePet(string name, PetStyle style, PetAssets assets, int? algo, string? sourcePhoto,
-                                PetPersonality? personality = null, CutoutEdits? edits = null, DateTimeOffset? createdAt = null)
+                                PetPersonality? personality = null, CutoutEdits? edits = null, DateTimeOffset? createdAt = null, Guid? id = null)
     {
         var p = new PetProfile
         {
+            Id = id ?? Guid.NewGuid(),
             Name = name, Style = style, Shirt = assets.Shirt, Skin = assets.Skin, HasFace = assets.HasFace, Algo = algo,
             // 取整到秒：JSON 里的时间只精确到秒，这样存进去和读出来完全一样
             CreatedAt = SwiftJson.Seconds(createdAt ?? DateTimeOffset.UtcNow),
             Personality = personality,
         };
-        Directory.CreateDirectory(Dir(p.Id));
-        WriteImages(assets, p.Id);
-        if (sourcePhoto != null) CopyReplacing(sourcePhoto, FileOf(p.Id, "source.img"));
-        if (edits != null) SaveEdits(p.Id, edits);
-        SaveProfile(p);
+        Publish(p, assets, sourcePhoto, edits);
         return p;
     }
 
@@ -168,19 +271,7 @@ public sealed class PetStore
     {
         var a = pack.Assets() ?? throw new PetPack.ReadException(PetPack.ReadError.BadImage);
         var p = pack.Profile(now: now);
-        Directory.CreateDirectory(Dir(p.Id));
-        try
-        {
-            WriteImages(a, p.Id);
-            var back = LoadAssets(p) ?? throw new IOException("图片写进去读不回来");
-            back.Head.Dispose(); back.Body.Dispose();
-            SaveProfile(p);
-        }
-        catch
-        {
-            Directory.Delete(Dir(p.Id), recursive: true);   // 半截的不留
-            throw;
-        }
+        try { Publish(p, a); }
         finally { a.Head.Dispose(); a.Body.Dispose(); }
         return p;
     }
@@ -188,13 +279,12 @@ public sealed class PetStore
     /// 已经有的同一只（自己做的那只，或者以前从同一只导入的）
     public List<PetProfile> SamePets(Guid origin) => ListPets().Where(p => p.Id == origin || p.Origin == origin).ToList();
 
-    /// 重新抠图后替换素材
-    public PetProfile UpdateAssets(Guid id, PetAssets assets, int? algo)
+    /// 重新抠图（修图）后替换素材；edits 给了就一起换。要么全换成功，要么一点不变
+    public PetProfile UpdateAssets(Guid id, PetAssets assets, int? algo, CutoutEdits? edits = null)
     {
         var p = Profile(id) ?? throw new FileNotFoundException("没有这只桌宠", FileOf(id, "profile.json"));
-        WriteImages(assets, id);
         p.Shirt = assets.Shirt; p.Skin = assets.Skin; p.HasFace = assets.HasFace; p.Algo = algo;
-        SaveProfile(p);
+        Publish(p, assets, edits: edits, replacing: true);
         return p;
     }
 
@@ -241,10 +331,51 @@ public sealed class PetStore
 
     // MARK: 工具
 
-    void WriteImages(PetAssets a, Guid id)
+    /// 一只桌宠的完整一份先在旁边的临时文件夹里写好、读回来核对，再换上去（Mac 审计加的）：
+    /// 新建 = 整个挪过去；替换 = 原来的先挪开、新的挪进来、再删原来的。中途出错原来那份原样不动
+    void Publish(PetProfile p, PetAssets assets, string? source = null, CutoutEdits? edits = null, bool replacing = false)
     {
-        WritePng(a.Head, FileOf(id, "head.png"));
-        WritePng(a.Body, FileOf(id, "body.png"));
+        string target = Dir(p.Id);
+        string temp = Path.Combine(Root, $".pending-{Guid.NewGuid():N}");
+        try
+        {
+            if (replacing) CopyDir(target, temp);
+            else Directory.CreateDirectory(temp);
+            foreach (var (name, image) in new[] { ("head.png", assets.Head), ("body.png", assets.Body) })
+            {
+                string f = Path.Combine(temp, name);
+                if (Directory.Exists(f)) throw new IOException($"{name} 不是文件");
+                WritePng(image, f);
+                using var back = LoadImage(f) ?? throw new IOException($"{name} 写进去读不回来");
+                if (back.Width != image.Width || back.Height != image.Height) throw new IOException($"{name} 读回来大小不对");
+            }
+            if (source != null) File.WriteAllBytes(Path.Combine(temp, "source.img"), File.ReadAllBytes(source));
+            if (edits != null)
+            {
+                string f = Path.Combine(temp, "edits.json");
+                if (edits.IsEmpty) { if (File.Exists(f)) File.Delete(f); else if (Directory.Exists(f)) throw new IOException("edits.json 不是文件"); }
+                else WriteAtomic(f, edits.ToJson());
+            }
+            WriteAtomic(Path.Combine(temp, "profile.json"), p.ToJson());
+            if (!replacing) { Directory.Move(temp, target); return; }
+            string old = Path.Combine(Root, $".replaced-{Guid.NewGuid():N}");
+            Directory.Move(target, old);
+            try { Directory.Move(temp, target); }
+            catch { Directory.Move(old, target); throw; }
+            try { Directory.Delete(old, recursive: true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
+        finally
+        {
+            try { if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    static void CopyDir(string from, string to)
+    {
+        Directory.CreateDirectory(to);
+        foreach (var f in Directory.GetFiles(from)) File.Copy(f, Path.Combine(to, Path.GetFileName(f)));
+        foreach (var d in Directory.GetDirectories(from)) CopyDir(d, Path.Combine(to, Path.GetFileName(d)));
     }
 
     public static void WritePng(SKImage img, string path)
@@ -259,16 +390,6 @@ public sealed class PetStore
         try { return SKImage.FromEncodedData(path); } catch (IOException) { return null; }
     }
 
-    static void CopyReplacing(string src, string dst)
-    {
-        if (string.Equals(Path.GetFullPath(src), Path.GetFullPath(dst), StringComparison.OrdinalIgnoreCase)) return;
-        File.Copy(src, dst, overwrite: true);
-    }
-
-    static void TryDelete(string path)
-    {
-        try { File.Delete(path); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-    }
 
     /// 读一个 JSON 文件；没有、坏了、格式不对都是 null（和 Mac 版的 try? 一样）
     static T? Load<T>(string path, Func<JsonNode, T> from) where T : class

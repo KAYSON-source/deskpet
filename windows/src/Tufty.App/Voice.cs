@@ -16,6 +16,8 @@ sealed partial class TuftyApp
     VoiceTry? voiceTry;
     bool voicePreviewShown;
     CancellationTokenSource? voiceTask;
+    /// 自测：上次清空聊天记录时没删掉几处
+    public int LastClearChatFailures { get; private set; }
     /// 自测：让假模型报这个错
     public VoiceError? VoiceFakeFailure { get; set; }
     /// 自测：上次「打开」的网址（测试副本不真的打开）
@@ -152,9 +154,17 @@ sealed partial class TuftyApp
                 RefreshSettings(force: true);
                 return true;
             case SettingsAction.ClearChats:
-                Store.DeleteAllChats();
+            {
+                // 正在回的都停下、嘴里的话收住（Mac 审计加的），再删；有删不掉的告诉你
+                CancelChats();
+                LastChatTurns = null;
+                foreach (var x in Stage.Actors) x.Hush();
+                int failures = Store.DeleteAllChats();
+                LastClearChatFailures = failures;
+                if (failures > 0) Alert(Text.One("talk.history.confirm.clear"), Text.One("app.chat.clear_failed", ("个数", $"{failures}")));
                 RefreshSettings(force: true);
                 return true;
+            }
             case SettingsAction.OpenClaudeConsole:
                 OpenUrl("https://console.anthropic.com/settings/keys");
                 return true;
@@ -205,16 +215,17 @@ sealed partial class TuftyApp
             voiceTry = new VoiceTry(false, Text.One("app.voice.try.no_pet"));
             return;
         }
-        var (engine, paid, err) = PickVoice();
-        if (engine == null)
+        var system = VoiceSystem(a);
+        var turns = VoicePrompt.Chat([], VoiceTryMessage, VoiceToday(DateTimeOffset.Now));
+        var (req, err) = ReserveVoice(Bytes(system, turns));
+        if (req == null)
         {
             voiceTrying = false;
             voiceTry = new VoiceTry(false, err!.Why, VoiceHint(err));
             return;
         }
+        var (engine, paid) = (req.Engine, req.Paid);
         voiceTrying = true;
-        var system = VoiceSystem(a);
-        var turns = VoicePrompt.Chat([], VoiceTryMessage, VoiceToday(DateTimeOffset.Now));
         var engineName = PetStore.IsTestCopy ? Text.One("app.voice.engine.fake")
             : Settings.Voice.Engine == VoiceEngineKind.Claude ? paid?.Title() ?? "Claude" : Text.One("app.voice.engine.apple");
         var start = DateTime.UtcNow;
@@ -225,9 +236,11 @@ sealed partial class TuftyApp
 
         async Task Run()
         {
+            var used = new VoiceUsage();
             try
             {
                 var r = await engine.Complete(system, turns, cts.Token);
+                used = r.Usage;
                 if (cts.IsCancellationRequested) return;
                 var text = VoicePrompt.Tidy(r.Text);
                 var secs = Text.One("app.voice.try.seconds", ("秒数", (DateTime.UtcNow - start).TotalSeconds.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)));
@@ -235,8 +248,6 @@ sealed partial class TuftyApp
                 if (paid is { } m)
                 {
                     var cost = m.Price().Cost(r.Usage);
-                    Settings.VoiceSpend.Add(cost, DateTimeOffset.Now);
-                    SaveSettings();
                     int inTokens = r.Usage.Input + r.Usage.CacheRead + r.Usage.CacheWrite;
                     detail += Text.One("app.voice.try.tokens", ("输入", $"{inTokens}"), ("输出", $"{r.Usage.Output}"), ("费用", VoiceCost(cost)));
                     if (PetStore.IsTestCopy) detail += Text.One("app.voice.try.test_copy");
@@ -252,6 +263,7 @@ sealed partial class TuftyApp
                 var e = ex as VoiceError ?? VoiceError.Server(0, ex.Message);
                 voiceTry = new VoiceTry(false, e.Why, VoiceHint(e));
             }
+            finally { SettleVoice(req, used); }   // 取消了也记（已经花掉的）
             if (voiceTask == cts) voiceTrying = false;
             RefreshSettings(force: true);
         }
@@ -272,6 +284,42 @@ sealed partial class TuftyApp
     /// 「约 $0.014」
     public static string VoiceCost(double usd) => usd <= 0 ? "$0"
         : Text.One("app.voice.cost.about", ("金额", usd.ToString(usd >= 0.001 ? "0.000" : "0.0000", System.Globalization.CultureInfo.InvariantCulture)));
+
+    /// 一次要发出去的请求（Mac 审计加的「先预留、再结算」）
+    sealed class VoiceRequest(IVoiceEngine engine, ClaudeModel? paid)
+    {
+        public readonly Guid Id = Guid.NewGuid();
+        public IVoiceEngine Engine => engine;
+        public ClaudeModel? Paid => paid;
+    }
+
+    /// 已经发出去、还没结算的请求各预留了多少钱（按最多可能花的算）
+    readonly Dictionary<Guid, double> voiceReservations = [];
+
+    /// 发之前先预留：输入按字节数（比 token 多，宁多勿少）、输出按上限估；
+    /// 加上今天已经花的、别的还在路上的，可能超过每天上限就不发
+    (VoiceRequest? Request, VoiceError? Error) ReserveVoice(int bytes, bool book = false)
+    {
+        var (engine, paid, err) = PickVoice();
+        if (engine == null) return (null, err);
+        var r = new VoiceRequest(engine, paid);
+        if (paid is not { } model) return (r, null);
+        double estimate = model.Price().Cost(new VoiceUsage(Output: book ? ClaudeVoiceEngine.BookMaxTokens : ClaudeVoiceEngine.MaxTokens, CacheWrite: bytes + 1024));
+        if (Settings.Voice.DailyCap is { } cap && Settings.VoiceSpend.Today(DateTimeOffset.Now) + voiceReservations.Values.Sum() + estimate > cap)
+            return (null, VoiceError.Unavailable(Text.One("app.voice.estimate_limit", ("金额", VoiceLedger.Money(cap)))));
+        voiceReservations[r.Id] = estimate;
+        return (r, null);
+    }
+
+    /// 结算：按服务器报的用量记账，取消、出错也要记（已经花掉的钱）。每个请求只结一次
+    void SettleVoice(VoiceRequest r, VoiceUsage usage)
+    {
+        if (!voiceReservations.Remove(r.Id)) return;
+        Charge(r.Paid, usage);
+    }
+
+    static int Bytes(string system, IEnumerable<VoiceTurn> turns) =>
+        System.Text.Encoding.UTF8.GetByteCount(system) + turns.Sum(t => System.Text.Encoding.UTF8.GetByteCount(t.Text));
 
     /// Claude 的话记账（本机模型免费）
     void Charge(ClaudeModel? model, VoiceUsage usage)

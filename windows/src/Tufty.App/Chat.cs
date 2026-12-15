@@ -14,7 +14,11 @@ sealed partial class TuftyApp
     /// 开着的聊天框、在跟谁聊
     public ChatWindow? ChatWin { get; private set; }
     public PetActor? ChatPet { get; private set; }
-    CancellationTokenSource? chatTask;
+    /// 每只各自在回的那句（Mac 审计加的：一只一次只回一句，几只可以同时聊）。默认团子用 DefaultPetID
+    readonly Dictionary<Guid, CancellationTokenSource> chatTasks = [];
+    static Guid ChatKey(PetActor a) => a.PetID ?? DefaultPetID;
+    /// 自测：还有几只在回
+    public int ChatsInFlight => chatTasks.Count;
     double lastChatTick;
     /// 自测：假装多久没碰键盘鼠标了
     public double? ChatIdleOverride { get; set; }
@@ -34,7 +38,7 @@ sealed partial class TuftyApp
         if (ChatPet == a && ChatWin is { IsShown: true }) return;
         CloseChat();
         if (a.IsConcealed || !Stage.Actors.Contains(a)) return;
-        var m = new ChatModel { PetName = a.Name };
+        var m = new ChatModel { PetName = a.Name, Waiting = chatTasks.ContainsKey(ChatKey(a)) };
         m.OnSend = t => SendChat(t, a);
         m.OnClose = CloseChat;
         m.OnNoteAction = () =>
@@ -83,7 +87,7 @@ sealed partial class TuftyApp
         }
         var e = error ?? PickVoice().Error;
         if (e == null) { m.Note = null; m.NoteAction = null; return; }
-        m.Note = Text.One("app.chat.note.error", ("原因", e.Why));
+        m.Note = Text.One("app.chat.note.error", ("原因", e.Why.TrimEnd('。', '.', '！', '!')));   // 后面自己接句号
         m.NoteAction = e.Kind is VoiceErrorKind.NoKey or VoiceErrorKind.BadKey or VoiceErrorKind.NoCredit or VoiceErrorKind.Unavailable
             ? Text.One("app.chat.note.go_settings") : null;
     }
@@ -92,82 +96,118 @@ sealed partial class TuftyApp
     public void SendChat(string raw, PetActor a)
     {
         if (ChatLog.Clean(raw) is not { } text) return;
+        var key = ChatKey(a);
+        if (chatTasks.ContainsKey(key)) return;   // 上一句还没回完
         var now = DateTimeOffset.Now;
-        if (ChatWin?.Model is { } cm) cm.Waiting = true;
-        chatTask?.Cancel();
+        if (ChatPet == a && ChatWin?.Model is { } cm) cm.Waiting = true;
         var cts = new CancellationTokenSource();
-        chatTask = cts;
+        chatTasks[key] = cts;
 
-        var (engine, paid, _) = Settings.Voice.On ? PickVoice() : (null, null, null);
-        if (engine == null)
+        var log = Store.LoadChat(a.PetID);
+        var history = log.Recent(now);
+        var system = VoiceSystem(a);
+        var turns = VoicePrompt.Chat(history, text, VoiceToday(now));
+        var (req, err) = Settings.Voice.On ? ReserveVoice(Bytes(system, turns)) : (null, null);
+        if (req == null)
         {
-            // 用内置台词：想一下再回
+            // 用内置台词：想一下再回（预估会超上限这种，输入框下面说一声）
+            if (err != null && ChatPet == a) ChatNote(err);
             a.Say("…", 3, flavored: false);
             _ = Fallback();
             return;
         }
 
         // 只记真的发给模型的话：没开「会说话」、用内置台词回的那些不记，以后打开了也不会被一起发出去
-        var log = Store.LoadChat(a.PetID);
-        var history = log.Recent(now);
         log.Add(ChatWho.You, text, now);
         try { Store.SaveChat(a.PetID, log); } catch (Exception) { }
-        var system = VoiceSystem(a);
-        var turns = VoicePrompt.Chat(history, text, VoiceToday(now));
         LastChatTurns = turns;
         a.Say("…", 60, flavored: false);
         _ = Stream();
 
         async Task Fallback()
         {
-            try { await Task.Delay(Random.Shared.Next(500, 900), cts.Token); } catch (OperationCanceledException) { return; }
-            FallbackReply(text, a);
+            try
+            {
+                await Task.Delay(Random.Shared.Next(500, 900), cts.Token);
+                FallbackReply(text, a);
+            }
+            catch (OperationCanceledException) { }
+            finally { FinishChat(key, cts); }
         }
 
         async Task Stream()
         {
+            // 一边从模型那里收（用量随收随记），一边一个字一个字地显示：
+            // 显示慢，收得快；中途取消时，已经收到的用量照样记账（Mac 审计：已经花掉的钱要算）
+            var queue = System.Threading.Channels.Channel.CreateUnbounded<string>();
+            var used = new VoiceUsage();
+            var receive = Receive();
             var shown = new System.Text.StringBuilder();
-            var usage = new VoiceUsage();
             try
             {
-                await foreach (var ev in engine.Reply(system, turns, cts.Token))
-                {
-                    switch (ev)
+                await foreach (var piece in queue.Reader.ReadAllAsync(cts.Token))
+                    foreach (var ch in FakeVoiceEngine.Graphemes(piece))
                     {
-                        case VoiceEvent.Usage u: usage += u.Value; break;
-                        case VoiceEvent.Text t:
-                            // 一个字一个字地出来（模型一次给一小段，这里再拆开）
-                            foreach (var ch in FakeVoiceEngine.Graphemes(t.Value))
-                            {
-                                if (cts.IsCancellationRequested) return;
-                                shown.Append(ch);
-                                a.Say(VoicePrompt.Tidy(shown.ToString()), 60, flavored: false);
-                                await Task.Delay(35, cts.Token);
-                            }
-                            break;
+                        cts.Token.ThrowIfCancellationRequested();
+                        shown.Append(ch);
+                        a.Say(VoicePrompt.Tidy(shown.ToString()), 60, flavored: false);
+                        await Task.Delay(35, cts.Token);
                     }
-                }
+                await receive;   // 出错在这里抛出来
                 if (cts.IsCancellationRequested) return;
-                Charge(paid, usage);
                 var reply = VoicePrompt.Tidy(shown.ToString());
                 a.Say(reply, Math.Min(14, 3 + 0.2 * SwiftText.Count(reply)), flavored: false);
                 var l = Store.LoadChat(a.PetID);
                 l.Add(ChatWho.Pet, reply, DateTimeOffset.Now);
                 try { Store.SaveChat(a.PetID, l); } catch (Exception) { }
                 LastChatFallback = false;
-                if (ChatWin?.Model is { } wm) wm.Waiting = false;
                 if (ChatPet == a) ChatNote();
-                RefreshSettings();
             }
             catch (Exception ex)
             {
                 if (cts.IsCancellationRequested) return;
-                Charge(paid, usage);
                 var e = ex as VoiceError ?? VoiceError.Server(0, ex.Message);
                 FallbackReply(text, a);            // 说了一半的不算，换内置台词
                 if (ChatPet == a) ChatNote(e);
             }
+            finally
+            {
+                try { await receive; } catch (Exception) { }
+                SettleVoice(req, used);
+                FinishChat(key, cts);
+                RefreshSettings();
+            }
+
+            async Task Receive()
+            {
+                try
+                {
+                    await foreach (var ev in req.Engine.Reply(system, turns, cts.Token))
+                        switch (ev)
+                        {
+                            case VoiceEvent.Usage u: used += u.Value; break;
+                            case VoiceEvent.Text t: queue.Writer.TryWrite(t.Value); break;
+                        }
+                    queue.Writer.TryComplete();
+                }
+                catch (Exception ex) { queue.Writer.TryComplete(ex is OperationCanceledException ? null : ex); throw; }
+            }
         }
+    }
+
+    /// 这只回完了（或者取消了）：输入框不再转圈
+    void FinishChat(Guid key, CancellationTokenSource cts)
+    {
+        if (chatTasks.TryGetValue(key, out var cur) && cur == cts) chatTasks.Remove(key);
+        if (ChatPet is { } p && ChatKey(p) == key && ChatWin?.Model is { } m) m.Waiting = false;
+    }
+
+    /// 停掉在回的（清空聊天记录、删掉这只、退出时）
+    void CancelChats(Guid? only = null)
+    {
+        foreach (var (k, c) in chatTasks.ToList())
+            if (only == null || k == only) { c.Cancel(); chatTasks.Remove(k); }
+        if (ChatWin?.Model is { } m && (only == null || (ChatPet is { } p && ChatKey(p) == only))) m.Waiting = false;
     }
 
     /// 内置台词回一句（带人设的称呼、口头禅）。不记进聊天记录：下次不让模型接着这种话说
@@ -175,6 +215,5 @@ sealed partial class TuftyApp
     {
         a.Say(ChatFallback.Reply(text, a.Personality, new PetRandom()), 4);
         LastChatFallback = true;
-        if (ChatWin?.Model is { } m) m.Waiting = false;
     }
 }

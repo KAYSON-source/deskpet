@@ -184,16 +184,27 @@ public sealed class PetBody
 
             case PetMode.Walking or PetMode.Rolling:
             {
-                double? target = goal switch
+                double? target;
+                if (goal is WalkGoal.Food && Perch != null)
+                {
+                    // 地上的食物要先下来才能吃（Mac 审计加的）：离开这条顶边，往下掉一点，免得下一帧又落回去
+                    StandingOn = null;
+                    Perch = null;
+                    ground = floor;
+                    Feet = Feet with { Y = Feet.Y - 1 };
+                    target = null;
+                }
+                else target = goal switch
                 {
                     WalkGoal.Wander w => w.X,
                     WalkGoal.Snuggle n => n.X,
-                    WalkGoal.Food => foodX,
+                    // 食物在屏幕边上：走到离边 40 点的地方就够得着（不往屏幕外走）
+                    WalkGoal.Food => foodX is double fx ? Math.Clamp(fx, vf.MinX + 40 * s, Math.Max(vf.MinX + 40 * s, vf.MaxX - 40 * s)) : null,
                     _ => DockSide > 0 ? vf.MaxX - 50 * s : vf.MinX + 50 * s,
                 };
                 if (target is not double tx) break;
                 double dx = tx - Feet.X;
-                if (goal is WalkGoal.Food && Math.Abs(dx) < 24 * px)
+                if (goal is WalkGoal.Food && Math.Abs(dx) < 24 * px && Math.Abs(Feet.Y - floor) < 3 * px)
                 {
                     events.Add(new BodyEvent.ReachedFood());
                 }

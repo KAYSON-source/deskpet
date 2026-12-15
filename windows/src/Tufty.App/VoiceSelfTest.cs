@@ -156,7 +156,7 @@ sealed partial class ActionsSelfTest
         app.ChatIdleOverride = 999;
         yield return Until(2, () => app.ChatWin == null);
         r.Check("你离开电脑一阵：收起来", ok && !a.Chatting);
-        app.ChatIdleOverride = null;
+        app.ChatIdleOverride = 0;
         // Esc / 点别处都走 OnClose
         app.OpenChat(a);
         app.ChatWin?.Model.OnClose();

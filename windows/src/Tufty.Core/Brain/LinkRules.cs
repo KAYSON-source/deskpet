@@ -299,7 +299,7 @@ public sealed class DownloadRule
         string first = done[0];
         string name = done.Count == 1 ? first
             : Text.One("sensor.downloads.many", ("文件名", first), ("个数", $"{done.Count}"), ("其余", $"{done.Count - 1}"));
-        return new Happening.Downloaded(name, Path.Combine(folder, first));
+        return new Happening.Downloaded(name, Path.Combine(folder, first), done.Count);
     }
 }
 

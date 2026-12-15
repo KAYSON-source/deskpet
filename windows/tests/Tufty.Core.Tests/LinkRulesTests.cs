@@ -267,7 +267,7 @@ public class LinkRulesTests
         r.Update(mixed, 1);
         var done = r.Update(mixed, 3.2);
         Assert.Equal(["a.png", "b.png"], done);
-        Assert.Equal(new Happening.Downloaded("a.png 等 2 个", Path.Combine(@"C:\dl", "a.png")), DownloadRule.Happening(done, @"C:\dl"));
+        Assert.Equal(new Happening.Downloaded("a.png 等 2 个", Path.Combine(@"C:\dl", "a.png"), 2), DownloadRule.Happening(done, @"C:\dl"));
         Assert.Equal(new Happening.Downloaded("c.pdf", Path.Combine(@"C:\dl", "c.pdf")), DownloadRule.Happening(["c.pdf"], @"C:\dl"));
     }
 

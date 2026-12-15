@@ -34,7 +34,16 @@ static class Program
         string outDir = Path.Combine(Path.GetTempPath(), "tufty-w3");
         for (int i = 0; i < args.Length - 1; i++) if (args[i] == "--out") outDir = args[i + 1];
 
-        var store = new PetStore(Packaged.DataRoot());
+        // 自测里的检查按中文写：自测一律用中文（和 Mac 一样；平时照样跟设置、跟系统）
+        if (command != null && command.StartsWith("--self-test-") && command != "--self-test-package") TuftyApp.ForcedLanguage = "zh-Hans";
+        PetStore store;
+        try { store = new PetStore(Packaged.DataRoot()); }
+        catch (PetStore.UnsafeTestLocation e)
+        {
+            // 测试副本的位置碰到了真的数据：不开（Mac 审计加的规矩）
+            Console.WriteLine($"测试数据的位置不安全：{e.Message}");
+            return 2;
+        }
         // 崩的那一刻记一份（「出问题时」导出的诊断报告里用）
         TuftyApp.WatchForCrashes(store);
         // 装成 App 包以后的自测：不开桌宠，查完就退出

@@ -20,6 +20,8 @@ public sealed record PetInfo(Guid Id, string Name, ImageSource? Head, double Hun
     public PetPersonality Personality { get; init; } = PetPersonality.Easygoing;
     /// 本机留着原图：能重新修图
     public bool CanEditCutout { get; init; }
+    /// 人设（没有就是空的）
+    public PetPersona Persona { get; init; } = new();
 
     /// 亲密等级（亲密度每 20 点一级）
     public int Level => Bond.Level(Affection);
@@ -120,6 +122,10 @@ public abstract record PetAction
     public sealed record Rename(Guid Id, string Name) : PetAction;
     /// 换性格
     public sealed record SetPersonality(Guid Id, PetPersonality Personality) : PetAction;
+    /// 改人设（已经整理过）
+    public sealed record SetPersona(Guid Id, PetPersona Persona) : PetAction;
+    /// 试听：桌面上的它按人设说一句
+    public sealed record TryPersona(Guid Id) : PetAction;
     /// 番茄钟的按钮
     public sealed record Pomodoro(PomodoroCommand Command) : PetAction;
     /// 重新修图（打开只有「修图」「头部」两步的向导）

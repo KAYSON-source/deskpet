@@ -124,7 +124,7 @@ public sealed class Stage : IDisposable
             old.StopFollowing(p);
         }
         if (a == null || !actors.Contains(a)) return;
-        var t = new TagalongActor(this, desk, a.PetID, a.Head, TagScale, TagalongPointer?.Invoke());
+        var t = new TagalongActor(this, desk, a.PetID, a.Head, TagScale, TagalongPointer?.Invoke(), a.Style, a.Shirt, a.Skin, a.BodyImage, a.Face, a.BodyFace);
         t.Place(a.Feet);
         Follower = a;
         a.StartFollowing(t);
@@ -171,9 +171,11 @@ public sealed class Stage : IDisposable
     // MARK: 桌宠上场 / 下场
 
     /// 放一只桌宠到桌面上。dropIn = 从屏幕上方掉下来（运行中新加的）；否则在地面附近出现（启动时）
-    public PetActor Add(Guid? id, string name, SKImage? head, PetStyle style, bool dropIn = false)
+    public PetActor Add(Guid? id, string name, SKImage? head, PetStyle style, bool dropIn = false, Rgb? shirt = null, Rgb? skin = null, SKImage? body = null, FaceFrames? face = null, FaceFrames? bodyFace = null)
     {
-        var a = new PetActor(this, desk, id, name, head, style)
+        // 同一只不放两份（Mac 审计加的）
+        if (id != null && Actor(id) is { } existing) return existing;
+        var a = new PetActor(this, desk, id, name, head, style, shirt, skin, body, face, bodyFace)
         {
             AutoHide = autoHide,
             Reminders = reminders,
@@ -353,6 +355,12 @@ public sealed class Stage : IDisposable
     internal void FoodReleased(FoodItem f)
     {
         for (int i = actors.Count - 1; i >= 0; i--) if (actors[i].TryHandFeed(f)) return;
+        // 没喂给谁：放在屏幕里（离边 60 点），桌宠走得过去（Mac 审计加的）
+        if (Ground.Count == 0) return;
+        var area = Screens.At(Ground, f.Pos).Visible;
+        double m = 60 * f.Px;
+        f.Pos = f.Pos with { X = Math.Clamp(f.Pos.X, area.MinX + m, Math.Max(area.MinX + m, area.MaxX - m)) };
+        f.Render();
     }
 
     // MARK: 给桌宠用的
@@ -501,24 +509,53 @@ public sealed class Stage : IDisposable
     /// 最近一次派了谁（自测用）
     public List<(PetActor Pet, Cue Cue)> LastDispatch { get; private set; } = [];
 
+    /// 真的正在进行的联动（电脑热着、开着会……）：这时候不演示，免得演示的收尾把真的状态撤掉
+    readonly HashSet<PetLink> activeLinks = [];
+    /// 每项联动演示到第几次了：真的状态来了、又演示了一次、关掉了，旧的那次演示的收尾就作废
+    readonly Dictionary<PetLink, int> previewGeneration = [];
+
+    /// 设置里的「演示一下」（Mac 审计加的）：不记进今天的小事、不用真的冷却、不进真的免打扰
+    public void Preview(PetLink l)
+    {
+        if (activeLinks.Contains(l) || IsConcealed) return;
+        int token = previewGeneration[l] = previewGeneration.GetValueOrDefault(l) + 1;
+        foreach (var h in Happening.Demo(l)) Dispatch(h, force: true, previewing: true);
+        if (Happening.DemoEnd(l) is var (after, end))
+            After(after, () => { if (previewGeneration.GetValueOrDefault(l) == token) Dispatch(end, force: true, previewing: true); });
+    }
+
     /// 一件电脑上的事：按规则派一只或几只去（几只一起的错开一点时间、台词不重样）
-    /// - force：演示用，不管设置里的开关
-    public void Dispatch(Happening h, bool force = false)
+    /// - force：自测时不管设置里的开关
+    /// - previewing：演示（见 Preview）
+    public void Dispatch(Happening h, bool force = false, bool previewing = false)
     {
         LastDispatch = [];
         if (!force && !LinkEnabled(h.Link)) return;
         // 开视频会议时不陪你打字（大家都躲在边上，会议里打字不该把谁叫出来）
         if (h is Happening.TypingStarted && Quiet.Reasons.Contains(QuietReason.Meeting)) return;
-        switch (h)
+        if (!previewing)
         {
-            case Happening.Downloaded: Tally(DayTally.Kind.Downloaded, 1); break;
-            case Happening.Screenshot: Tally(DayTally.Kind.Screenshot, 1); break;
-            case Happening.MeetingStarted: Tally(DayTally.Kind.Meeting, 1); break;
-            case Happening.TypedLong: Tally(DayTally.Kind.TypedLong, 1); break;
+            if (h.IsState)
+            {
+                previewGeneration[h.Link] = previewGeneration.GetValueOrDefault(h.Link) + 1;
+                if (h is Happening.Busy or Happening.Overheated or Happening.BatteryLow or Happening.FocusStarted or Happening.TypingStarted or Happening.MeetingStarted)
+                    activeLinks.Add(h.Link);
+                else activeLinks.Remove(h.Link);
+            }
+            switch (h)
+            {
+                case Happening.Downloaded d: Tally(DayTally.Kind.Downloaded, d.Count); break;
+                case Happening.Screenshot: Tally(DayTally.Kind.Screenshot, 1); break;
+                case Happening.MeetingStarted: Tally(DayTally.Kind.Meeting, 1); break;
+                case Happening.TypedLong: Tally(DayTally.Kind.TypedLong, 1); break;
+            }
         }
+        int previewToken = previewGeneration.GetValueOrDefault(h.Link);
+        // 演示用一个新的派活规则（不动真的冷却）
+        var routing = previewing ? new Dispatcher() : dispatcher;
         // 结束免打扰的事（开完会、休息时间到）先解除再派，好让它说出来；开始的派完再进入
         bool ends = h is Happening.MeetingEnded or Happening.BreakStarted or Happening.FocusEnded;
-        if (ends) ApplyQuiet(h);
+        if (ends && !previewing) ApplyQuiet(h);
         try
         {
             // 跟班不派：它专心跟着指针。状态类的（电脑热、没电）悄悄告诉它，不跟班了照样知道
@@ -528,7 +565,7 @@ public sealed class Stage : IDisposable
                 if (live.Count == 0)
                 {
                     // 桌面上没别的了：在跟班旁边冒个气泡
-                    var solo = dispatcher.Plan(h, [new Dispatcher.Pet(0, Tagalong?.Feet.X ?? f.Feet.X, true, true)], desk.Cursor.X, desk.Now,
+                    var solo = routing.Plan(h, [new Dispatcher.Pet(0, Tagalong?.Feet.X ?? f.Feet.X, true, true)], desk.Cursor.X, desk.Now,
                                                Quiet.IsQuiet, reminders, Random.Shared.Next(60));
                     if (solo.Count > 0) f.Notice(h, solo[0].Cue);
                     LastDispatch = solo.Take(1).Select(p => (f, p.Cue)).ToList();
@@ -544,7 +581,7 @@ public sealed class Stage : IDisposable
                 return;
             }
             var pets = live.Select((a, i) => new Dispatcher.Pet(i, a.Feet.X, a.CanReact, a.IsAwake)).ToList();
-            var plan = dispatcher.Plan(h, pets, desk.Cursor.X, desk.Now, Quiet.IsQuiet, reminders, Random.Shared.Next(60));
+            var plan = routing.Plan(h, pets, desk.Cursor.X, desk.Now, Quiet.IsQuiet, reminders, Random.Shared.Next(60));
             // 「歇会儿手吧」让正在敲键盘的那只说（不一定是离鼠标最近的）
             if (h is Happening.TypedLong && plan.Count > 0 && live.FindIndex(a => a.Activity == PetBrain.Activity.Typing) is var ti and >= 0)
                 plan = [(ti, 0, plan[0].Cue)];
@@ -557,6 +594,7 @@ public sealed class Stage : IDisposable
                 later.Add((desk.Now + delay, () =>
                 {
                     if (linkGeneration.GetValueOrDefault(h.Link) != gen || !(force || LinkEnabled(h.Link)) || !actors.Contains(a)) return;
+                    if ((previewing || h.IsState) && previewGeneration.GetValueOrDefault(h.Link) != previewToken) return;
                     a.Perform(h, cue);
                 }));
             }
@@ -564,7 +602,7 @@ public sealed class Stage : IDisposable
         }
         finally
         {
-            if (!ends) ApplyQuiet(h);
+            if (!ends && !previewing) ApplyQuiet(h);
         }
     }
 
@@ -572,6 +610,8 @@ public sealed class Stage : IDisposable
     public void Forget(PetLink l)
     {
         linkGeneration[l] = linkGeneration.GetValueOrDefault(l) + 1;
+        activeLinks.Remove(l);
+        previewGeneration[l] = previewGeneration.GetValueOrDefault(l) + 1;
         foreach (var a in actors) a.Forget(l);
         if (l == PetLink.Apps) SetQuiet(QuietReason.Meeting, false);
         if (l == PetLink.Pomodoro) SetQuiet(QuietReason.Focus, false);

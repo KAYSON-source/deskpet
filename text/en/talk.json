@@ -75,5 +75,6 @@
   "talk.chatBox.fieldLabel": "Message to {名字}",
   "talk.chatBox.thinking": "{名字} is thinking",
   "talk.chatBox.sendHelp": "Send (Return)",
+  "talk.chatBox.sendHelp@windows": "Send (Enter)",
   "talk.chatBox.send": "Send"
 }

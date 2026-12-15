@@ -17,7 +17,17 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
     readonly Stage stage;
     readonly IDesktop desk;
     readonly IPetWindow window;
-    MochiPainter look;
+    IPetLook look;
+    Rgb shirt = PetLooks.DefaultShirt, skin = PetLooks.DefaultSkin;
+    /// 抠好的全身（纸片人用）；归调用的人管
+    SKImage? bodyImage;
+    public SKImage? BodyImage => bodyImage;
+    /// 头、全身照的表情图（眨眼、张嘴）；没找到脸就没有
+    FaceFrames? face, bodyFace;
+    public FaceFrames? Face => face;
+    public FaceFrames? BodyFace => bodyFace;
+    /// 有表情图时上一帧画的是第几张（自测看）
+    public int? FaceShown => look.FaceShown;
     SKImage? headImage;
     readonly PetBrain brain = new();
     readonly PetBody body = new();
@@ -74,15 +84,19 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
     /// 桌宠大小（1 = 标准）
     public double Scale { get; private set; } = 1;
 
-    internal PetActor(Stage stage, IDesktop desk, Guid? id, string name, SKImage? head, PetStyle style)
+    internal PetActor(Stage stage, IDesktop desk, Guid? id, string name, SKImage? head, PetStyle style, Rgb? shirt = null, Rgb? skin = null, SKImage? body = null, FaceFrames? face = null, FaceFrames? bodyFace = null)
     {
+        bodyImage = body;
+        this.face = face; this.bodyFace = bodyFace;
+        if (shirt is { } sh) this.shirt = sh;
+        if (skin is { } sk) this.skin = sk;
         this.stage = stage;
         this.desk = desk;
         PetID = id;
         Name = name;
         Style = style;
         headImage = head;
-        look = new MochiPainter(head);
+        look = PetLooks.Make(style, head, this.shirt, this.skin, body, face, bodyFace);
         window = desk.CreateWindow(this);
     }
 
@@ -253,23 +267,39 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
 
     // MARK: 公开操作（菜单调用）
 
+    public Rgb Shirt => shirt;
+    public Rgb Skin => skin;
+
     /// 头像（默认团子没有）
     public SKImage? Head => headImage;
 
     /// 换头像（换了照片）
     public void SetHead(SKImage? head)
     {
+        SetLook(head, shirt, skin);
+    }
+
+    /// 换照片（头和从照片里取的颜色）
+    public void SetLook(SKImage? head, Rgb shirt, Rgb skin, SKImage? body = null, FaceFrames? face = null, FaceFrames? bodyFace = null)
+    {
         var old = look;
         headImage = head;
-        look = new MochiPainter(head);
+        bodyImage = body;
+        this.face = face; this.bodyFace = bodyFace;
+        this.shirt = shirt; this.skin = skin;
+        look = PetLooks.Make(Style, head, shirt, skin, body, face, bodyFace);
         old.Dispose();
-        tagalong?.SetHead(head);
+        tagalong?.SetLook(head, Style, shirt, skin, body, face, bodyFace);
     }
 
     public void SetStyle(PetStyle s)
     {
         if (s == Style) return;
         Style = s;
+        var old = look;
+        look = PetLooks.Make(s, headImage, shirt, skin, bodyImage, face, bodyFace);
+        old.Dispose();
+        tagalong?.SetLook(headImage, s, shirt, skin, bodyImage, face, bodyFace);
         body.Impulse(-3);
     }
 
@@ -303,6 +333,10 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
     internal bool IsAwake => brain.Mode != PetMode.Sleeping;
     public PetBrain.Activity? Activity => brain.CurrentActivity;
     public Prop? Prop => brain.Prop;
+    /// 道具图层（Mac PropLayers）
+    readonly PropLayer props = new();
+    /// 正在画出来的道具（自测用；姿势拿不住时是 null）
+    public Prop? PropShown => props.Shown;
     public bool IsHot => brain.Hot;
     public bool IsLowPower => brain.LowPower;
     public bool IsFetching => brain.IsFetching;
@@ -346,7 +380,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
     public bool BookDetails { get => brain.BookDetails; set => brain.BookDetails = value; }
 
     /// 收起气泡（比如「…」等到一半出错了）
-    public void Hush() { bubble.Hide(); tagalong?.Hush(); }
+    public void Hush() { bubble.Hide(); tagalong?.Hush(); heldUntil = 0; }
 
     // MARK: 聊天
 
@@ -563,9 +597,11 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
     FoodItem? Food()
     {
         if (IsFollowing) return null;
-        if (TargetFood is { OnGround: true, Held: false } f && stage.EdibleFoods.Contains(f)) return f;
+        // 只去够自己这块屏幕上的（Mac 审计加的：别的屏幕上的走不过去）
+        var area = CurrentScreen().Visible;
+        if (TargetFood is { OnGround: true, Held: false } f && area.Contains(f.Pos, 1) && stage.EdibleFoods.Contains(f)) return f;
         double x = body.Feet.X;
-        return stage.EdibleFoods.MinBy(f => Math.Abs(f.Pos.X - x));
+        return stage.EdibleFoods.Where(f => area.Contains(f.Pos, 1)).MinBy(f => Math.Abs(f.Pos.X - x));
     }
 
     /// 食物被拖到它身上松手 = 亲手喂。返回是否吃了
@@ -656,7 +692,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
 
     Box Scaled(Box b) { double u = body.Unit; return new Box(b.MinX * u, b.MinY * u, b.MaxX * u, b.MaxY * u); }
     Box HeadPx => Scaled(look.HeadRect);
-    Box HitPx => Scaled(MochiPainter.HitRect);
+    Box HitPx => Scaled(look.HitRect);
     /// 身体外形（头 ∪ 身子）
     Box ShapePx
     {
@@ -704,6 +740,8 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
         T = brain.T, Mode = brain.Mode, ModeTime = brain.ModeTime, WalkPhase = body.WalkPhase, Facing = body.Facing,
         Squash = body.Squash, Swing = body.Swing, Perched = body.Perch != null, Reveal = body.Reveal,
         Holding = brain.Prop is { } p && p.Kind.Shown(brain.Mode) ? p.Kind : null,
+        Variant = brain.Variant,
+        Talking = brain.T < talkUntil, BlinkSeed = blinkSeed,
     };
 
     /// 画和贴到屏幕上各花了多少时间（耗电自测看哪里费）
@@ -737,7 +775,11 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
             c.DrawCircle(0, 0, 1, paint);
             c.Restore();
         }
-        look.Draw(c, feet, u, Rig);
+        var rig = Rig;
+        look.Draw(c, feet, u, rig);
+        // 道具：拿在手上的跟着身子，键盘放在脚前面的地上（Mac PropLayers）
+        props.Draw(c, look, c.TotalMatrix.PreConcat(SKMatrix.CreateTranslation(feet.X, feet.Y)).PreConcat(SKMatrix.CreateScale((float)u, (float)-u)),
+                   brain.Prop, brain.Mode, brain.T, u);
 
         // 特效和气泡：窗口里的「点」，原点在窗口左下角、y 朝上（和 Mac 一样）
         c.Save();
@@ -793,6 +835,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
     {
         window.Dispose();
         look.Dispose();
+        props.Dispose();
         bubble.Dispose();
     }
 }
