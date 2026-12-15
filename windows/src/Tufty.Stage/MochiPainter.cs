@@ -17,6 +17,8 @@ public struct RigState
     public double Reveal;       // 躲边时探出来的程度 0…1
     public PropKind? Holding;   // 手里拿着什么（扇扇子、举牌、捧着、敲键盘）；拿不住的姿势下是 null
     public int Variant;         // 同一个状态的第几种样子（躺下：侧躺 / 趴着）
+    public bool Talking;        // 正在说话（照片头的嘴一张一合）
+    public double BlinkSeed;    // 每只眨眼的时间错开
 
     public readonly double Ease(double seconds) => Math.Min(1, ModeTime / seconds) is var k ? k * k * (3 - 2 * k) : 0;
 
@@ -86,7 +88,7 @@ public sealed class MochiPainter : IPetLook
         return surface.Snapshot();
     }
 
-    public MochiPainter(SKImage? headImage = null)
+    public MochiPainter(SKImage? headImage = null, FaceFrames? face = null)
     {
         top = Mix(Sky, SKColors.White, 0.25);
         bottom = Scale(Sky, 0.94);
@@ -98,6 +100,7 @@ public sealed class MochiPainter : IPetLook
         shadowLayer = new SKPaint();
         ownsHead = headImage == null;
         head = headImage ?? DrawHeadImage();
+        headSprites = new FaceSprites(head, headImage == null ? null : face);
         HeadImgW = headImage?.Width ?? DrawnHeadW;
         HeadImgH = headImage?.Height ?? DrawnHeadH;
         HeadScale = Math.Min(128 / HeadImgW, 124 / HeadImgH);
@@ -121,7 +124,7 @@ public sealed class MochiPainter : IPetLook
         foreach (var p in new[] { body, handL, handR, footL, footR }) p.Dispose();
         FreeSprites();
         shadowLayer.ImageFilter?.Dispose();
-        whitePaint.Dispose(); linePaint.Dispose(); fillPaint.Dispose(); shadowLayer.Dispose(); shadeLayer.Dispose(); spritePaint.Dispose(); if (ownsHead) head.Dispose();
+        whitePaint.Dispose(); linePaint.Dispose(); fillPaint.Dispose(); shadowLayer.Dispose(); shadeLayer.Dispose(); spritePaint.Dispose(); headSprites.Dispose(); if (ownsHead) head.Dispose();
     }
 
     static SKColor Rgb(double r, double g, double b) => new((byte)Math.Round(r * 255), (byte)Math.Round(g * 255), (byte)Math.Round(b * 255));
@@ -385,6 +388,7 @@ public sealed class MochiPainter : IPetLook
         c.RotateRadians((float)lean);
         c.Scale((float)(2 - s.Squash), (float)s.Squash);
         var root = c.TotalMatrix;
+        Root = root;
 
         // 每个部件的摆放：(路径, 变换)，从后往前
         var bt = SKMatrix.CreateTranslation((float)BodyPivot.X, (float)BodyPivot.Y)
@@ -452,8 +456,11 @@ public sealed class MochiPainter : IPetLook
         float hs = (float)HeadScale;
         var headRect = SKRect.Create(-HeadImgW / 2 * hs, -HeadImgH * hs, HeadImgW * hs, HeadImgH * hs);
         c.Scale(1, -1);                                    // 回到图片的 y 朝下
-        if (UseSprites) c.DrawImage(headSprite!, headRect, Sampling, spritePaint);
-        else c.DrawImage(head, headRect, new SKSamplingOptions(SKCubicResampler.Mitchell), spritePaint);
+        // 换表情（眨眼、闭眼睡觉、嚼、说话……）；没有表情图就一直是原图
+        int face = headSprites.HasFace ? Expression.Index(s) : 0;
+        FaceShown = headSprites.HasFace ? face : null;
+        if (UseSprites) c.DrawImage(headSprites.Get(face, headPx.Width, headPx.Height), headRect, Sampling, spritePaint);
+        else c.DrawImage(headSprites.Source(face), headRect, new SKSamplingOptions(SKCubicResampler.Mitchell), spritePaint);
         c.Restore();
 
         c.Restore();
@@ -478,7 +485,12 @@ public sealed class MochiPainter : IPetLook
     readonly Sprite?[] whites = new Sprite?[5], colors = new Sprite?[5], shades = new Sprite?[5];
     /// 投影那一层：整层淡到 22%（Mac：黑色 22%）
     readonly SKPaint shadeLayer = new() { Color = SKColors.Black.WithAlpha((byte)(0.22 * 255)) };
-    SKImage? headSprite;
+    readonly FaceSprites headSprites;
+    /// 头的贴图多少像素（缩放变了跟着变）
+    SKSizeI headPx;
+    /// 有表情图时上一帧画的是第几张（Mac faceShown）
+    public int? FaceShown { get; private set; }
+    public SKMatrix Root { get; private set; } = SKMatrix.Identity;
     double spriteUnit = -1, shadowUnit = -1;
     readonly SKPaint spritePaint = new() { IsAntialias = true };
 
@@ -505,11 +517,7 @@ public sealed class MochiPainter : IPetLook
         }
         // 头：大图先高质量缩到「屏幕大小 × 2」，每帧再画就便宜了
         float hs = (float)HeadScale * k;
-        var info = new SKImageInfo((int)Math.Ceiling(HeadImgW * hs), (int)Math.Ceiling(HeadImgH * hs), SKColorType.Bgra8888, SKAlphaType.Premul);
-        using var s = SKSurface.Create(info);
-        s.Canvas.Clear(SKColors.Transparent);
-        s.Canvas.DrawImage(head, SKRect.Create(0, 0, info.Width, info.Height), new SKSamplingOptions(SKCubicResampler.Mitchell), spritePaint);
-        headSprite = s.Snapshot();
+        headPx = new SKSizeI((int)Math.Ceiling(HeadImgW * hs), (int)Math.Ceiling(HeadImgH * hs));
     }
 
     static Sprite MakeSprite(SKPath path, float pad, float k, Action<SKCanvas> draw)
@@ -541,7 +549,7 @@ public sealed class MochiPainter : IPetLook
             whites[i]?.Image.Dispose(); colors[i]?.Image.Dispose(); shades[i]?.Image.Dispose();
             whites[i] = colors[i] = shades[i] = null;
         }
-        headSprite?.Dispose(); headSprite = null;
+
     }
 
     void DrawColored(SKCanvas c, SKPath path, bool isBody)

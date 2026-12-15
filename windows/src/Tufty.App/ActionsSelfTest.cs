@@ -800,6 +800,9 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         r.Check("新的那只到桌面上，说一句黏人的示范台词", na != null && na.LastSaid == Text.One("personality.clingy.sample"), na?.LastSaid ?? "");
         r.Check("界面里：能重新修图", app.PetInfos().FirstOrDefault(i => i.Id == made.Id)?.CanEditCutout == true);
         if (na != null) yield return Until(8, () => OnFloor(na));
+        // 表情：后台在头图上找眼睛和嘴，做好了换上（Mac makeFace）
+        if (na != null) yield return Until(30, () => app.FacesPending == 0 && na.FaceShown != null);
+        r.Check("新的那只后台补上了表情图（会眨眼、张嘴）", ok && na?.Face != null, $"还在做 {app.FacesPending} 只");
 
         // 重新修图：读回原来的修改；没改就直接关
         app.PetsModel.Perform(new PetAction.EditCutout(made.Id));
@@ -827,6 +830,8 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         yield return Until(30, () => app.CreateWin == null);
         r.Check("保存：记下头部框，桌面上那只说「修好啦」", app.CreateWin == null && app.Store.LoadEdits(made.Id).HeadBox != null
                 && stage.Actor(made.Id)?.LastSaid == Text.One("app.say.cutout_saved"), stage.Actor(made.Id)?.LastSaid ?? "");
+        yield return Until(30, () => app.FacesPending == 0 && stage.Actor(made.Id)?.FaceShown != null);
+        r.Check("修过的头也补上了表情图", ok && stage.Actor(made.Id)?.Face != null);
 
         // 没有原图的老桌宠：不能重新修图
         var legacy = Make("老桌宠", new SKColor(0x90, 0xC0, 0x90));
@@ -931,6 +936,12 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         m.Send(new SettingsAction.DemoLink("heat"));
         yield return Until(3, () => stage.Actors.Any(p => p.Prop is Prop.Fan));
         r.Check("点「演示」：有桌宠拿起扇子", ok || stage.IsConcealed);
+        if (!stage.IsConcealed)
+        {
+            yield return Until(3, () => stage.Actors.Any(p => p.PropShown is Prop.Fan));
+            r.Check("扇子画出来了（拿在手上）", ok);
+            Shot("道具-扇子", [.. stage.Actors.Where(p => p.Prop is Prop.Fan)]);
+        }
         yield return Until(10, () => stage.Actors.All(p => p.Prop == null));
         m.Send(new SettingsAction.SetQuietInFullscreen(!original.QuietInFullscreen));
         r.Check("全屏时安静：改了", stage.QuietInFullscreen == !original.QuietInFullscreen && Saved().QuietInFullscreen == !original.QuietInFullscreen);
@@ -1127,6 +1138,9 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         r.Check("派了一只去叼", stage.LastDispatch.Count == 1, $"{stage.LastDispatch.Count}");
         yield return Until(30, () => stage.Actors.Any(p => p.Prop is Prop.File));    // 要先跑到屏幕边再回来，屏幕宽的话要一会儿
         r.Check("有一只把文件叼来了", ok, string.Join("、", stage.Actors.Select(p => $"{p.Name} {p.Mode}")));
+        yield return Until(3, () => stage.Actors.Any(p => p.PropShown is Prop.File));
+        r.Check("文件画出来了（带系统图标）", ok);
+        Shot("道具-文件", [.. stage.Actors.Where(p => p.Prop is Prop.File)]);
         app.SetLink("downloads", false);
         yield return Until(5, () => stage.Actors.All(p => p.Prop is not Prop.File));
         r.Check("关掉「下载」：叼着的文件放下", ok);

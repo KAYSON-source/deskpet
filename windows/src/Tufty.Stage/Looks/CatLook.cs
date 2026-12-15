@@ -33,9 +33,9 @@ public sealed class CatLook : IPetLook
     readonly bool[] shown = [true, true, true, true, true, true];
 
     /// 猫猫的颜色：橘猫（Mac BodyCatalog 里固定的主色、花纹色）
-    public static CatLook Make(SKImage? headImage) => new(headImage, new Rgb(0.96, 0.68, 0.36), new Rgb(0.86, 0.50, 0.22));
+    public static CatLook Make(SKImage? headImage, FaceFrames? face = null) => new(headImage, new Rgb(0.96, 0.68, 0.36), new Rgb(0.86, 0.50, 0.22), face);
 
-    public CatLook(SKImage? headImage, Rgb main, Rgb accent)
+    public CatLook(SKImage? headImage, Rgb main, Rgb accent, FaceFrames? face = null)
     {
         furTop = Tone.Mix(main, Tone.White, 0.12).Sk();
         furBottom = main.Scaled(0.93).Sk();
@@ -45,7 +45,7 @@ public sealed class CatLook : IPetLook
         sock = new Rgb(1, 0.97, 0.93).Sk();
         sockLine = Tone.Mix(Tone.Line(main), Tone.White, 0.25).Sk();
 
-        head = new HeadArt(headImage);
+        head = new HeadArt(headImage, face);
         var body = BodyPath();
         var bodyAtPivot = Shift(body, -BodyPivot.X, -BodyPivot.Y);
         var (legL, footL) = PawPaths(-1); var (legR, footR) = PawPaths(1);
@@ -65,6 +65,8 @@ public sealed class CatLook : IPetLook
     SKMatrix tilted = SKMatrix.Identity;
     public Box HeadRect => head.Rect(NeckY).Tilted(tilted);
     public Box HitRect => new Box(-36, 0, 36, NeckY + 8).Tilted(tilted);
+    public int? FaceShown => head.FaceShown;
+    public SKMatrix Root { get; private set; } = SKMatrix.Identity;
 
     public void Dispose()
     {
@@ -351,8 +353,9 @@ public sealed class CatLook : IPetLook
             .PreConcat(turn)
             .PreConcat(SKMatrix.CreateRotation((float)lean))
             .PreConcat(SKMatrix.CreateScale((float)(2 - s.Squash), (float)s.Squash));
+        Root = root;
         parts.Draw(c, root, place, shown, unit);
-        head.Draw(c, root, NeckY + headDY, tilt, unit);
+        head.Draw(c, root, NeckY + headDY, tilt, unit, s);
         tilted = s.Mode == PetMode.Rolling ? turn : SKMatrix.Identity;
     }
 }

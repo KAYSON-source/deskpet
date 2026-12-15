@@ -94,13 +94,13 @@ public sealed class TagalongActor : IPetWindowEvents, IDisposable
     public int ParticleCount => particles.Count;
 
     internal TagalongActor(Stage stage, IDesktop desk, Guid? id, SKImage? head, double scale, IPointerSource? pointer,
-                           PetStyle? style = null, Rgb? shirt = null, Rgb? skin = null, SKImage? body = null)
+                           PetStyle? style = null, Rgb? shirt = null, Rgb? skin = null, SKImage? body = null, FaceFrames? face = null, FaceFrames? bodyFace = null)
     {
         this.stage = stage;
         this.desk = desk;
         PetID = id;
         Scale = scale;
-        look = PetLooks.Make(style ?? PetStyle.Hoodie, head, shirt ?? PetLooks.DefaultShirt, skin ?? PetLooks.DefaultSkin, body);
+        look = PetLooks.Make(style ?? PetStyle.Hoodie, head, shirt ?? PetLooks.DefaultShirt, skin ?? PetLooks.DefaultSkin, body, face, bodyFace);
         this.pointer = pointer ?? new SystemPointer();
         window = desk.CreateWindow(this);
         window.ClickThrough = true;          // 永远点不到：鼠标直接穿过去
@@ -113,10 +113,10 @@ public sealed class TagalongActor : IPetWindowEvents, IDisposable
     public void SetScale(double s) => Scale = s;
 
     /// 换了照片或造型：换一个样子（位置不变）
-    public void SetLook(SKImage? head, PetStyle style, Rgb shirt, Rgb skin, SKImage? body = null)
+    public void SetLook(SKImage? head, PetStyle style, Rgb shirt, Rgb skin, SKImage? body = null, FaceFrames? face = null, FaceFrames? bodyFace = null)
     {
         var old = look;
-        look = PetLooks.Make(style, head, shirt, skin, body);
+        look = PetLooks.Make(style, head, shirt, skin, body, face, bodyFace);
         old.Dispose();
     }
 
@@ -387,7 +387,8 @@ public sealed class TagalongActor : IPetWindowEvents, IDisposable
         c.RotateRadians((float)-rot);
         c.Scale((float)flip, 1);
         c.Translate(-feet.X, -feet.Y);
-        var rig = new RigState { T = t, Mode = md, ModeTime = now - modeStart, WalkPhase = m.RunPhase, Facing = m.Facing, Squash = 1 };
+        var rig = new RigState { T = t, Mode = md, ModeTime = now - modeStart, WalkPhase = m.RunPhase, Facing = m.Facing, Squash = 1,
+                               Talking = now < talkUntil, BlinkSeed = blinkSeed };
         look.Draw(c, feet, px * s, rig);
         double ps = ParticleScale;
         if (m.Pose == TagPose.Carry)

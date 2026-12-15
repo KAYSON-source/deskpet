@@ -537,6 +537,15 @@ static class SelfTests
         if (bodyPng != null) headPng = Path.Combine(headPng!, "head.png");
         using var head = headPng != null && File.Exists(headPng) ? SKImage.FromEncodedData(headPng) : null;
         using var bodyImg = bodyPng != null && File.Exists(bodyPng) ? SKImage.FromEncodedData(bodyPng) : null;
+        // 真照片：和桌面上一样，在头图、全身照上找五官做表情图（眨眼、张嘴）
+        Tufty.Core.FaceFrames? face = null, bodyFace = null;
+        if (head != null && bodyImg != null)
+        {
+            using var cutter = new Tufty.Studio.PhotoCutter(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Tufty-models"));
+            face = cutter.Faces(head);
+            bodyFace = cutter.Faces(bodyImg);
+            Console.WriteLine($"  表情图：头 {(face == null ? "没有" : "有")}，全身照 {(bodyFace == null ? "没有" : "有")}");
+        }
         var R = (Tufty.Core.PetMode m, double t, double mt, double wp, double sq, double face, bool perched, double reveal, int variant, Tufty.Core.PropKind? hold, double swing) =>
             new RigState { Mode = m, T = t, ModeTime = mt, WalkPhase = wp, Squash = sq, Facing = face, Perched = perched, Reveal = reveal, Variant = variant, Holding = hold, Swing = swing };
         var poses = new (string name, RigState s)[]
@@ -570,7 +579,7 @@ static class SelfTests
             using var font = new SKFont(SKTypeface.FromFamilyName("Microsoft YaHei"), 18);
             for (int row = 0; row < styles.Length; row++)
             {
-                using var look = PetLooks.Make(styles[row], head, shirt, Tufty.Core.PetDefaults.Skin, bodyImg);
+                using var look = PetLooks.Make(styles[row], head, shirt, Tufty.Core.PetDefaults.Skin, bodyImg, face, bodyFace);
                 for (int col = 0; col < poses.Length; col++)
                 {
                     s.Canvas.Save();
@@ -581,6 +590,60 @@ static class SelfTests
                 }
             }
             Save(s, Path.Combine(dir, $"looks-{sn}.png"));
+        }
+        Console.WriteLine($"→ {dir}");
+        return 0;
+    }
+
+    /// 道具：6 种造型 × 扇子、牌子（一行 / 两行）、叼文件（短名 / 长名）、捧书、敲键盘；第二张是缩放 200%
+    public static int RenderProps(string dir, string? petDir)
+    {
+        Directory.CreateDirectory(dir);
+        using var head = petDir != null && File.Exists(Path.Combine(petDir, "head.png")) ? SKImage.FromEncodedData(Path.Combine(petDir, "head.png")) : null;
+        using var bodyImg = petDir != null && File.Exists(Path.Combine(petDir, "body.png")) ? SKImage.FromEncodedData(Path.Combine(petDir, "body.png")) : null;
+        var styles = new[] { Tufty.Core.PetStyle.Hoodie, Tufty.Core.PetStyle.Suit, Tufty.Core.PetStyle.Uniform, Tufty.Core.PetStyle.Cat, Tufty.Core.PetStyle.Mochi, Tufty.Core.PetStyle.Paper };
+        RigState R(Tufty.Core.PetMode m, Tufty.Core.PropKind k) => new() { Mode = m, ModeTime = 1, T = 0.3, Squash = 1, Facing = 1, Reveal = 1, Holding = k };
+        var cases = new (string name, RigState s, Tufty.Core.Prop prop)[]
+        {
+            ("扇扇子", R(Tufty.Core.PetMode.Idle, Tufty.Core.PropKind.Fan), new Tufty.Core.Prop.Fan()),
+            ("举牌", R(Tufty.Core.PetMode.Idle, Tufty.Core.PropKind.Sign), new Tufty.Core.Prop.Sign("加油!")),
+            ("举牌两行", R(Tufty.Core.PetMode.Idle, Tufty.Core.PropKind.Sign), new Tufty.Core.Prop.Sign("10:30\n产品周会")),
+            ("举牌韩文", R(Tufty.Core.PetMode.Sitting, Tufty.Core.PropKind.Sign), new Tufty.Core.Prop.Sign("회의 시작!\nWeekly sync")),
+            ("叼文件", R(Tufty.Core.PetMode.Idle, Tufty.Core.PropKind.File), new Tufty.Core.Prop.File("报告.pdf", "C:\\nope\\报告.pdf")),
+            ("叼长名文件", R(Tufty.Core.PetMode.Walking, Tufty.Core.PropKind.File), new Tufty.Core.Prop.File("2026年第四季度产品规划最终版(1).docx", "C:\\nope\\a.docx")),
+            ("捧书", R(Tufty.Core.PetMode.Sitting, Tufty.Core.PropKind.Book), new Tufty.Core.Prop.Book()),
+            ("敲键盘", R(Tufty.Core.PetMode.Sitting, Tufty.Core.PropKind.Keyboard), new Tufty.Core.Prop.Keyboard()),
+        };
+        foreach (var unit in new[] { 1.5, 2.0 })
+        {
+            int w = (int)(260 * unit), h = (int)(250 * unit);
+            double feetX = 130, feetY = 226;
+            using var s = SKSurface.Create(new SKImageInfo(w * cases.Length, h * styles.Length, SKColorType.Rgba8888, SKAlphaType.Premul));
+            s.Canvas.Clear(new SKColor(0xE9, 0xEE, 0xF5));
+            using var text = new SKPaint { Color = SKColors.Gray, IsAntialias = true };
+            using var font = new SKFont(SKTypeface.FromFamilyName("Microsoft YaHei"), (float)(12 * unit));
+            for (int row = 0; row < styles.Length; row++)
+            {
+                using var look = PetLooks.Make(styles[row], head, Tufty.Core.PetDefaults.Shirt, Tufty.Core.PetDefaults.Skin, bodyImg);
+                for (int col = 0; col < cases.Length; col++)
+                {
+                    using var props = new PropLayer();
+                    var c = s.Canvas;
+                    c.Save();
+                    c.Translate(w * col, h * row);
+                    var feet = new SKPoint((float)(feetX * unit), (float)(feetY * unit));
+                    var st = cases[col].s;
+                    look.Draw(c, feet, unit, st);
+                    props.Draw(c, look, c.TotalMatrix.PreConcat(SKMatrix.CreateTranslation(feet.X, feet.Y)).PreConcat(SKMatrix.CreateScale((float)unit, (float)-unit)),
+                               cases[col].prop, st.Mode, st.T, unit);
+                    c.Restore();
+                    c.Save();
+                    c.Translate(w * col, h * row);
+                    c.DrawText($"{styles[row].RawValue} · {cases[col].name}{(props.Shown == null ? "（没画）" : "")}", 8, h - 8, SKTextAlign.Left, font, text);
+                    c.Restore();
+                }
+            }
+            Save(s, Path.Combine(dir, $"props-{unit * 100:0}.png"));
         }
         Console.WriteLine($"→ {dir}");
         return 0;
