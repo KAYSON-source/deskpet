@@ -1,0 +1,249 @@
+#!/usr/bin/python3
+"""User login service for Tufty. Only fast-forward clean main and publish committed task refs."""
+
+import fcntl
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+BASE = Path.home() / "Library/Application Support/TuftySync"
+REMOTE = "https://github.com/KAYSON-source/deskpet.git"
+MAIN = Path.home() / "Developer/Tufty"
+TASKS = Path.home() / "Developer/Tufty-Tasks"
+FILE_POLICY = "never"
+os.umask(0o077)
+os.environ.update(GIT_TERMINAL_PROMPT="0", GIT_OPTIONAL_LOCKS="0", LC_ALL="C")
+for k in (
+    "GIT_DIR",
+    "GIT_INDEX_FILE",
+    "GIT_WORK_TREE",
+    "GIT_COMMON_DIR",
+    "GIT_ASKPASS",
+):
+    os.environ.pop(k, None)
+
+
+class Stop(Exception):
+    pass
+
+
+def git(p, *args):
+    r = subprocess.run(
+        [
+            "/usr/bin/git",
+            "-c",
+            "core.hooksPath=/dev/null",
+            "-c",
+            "protocol.file.allow=" + FILE_POLICY,
+            "-c",
+            "maintenance.auto=false",
+            "-c",
+            "merge.autoStash=false",
+            "-c",
+            "push.followTags=false",
+            "-c",
+            "push.recurseSubmodules=no",
+            "-c",
+            "fetch.recurseSubmodules=false",
+            *args,
+        ],
+        cwd=p,
+        timeout=90,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        stdin=subprocess.DEVNULL,
+    )
+    if r.returncode:
+        reason = "failed"
+        for token in (
+            "non-fast-forward",
+            "fetch first",
+            "permission denied",
+            "could not read",
+            "operation not permitted",
+            "could not resolve",
+            "authentication failed",
+            "would be overwritten",
+            "timed out",
+            "unable to access",
+        ):
+            if token in r.stderr.lower():
+                reason = token
+                break
+        raise Stop(args[0] + " " + reason)
+    return r.stdout.strip()
+
+
+def save(name, data):
+    with tempfile.NamedTemporaryFile(dir=BASE, mode="w", delete=False) as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+    os.replace(f.name, BASE / name)
+
+
+def check(p):
+    if p.is_symlink() or not (p / ".git").is_dir() or (p / ".git").is_symlink():
+        raise Stop("not a registered checkout")
+    if any(
+        git(p, "remote", "get-url", *flag, "--all", "origin") != REMOTE
+        for flag in ([], ["--push"])
+    ):
+        raise Stop("unexpected remote")
+    if git(p, "rev-parse", "--show-toplevel") != str(p):
+        raise Stop("path mismatch")
+
+
+def fetch(p):
+    git(
+        p,
+        "fetch",
+        "--quiet",
+        "--no-tags",
+        "origin",
+        "refs/heads/main:refs/remotes/origin/main",
+    )
+    return git(p, "rev-parse", "refs/remotes/origin/main")
+
+
+def sync(p, tip, role):
+    check(p)
+    d = p / ".git"
+    if any(
+        (d / k).exists()
+        for k in [
+            "index.lock",
+            "MERGE_HEAD",
+            "REVERT_HEAD",
+            "CHERRY_PICK_HEAD",
+            "rebase-merge",
+            "rebase-apply",
+            "sequencer",
+            "BISECT_START",
+        ]
+    ):
+        return "paused: Git operation"
+    b = git(p, "rev-parse", "--abbrev-ref", "HEAD")
+    head = git(p, "rev-parse", "HEAD")
+    dirty = bool(git(p, "status", "--porcelain=v1", "--untracked-files=normal"))
+    if b != "main":
+        if not re.fullmatch(r"(?:codex|claude)/[a-zA-Z0-9][a-zA-Z0-9_.-]{0,90}", b) or (
+            role and not b.startswith(role + "/")
+        ):
+            return "paused: independent branch " + b
+        # Never upload a working tree, tags, main, or another checkout's namespace.
+        if dirty:
+            return "paused: uncommitted changes on " + b
+        if p != MAIN and git(p, "rev-parse", "origin/main") != tip:
+            tip = fetch(p)
+        common = git(p, "merge-base", head, tip)
+        if common == head:
+            return "already on main: " + b
+        # Don't republish deleted branches on every poll.
+        marker = d / "tufty-sync-last"
+        key = b + " " + head
+        if marker.is_file() and marker.read_text() == key:
+            return "published " + key
+        if (
+            git(p, "symbolic-ref", "HEAD") != "refs/heads/" + b
+            or git(p, "rev-parse", "HEAD") != head
+        ):
+            return "paused: changed during check"
+        git(p, "push", "--porcelain", "origin", head + ":refs/heads/" + b)
+        with tempfile.NamedTemporaryFile(dir=d, mode="w", delete=False) as f:
+            f.write(key)
+        os.replace(f.name, marker)
+        return "published " + key
+    if dirty:
+        return "paused: uncommitted changes on main"
+    if p != MAIN and git(p, "rev-parse", "origin/main") != tip:
+        tip = fetch(p)
+    if head == tip:
+        return "current " + head
+    if git(p, "merge-base", head, tip) != head:
+        return "paused: main ahead or diverged " + head
+    if (
+        git(p, "symbolic-ref", "HEAD") != "refs/heads/main"
+        or git(p, "rev-parse", "HEAD") != head
+        or git(p, "status", "--porcelain")
+    ):
+        return "paused: changed during check"
+    git(p, "merge", "--ff-only", "--no-overwrite-ignore", tip)
+    return "updated " + git(p, "rev-parse", "HEAD")
+
+
+def start(role, name):
+    if role not in ("codex", "claude") or not re.fullmatch(
+        "[a-z0-9][a-z0-9-]{0,60}", name
+    ):
+        raise Stop("use start codex|claude task-name")
+    b = role + "/" + name
+    check(MAIN)
+    p = TASKS / b
+    if (
+        p.exists()
+        or p.is_symlink()
+        or git(MAIN, "ls-remote", "--heads", "origin", "refs/heads/" + b)
+    ):
+        raise Stop("task already exists")
+    if TASKS.is_symlink() or p.parent.is_symlink():
+        raise Stop("unexpected task path")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    git(MAIN, "clone", "--no-tags", "--branch", "main", REMOTE, str(p))
+    check(p)
+    git(p, "switch", "--no-track", "-c", b, "origin/main")
+    git(p, "config", "pull.ff", "only")
+    git(p, "config", "user.name", "Codex" if role == "codex" else "Claude")
+    git(p, "config", "user.email", role + "@localhost")
+    regs = json.loads((BASE / "repos.json").read_text())
+    regs[b] = str(p)
+    save("repos.json", regs)
+    print(p)
+
+
+def run():
+    if sys.argv[1:] == ["status"]:
+        print((BASE / "status.json").read_text())
+        return
+    with open(BASE / "lock", "a") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        if len(sys.argv) == 4 and sys.argv[1] == "start":
+            return start(*sys.argv[2:])
+        if sys.argv[1:] != ["now"]:
+            raise Stop("use now, status or start codex|claude task-name")
+        report = {"time": time.strftime("%Y-%m-%d %H:%M:%S %z")}
+        try:
+            check(MAIN)
+            tip = fetch(MAIN)
+            report["github"] = tip
+            for k, v in json.loads((BASE / "repos.json").read_text()).items():
+                try:
+                    p = Path(v)
+                    role = k.split("/")[0] if k != "main" else ""
+                    if "/" in k and (p != TASKS / k or not p.exists()):
+                        report[k] = "offline"
+                        continue
+                    report[k] = sync(p, tip, role)
+                except (Stop, OSError, subprocess.TimeoutExpired) as e:
+                    report[k] = "error: " + (
+                        str(e) if isinstance(e, Stop) else type(e).__name__
+                    )
+        except (Stop, OSError, subprocess.TimeoutExpired) as e:
+            report["github"] = "error: " + (
+                str(e) if isinstance(e, Stop) else type(e).__name__
+            )
+        save("status.json", report)
+        print(json.dumps(report, ensure_ascii=False))
+        if any(v.startswith("error:") for v in report.values()):
+            sys.exit(1)
+
+
+if __name__ == "__main__":
+    try:
+        run()
+    except Stop as e:
+        sys.exit(str(e))
