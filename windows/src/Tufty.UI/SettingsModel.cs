@@ -201,6 +201,8 @@ public abstract record SettingsAction
     /// 开始 / 结束录新快捷键：录的时候 App 先放开旧的（不然按到旧组合键会直接把桌宠藏起来）
     public sealed record RecordingHotKey(bool On) : SettingsAction;
     public sealed record RevealData : SettingsAction;
+    /// 「出问题时」：导出诊断报告
+    public sealed record ExportDiagnostics : SettingsAction;
     public sealed record Quit : SettingsAction;
     /// 换界面语言（null = 跟随系统）
     public sealed record SetLanguage(string? Language) : SettingsAction;

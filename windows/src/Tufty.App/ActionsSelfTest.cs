@@ -119,6 +119,7 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         foreach (var x in ShareSection()) yield return x;
         foreach (var x in TagalongSection()) yield return x;
         foreach (var x in VoiceSection()) yield return x;
+        foreach (var x in DiagnosticsSection()) yield return x;
     }
 
     /// W3.2 任务栏当地面：用你电脑上真的任务栏（只读位置，不去挪它）

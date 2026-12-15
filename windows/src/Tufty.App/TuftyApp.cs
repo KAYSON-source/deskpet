@@ -384,7 +384,7 @@ sealed partial class TuftyApp : IDisposable
         // 隐藏着的时候属性是冻住的：按离线补算到现在再存，下次启动接着算
         if (a.IsConcealed) s = s.CaughtUp(DateTimeOffset.UtcNow); else s.UpdatedAt = DateTimeOffset.UtcNow;
         try { Store.SaveStats(id, s); }
-        catch (Exception e) { Console.Error.WriteLine($"保存属性失败：{e.Message}"); }
+        catch (Exception e) { LogDiag($"保存属性失败：{e.GetType().Name}"); }
     }
 
     public void SaveAllStats() { foreach (var a in Stage.Actors) SaveStats(a); }
@@ -392,7 +392,7 @@ sealed partial class TuftyApp : IDisposable
     public void SaveSettings()
     {
         try { Store.SaveSettings(Settings); }
-        catch (Exception e) { Console.Error.WriteLine($"保存设置失败：{e.Message}"); }
+        catch (Exception e) { LogDiag($"保存设置失败：{e.GetType().Name}"); }
     }
 
     /// 设置页「在窗口上玩」
@@ -461,7 +461,7 @@ sealed partial class TuftyApp : IDisposable
 
     // MARK: 托盘菜单（Mac 菜单栏右键的「完整菜单」里 W3 用得到的几项；左键的面板在 W5）
 
-    public enum Cmd { Show = 1, Hide, Feed, UndockAll, DockAll, RecallAll, AutoHide, WindowPlay, Login, Quit, Settings, MyPets, NewPet, Onboarding, About }
+    public enum Cmd { Show = 1, Hide, Feed, UndockAll, DockAll, RecallAll, AutoHide, WindowPlay, Login, Quit, Settings, MyPets, NewPet, Onboarding, About, ExportDiagnostics }
     /// 「桌面上的桌宠」子菜单：OnDeskBase + 第几只（按「我的桌宠」的顺序）
     public const int OnDeskBase = 3000;
     List<Guid> menuPets = [];
@@ -515,6 +515,7 @@ sealed partial class TuftyApp : IDisposable
         items.Add(ThemeMenu());
         items.Add(new((int)Cmd.Onboarding, Text.One("menu.status.onboarding")));
         items.Add(new((int)Cmd.About, Text.One("menu.status.about")));
+        items.Add(new((int)Cmd.ExportDiagnostics, Text.One("menu.status.export_diagnostics")));
         items.Add(TrayItem.Separator);
         items.Add(new((int)Cmd.Settings, Text.One("menu.common.settings")));
         items.Add(new((int)Cmd.Quit, Text.One("menu.status.quit")));
@@ -621,6 +622,7 @@ sealed partial class TuftyApp : IDisposable
             case Cmd.NewPet: ShowCreate(); break;
             case Cmd.Onboarding: ShowOnboarding(); break;
             case Cmd.About: ShowAbout(); break;
+            case Cmd.ExportDiagnostics: ExportDiagnostics(); break;
             case >= (Cmd)PomodoroBase and < (Cmd)(PomodoroBase + 5): Pomodoro((PomodoroCommand)((int)c - PomodoroBase)); break;
             case (Cmd)FollowerBase: SetFollower(null); break;
             case > (Cmd)FollowerBase and < (Cmd)TagSizeBase when (int)c - FollowerBase - 1 < Stage.Actors.Count:
@@ -665,6 +667,7 @@ sealed partial class TuftyApp : IDisposable
     {
         lastSave = lastScreenCheck = loop.Now;
         Greet();
+        CheckDiagnosticsAtLaunch();
         loop.Run(now =>
         {
             // 屏幕布局：系统说变了就马上读；另外每 5 秒看一次兜底（有的变化系统不发通知）
@@ -692,6 +695,7 @@ sealed partial class TuftyApp : IDisposable
             AfterFrame?.Invoke(now);
         });
         SaveAllStats();
+        LogDiag("退出");
     }
 
     public void Quit() => loop.Stop();
@@ -1336,6 +1340,9 @@ sealed partial class TuftyApp : IDisposable
             case SettingsAction.RecordingHotKey rec:
                 hotKeyPaused = rec.On;
                 ApplyHotKey();
+                break;
+            case SettingsAction.ExportDiagnostics:
+                ExportDiagnostics();
                 break;
             case SettingsAction.RevealData:
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{Store.Root}\"") { UseShellExecute = true });

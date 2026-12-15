@@ -21,6 +21,7 @@ public static class Icons
         ["macwindow"] = 0xE737,
         ["bell.fill"] = 0xEA8F,
         ["folder.fill"] = 0xE8B7,
+        ["stethoscope"] = 0xE95E,
         ["arrow.up.left.and.arrow.down.right"] = 0xE1D9,
         ["checkmark.circle.fill"] = 0xEC61,
         ["exclamationmark.circle"] = 0xE783,
