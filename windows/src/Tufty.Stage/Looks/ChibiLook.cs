@@ -98,10 +98,10 @@ public sealed class ChibiLook : IPetLook
     readonly SKMatrix[] place = new SKMatrix[5];
     readonly bool[] shown = [true, true, true, true, true];
 
-    public ChibiLook(SKImage? headImage, ChibiPalette palette)
+    public ChibiLook(SKImage? headImage, ChibiPalette palette, FaceFrames? face = null)
     {
         pal = palette;
-        head = new HeadArt(headImage);
+        head = new HeadArt(headImage, face);
         var torso = TorsoPath();
         var legL = new Leg(-1); var legR = new Leg(1);
         var armL = new Arm(); var armR = new Arm();
@@ -119,19 +119,21 @@ public sealed class ChibiLook : IPetLook
     }
 
     /// 某种 Q版造型、某张照片的颜色
-    public static ChibiLook Make(SKImage? headImage, PetStyle style, Rgb shirt, Rgb skin)
+    public static ChibiLook Make(SKImage? headImage, PetStyle style, Rgb shirt, Rgb skin, FaceFrames? face = null)
     {
         if (style == PetStyle.Suit)
-            return new(headImage, new ChibiPalette(ChibiOutfit.Suit, new Rgb(0.20, 0.23, 0.31), Tone.IsNeutral(shirt) ? new Rgb(0.80, 0.25, 0.27) : shirt, skin));
+            return new(headImage, new ChibiPalette(ChibiOutfit.Suit, new Rgb(0.20, 0.23, 0.31), Tone.IsNeutral(shirt) ? new Rgb(0.80, 0.25, 0.27) : shirt, skin), face);
         if (style == PetStyle.Uniform)
-            return new(headImage, new ChibiPalette(ChibiOutfit.Tracksuit, new Rgb(0.97, 0.97, 0.96), new Rgb(0.20, 0.36, 0.72), skin));
-        return new(headImage, new ChibiPalette(ChibiOutfit.Hoodie, shirt, shirt, skin));
+            return new(headImage, new ChibiPalette(ChibiOutfit.Tracksuit, new Rgb(0.97, 0.97, 0.96), new Rgb(0.20, 0.36, 0.72), skin), face);
+        return new(headImage, new ChibiPalette(ChibiOutfit.Hoodie, shirt, shirt, skin), face);
     }
 
     /// 侧躺、打滚时头和身子跟着转（Mac ChibiRig.tilted）
     SKMatrix tilted = SKMatrix.Identity;
     public Box HeadRect => head.Rect(NeckY).Tilted(tilted);
     public Box HitRect => new Box(-38, 0, 38, NeckY + 8).Tilted(tilted);
+    public int? FaceShown => head.FaceShown;
+    public SKMatrix Root { get; private set; } = SKMatrix.Identity;
 
     public void Dispose()
     {
@@ -369,8 +371,9 @@ public sealed class ChibiLook : IPetLook
             .PreConcat(turn)
             .PreConcat(SKMatrix.CreateRotation((float)lean))
             .PreConcat(SKMatrix.CreateScale((float)(2 - s.Squash), (float)s.Squash));
+        Root = root;
         parts.Draw(c, root, place, shown, unit);
-        head.Draw(c, root, NeckY + headDY, tilt, unit);
+        head.Draw(c, root, NeckY + headDY, tilt, unit, s);
         tilted = s.Mode is PetMode.Lying or PetMode.Rolling ? SKMatrix.CreateTranslation(0, (float)bob).PreConcat(turn) : SKMatrix.Identity;
     }
 

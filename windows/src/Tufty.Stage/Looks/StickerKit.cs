@@ -12,6 +12,63 @@ public interface IPetLook : IDisposable
     Box HitRect { get; }
     /// 在 canvas 上画一帧。feet = 脚底在画布上的像素位置，unit = 一个点几个像素
     void Draw(SKCanvas c, SKPoint feet, double unit, in RigState s);
+    /// 有表情图时，上一帧画的是第几张（Mac faceShown）；没有表情图是 null
+    int? FaceShown { get; }
+    /// 上一帧身子那层的变换（点、y 向上 → 画布像素，含弹跳、转身、挤压）：拿在手上的道具跟着它（Mac rig.root）
+    SKMatrix Root { get; }
+    /// 道具拿在哪（Mac propSpot）
+    PropSpot SpotFor(PropKind k) => PropSpots.Default(this, k);
+}
+
+/// 头图（或纸片人的全身照）缩到屏幕大小的贴图。有表情图时 9 张各缩一张，用到哪张才缩哪张；缩放变了全部重来
+public sealed class FaceSprites : IDisposable
+{
+    readonly SKImage image;
+    readonly FaceFrames? face;
+    readonly SKImage?[] cache = new SKImage?[9];
+    readonly SKPaint paint = new() { IsAntialias = true };
+    int width = -1, height = -1;
+
+    public FaceSprites(SKImage image, FaceFrames? face)
+    {
+        this.image = image;
+        // 表情图要和头图一样大才对得上（换了头图、表情图还是旧的就不用）
+        this.face = face != null && face.Images[0].Width == image.Width && face.Images[0].Height == image.Height ? face : null;
+    }
+
+    public bool HasFace => face != null;
+
+    /// 原图（index = 0）或第 index 张表情图
+    public SKImage Source(int index) => face == null || index == 0 ? image : face.Images[index];
+
+    /// 第 index 张表情，缩成 width × height 像素
+    public SKImage Get(int index, int width, int height)
+    {
+        width = Math.Max(1, width); height = Math.Max(1, height);
+        if (width != this.width || height != this.height)
+        {
+            Clear();
+            this.width = width; this.height = height;
+        }
+        if (face == null) index = 0;
+        if (cache[index] is { } done) return done;
+        var info = new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul);
+        using var s = SKSurface.Create(info);
+        s.Canvas.Clear(SKColors.Transparent);
+        s.Canvas.DrawImage(Source(index), SKRect.Create(0, 0, width, height), new SKSamplingOptions(SKCubicResampler.Mitchell), paint);
+        return cache[index] = s.Snapshot();
+    }
+
+    void Clear()
+    {
+        for (int i = 0; i < cache.Length; i++) { cache[i]?.Dispose(); cache[i] = null; }
+    }
+
+    public void Dispose()
+    {
+        Clear();
+        paint.Dispose();
+    }
 }
 
 /// 颜色小工具（Mac Tone）
@@ -264,51 +321,46 @@ public sealed class HeadArt : IDisposable
 {
     readonly SKImage image;
     readonly bool owns;
+    readonly FaceSprites sprites;
     public readonly double Scale;
     public double Width => image.Width * Scale;
     public double Height => image.Height * Scale;
-    SKImage? sprite;
-    double spriteUnit = -1;
     readonly SKPaint paint = new() { IsAntialias = true };
 
-    /// image = null：画出来的蘑菇头（默认团子）
-    public HeadArt(SKImage? image, double maxW = 128, double maxH = 124)
+    /// image = null：画出来的蘑菇头（默认团子）；face = 照片头的 9 张表情图
+    public HeadArt(SKImage? image, FaceFrames? face = null, double maxW = 128, double maxH = 124)
     {
         owns = image == null;
         this.image = image ?? MochiPainter.DefaultHead();
         Scale = Math.Min(maxW / this.image.Width, maxH / this.image.Height);
+        sprites = new FaceSprites(this.image, image == null ? null : face);
     }
 
     public SKImage Image => image;
+    /// 上一帧画的是第几张表情（Mac HeadLayer.faceShown）
+    public int? FaceShown { get; private set; }
 
     /// 头部区域（脖子在 neckY）
     public Box Rect(double neckY) => new(-Width / 2, neckY, Width / 2, neckY + Height);
 
-    /// root：脚底坐标 → 画布；脖子在 (0, neckY)，绕它转 tilt
-    public void Draw(SKCanvas c, SKMatrix root, double neckY, double tilt, double unit)
+    /// root：脚底坐标 → 画布；脖子在 (0, neckY)，绕它转 tilt；s 决定换哪张表情（眨眼、闭眼睡觉、嚼、说话……）
+    public void Draw(SKCanvas c, SKMatrix root, double neckY, double tilt, double unit, in RigState s)
     {
-        if (unit != spriteUnit)
-        {
-            sprite?.Dispose();
-            spriteUnit = unit;
-            // 大图先高质量缩到「屏幕大小 × 2」，每帧再画就便宜了
-            float k = (float)(Scale * unit * 2);
-            var info = new SKImageInfo(Math.Max(1, (int)Math.Ceiling(image.Width * k)), Math.Max(1, (int)Math.Ceiling(image.Height * k)), SKColorType.Bgra8888, SKAlphaType.Premul);
-            using var s = SKSurface.Create(info);
-            s.Canvas.Clear(SKColors.Transparent);
-            s.Canvas.DrawImage(image, SKRect.Create(0, 0, info.Width, info.Height), new SKSamplingOptions(SKCubicResampler.Mitchell), paint);
-            sprite = s.Snapshot();
-        }
+        int k = sprites.HasFace ? Expression.Index(s) : 0;
+        FaceShown = sprites.HasFace ? k : null;
+        // 大图先高质量缩到「屏幕大小 × 2」，每帧再画就便宜了
+        double px = Scale * unit * 2;
+        var sprite = sprites.Get(k, (int)Math.Ceiling(image.Width * px), (int)Math.Ceiling(image.Height * px));
         c.Save();
         c.SetMatrix(root.PreConcat(SKMatrix.CreateTranslation(0, (float)neckY)).PreConcat(SKMatrix.CreateRotation((float)tilt)).PreConcat(SKMatrix.CreateScale(1, -1)));
         float w = (float)Width, h = (float)Height;
-        c.DrawImage(sprite!, SKRect.Create(-w / 2, -h, w, h), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None), paint);
+        c.DrawImage(sprite, SKRect.Create(-w / 2, -h, w, h), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None), paint);
         c.Restore();
     }
 
     public void Dispose()
     {
-        sprite?.Dispose();
+        sprites.Dispose();
         paint.Dispose();
         if (owns) image.Dispose();
     }
@@ -379,13 +431,14 @@ public static class PetLooks
     public static readonly Rgb DefaultShirt = PetDefaults.Shirt, DefaultSkin = PetDefaults.Skin;
 
     /// body = 抠好的全身（纸片人用）；没有就用头
-    public static IPetLook Make(PetStyle style, SKImage? head, Rgb shirt, Rgb skin, SKImage? body = null)
+    /// face = 头的表情图，bodyFace = 全身照的表情图（纸片人用）
+    public static IPetLook Make(PetStyle style, SKImage? head, Rgb shirt, Rgb skin, SKImage? body = null, FaceFrames? face = null, FaceFrames? bodyFace = null)
     {
         var s = BodyCatalog.Known(style);
-        if (s == PetStyle.Hoodie || s == PetStyle.Suit || s == PetStyle.Uniform) return ChibiLook.Make(head, s, shirt, skin);
-        if (s == PetStyle.Cat) return CatLook.Make(head);
-        if (s == PetStyle.Paper) return new PaperLook(body ?? head);
-        return new MochiPainter(head);
+        if (s == PetStyle.Hoodie || s == PetStyle.Suit || s == PetStyle.Uniform) return ChibiLook.Make(head, s, shirt, skin, face);
+        if (s == PetStyle.Cat) return CatLook.Make(head, face);
+        if (s == PetStyle.Paper) return body != null ? new PaperLook(body, bodyFace) : new PaperLook(head, face);
+        return new MochiPainter(head, face);
     }
 }
 

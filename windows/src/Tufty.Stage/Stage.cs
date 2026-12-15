@@ -124,7 +124,7 @@ public sealed class Stage : IDisposable
             old.StopFollowing(p);
         }
         if (a == null || !actors.Contains(a)) return;
-        var t = new TagalongActor(this, desk, a.PetID, a.Head, TagScale, TagalongPointer?.Invoke(), a.Style, a.Shirt, a.Skin, a.BodyImage);
+        var t = new TagalongActor(this, desk, a.PetID, a.Head, TagScale, TagalongPointer?.Invoke(), a.Style, a.Shirt, a.Skin, a.BodyImage, a.Face, a.BodyFace);
         t.Place(a.Feet);
         Follower = a;
         a.StartFollowing(t);
@@ -171,11 +171,11 @@ public sealed class Stage : IDisposable
     // MARK: 桌宠上场 / 下场
 
     /// 放一只桌宠到桌面上。dropIn = 从屏幕上方掉下来（运行中新加的）；否则在地面附近出现（启动时）
-    public PetActor Add(Guid? id, string name, SKImage? head, PetStyle style, bool dropIn = false, Rgb? shirt = null, Rgb? skin = null, SKImage? body = null)
+    public PetActor Add(Guid? id, string name, SKImage? head, PetStyle style, bool dropIn = false, Rgb? shirt = null, Rgb? skin = null, SKImage? body = null, FaceFrames? face = null, FaceFrames? bodyFace = null)
     {
         // 同一只不放两份（Mac 审计加的）
         if (id != null && Actor(id) is { } existing) return existing;
-        var a = new PetActor(this, desk, id, name, head, style, shirt, skin, body)
+        var a = new PetActor(this, desk, id, name, head, style, shirt, skin, body, face, bodyFace)
         {
             AutoHide = autoHide,
             Reminders = reminders,

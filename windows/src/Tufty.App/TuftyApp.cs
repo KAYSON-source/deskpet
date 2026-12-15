@@ -410,18 +410,58 @@ sealed partial class TuftyApp : IDisposable
         else PutDefault();
     }
 
+    /// 找五官专用（和抠图那个分开；后台一只一只排队做，模型不同时跑两份）
+    PhotoCutter? faceCutter;
+    readonly SemaphoreSlim faceGate = new(1, 1);
+    /// 自测：后台还有几只在补表情图
+    public int FacesPending { get; private set; }
+
+    /// 照片还没有表情图：后台在头图和全身照上找眼睛和嘴、做出眨眼 / 张嘴的几张图，做好了换上
+    /// （这期间照片被换掉了、它被收起来了就作废）。全身照的给纸片人用（Mac PetController.makeFace）
+    async void MakeFaces(PetActor a, PetAssets? assets)
+    {
+        if (assets is not { HasFace: true, Face: null, BodyFace: null }) return;
+        SKImage head = assets.Head, body = assets.Body;
+        FacesPending++;
+        try
+        {
+            await faceGate.WaitAsync();
+            (FaceFrames? Face, FaceFrames? Body) made;
+            try
+            {
+                if (!Stage.Actors.Contains(a) || a.Head != head) return;
+                made = await Task.Run(() =>
+                {
+                    faceCutter ??= new PhotoCutter(ModelsDir);
+                    return (faceCutter.Faces(head), faceCutter.Faces(body));
+                });
+            }
+            finally { faceGate.Release(); }
+            if (made.Face == null && made.Body == null) return;
+            if (!Stage.Actors.Contains(a) || a.Head != head || a.BodyImage != body) return;
+            a.SetLook(head, a.Shirt, a.Skin, body, made.Face, made.Body);
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            // 找不到模型、模型出错：就不眨眼，别的照常
+            Console.Error.WriteLine($"Tufty: 表情图没做出来（{a.Name}）：{e.Message}");
+        }
+        finally { FacesPending--; }
+    }
+
     void PutDefault() => Stage.Add(null, Text.One("app.default_pet.name"), null, PetStyle.Hoodie);
 
     PetActor Put(PetProfile p, bool dropIn = false)
     {
         var assets = Store.LoadAssets(p);
-        var a = Stage.Add(p.Id, p.Name, assets?.Head, p.Style, dropIn, assets?.Shirt, assets?.Skin, assets?.Body);
+        var a = Stage.Add(p.Id, p.Name, assets?.Head, p.Style, dropIn, assets?.Shirt, assets?.Skin, assets?.Body, assets?.Face, assets?.BodyFace);
         a.Personality = p.Temper;
         a.Persona = p.Voice;
         // 读回属性，补算不在桌面上的这段时间
         a.Stats = (Store.LoadStats(p.Id) ?? new PetStats()).CaughtUp(DateTimeOffset.UtcNow);
         ApplyBook(a, DateTimeOffset.Now);
         ScheduleBooks();
+        MakeFaces(a, assets);
         return a;
     }
 
@@ -944,7 +984,8 @@ sealed partial class TuftyApp : IDisposable
         heads.Remove(id);
         if (Stage.Actor(id) is { } a)
         {
-            a.SetLook(assets.Head, assets.Shirt, assets.Skin, assets.Body);
+            a.SetLook(assets.Head, assets.Shirt, assets.Skin, assets.Body, assets.Face, assets.BodyFace);
+            MakeFaces(a, assets);       // 新的头图还没有表情图：后台补上
             if (!Stage.IsConcealed) a.Say(Text.One("app.say.cutout_saved"));
         }
         RefreshUI();
@@ -1044,6 +1085,7 @@ sealed partial class TuftyApp : IDisposable
             });
         }
         Calendar = new CalendarSensor(new CalendarFeedReader(() => Settings.CalendarFeeds), () => Settings.CalendarLead, () => Settings.CalendarsOff);
+        PropLayer.FileIcon = FileIcon.For;   // 叼来的文件用系统的图标
         Sensors = new SensorHub(Bus, [new IdleSensor(WinRead.SecondsSinceInput), new LateNightSensor(WinRead.SecondsSinceInput, () => DateTime.Now.Hour)]);
         Sensors.SetReminders(Settings.Reminders);
         Sensors.Start(Settings.DisabledSensors);
@@ -1467,6 +1509,7 @@ sealed partial class TuftyApp : IDisposable
         AboutWin.Close();
         CreateWin?.Close();
         cutter?.Dispose();
+        if (faceGate.Wait(0)) faceCutter?.Dispose();      // 后台还在找五官就不拆（马上退出了）
         ThemeStore.Shared.Changed -= ThemeChanged;
         Panel.Close();
         PetsWin.Close();

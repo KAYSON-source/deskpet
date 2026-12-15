@@ -10,15 +10,15 @@ public sealed class PaperLook : IPetLook
     readonly bool owns;
     readonly double w, h;
     readonly Figure figure;
-    SKImage? sprite;
-    double spriteUnit = -1;
+    readonly FaceSprites sprites;
     readonly SKPaint paint = new() { IsAntialias = true };
 
-    /// body = 抠好的全身（带白边）；null = 默认团子的蘑菇头
-    public PaperLook(SKImage? body)
+    /// body = 抠好的全身（带白边）；null = 默认团子的蘑菇头。face = 这张图的表情图（整张照片换表情）
+    public PaperLook(SKImage? body, FaceFrames? face = null)
     {
         owns = body == null;
         image = body ?? MochiPainter.DefaultHead();
+        sprites = new FaceSprites(image, body == null ? null : face);
         double s = Math.Min(150.0 / image.Width, 190.0 / image.Height);
         w = image.Width * s; h = image.Height * s;
         // 整张纸的轮廓就是照片里不透明的部分（身子当成很窄的一条，只为了让脚底在 y = 0）
@@ -29,6 +29,10 @@ public sealed class PaperLook : IPetLook
     SKMatrix tilted = SKMatrix.Identity;
     public Box HeadRect => new Box(-w * 0.4, h * 0.6, w * 0.4, h).Tilted(tilted);
     public Box HitRect => new Box(-w / 2, 0, w / 2, h).Tilted(tilted);
+    public int? FaceShown { get; private set; }
+    public SKMatrix Root { get; private set; } = SKMatrix.Identity;
+    /// 纸片人没有手：扇子贴在脸旁边（左肩上面）（Mac PaperRig.propSpot）
+    public PropSpot SpotFor(PropKind k) => k == PropKind.Fan ? new(-w * 0.4, h * 0.52, 0.3) : PropSpots.Default(this, k);
 
     public void Draw(SKCanvas c, SKPoint feet, double unit, in RigState s)
     {
@@ -111,35 +115,29 @@ public sealed class PaperLook : IPetLook
         sy *= s.Squash;
         sx *= 2 - s.Squash;
 
-        if (unit != spriteUnit)
-        {
-            sprite?.Dispose();
-            spriteUnit = unit;
-            // 大图先高质量缩到「屏幕大小 × 2」，每帧再画就便宜了
-            var info = new SKImageInfo(Math.Max(1, (int)Math.Ceiling(w * unit * 2)), Math.Max(1, (int)Math.Ceiling(h * unit * 2)), SKColorType.Bgra8888, SKAlphaType.Premul);
-            using var surf = SKSurface.Create(info);
-            surf.Canvas.Clear(SKColors.Transparent);
-            surf.Canvas.DrawImage(image, SKRect.Create(0, 0, info.Width, info.Height), new SKSamplingOptions(SKCubicResampler.Mitchell), paint);
-            sprite = surf.Snapshot();
-        }
+        // 整张照片换表情；大图先高质量缩到「屏幕大小 × 2」，每帧再画就便宜了
+        int face = sprites.HasFace ? Expression.Index(s) : 0;
+        FaceShown = sprites.HasFace ? face : null;
+        var sprite = sprites.Get(face, (int)Math.Ceiling(w * unit * 2), (int)Math.Ceiling(h * unit * 2));
         float u = (float)unit;
         c.Save();
-        c.SetMatrix(c.TotalMatrix
+        Root = c.TotalMatrix
             .PreConcat(SKMatrix.CreateTranslation(feet.X, feet.Y))
             .PreConcat(SKMatrix.CreateScale(u, -u))
             .PreConcat(SKMatrix.CreateTranslation(0, (float)hop))
             .PreConcat(turn)
             .PreConcat(SKMatrix.CreateRotation((float)rot))
             .PreConcat(SKMatrix.CreateScale((float)sx, (float)sy))
-            .PreConcat(SKMatrix.CreateScale(1, -1)));
-        c.DrawImage(sprite!, SKRect.Create((float)(-w / 2), (float)-h, (float)w, (float)h), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None), paint);
+            ;
+        c.SetMatrix(Root.PreConcat(SKMatrix.CreateScale(1, -1)));
+        c.DrawImage(sprite, SKRect.Create((float)(-w / 2), (float)-h, (float)w, (float)h), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None), paint);
         c.Restore();
         tilted = s.Mode is PetMode.Lying or PetMode.Rolling ? turn : SKMatrix.Identity;
     }
 
     public void Dispose()
     {
-        sprite?.Dispose();
+        sprites.Dispose();
         paint.Dispose();
         if (owns) image.Dispose();
     }
