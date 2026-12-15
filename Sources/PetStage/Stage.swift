@@ -420,7 +420,10 @@ import PetRender
         let perched = actors.contains { $0.isPerched }
         guard now - lastPlatformPoll >= (perched ? 1.0 / 15 : 0.25) else { return }
         lastPlatformPoll = now
-        platforms = PlatformFinder.platforms(from: PlatformFinder.onScreenWindows(alsoOwn: testPlatformWindows),
+        let windows = PlatformFinder.onScreenWindows(alsoOwn: testPlatformWindows)
+        // 只让自测窗口参与自测，其他应用的前台窗口可能恰好遮住它。
+        let candidates = testPlatformWindows.isEmpty ? windows : windows.filter { testPlatformWindows.contains($0.id) }
+        platforms = PlatformFinder.platforms(from: candidates,
                                              areas: NSScreen.screens.map(\.visibleFrame), headroom: 200 * CGFloat(petScale))
     }
 
