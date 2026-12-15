@@ -76,14 +76,17 @@
   "app.voice.over_cap": "You’ve reached today’s spending limit ({金额}). It resets tomorrow, or you can raise it below.",
   "app.voice.engine.fake": "Fake model",
   "app.voice.engine.apple": "Apple on-device model",
+  "app.voice.engine.apple@windows": "On-device model",
   "app.voice.preview.no_pet": "No pets on the desktop",
   "app.voice.preview.to.claude": "Claude {型号} (api.anthropic.com, using your Key)",
   "app.voice.preview.to.apple": "Apple on-device model (on this Mac, never leaves it)",
+  "app.voice.preview.to.apple@windows": "On-device model (on this PC, never leaves it)",
   "app.voice.preview.line.you": "You: {话}",
   "app.voice.preview.line.pet": "{名字}: {话}",
   "app.voice.preview.text": "Sent to: {发给}\n\n── Persona and speaking rules ──\n{人设}\n\n── Chat ──\n{聊天}",
   "app.voice.key.not_a_key": "That doesn’t look like an API Key. It should be a long string of letters and numbers starting with sk-ant-",
   "app.voice.key.save_failed": "Couldn’t save to the Keychain. Try again",
+  "app.voice.key.save_failed@windows": "Couldn’t save to Windows Credential Manager. Try again",
   "app.voice.key.saved_odd": "Saved. But Claude Keys usually start with sk-ant-. Click “Try It” to see if it works",
   "app.voice.try.no_pet": "No pets on the desktop. Put one out from My Pets first",
   "app.voice.try.seconds": "{秒数}s",
@@ -92,6 +95,7 @@
   "app.voice.try.free": " · Free",
   "app.voice.try.reply": "{名字}: {话}",
   "app.voice.hint.no_key": "Enter your Claude API Key above, or switch to the Apple on-device model",
+  "app.voice.hint.no_key@windows": "Enter your Claude API Key above",
   "app.voice.hint.bad_key": "Check the Claude Console to see if this Key still exists, or delete it and enter a new one",
   "app.voice.hint.no_credit": "Add credit in the Claude Console, then try again",
   "app.voice.hint.offline": "Try again once you’re online. Without internet, pets use their built-in lines as usual",
@@ -106,5 +110,6 @@
   "app.books.time.written": "Written {时间}",
   "app.books.sample.app": "Game",
   "app.books.sample.file": "Report.pdf",
-  "app.books.sample.meeting": "Weekly Meeting"
+  "app.books.sample.meeting": "Weekly Meeting",
+  "win.voice.local.unavailable": "Not available on this PC: the Windows on-device model (Phi Silica) only exists on Copilot+ PCs with an NPU, and this version of Tufty doesn’t use it yet. Use Claude for now."
 }

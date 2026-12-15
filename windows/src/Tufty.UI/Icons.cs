@@ -107,6 +107,18 @@ public static class Icons
         ["eraser"] = 0xE75C,
         ["paintbrush"] = 0xE771,
         ["mug"] = 0xEC32,
+        // 会说话（W7.3）
+        ["text.bubble.fill"] = 0xE8BD,
+        ["text.bubble"] = 0xE8F2,
+        ["sparkle"] = 0xE9A3,
+        ["doc.text.magnifyingglass"] = 0xE721,
+        ["book.closed.fill"] = 0xE8F1,
+        ["play.circle.fill"] = 0xE768,
+        ["key.fill"] = 0xE8D7,
+        ["chart.bar.fill"] = 0xE9D2,
+        ["xmark.circle.fill"] = 0xEB90,
+        ["paperplane.fill"] = 0xE725,
+        ["testtube.2"] = 0xEBE8,
     };
 
     /// 系统图标字体里没有的，自己画（16 × 16 的格子里的线条，和 Segoe Fluent Icons 一样 1 像素粗、圆头）。

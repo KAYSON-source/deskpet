@@ -15,7 +15,7 @@ namespace Tufty.App;
 ///
 /// Mac 自测里还有的几节放在以后：表情、装扮（W2 画法）；真的传感器、番茄钟、下载文件夹、日历、打字（W5）
 /// 给了 --photo 的话还走一遍新建向导和重新修图（真的抠图，照片只在本机处理）
-sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) : SelfTestScript(app, outDir, "Tufty 动作自测（--self-test-actions）", 420)
+sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) : SelfTestScript(app, outDir, "Tufty 动作自测（--self-test-actions）", 420)
 {
     Stage.Stage stage => app.Stage;
     TestWindow? fake;
@@ -118,6 +118,7 @@ sealed class ActionsSelfTest(TuftyApp app, string outDir, string? photo = null) 
         foreach (var x in CalendarSection()) yield return x;
         foreach (var x in ShareSection()) yield return x;
         foreach (var x in TagalongSection()) yield return x;
+        foreach (var x in VoiceSection()) yield return x;
     }
 
     /// W3.2 任务栏当地面：用你电脑上真的任务栏（只读位置，不去挪它）

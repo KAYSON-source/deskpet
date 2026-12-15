@@ -12,7 +12,7 @@ namespace Tufty.UI;
 
 /// 设置（和 Mac 版 DPSettingsPage 一样）：一页从上滚到下，改了马上生效、自动保存，没有「确定」按钮。
 /// 内容变了整页重搭（滚动位置留着）；拖大小滑块时不重搭，免得手里的滑块没了
-public sealed class SettingsPage
+public sealed partial class SettingsPage
 {
     readonly SettingsModel m;
     readonly ScrollViewer scroll;
@@ -39,6 +39,20 @@ public sealed class SettingsPage
         root.UpdateLayout();
     }
 
+    FrameworkElement? voiceSection;
+    /// 自测截图用：「会说话」那一块
+    public FrameworkElement? VoiceSectionView => voiceSection;
+
+    /// 滚到「会说话」那一块（聊天框里点「去设置」）
+    public void ScrollToVoice()
+    {
+        root.UpdateLayout();
+        if (voiceSection == null || scroll.Content is not FrameworkElement content) return;
+        var y = voiceSection.TransformToAncestor(content).Transform(new Point(0, 0)).Y;
+        scroll.ScrollToVerticalOffset(Math.Max(0, y - 12));
+        root.UpdateLayout();
+    }
+
     /// 换风格：整页重搭
     public void Rebuild()
     {
@@ -58,6 +72,8 @@ public sealed class SettingsPage
         Add(Appearance());
         Add(Behavior());
         Add(Links());
+        voiceSection = Voice();
+        Add(voiceSection);
         Add(HotKey());
         Add(General());
         scroll.Content = sp;

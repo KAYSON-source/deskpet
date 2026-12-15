@@ -58,6 +58,7 @@ sealed partial class TuftyApp : IDisposable
             LinkEnabled = IsEnabled,
             MenuOpener = ShowMenu,
         };
+        Stage.ChatOpener = OpenChat;
         PutPetsOnDesk();
         if (Settings.PetsHidden) Stage.SetConcealed(true);
         // 上次的鼠标跟班：还是它（它不在桌面上了就算了）
@@ -273,6 +274,8 @@ sealed partial class TuftyApp : IDisposable
         {
             a.Name = name;
             if (!Stage.IsConcealed) a.Say(Text.One("app.say.renamed", ("名字", name)));
+            if (ChatPet == a && ChatWin != null) ChatWin.Model.PetName = name;
+            ScheduleBooks();
         }
     }
 
@@ -287,6 +290,7 @@ sealed partial class TuftyApp : IDisposable
         {
             a.Personality = t;
             if (!Stage.IsConcealed) a.Say(Text.One($"personality.{Text.KeyOf(t)}.sample"));
+            ScheduleBooks();
         }
     }
 
@@ -305,6 +309,7 @@ sealed partial class TuftyApp : IDisposable
 
     void TakeOff(PetActor a)
     {
+        if (ChatPet == a) CloseChat();
         SaveStats(a);
         Stage.Remove(a);
     }
@@ -365,7 +370,8 @@ sealed partial class TuftyApp : IDisposable
         a.Persona = p.Voice;
         // 读回属性，补算不在桌面上的这段时间
         a.Stats = (Store.LoadStats(p.Id) ?? new PetStats()).CaughtUp(DateTimeOffset.UtcNow);
-        a.LineBook = Store.LoadBook(p.Id);
+        ApplyBook(a, DateTimeOffset.Now);
+        ScheduleBooks();
         return a;
     }
 
@@ -678,6 +684,9 @@ sealed partial class TuftyApp : IDisposable
             // 我的桌宠开着：每秒刷新一次
             if (PetsWin.IsShown && now - lastPetsRefresh >= 1) { lastPetsRefresh = now; RefreshPets(); }
             if (SettingsWin.IsShown && now - lastSettingsRefresh >= 1) { lastSettingsRefresh = now; RefreshSettings(); }
+            // 聊天框跟着桌宠走
+            if (ChatWin != null && now - lastChatTick >= 0.1) { lastChatTick = now; ChatTick(); }
+            BooksTick(now);
             Frames++;
             if (now - lastSave >= SaveEvery) { lastSave = now; SaveAllStats(); }
             AfterFrame?.Invoke(now);
@@ -692,7 +701,7 @@ sealed partial class TuftyApp : IDisposable
     const uint MF_CHECKED = 0x8, MF_SEPARATOR = 0x800;
 
     /// 右键某一只的菜单（和 Mac petMenu 一样；跟它说话、造型、装扮、跟班、分享等那几项随 W2 / W7 加）
-    public enum PetCmd { Detail = 500, EditCutout, Feed, Awake, Sleep, Undock, Dock, Recall, PutAway, Delete, NewPet, Follow, FollowBack, PersonalityBase = 600 }
+    public enum PetCmd { Chat = 499, Detail = 500, EditCutout, Feed, Awake, Sleep, Undock, Dock, Recall, PutAway, Delete, NewPet, Follow, FollowBack, PersonalityBase = 600 }
 
     public List<TrayItem> PetMenu(PetActor a)
     {
@@ -700,6 +709,7 @@ sealed partial class TuftyApp : IDisposable
         var items = new List<TrayItem>
         {
             InfoItem(a),
+            new((int)PetCmd.Chat, Text.One("menu.pet.chat")),
             new((int)PetCmd.Detail, Text.One("menu.pet.detail")),
             TrayItem.Separator,
         };
@@ -744,6 +754,7 @@ sealed partial class TuftyApp : IDisposable
         Guid id = a.PetID ?? DefaultPetID;
         switch (cmd)
         {
+            case (int)PetCmd.Chat: OpenChat(a); break;
             case (int)PetCmd.Detail: ShowPets(id, focus: !PetStore.IsTestCopy); break;
             case (int)PetCmd.EditCutout: ShowEditCutout(id); break;
             case (int)PetCmd.Feed: Stage.SpawnFood(a); break;
@@ -1234,11 +1245,13 @@ sealed partial class TuftyApp : IDisposable
             DataPath = path,
             Version = AppVersion,
             Language = Settings.Language,
+            Voice = VoiceInfoNow(),
         };
     }
 
     public void PerformSetting(SettingsAction a)
     {
+        if (PerformVoiceSetting(a)) return;
         switch (a)
         {
             case SettingsAction.SetTheme t:
@@ -1373,6 +1386,9 @@ sealed partial class TuftyApp : IDisposable
 
     public void Dispose()
     {
+        CloseChat();
+        chatTask?.Cancel();
+        voiceTask?.Cancel();
         Sensors.StopAll();
         Links.StopAll();
         Calendar.Reader.Dispose();

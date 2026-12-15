@@ -20,6 +20,78 @@ public enum HotKeyState { Active, Off, Unavailable }
 /// 开机自动启动（以系统为准）。Windows 上总能设（Mac 那种「要从 Tufty.app 打开」的情况这里没有）
 public enum LoginState { Off, On }
 
+/// 一只桌宠的事件台词本（设置页显示）。Failed != null = 刚才没写成（原因）
+public sealed record BookInfo(string Id, string Name)
+{
+    public bool Writing { get; init; }
+    public string? Failed { get; init; }
+    /// 有几句；0 = 还没有
+    public int Count { get; init; }
+    /// 「今天 10:32 写好（Claude Opus 5.5）」
+    public string? Written { get; init; }
+    /// 还能用（没过期）
+    public bool Usable { get; init; }
+    /// 给你看的几句
+    public IReadOnlyList<string> Sample { get; init; } = [];
+
+    public bool Equals(BookInfo? o) => o is not null && Id == o.Id && Name == o.Name && Writing == o.Writing && Failed == o.Failed
+        && Count == o.Count && Written == o.Written && Usable == o.Usable && Sample.SequenceEqual(o.Sample);
+    public override int GetHashCode() => HashCode.Combine(Id, Count, Writing);
+
+    /// 名字后面那一小段（「12 句 · 今天 10:32 写好（假模型）」）
+    public string Status
+    {
+        get
+        {
+            if (Count <= 0 || Written == null) return Writing || Failed != null ? "" : Text.One("talk.books.none");
+            if (!Usable) return Text.One("talk.books.stale", ("个数", $"{Count}"), ("时间", Written));
+            if (Failed != null) return Text.One("talk.books.oldInUse", ("个数", $"{Count}"), ("时间", Written));
+            return Text.One("talk.books.count", ("个数", $"{Count}"), ("时间", Written));
+        }
+    }
+}
+
+/// 「试一试」的结果：它说了什么 / 为什么不行；用了多久、多少 token、多少钱
+public sealed record VoiceTry(bool Ok, string Text, string Detail = "");
+
+/// 设置页「会说话」一块显示的内容
+public sealed record VoiceInfo
+{
+    public bool On { get; init; }
+    public VoiceEngineKind Engine { get; init; } = VoiceEngineKind.Apple;
+    public ClaudeModel Model { get; init; } = ClaudeModel.Opus;
+    public double? DailyCap { get; init; } = 1.0;
+    public bool ShareDetails { get; init; }
+    /// 本机模型现在能不能用、为什么
+    public bool LocalOK { get; init; }
+    public string LocalWhy { get; init; } = "";
+    /// 存好的 Key（只露头尾）；null = 还没填
+    public string? KeyMasked { get; init; }
+    /// 刚才存 Key 的结果（「看起来不像 API Key」）
+    public string? KeyNote { get; init; }
+    public string SpentToday { get; init; } = "$0";
+    public string SpentMonth { get; init; } = "$0";
+    public int RequestsToday { get; init; }
+    public bool OverCap { get; init; }
+    /// 「试一试」正在等回答 / 结果
+    public bool Trying { get; init; }
+    public VoiceTry? TryResult { get; init; }
+    /// 「看看会发什么」：完整的文字；null = 收着
+    public string? Preview { get; init; }
+    /// 测试副本：用假模型（不联网、不花钱）
+    public bool Fake { get; init; }
+    /// 聊天记录一共几句（全部桌宠）
+    public int ChatCount { get; init; }
+    public IReadOnlyList<BookInfo> Books { get; init; } = [];
+
+    public bool Equals(VoiceInfo? o) => o is not null && On == o.On && Engine == o.Engine && Model == o.Model && DailyCap == o.DailyCap
+        && ShareDetails == o.ShareDetails && LocalOK == o.LocalOK && LocalWhy == o.LocalWhy && KeyMasked == o.KeyMasked && KeyNote == o.KeyNote
+        && SpentToday == o.SpentToday && SpentMonth == o.SpentMonth && RequestsToday == o.RequestsToday && OverCap == o.OverCap
+        && Trying == o.Trying && TryResult == o.TryResult && Preview == o.Preview && Fake == o.Fake && ChatCount == o.ChatCount
+        && Books.SequenceEqual(o.Books);
+    public override int GetHashCode() => HashCode.Combine(On, Engine, Model, KeyMasked, Trying, ChatCount);
+}
+
 /// 设置页显示的全部内容。App 每次改完设置都重新拼一份填回来（以真实结果为准，比如快捷键注册失败）
 public sealed record SettingsState
 {
@@ -33,6 +105,8 @@ public sealed record SettingsState
     public IReadOnlyList<(Guid Id, string Name)> TagalongOptions { get; init; } = [];
     public TagalongSize TagalongSize { get; init; } = TagalongSize.Medium;
     public IReadOnlyList<LinkInfo> Links { get; init; } = [];
+    /// 会说话
+    public VoiceInfo Voice { get; init; } = new();
     public IReadOnlyList<SensorInfo> Sensors { get; init; } = [];
     public bool QuietInFullscreen { get; init; } = true;
     /// 会议提醒：提前几分钟、看哪些日历；刚才加链接的结果（「这不像日历链接」）
@@ -71,7 +145,8 @@ public sealed record SettingsState
 
     // record 自带的相等比较不会比较列表里的内容
     public bool Equals(SettingsState? o) => o is not null && ThemeID == o.ThemeID && PetScale == o.PetScale && AutoHide == o.AutoHide
-        && WindowPlay == o.WindowPlay && Reminders == o.Reminders && Links.SequenceEqual(o.Links) && Sensors.SequenceEqual(o.Sensors) && QuietInFullscreen == o.QuietInFullscreen
+        && WindowPlay == o.WindowPlay && Reminders == o.Reminders && TagalongID == o.TagalongID && TagalongSize == o.TagalongSize
+        && TagalongOptions.SequenceEqual(o.TagalongOptions) && Voice.Equals(o.Voice) && Links.SequenceEqual(o.Links) && Sensors.SequenceEqual(o.Sensors) && QuietInFullscreen == o.QuietInFullscreen
         && CalendarLead == o.CalendarLead && Calendars.SequenceEqual(o.Calendars) && CalendarNote == o.CalendarNote
         && QuietNow == o.QuietNow && HotKey == o.HotKey && HotKeyOn == o.HotKeyOn && HotKeyState == o.HotKeyState && HotKeyWhy == o.HotKeyWhy
         && HotKeyNote == o.HotKeyNote && Login == o.Login && DataPath == o.DataPath && Version == o.Version && Language == o.Language
@@ -95,6 +170,27 @@ public abstract record SettingsAction
     public sealed record SetTagalong(Guid? Id) : SettingsAction;
     public sealed record SetTagalongSize(TagalongSize Size) : SettingsAction;
     public sealed record SetLink(string Id, bool On) : SettingsAction;
+    // 会说话
+    public sealed record SetVoiceOn(bool On) : SettingsAction;
+    public sealed record SetVoiceEngine(VoiceEngineKind Engine) : SettingsAction;
+    public sealed record SetVoiceModel(ClaudeModel Model) : SettingsAction;
+    /// 每天最多花多少美元；null = 不设上限
+    public sealed record SetVoiceCap(double? Cap) : SettingsAction;
+    /// 事件台词能不能带具体内容（文件名、会议标题）
+    public sealed record SetVoiceShare(bool On) : SettingsAction;
+    /// 存 Key（存进凭据管理器，不进设置文件）
+    public sealed record SaveVoiceKey(string Key) : SettingsAction;
+    public sealed record DeleteVoiceKey : SettingsAction;
+    /// 发一句测试：通了没有、花了多少
+    public sealed record TryVoice : SettingsAction;
+    /// 打开 / 收起「看看会发什么」
+    public sealed record ToggleVoicePreview : SettingsAction;
+    /// 浏览器打开 Claude 控制台建 Key 的页面
+    public sealed record OpenClaudeConsole : SettingsAction;
+    /// 清空全部聊天记录
+    public sealed record ClearChats : SettingsAction;
+    /// 马上给桌面上的每只重写台词本
+    public sealed record RewriteBooks : SettingsAction;
     /// 让桌宠演示一下这项联动的反应
     public sealed record DemoLink(string Id) : SettingsAction;
     public sealed record SetQuietInFullscreen(bool On) : SettingsAction;
@@ -166,6 +262,13 @@ public sealed class SettingsModel(SettingsState? state = null)
                 break;
             case SettingsAction.ResetHotKey: st = st with { HotKey = WinHotKey.HidePetsDefault, HotKeyNote = null }; break;
             case SettingsAction.SetLanguage l: st = st with { Language = l.Language }; break;
+            case SettingsAction.SetVoiceOn v: st = st with { Voice = st.Voice with { On = v.On } }; break;
+            case SettingsAction.SetVoiceEngine v: st = st with { Voice = st.Voice with { Engine = v.Engine, TryResult = null } }; break;
+            case SettingsAction.SetVoiceModel v: st = st with { Voice = st.Voice with { Model = v.Model, TryResult = null } }; break;
+            case SettingsAction.SetVoiceCap v: st = st with { Voice = st.Voice with { DailyCap = v.Cap } }; break;
+            case SettingsAction.SetVoiceShare v: st = st with { Voice = st.Voice with { ShareDetails = v.On } }; break;
+            case SettingsAction.TryVoice: st = st with { Voice = st.Voice with { Trying = true, TryResult = null } }; break;
+            case SettingsAction.ClearChats: st = st with { Voice = st.Voice with { ChatCount = 0 } }; break;
         }
         Notify();
         Perform(a);
