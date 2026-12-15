@@ -8,6 +8,8 @@ import PetRender
 /// 每帧：读鼠标 → 大脑决定想干什么 → 身体按状态移动 → 身体的反馈交回大脑 → 画出来。
 /// 这里只做"读系统状态"和"执行效果"，行为逻辑都在 PetBrain / PetBody 里。
 @MainActor package final class PetController: NSObject {
+    // 脚本通过控制器直接触发交互，让真实桌面的鼠标事件穿过测试角色。
+    private let scripted = CommandLine.arguments.contains { $0.hasPrefix("--self-test-") }
     let panel: PetPanel
     let view: PetView
     private(set) var rig: PetRig
@@ -100,6 +102,7 @@ import PetRender
         view = PetView(frame: NSRect(x: 0, y: 0, width: K.winW, height: K.winH))
         rig = RigFactory.make(style, assets)
         super.init()
+        if scripted { panel.ignoresMouseEvents = true }
         panel.contentView = view
         view.controller = self
         view.rigHost.addSublayer(rig.root)
@@ -485,6 +488,7 @@ import PetRender
 
     /// 返回鼠标是否停在桌宠身上
     private func updateMouse(_ m: CGPoint, dt: Double) -> Bool {
+        guard !scripted else { return false }
         let head = headRect.offsetBy(dx: body.feet.x, dy: body.feet.y)
         let bodyRect = hitRect.offsetBy(dx: body.feet.x, dy: body.feet.y)
         // 鼠标不在桌宠身上时让点击穿透到下面的窗口
