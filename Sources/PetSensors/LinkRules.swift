@@ -235,7 +235,7 @@ package struct DownloadRule {
     package static func happening(_ done: [String], folder: URL) -> Happening? {
         guard let first = done.first else { return nil }
         let name = done.count == 1 ? first : Tr.s("sensor.downloads.many", ["文件名": first, "个数": "\(done.count)", "其余": "\(done.count - 1)"])
-        return .downloaded(name: name, path: folder.appendingPathComponent(first).path)
+        return .downloaded(name: name, path: folder.appendingPathComponent(first).path, count: done.count)
     }
 }
 

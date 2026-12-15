@@ -434,7 +434,7 @@ package final class PetBrain {
             if pausedActivity == .reading { pausedActivity = nil }
             returnTo = nil
             if activity == .reading { activity = nil; if mode == .sitting { setMode(.idle, duration: 1) } }
-        case .downloaded(let name, let path):
+        case .downloaded(let name, let path, _):
             let file = Prop.file(name: name, path: path)
             let arrive = cue.quiet ? nil : spoken(.downloaded, Tr.list("link.downloaded.say", ["文件名": name]), cue: cue,
                                                   values: [.file: name])

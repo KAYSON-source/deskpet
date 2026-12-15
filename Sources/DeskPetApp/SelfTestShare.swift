@@ -105,9 +105,11 @@ import PetUI
         let plain = try? PetPack.read(contentsOf: dir.appendingPathComponent("plain.deskpet"))
         check("取消「带上人设」：包里没有人设", plain != nil && plain?.persona == nil)
 
+        let earlier = app.packFile(p.id, note: "first", persona: false)
         let sendURL = app.packFile(p.id, note: "嗨", persona: true)
         check("「发送…」的临时文件：名字对、读得出来",
               sendURL?.lastPathComponent == DPShare.fileName(p.name) && sendURL.flatMap { try? PetPack.read(contentsOf: $0) }?.note == "嗨")
+        check("新分享不删除上一个临时文件", earlier != sendURL && earlier.flatMap { try? PetPack.read(contentsOf: $0) }?.note == "first")
         check("临时文件不在数据目录里", sendURL.map { !$0.path.hasPrefix(store.root.path) } ?? false)
         model.share = nil
         await wait()

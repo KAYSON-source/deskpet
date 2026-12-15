@@ -187,3 +187,21 @@ import PetCore
     let b = stage.add(id: nil, name: "二号", assets: tinyAssets(), style: .hoodie)
     #expect(b.reminders == .more)
 }
+
+@MainActor @Test func previewDoesNotAffectLiveState() {
+    let stage = Stage(bus: EventBus())
+    var count = 0
+    stage.onTally = { _, n in count += n }
+    stage.preview(.downloads)
+    stage.preview(.screenshot)
+    #expect(count == 0)
+    stage.dispatch(.downloaded(name: "two", path: "/tmp/example", count: 2), force: true)
+    #expect(count == 2)
+    stage.preview(.pomodoro)
+    #expect(!stage.quiet.reasons.contains(.focus))
+    stage.dispatch(.focusStarted, force: true)
+    stage.preview(.pomodoro)
+    #expect(stage.quiet.reasons.contains(.focus))
+    stage.dispatch(.focusEnded, force: true)
+    #expect(!stage.quiet.reasons.contains(.focus))
+}

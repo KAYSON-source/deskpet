@@ -91,7 +91,7 @@ enum Answer {
         case .gameOpened(let a): return "gameOpened(\(str(a)))"
         case .meetingStarted(let a): return "meetingStarted(\(str(a)))"
         case .copied(let b): return "copied(\(bool(b)))"
-        case .downloaded(let n, let p): return "downloaded(\(str(n)),\(str(p)))"
+        case .downloaded(let n, let p, _): return "downloaded(\(str(n)),\(str(p)))"
         case .meetingSoon(let t, let time): return "meetingSoon(\(str(t)),\(str(time)))"
         case .busy: return "busy"
         case .overheated: return "overheated"

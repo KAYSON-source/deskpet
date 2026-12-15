@@ -552,13 +552,14 @@ import PetRender
 
     private func nearestFood() -> FoodItem? {
         let x = body.feet.x
-        return stage?.edibleFoods.min { abs($0.pos.x - x) < abs($1.pos.x - x) }
+        let area = currentScreen().visibleFrame
+        return stage?.edibleFoods.filter { area.contains($0.pos) }.min { abs($0.pos.x - x) < abs($1.pos.x - x) }
     }
 
     /// 要去吃的那份：舞台分给它的（还在地上的话），否则最近的
     private func food() -> FoodItem? {
         if isFollowing { return nil }
-        if let f = targetFood, f.onGround, !f.held, stage?.edibleFoods.contains(where: { $0 === f }) == true { return f }
+        if let f = targetFood, f.onGround, !f.held, currentScreen().visibleFrame.contains(f.pos), stage?.edibleFoods.contains(where: { $0 === f }) == true { return f }
         return nearestFood()
     }
 

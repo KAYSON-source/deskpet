@@ -50,8 +50,15 @@ extension AppDelegate {
     /// 「发送…」用的文件：写到临时文件夹（每次一个新的子文件夹，文件名就是桌宠的名字），旧的清掉
     func packFile(_ id: UUID, note: String, persona: Bool) -> URL? {
         guard let p = store.profile(id) else { return nil }
-        let base = FileManager.default.temporaryDirectory.appendingPathComponent("DeskPet-share", isDirectory: true)
-        try? FileManager.default.removeItem(at: base)
+        let fm = FileManager.default
+        let base = fm.temporaryDirectory.appendingPathComponent(isTestCopy ? "Tufty-share-tests" : "DeskPet-share", isDirectory: true)
+        // 分享服务异步读取文件，新请求不能删除上一份尚在传输的包。
+        if let dirs = try? fm.contentsOfDirectory(at: base, includingPropertiesForKeys: [.creationDateKey]) {
+            for item in dirs where UUID(uuidString: item.lastPathComponent) != nil {
+                if let created = try? item.resourceValues(forKeys: [.creationDateKey]).creationDate,
+                   created.timeIntervalSinceNow < -86400 { try? fm.removeItem(at: item) }
+            }
+        }
         let dir = base.appendingPathComponent(UUID().uuidString, isDirectory: true)
         do {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -158,11 +165,20 @@ extension AppDelegate {
         return p
     }
 
+    func showPackWarning() {
+        if !isTestCopy { alert(Tr.s("app.share.import.title"), Tr.s("app.share.one_at_a_time")) }
+    }
+
     /// 双击 .tufty（或以前的 .deskpet）文件、拖到 Dock 图标上：启动还没完成就先记下来
     func application(_ sender: NSApplication, open urls: [URL]) {
         let packs = urls.filter(DPShare.isPackFile)
         guard let url = packs.first else { return }
+        guard packs.count == 1, pendingOpen == nil, !pendingPackWarning else {
+            if launched { showPackWarning() } else { pendingOpen = nil; pendingPackWarning = true }
+            return
+        }
         if launched {
+            guard petsModel.importing == nil else { showPackWarning(); return }
             NSApp.activate()
             showPets(open: nil)
             openPack(url)

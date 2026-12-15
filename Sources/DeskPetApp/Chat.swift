@@ -30,6 +30,7 @@ extension AppDelegate {
         guard !a.isConcealed, stage.actors.contains(where: { $0 === a }) else { return }
         let m = DPChatModel()
         m.petName = a.name
+        m.waiting = chatTasks[a.petID ?? Self.defaultPetID] != nil
         m.onSend = { [weak self, weak a] t in
             guard let self, let a else { return }
             self.sendChat(t, to: a)
@@ -94,16 +95,21 @@ extension AppDelegate {
     /// 你说了一句：记下来，让它回
     func sendChat(_ text: String, to a: PetController) {
         guard let text = ChatLog.clean(text) else { return }
+        let key = a.petID ?? Self.defaultPetID
+        guard chatTasks[key] == nil else { return }
         let now = Date()
-        chatWindow?.model.waiting = true
-        chatTask?.cancel()
-
-        let picked: (engine: VoiceEngine, paid: ClaudeModel?)?
-        if settings.voice.on, case .success(let p) = voiceEngine() { picked = p } else { picked = nil }
-        guard let picked else {
-            // 用内置台词：想一下再回
+        if chatPet === a { chatWindow?.model.waiting = true }
+        var log = store.loadChat(a.petID)
+        let history = log.recent(now: now)
+        let system = voiceSystem(for: a)
+        let turns = VoicePrompt.chat(history: history, message: text, today: voiceToday(now: now))
+        let bytes = system.utf8.count + turns.reduce(0) { $0 + $1.text.utf8.count }
+        let selection = settings.voice.on ? reserveVoice(bytes: bytes) : nil
+        guard case .success(let picked) = selection else {
+            if case .failure(let error) = selection, chatPet === a { chatNote(error: error) }
             a.say("…", duration: 3, flavored: false)
-            chatTask = Task { [weak self, weak a] in
+            chatTasks[key] = Task { [weak self, weak a] in
+                defer { if !Task.isCancelled { self?.finishChat(key) } }
                 try? await Task.sleep(for: .milliseconds(Int.random(in: 500...900)))
                 guard let self, let a, !Task.isCancelled else { return }
                 self.fallbackReply(text, a)
@@ -111,18 +117,18 @@ extension AppDelegate {
             return
         }
 
-        // 只记真的发给模型的话：没开「会说话」、用内置台词回的那些不记，以后打开了也不会被一起发出去
-        var log = store.loadChat(a.petID)
-        let history = log.recent(now: now)
         log.add(.you, text, at: now)
         try? store.saveChat(a.petID, log)
-        let system = voiceSystem(for: a)
-        let turns = VoicePrompt.chat(history: history, message: text, today: voiceToday(now: now))
         lastChatTurns = turns
         a.say("…", duration: 60, flavored: false)
-        chatTask = Task { [weak self, weak a] in
+        chatTasks[key] = Task { [weak self, weak a] in
             var shown = "", usage = VoiceUsage()
+            defer {
+                self?.settleVoice(picked, usage: usage)
+                if !Task.isCancelled { self?.finishChat(key) }
+            }
             do {
+                try Task.checkCancellation()
                 for try await e in picked.engine.reply(system: system, turns: turns) {
                     switch e {
                     case .usage(let u): usage = usage + u
@@ -137,17 +143,14 @@ extension AppDelegate {
                     }
                 }
                 guard let self, let a, !Task.isCancelled else { return }
-                self.charge(picked.paid, usage)
                 let reply = VoicePrompt.tidy(shown)
                 a.say(reply, duration: min(14, 3 + 0.2 * Double(reply.count)), flavored: false)
                 var log = self.store.loadChat(a.petID)
                 log.add(.pet, reply, at: Date())
                 try? self.store.saveChat(a.petID, log)
-                self.chatWindow?.model.waiting = false
                 if self.chatPet === a { self.chatNote() }
             } catch {
                 guard let self, let a, !Task.isCancelled else { return }
-                self.charge(picked.paid, usage)
                 let e = error as? VoiceError ?? .server(0, error.localizedDescription)
                 self.fallbackReply(text, a)            // 说了一半的不算，换内置台词
                 if self.chatPet === a { self.chatNote(error: e) }
@@ -159,7 +162,11 @@ extension AppDelegate {
     private func fallbackReply(_ text: String, _ a: PetController) {
         var rng = SystemRandomNumberGenerator()
         a.say(ChatFallback.reply(to: text, personality: a.personality, using: &rng), duration: 4)
-        chatWindow?.model.waiting = false
+    }
+
+    private func finishChat(_ key: UUID) {
+        chatTasks[key] = nil
+        if let a = chatPet, (a.petID ?? Self.defaultPetID) == key { chatWindow?.model.waiting = false }
     }
 
     /// Claude 的话记账（本机模型、假模型的本机那条免费）
