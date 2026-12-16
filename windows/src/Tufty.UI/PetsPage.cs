@@ -310,7 +310,7 @@ public sealed class PetsPage
         return btn;
     }
 
-    /// 右键一只（卡片、详情页的大头像）的菜单：和托盘面板头像的右键一致（造型、装扮、分享等画法和分享做好再加）
+    /// 右键一只（卡片、详情页的全身照）的菜单：和 Mac DPPetMenuItems 一样
     ContextMenu Menu(PetInfo p, bool showDetail)
     {
         var menu = new ContextMenu();
@@ -324,8 +324,11 @@ public sealed class PetsPage
         if (showDetail) menu.Items.Add(Item(Text.One("pets.menu.detail"), () => m.Open(p.Id)));
         if (p.Status == PetStatus.Stored) menu.Items.Add(Item(Text.One("pets.menu.putOnDesk"), () => m.Perform(new PetAction.PutOnDesk(p.Id))));
         else if (!p.IsDefault) menu.Items.Add(Item(Text.One("pets.menu.putAway"), () => m.Perform(new PetAction.PutAway(p.Id)), PanelModel.CanPutAway(p, m.Pets)));
+        menu.Items.Add(new Separator());
+        menu.Items.Add(PetMenus.Style(p, m.Perform));
         if (!p.IsDefault)
         {
+            menu.Items.Add(PetMenus.Outfit(p, m.Perform));
             menu.Items.Add(new Separator());
             menu.Items.Add(Item(Text.One("pets.menu.share"), () => m.Perform(new PetAction.Share(p.Id))));
             menu.Items.Add(new Separator());
@@ -350,13 +353,14 @@ public sealed class PetsPage
         cols.ColumnDefinitions.Add(new ColumnDefinition());
         var left = new StackPanel { VerticalAlignment = VerticalAlignment.Top };
         left.Children.Add(Stage(p));
-        if (p.CanEditCutout)
+        var styles = Styles(p);
+        styles.Margin = new Thickness(0, DP.Space.L, 0, 0);
+        left.Children.Add(styles);
+        if (!p.IsDefault)
         {
-            var edit = UI.Button(Text.One("pets.detail.editCutout"), ButtonKind.Ghost, ButtonSize.Small, () => m.Perform(new PetAction.EditCutout(p.Id)), "scissors");
-            edit.HorizontalAlignment = HorizontalAlignment.Left;
-            edit.Margin = new Thickness(-8, DP.Space.S, 0, 0);
-            edit.ToolTip = Text.One("pets.detail.editCutout.help");
-            left.Children.Add(edit);
+            var dress = DressUp(p);
+            dress.Margin = new Thickness(0, DP.Space.L, 0, 0);
+            left.Children.Add(dress);
         }
         cols.Children.Add(left);
 
@@ -385,7 +389,7 @@ public sealed class PetsPage
         return sp;
     }
 
-    /// 左边：站在地上的大头像（全身照在 W2 画法做好后换上）
+    /// 左边：站在地上的全身照（还没渲染出来时用大头像）
     FrameworkElement Stage(PetInfo p)
     {
         bool stored = p.Status == PetStatus.Stored;
@@ -407,13 +411,29 @@ public sealed class PetsPage
         g.Children.Add(new System.Windows.Shapes.Ellipse
         {
             Width = 120, Height = 14, Fill = DP.B(DP.Ink.Opacity(0.10)), VerticalAlignment = VerticalAlignment.Bottom,
-            Margin = new Thickness(0, 0, 0, 46), Effect = new System.Windows.Media.Effects.BlurEffect { Radius = 8 },
+            Margin = new Thickness(0, 0, 0, 22), Effect = new System.Windows.Media.Effects.BlurEffect { Radius = 8 },
         });
-        var av = UI.Avatar(stored ? Gray(p.Head) : p.Head, 120);
-        av.VerticalAlignment = VerticalAlignment.Bottom;
-        av.Margin = new Thickness(0, 0, 0, 56);
-        if (stored) av.Opacity = 0.8;
-        g.Children.Add(av);
+        if (m.Portrait(p.Id, new PetStyle(p.Style)) is { } full)
+        {
+            // 全身照：站在影子上（和 Mac 一样最大 200×220）
+            var img = new Image
+            {
+                Source = stored ? Gray(full) : full, Stretch = Stretch.Uniform, MaxWidth = 200, MaxHeight = 220,
+                VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 24),
+            };
+            RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+            AutomationProperties.SetName(img, p.Name);
+            if (stored) img.Opacity = 0.8;
+            g.Children.Add(img);
+        }
+        else
+        {
+            var av = UI.Avatar(stored ? Gray(p.Head) : p.Head, 120);
+            av.VerticalAlignment = VerticalAlignment.Bottom;
+            av.Margin = new Thickness(0, 0, 0, 56);
+            if (stored) av.Opacity = 0.8;
+            g.Children.Add(av);
+        }
         if (p.Status != PetStatus.OnDesk)
         {
             var chip = UI.StatusChip(p.Status);
@@ -425,6 +445,95 @@ public sealed class PetsPage
         g.ContextMenu = Menu(p, showDetail: false);
         g.Background = Brushes.Transparent;
         return g;
+    }
+
+    /// 造型：6 格小全身照，现在的打勾；能重新修图的下面有「重新修图」（和 Mac outfits 一样）
+    FrameworkElement Styles(PetInfo p)
+    {
+        var sp = new StackPanel();
+        sp.Children.Add(UI.Label(Text.One("pets.detail.style"), DP.Caption, DP.Ink3));
+        var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = 3, Margin = new Thickness(-4, 4, -4, 0) };
+        var current = BodyCatalog.Known(new PetStyle(p.Style));
+        foreach (var (id, name) in BodyCatalog.All)
+        {
+            bool on = id == current;
+            var cell = new Grid();
+            var col = new StackPanel();
+            FrameworkElement pic = m.Portrait(p.Id, id) is { } src
+                ? new Image { Source = src, Stretch = Stretch.Uniform, Height = 62 }
+                : new Border { Height = 62, Child = UI.Icon("person.fill", 28, DP.Ink3) };
+            if (pic is Image im) RenderOptions.SetBitmapScalingMode(im, BitmapScalingMode.HighQuality);
+            col.Children.Add(pic);
+            var label = UI.Label(name, Fonts.Body(11, on ? FontWeights.SemiBold : FontWeights.Medium), on ? DP.AccentText : DP.Ink2);
+            label.HorizontalAlignment = HorizontalAlignment.Center;
+            label.Margin = new Thickness(0, 6, 0, 0);
+            col.Children.Add(label);
+            cell.Children.Add(col);
+            if (on)
+            {
+                var tick = UI.Icon("checkmark.circle.fill", 15, DP.Accent);
+                tick.HorizontalAlignment = HorizontalAlignment.Right;
+                tick.VerticalAlignment = VerticalAlignment.Top;
+                tick.Margin = new Thickness(0, -2, -2, 0);
+                cell.Children.Add(tick);
+            }
+            var tile = UI.SelectTile(cell, on, DP.Radius.M, new Thickness(4, 8, 4, 8), name, 2);
+            tile.Margin = new Thickness(4);
+            tile.Click += (_, _) => m.Perform(new PetAction.SetStyle(p.Id, id));
+            grid.Children.Add(tile);
+        }
+        sp.Children.Add(grid);
+        if (p.CanEditCutout)
+        {
+            var edit = UI.Button(Text.One("pets.detail.editCutout"), ButtonKind.Ghost, ButtonSize.Small, () => m.Perform(new PetAction.EditCutout(p.Id)), "scissors");
+            edit.HorizontalAlignment = HorizontalAlignment.Left;
+            edit.Margin = new Thickness(-8, DP.Space.XS, 0, 0);
+            edit.ToolTip = Text.One("pets.detail.editCutout.help");
+            sp.Children.Add(edit);
+        }
+        return sp;
+    }
+
+    /// 装扮：帽子 / 眼镜 / 脖子上的，每样一排小按钮，第一个是「不戴」（和 Mac dressUp 一样）
+    FrameworkElement DressUp(PetInfo p)
+    {
+        var o = p.Outfit;
+        var sp = new StackPanel();
+        sp.Children.Add(UI.Label(Text.One("pets.detail.dressUp"), DP.Caption, DP.Ink3));
+        void Set(Outfit n) => m.Perform(new PetAction.SetOutfit(p.Id, n));
+        sp.Children.Add(DressRow(Text.One("pets.detail.dressUp.hat"), Enum.GetValues<HatKind>(), o.Hat, k => k.Name(), null,
+            k => Set(new Outfit(k, o.Glasses, o.Neck))));
+        sp.Children.Add(DressRow(Text.One("pets.detail.dressUp.glasses"), Enum.GetValues<GlassesKind>(), o.Glasses, k => k.Name(),
+            p.CanWearGlasses ? null : Text.One("pets.detail.dressUp.glasses.noEyes"), k => Set(new Outfit(o.Hat, k, o.Neck))));
+        sp.Children.Add(DressRow(Text.One("pets.detail.dressUp.neck"), Enum.GetValues<NeckKind>(), o.Neck, k => k.Name(), null,
+            k => Set(new Outfit(o.Hat, o.Glasses, k))));
+        return sp;
+    }
+
+    static FrameworkElement DressRow<T>(string title, T[] all, T? current, Func<T, string> name, string? disabledHint, Action<T?> pick)
+        where T : struct, Enum
+    {
+        var sp = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+        AutomationProperties.SetName(sp, title);
+        sp.Children.Add(UI.Label(title, Fonts.Body(11, FontWeights.Medium), DP.Ink2));
+        var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = 3, Margin = new Thickness(-3, 2, -3, 0) };
+        void Chip(string text, bool on, Action a)
+        {
+            var label = UI.Label(text, Fonts.Body(11, on ? FontWeights.SemiBold : FontWeights.Medium), on ? DP.AccentText : DP.Ink2);
+            // 放不下就缩小一点（和 Mac minimumScaleFactor 一样），不截断
+            var fit = new Viewbox { Child = label, StretchDirection = StretchDirection.DownOnly, Stretch = Stretch.Uniform, Height = label.FontSize * 1.4 };
+            var chip = UI.SelectTile(fit, on, DP.Radius.S, new Thickness(4, 6, 4, 6), text, 1.5, tintSelected: true);
+            chip.Margin = new Thickness(3);
+            chip.ToolTip = text;
+            chip.Click += (_, _) => a();
+            grid.Children.Add(chip);
+        }
+        Chip(Text.One("pets.detail.dressUp.none"), current == null, () => pick(null));
+        foreach (var k in all) Chip(name(k), current is { } c && c.Equals(k), () => pick(k));
+        if (disabledHint != null) { grid.IsEnabled = false; grid.Opacity = 0.45; }
+        sp.Children.Add(grid);
+        if (disabledHint != null) sp.Children.Add(UI.Label(disabledHint, DP.Caption, DP.Ink3, wrap: true, maxLines: 2));
+        return sp;
     }
 
     FrameworkElement Identity(PetInfo p)

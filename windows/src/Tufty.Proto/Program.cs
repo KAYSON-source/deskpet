@@ -63,7 +63,13 @@ switch (opts.Command)
         foreach (var f in Tufty.UI.Gallery.Panel(args[1], args.Length >= 3 ? args[2] : null)) Console.WriteLine($"  → {f}");
         return 0;
     case "--ui-pets" when args.Length >= 2:
-        foreach (var f in Tufty.UI.Gallery.Pets(args[1], args.Length >= 3 ? args[2] : null, args.Length >= 4 ? args[3].Split(',') : null)) Console.WriteLine($"  → {f}");
+    {
+        // 头像图旁边有 body.png（--matting-lab 出的）就用它画全身照
+        string? avatar = args.Length >= 3 ? args[2] : null;
+        var portraits = SelfTests.SheetPortraits(avatar != null ? Path.GetDirectoryName(Path.GetFullPath(avatar)) : null);
+        string[]? Pick(int i) => args.Length > i && args[i] != "all" ? args[i].Split(',') : null;
+        foreach (var f in Tufty.UI.Gallery.Pets(args[1], avatar, Pick(3), Pick(4), Pick(5), portraits)) Console.WriteLine($"  → {f}");
+    }
         return 0;
     case "--ui-onboarding" when args.Length >= 2:
     {

@@ -133,6 +133,43 @@ public static class UI
         return b;
     }
 
+    /// 能选中的一格（造型格子、装扮小按钮；和 Mac OutfitTile / DressChip 一样）：
+    /// 选中的有强调色描边（selectedLine 粗），悬停时边深一点，按下时缩一点
+    public static Button SelectTile(FrameworkElement content, bool selected, double radius, Thickness padding, string name,
+                                    double selectedLine, bool tintSelected = false)
+    {
+        var b = new Button { Content = content, Focusable = true, Cursor = Cursors.Hand, Padding = padding,
+                             HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        var tpl = new ControlTemplate(typeof(Button));
+        var bd = new FrameworkElementFactory(typeof(Border), "bd");
+        bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(radius));
+        bd.SetValue(Border.BackgroundProperty, selected && tintSelected ? DP.B(DP.Accent.Opacity(0.14)) : DP.B(DP.Surface));
+        bd.SetValue(Border.BorderBrushProperty, selected ? DP.B(DP.Accent) : DP.B(DP.Hairline));
+        bd.SetValue(Border.BorderThicknessProperty, new Thickness(selected ? selectedLine : 0.5));
+        bd.SetValue(Border.PaddingProperty, padding);
+        bd.SetValue(UIElement.RenderTransformOriginProperty, new Point(0.5, 0.5));
+        var cp = new FrameworkElementFactory(typeof(ContentPresenter));
+        cp.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Stretch);
+        cp.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
+        bd.AppendChild(cp);
+        tpl.VisualTree = bd;
+        if (!selected)
+        {
+            var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+            hover.Setters.Add(new Setter(Border.BorderBrushProperty, DP.B(DP.Ink3.Opacity(0.6)), "bd"));
+            hover.Setters.Add(new Setter(Border.BorderThicknessProperty, new Thickness(1), "bd"));
+            tpl.Triggers.Add(hover);
+        }
+        var press = new Trigger { Property = ButtonBase.IsPressedProperty, Value = true };
+        press.Setters.Add(new Setter(UIElement.RenderTransformProperty, new ScaleTransform(0.97, 0.97), "bd"));
+        tpl.Triggers.Add(press);
+        b.FocusVisualStyle = FocusRing(new CornerRadius(radius));
+        b.Template = tpl;
+        AutomationProperties.SetName(b, name);
+        if (selected) AutomationProperties.SetItemStatus(b, "selected");
+        return b;
+    }
+
     static Style FocusRing(CornerRadius radius)
     {
         var s = new Style();

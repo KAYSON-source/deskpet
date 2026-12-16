@@ -1,3 +1,4 @@
+using System.Windows.Media;
 using Tufty.Core;
 
 namespace Tufty.UI;
@@ -17,6 +18,8 @@ public sealed class PetsModel
     public bool HasImport { get; set; } = true;
     /// 详情页显示「鼠标跟班」那一行
     public bool CanFollow { get; set; }
+    /// 某一只穿某种造型站着的全身照（App 渲染、记住；没有就用头像）。和 Mac DPPetsModel.portrait 一样
+    public Func<Guid, PetStyle, ImageSource?> Portrait { get; set; } = (_, _) => null;
     /// 内容变了（页面重搭）
     public event Action? Changed;
     bool filled;
@@ -32,6 +35,9 @@ public sealed class PetsModel
         OpenId = open;
         Changed?.Invoke();
     }
+
+    /// 信息没变、但画出来的图变了（全身照补上了眼镜）：重搭一次
+    public void Redraw() { if (filled) Changed?.Invoke(); }
 
     /// 进某一只的详情；null = 回卡片墙（不存在的 id 也是回卡片墙）
     public void Open(Guid? id)
