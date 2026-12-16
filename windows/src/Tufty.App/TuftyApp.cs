@@ -457,6 +457,7 @@ sealed partial class TuftyApp : IDisposable
         var a = Stage.Add(p.Id, p.Name, assets?.Head, p.Style, dropIn, assets?.Shirt, assets?.Skin, assets?.Body, assets?.Face, assets?.BodyFace);
         a.Personality = p.Temper;
         a.Persona = p.Voice;
+        a.SetOutfit(p.Wearing);
         // 读回属性，补算不在桌面上的这段时间
         a.Stats = (Store.LoadStats(p.Id) ?? new PetStats()).CaughtUp(DateTimeOffset.UtcNow);
         ApplyBook(a, DateTimeOffset.Now);

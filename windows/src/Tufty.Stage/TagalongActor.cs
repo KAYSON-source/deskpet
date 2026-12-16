@@ -113,10 +113,15 @@ public sealed class TagalongActor : IPetWindowEvents, IDisposable
     public void SetScale(double s) => Scale = s;
 
     /// 换了照片或造型：换一个样子（位置不变）
+    Outfit outfit = new();
+    /// 戴的东西（和桌面上那只一样）
+    public void SetOutfit(Outfit o) { outfit = o; look.Outfit = o; }
+
     public void SetLook(SKImage? head, PetStyle style, Rgb shirt, Rgb skin, SKImage? body = null, FaceFrames? face = null, FaceFrames? bodyFace = null)
     {
         var old = look;
         look = PetLooks.Make(style, head, shirt, skin, body, face, bodyFace);
+        look.Outfit = outfit;
         old.Dispose();
     }
 

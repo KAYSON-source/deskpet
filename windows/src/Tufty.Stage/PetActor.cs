@@ -97,6 +97,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
         Style = style;
         headImage = head;
         look = PetLooks.Make(style, head, this.shirt, this.skin, body, face, bodyFace);
+        look.Outfit = outfit;
         window = desk.CreateWindow(this);
     }
 
@@ -288,6 +289,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
         this.face = face; this.bodyFace = bodyFace;
         this.shirt = shirt; this.skin = skin;
         look = PetLooks.Make(Style, head, shirt, skin, body, face, bodyFace);
+        look.Outfit = outfit;
         old.Dispose();
         tagalong?.SetLook(head, Style, shirt, skin, body, face, bodyFace);
     }
@@ -298,6 +300,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
         Style = s;
         var old = look;
         look = PetLooks.Make(s, headImage, shirt, skin, bodyImage, face, bodyFace);
+        look.Outfit = outfit;
         old.Dispose();
         tagalong?.SetLook(headImage, s, shirt, skin, bodyImage, face, bodyFace);
         body.Impulse(-3);
@@ -333,6 +336,19 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
     internal bool IsAwake => brain.Mode != PetMode.Sleeping;
     public PetBrain.Activity? Activity => brain.CurrentActivity;
     public Prop? Prop => brain.Prop;
+    /// 戴的东西（Mac PetController.outfit）
+    Outfit outfit = new();
+    public Outfit Outfit => outfit;
+    /// 上一帧真的戴上了的（自测用）
+    public Outfit OutfitShown => look.OutfitShown;
+
+    /// 换装扮：马上戴上（跟班那只也换）
+    public void SetOutfit(Outfit o)
+    {
+        outfit = new Outfit(o.Hat, o.Glasses, o.Neck);
+        look.Outfit = outfit;
+        tagalong?.SetOutfit(outfit);
+    }
     /// 道具图层（Mac PropLayers）
     readonly PropLayer props = new();
     /// 正在画出来的道具（自测用；姿势拿不住时是 null）

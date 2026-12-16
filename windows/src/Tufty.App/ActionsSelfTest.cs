@@ -832,6 +832,18 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
                 && stage.Actor(made.Id)?.LastSaid == Text.One("app.say.cutout_saved"), stage.Actor(made.Id)?.LastSaid ?? "");
         yield return Until(30, () => app.FacesPending == 0 && stage.Actor(made.Id)?.FaceShown != null);
         r.Check("修过的头也补上了表情图", ok && stage.Actor(made.Id)?.Face != null);
+        // 装扮：照片头找得到眼睛，帽子、眼镜、围巾都戴得上（Mac AccessoryLayers）
+        if (stage.Actor(made.Id) is { } dressed)
+        {
+            dressed.SetOutfit(new Outfit(HatKind.Beanie, GlassesKind.Round, NeckKind.Scarf));
+            Here(dressed);
+            yield return Until(3, () => dressed.OutfitShown is { Hat: HatKind.Beanie, Glasses: GlassesKind.Round, Neck: NeckKind.Scarf });
+            r.Check("戴上毛线帽、圆框眼镜、围巾：都画出来了", ok, dressed.OutfitShown.Summary);
+            Shot("装扮-全套", [dressed]);
+            dressed.SetOutfit(new Outfit());
+            yield return Until(3, () => dressed.OutfitShown.IsEmpty);
+            r.Check("全部摘下：都不画了", ok);
+        }
 
         // 没有原图的老桌宠：不能重新修图
         var legacy = Make("老桌宠", new SKColor(0x90, 0xC0, 0x90));
