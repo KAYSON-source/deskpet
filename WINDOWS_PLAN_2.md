@@ -178,9 +178,11 @@ Mac 的界面（`PetUI` 约 7400 行 + App 里的窗口）是最大的一块。�
 - 在 windows 目录执行 `dotnet build Tufty.slnx -c Release -warnaserror` 和 `dotnet test Tufty.slnx -c Release --no-build`，按范围运行应用自测、Windows CI 与共享答案检查。改动存档或分享格式时增加旧档读取、Mac → Windows → Mac 往返。只用合成或已授权素材。
 - 每项记录按以下格式回填。自动化通过、界面已检查和 Windows 实机已验证分别写，未验证的保留待办。
 
+**Mac 验收记录（独立更新）**　[实现 a5f97aa 与面板实拍](UI_IMPLEMENTATION.md#第一批交接)。Mac 面板已通过首批回归。下表为 Windows 开工记录，Mac 状态以本段为准。
+
 |任务号|Mac 基准提交与设计状态|Windows 分支及提交|前后图与 CI|实机结果|剩余差异与下一步|
 |---|---|---|---|---|---|
-|V07 / V08|[Mac 首批面板实拍及参数](UI_IMPLEMENTATION.md#第一批交接)，设计基准 209b1b1|待 Claude 实现|待出图|未验证|保留原角色，验证托盘和纯色回退|
+|V07 / V08|设计图基准 209b1b1，已选右图，Mac 实现待验证|待 Claude 实现|待出图|未验证|保留原角色，验证托盘和纯色回退|
 
 ---
 
