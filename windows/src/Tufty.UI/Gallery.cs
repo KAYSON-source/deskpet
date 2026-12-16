@@ -68,6 +68,16 @@ public static class Gallery
     public static List<string> Panel(string outDir, string? avatarPng = null) =>
         RenderAll(outDir, "panel", _ => PanelSheet.Build(avatarPng is { } p && File.Exists(p) ? Load(p) : null), PanelSheet.Width);
 
+    /// 托盘面板扁平样稿（V07 / V08 评审）：前后对照 + 扁平稿各种情况。dango = 默认团子的头像
+    public static List<string> FlatPanel(string outDir, string? avatarPng, ImageSource? dango, string[]? languages = null, string[]? themes = null)
+    {
+        ImageSource? Head() => avatarPng is { } p && File.Exists(p) ? Load(p) : null;
+        var all = new List<string>();
+        all.AddRange(RenderAll(outDir, "flat-compare", _ => FlatPanelSheet.Compare(Head(), dango), FlatPanelSheet.CompareWidth, languages, themes));
+        all.AddRange(RenderAll(outDir, "flat-all", _ => FlatPanelSheet.All(Head(), dango), FlatPanelSheet.AllWidth, languages, themes));
+        return all;
+    }
+
     /// 「我的桌宠」：每种情况一组
     public static List<string> Pets(string outDir, string? avatarPng = null, string[]? cases = null, string[]? languages = null, string[]? themes = null,
                                     Func<PetInfo, PetStyle, ImageSource?>? portrait = null)

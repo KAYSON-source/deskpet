@@ -446,6 +446,9 @@ public static class PetLooks
 
     /// body = 抠好的全身（纸片人用）；没有就用头
     /// face = 头的表情图，bodyFace = 全身照的表情图（纸片人用）
+    /// 默认团子画出来的头（棕色蘑菇头），面板头像用
+    public static SKImage DefaultHead() => MochiPainter.DefaultHead();
+
     public static IPetLook Make(PetStyle style, SKImage? head, Rgb shirt, Rgb skin, SKImage? body = null, FaceFrames? face = null, FaceFrames? bodyFace = null)
     {
         var s = BodyCatalog.Known(style);
