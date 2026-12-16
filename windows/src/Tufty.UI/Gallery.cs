@@ -68,14 +68,13 @@ public static class Gallery
     public static List<string> Panel(string outDir, string? avatarPng = null) =>
         RenderAll(outDir, "panel", _ => PanelSheet.Build(avatarPng is { } p && File.Exists(p) ? Load(p) : null), PanelSheet.Width);
 
-    /// 托盘面板扁平样稿（V07 / V08 评审）：前后对照 + 扁平稿各种情况。dango = 默认团子的头像
-    public static List<string> FlatPanel(string outDir, string? avatarPng, ImageSource? dango, string[]? languages = null, string[]? themes = null)
+    /// 托盘面板（V07 / V08 评审）：改版前 / 新版纯色 / 新版轻玻璃 / 300 宽对照 + 新版各种情况。dango = 默认团子的头像
+    public static List<string> StickerPanel(string outDir, string? avatarPng, ImageSource? dango, string[]? languages = null, string[]? themes = null)
     {
         ImageSource? Head() => avatarPng is { } p && File.Exists(p) ? Load(p) : null;
         var all = new List<string>();
-        all.AddRange(RenderAll(outDir, "panel-compare", _ => FlatPanelSheet.Compare(Head(), dango), FlatPanelSheet.CompareWidth, languages, themes));
-        all.AddRange(RenderAll(outDir, "flat-all", _ => FlatPanelSheet.All(Head(), dango), FlatPanelSheet.AllWidth, languages, themes));
-        all.AddRange(RenderAll(outDir, "cream-all", _ => FlatPanelSheet.AllCream(Head(), dango), FlatPanelSheet.AllWidth, languages, themes));
+        all.AddRange(RenderAll(outDir, "panel-compare", _ => StickerPanelSheet.Compare(Head(), dango), StickerPanelSheet.CompareWidth, languages, themes));
+        all.AddRange(RenderAll(outDir, "panel-all", _ => StickerPanelSheet.All(Head(), dango), StickerPanelSheet.AllWidth, languages, themes));
         return all;
     }
 

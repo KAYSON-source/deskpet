@@ -149,6 +149,7 @@ public static unsafe partial class Native
     [DllImport("user32.dll")] public static extern nint DefWindowProcW(nint hwnd, uint msg, nint wParam, nint lParam);
     [DllImport("user32.dll", SetLastError = true)] public static extern int DestroyWindow(nint hwnd);
     [DllImport("user32.dll")] public static extern int ShowWindow(nint hwnd, int cmd);
+    [DllImport("user32.dll")] public static extern nint GetWindow(nint hwnd, uint cmd);
     [DllImport("user32.dll", SetLastError = true)]
     public static extern int SetWindowPos(nint hwnd, nint after, int x, int y, int w, int h, uint flags);
     [DllImport("user32.dll", SetLastError = true)]

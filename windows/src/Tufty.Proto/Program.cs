@@ -79,7 +79,7 @@ switch (opts.Command)
         using var data = dangoHead.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
         var bmp = new System.Windows.Media.Imaging.BitmapImage();
         bmp.BeginInit(); bmp.StreamSource = new MemoryStream(data.ToArray()); bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad; bmp.EndInit(); bmp.Freeze();
-        foreach (var f in Tufty.UI.Gallery.FlatPanel(args[1], args.Length >= 3 && args[2] != "none" ? args[2] : null, bmp, Pick(3), Pick(4))) Console.WriteLine($"  → {f}");
+        foreach (var f in Tufty.UI.Gallery.StickerPanel(args[1], args.Length >= 3 && args[2] != "none" ? args[2] : null, bmp, Pick(3), Pick(4))) Console.WriteLine($"  → {f}");
         return 0;
     }
     case "--ui-onboarding" when args.Length >= 2:

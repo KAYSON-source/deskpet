@@ -280,7 +280,11 @@ public static class PanelView
         if (m.HasPetsPage) menu.Items.Add(Item(Text.One("panel.menu.detail"), () => m.Perform(new PetAction.ShowPets(p.Id))));
         if (p.Status == PetStatus.Stored)
             menu.Items.Add(Item(Text.One("panel.menu.putOnDesk"), () => m.Perform(new PetAction.PutOnDesk(p.Id))));
-        else if (!p.IsDefault)
+        else if (p.IsDefault)
+        {
+            if (m.HasCreate) menu.Items.Add(Item(Text.One("panel.action.replace"), () => m.Perform(new PetAction.NewPet())));
+        }
+        else
             menu.Items.Add(Item(Text.One("panel.menu.putAway"), () => m.Perform(new PetAction.PutAway(p.Id)), m.OnDeskCount > 1));
         if (p.Status != PetStatus.Stored)
         {

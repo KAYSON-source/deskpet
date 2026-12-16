@@ -175,6 +175,7 @@ sealed partial class TuftyApp : IDisposable
                 Persona = a.Persona,
                 Hat = a.Outfit.Hat, Glasses = a.Outfit.Glasses, Neck = a.Outfit.Neck,
                 CanWearGlasses = a.PetID is Guid gid && CanWearGlasses(gid),
+                PanelLocation = Stage.IsConcealed || a.IsFollowing || a.IsHidden || a.Mode == PetMode.Sleeping ? null : LocationOf(a),
             };
         }).ToList();
         foreach (var p in profiles.Where(p => Stage.Actor(p.Id) == null))
@@ -195,10 +196,23 @@ sealed partial class TuftyApp : IDisposable
         return list;
     }
 
+    /// 面板第二行「在主屏右侧散步」：脚在哪块屏幕、在这块屏幕的哪一段（和 Mac refreshPanel 一样）
+    string? LocationOf(PetActor a)
+    {
+        var screens = Desk.Screens;
+        if (screens.Count == 0) return null;
+        var s = Tufty.Stage.Screens.At(screens, a.Feet);
+        double f = s.Frame.Width > 0 ? (a.Feet.X - s.Frame.MinX) / s.Frame.Width : 0.5;
+        return PanelModel.Position(f, s.Primary, a.Mode == PetMode.Walking);
+    }
+
+    /// 默认团子的头像（画出来的，和桌面上同一个团子）
+    System.Windows.Media.ImageSource? defaultHead;
+
     /// 头像：缩到面板用得到的大小再给界面（读一次就记住）
     System.Windows.Media.ImageSource? HeadOf(Guid? id, SKImage? head, PetProfile? p = null)
     {
-        if (id is not Guid g) return null;
+        if (id is not Guid g) return defaultHead ??= PanelHeads.Small(Tufty.Stage.PetLooks.DefaultHead(), 132);
         if (heads.TryGetValue(g, out var cached)) return cached;
         head ??= p != null ? Store.LoadAssets(p)?.Head : null;
         var img = head == null ? null : PanelHeads.Small(head, 132);
@@ -214,6 +228,13 @@ sealed partial class TuftyApp : IDisposable
             case PetAction.Feed f:
                 Panel.Close();
                 Stage.SpawnFood(ActorFor(f.Id));
+                break;
+            case PetAction.Chat c:
+                if (ActorFor(c.Id) is { IsConcealed: false } ca)
+                {
+                    Panel.Close();
+                    OpenChat(ca);      // 只打开输入框，不会自己发消息
+                }
                 break;
             case PetAction.ToggleSleep t:
                 ActorFor(t.Id)?.ToggleSleep();
