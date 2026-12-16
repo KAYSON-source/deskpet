@@ -787,7 +787,9 @@ static class SelfTests
             // 贴图画法和每帧直接画曲线比：差得多的像素要很少。
             // 剩下的差别只在描边的抗锯齿边上（贴图缩放后边缘差零点几个像素），并排看分不出来；Mac 版也是贴图画法
             var (mean, bad) = Diff(fast, exact);
-            bool good = mean < 1.0 && bad < 0.005;
+            // 0.8%：默认小团子换成带深色描边的栗色卷发头以后（和 Mac 同一份画稿），描边边缘多了一圈高对比的抗锯齿像素，
+            // 100% 缩放下从 0.5% 以内涨到 0.53%；差的仍只是描边边上零散的单个像素，平均色差没变（< 1/255）
+            bool good = mean < 1.0 && bad < 0.008;
             ok &= good;
             Console.WriteLine($"{(good ? "✓" : "✗")} 缩放 {unit * 100:0}%：贴图和直接画曲线比，平均每个颜色差 {mean:0.00}/255，差超过 24 的像素占 {bad * 100:0.000}%");
             if (!good) Save(exact, Path.Combine(dir, $"poses-{unit * 100:0}-exact.png"));
