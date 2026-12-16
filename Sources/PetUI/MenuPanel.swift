@@ -122,7 +122,8 @@ package enum DPPetAction: Equatable {
 /// 点菜单栏 🐾 弹出来的玻璃面板：选中那只的头像、属性、快捷按钮；底部切换桌宠、新建一只
 package struct DPMenuPanel: View {
     @ObservedObject var model: DPMenuModel
-    static let width: CGFloat = 300
+    static let width: CGFloat = 340
+    static let inset: CGFloat = 18
 
     package init(model: DPMenuModel) { self.model = model }
 
@@ -131,22 +132,26 @@ package struct DPMenuPanel: View {
         VStack(alignment: .leading, spacing: 14) {
             header(pet)
             if let pet {
-                VStack(spacing: 10) {
-                    DPStatBar(.hunger, value: pet.hunger)
-                    DPStatBar(.affection, value: pet.affection)
+                // 低饱食时多一个本地化的警示标签，给它完整一行。
+                let low = DPStat.hunger.low.map { pet.hunger < $0 } ?? false
+                let layout = low ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 16))
+                layout {
+                    DPStatBar(.hunger, value: pet.hunger, compact: true)
+                    DPStatBar(.affection, value: pet.affection, compact: true)
                 }
             }
             content(pet)
             if let p = model.pomodoro {
-                DPDivider()
                 DPPomodoroCard(info: p) { model.perform(.pomodoro($0)) }
+                    .padding(10)
+                    .background(DP.accentSoft, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
             DPDivider()
             footer
         }
-        .padding(DP.Space.l)
+        .padding(Self.inset)
         .frame(width: Self.width)
-        .dpGlass(cornerRadius: DP.Radius.xl)
+        .dpGlass(cornerRadius: 25, sticker: true)
     }
 
     // MARK: 顶部：选中的那只
@@ -155,14 +160,16 @@ package struct DPMenuPanel: View {
         HStack(spacing: 10) {
             // 点头像、名字：去「我的桌宠」看这只的详情
             HStack(spacing: 10) {
-                DPAvatar(pet?.head, size: 44, status: pet?.status)
+                DPAvatar(pet?.head, size: 50, status: pet?.status)
                 VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 6) {
-                        Text(pet?.name ?? Tr.s("panel.header.noPet")).font(DP.name).foregroundStyle(DP.ink).lineLimit(1)
-                        // 状态标签永远完整显示，名字太长就让名字省略
-                        if let pet, pet.status != .onDesk { DPStatusChip(pet.status).fixedSize() }
+                    Text(pet?.name ?? Tr.s("panel.header.noPet"))
+                        .font(DP.titleFont(18, .semibold)).foregroundStyle(DP.ink).lineLimit(1)
+                    if let pet, pet.status != .onDesk {
+                        DPStatusChip(pet.status).fixedSize()
+                    } else {
+                        Text(pet?.moodLine ?? Tr.s("panel.header.noPet.detail"))
+                            .font(DP.callout).foregroundStyle(DP.ink2).lineLimit(2)
                     }
-                    Text(pet?.moodLine ?? Tr.s("panel.header.noPet.detail")).font(DP.callout).foregroundStyle(DP.ink2).lineLimit(1)
                 }
             }
             .contentShape(Rectangle())
@@ -194,16 +201,17 @@ package struct DPMenuPanel: View {
         case .concealed, .actions:
             // 全部隐藏时按钮照样摆着，只是灰掉（不整块换掉）；显示 / 隐藏在下面那一行
             if let pet {
-                DPPetActionGrid(pet: pet, pets: model.pets, disabled: model.concealed, perform: model.perform)
+                DPPetActionGrid(pet: pet, pets: model.pets, disabled: model.concealed, panel: true, perform: model.perform)
+                DPDivider()
                 DPFollowRow(pet: pet, follower: model.followerName, disabled: model.concealed, perform: model.perform)
             }
         }
         if !model.pets.isEmpty {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(Tr.s("panel.showHide.title")).font(DP.text(12, .medium)).foregroundStyle(DP.ink)
+                    Text(Tr.s("panel.showHide.title")).font(DP.text(13, .semibold)).foregroundStyle(DP.ink)
                     Text(model.concealed ? Tr.s("panel.showHide.detail.hidden") : Tr.s("panel.showHide.detail.shown"))
-                        .font(DP.caption).foregroundStyle(DP.ink3).lineLimit(1)
+                        .font(DP.caption).foregroundStyle(DP.ink2).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 4)
                 DPShowHideSwitch(concealed: model.concealed, keys: model.hideKeys) { model.perform(.toggleConcealed) }
@@ -223,7 +231,7 @@ package struct DPMenuPanel: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Button { model.perform(.newPet) } label: { Label(Tr.s("panel.footer.new"), systemImage: "plus") }
-                .dpButton(.primary, size: .small)
+                .dpButton(.secondary, size: .small)
                 .fixedSize()
         }
     }
@@ -231,7 +239,7 @@ package struct DPMenuPanel: View {
     private func avatarButton(_ p: DPPetInfo) -> some View {
         let selected = p.id == model.selectedID
         return Button { model.select(p.id) } label: {
-            DPAvatar(p.head, size: 28)
+            DPAvatar(p.head, size: 32)
                 .grayscale(p.status == .stored ? 0.9 : 0)          // 收起来的：灰掉，一眼能看出不在桌面上
                 .opacity(p.status == .stored ? 0.6 : 1)
                 .overlay { Circle().strokeBorder(DP.accent, lineWidth: selected ? 2 : 0).padding(-3) }
@@ -273,31 +281,37 @@ package struct DPPetActionGrid: View {
     let disabled: Bool
     let perform: (DPPetAction) -> Void
 
-    package init(pet: DPPetInfo, pets: [DPPetInfo], disabled: Bool, perform: @escaping (DPPetAction) -> Void) {
+    private let panel: Bool
+
+    package init(pet: DPPetInfo, pets: [DPPetInfo], disabled: Bool, panel: Bool = false, perform: @escaping (DPPetAction) -> Void) {
+        self.panel = panel
         self.pet = pet; self.pets = pets; self.disabled = disabled; self.perform = perform
     }
 
     package var body: some View {
         let sleeping = pet.status == .sleeping
         let following = pet.status == .following
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-            DPActionTile(Tr.s("panel.action.feed"), symbol: "fork.knife", tint: DP.amber) { perform(.feed(pet.id)) }
-            DPActionTile(sleeping ? Tr.s("panel.action.wake") : Tr.s("panel.action.sleep"), symbol: sleeping ? "sun.max.fill" : "moon.fill", tint: DP.ink2) {
+        let labels = [Tr.s("panel.action.feed"), sleeping ? Tr.s("panel.action.wake") : Tr.s("panel.action.sleep"),
+                      Tr.s("panel.action.recall"), pet.isDefault ? Tr.s("panel.action.replace") : Tr.s("panel.action.putAway")]
+        let columns = panel ? Self.columnCount(labels: labels, width: DPMenuPanel.width - 2 * DPMenuPanel.inset) : 2
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: columns), spacing: 8) {
+            tile(labels[0], symbol: "fork.knife", tint: DP.amber) { perform(.feed(pet.id)) }
+            tile(labels[1], symbol: sleeping ? "sun.max.fill" : "moon.fill", tint: panel ? DPColor(0x855BB9, 0xCEACFF) : DP.ink2) {
                 perform(.toggleSleep(pet.id))
             }
             .disabled(following)
             .opacity(following && !disabled ? 0.45 : 1)
             .help(following ? Tr.s("panel.action.sleep.help.following") : sleeping ? Tr.s("panel.action.wake.help") : Tr.s("panel.action.sleep.help"))
-            DPActionTile(Tr.s("panel.action.recall"), symbol: "arrow.down.to.line", tint: DP.accentText) { perform(.recall(pet.id)) }
+            tile(labels[2], symbol: "arrow.down.to.line", tint: DP.accentText) { perform(.recall(pet.id)) }
                 .disabled(following)
                 .opacity(following && !disabled ? 0.45 : 1)
                 .help(following ? Tr.s("panel.action.recall.help.following") : Tr.s("panel.action.recall.help"))
             if pet.isDefault {
-                DPActionTile(Tr.s("panel.action.replace"), symbol: "photo.badge.plus", tint: DP.sage) { perform(.newPet) }
+                tile(labels[3], symbol: "photo.badge.plus", tint: DP.sage) { perform(.newPet) }
                     .help(Tr.s("panel.action.replace.help"))
             } else {
                 let can = DPPetsModel.canPutAway(pet, in: pets)
-                DPActionTile(Tr.s("panel.action.putAway"), symbol: "archivebox", tint: DP.ink2) { perform(.putAway(pet.id)) }
+                tile(labels[3], symbol: "archivebox", tint: panel ? DP.sage : DP.ink2) { perform(.putAway(pet.id)) }
                     .disabled(!can)
                     .opacity(can || disabled ? 1 : 0.45)
                     .help(can ? Tr.s("panel.action.putAway.help") : Tr.s("panel.action.putAway.lastOne"))
@@ -306,6 +320,52 @@ package struct DPPetActionGrid: View {
         .disabled(disabled)
         .opacity(disabled ? 0.45 : 1)
         .help(disabled ? Tr.s("panel.action.concealed.help") : "")
+    }
+
+    static func columnCount(labels: [String], width: CGFloat) -> Int {
+        let font = DPFonts.nsFont(12, .semibold, design: DP.theme.bodyDesign)
+        let widest = labels.map { ceil(($0 as NSString).size(withAttributes: [.font: font]).width) }.max() ?? 0
+        return 4 * (widest + 8) + 3 * 8 <= width ? 4 : 2
+    }
+
+    @ViewBuilder private func tile(_ title: String, symbol: String, tint: DPColor,
+                                   action: @escaping () -> Void) -> some View {
+        if panel {
+            DPStickerTile(title: title, symbol: symbol, tint: tint, action: action)
+        } else {
+            DPActionTile(title, symbol: symbol, tint: tint, action: action)
+        }
+    }
+}
+
+private struct DPStickerTile: View {
+    let title: String
+    let symbol: String
+    let tint: DPColor
+    let action: () -> Void
+    @ViewState private var hover = false
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 17, style: .continuous)
+        Button(action: action) {
+            VStack(spacing: 7) {
+                Image(systemName: symbol).font(.system(size: 18, weight: .medium))
+                    .foregroundStyle(tint).accessibilityHidden(true)
+                Text(title).font(DP.text(12, .semibold)).foregroundStyle(DP.ink)
+                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, 4)
+            .frame(maxWidth: .infinity, minHeight: 68)
+            .background {
+                shape.fill(DP.raised)
+                shape.fill(tint.opacity(scheme == .dark ? 0.22 : 0.16))
+            }
+            .overlay { shape.strokeBorder(hover ? tint.opacity(0.65) : DP.hairline, lineWidth: hover ? 1.5 : 0.5) }
+            .contentShape(shape)
+        }
+        .buttonStyle(DPPressStyle())
+        .onHover { hover = $0 }
     }
 }
 

@@ -8,6 +8,10 @@ package enum DPGlassMode: Sendable {
     case frosted
     /// 不透明的纸面（离屏渲染截图时用：玻璃和磨砂在离屏渲染里画不出来）
     case flat
+
+    func resolved(reduceTransparency: Bool, increasedContrast: Bool) -> Self {
+        reduceTransparency || increasedContrast ? .flat : self
+    }
 }
 
 private struct DPGlassModeKey: EnvironmentKey {
@@ -31,14 +35,14 @@ extension DP {
 extension View {
     /// 玻璃面板背景。tint = 给玻璃染一点颜色；interactive = 鼠标按下时有液态反馈（按钮用）
     package func dpGlass<S: Shape>(in shape: S, tint: Color? = nil, interactive: Bool = false) -> some View {
-        modifier(DPGlassBackground(shape: shape, tint: tint, interactive: interactive, paper: false))
+        modifier(DPGlassBackground(shape: shape, tint: tint, interactive: interactive, paper: false, sticker: false))
     }
 
     /// 玻璃面板（大圆角矩形）。液态玻璃上铺一层半透明的纸面色：
     /// 面板浮在任意壁纸上，纯透明的玻璃在花哨的壁纸上字会看不清，也会被壁纸染色
-    package func dpGlass(cornerRadius: CGFloat = DP.Radius.xl, tint: Color? = nil) -> some View {
+    package func dpGlass(cornerRadius: CGFloat = DP.Radius.xl, tint: Color? = nil, sticker: Bool = false) -> some View {
         modifier(DPGlassBackground(shape: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous),
-                                   tint: tint, interactive: false, paper: tint == nil))
+                                   tint: tint, interactive: false, paper: tint == nil, sticker: sticker))
     }
 }
 
@@ -47,7 +51,23 @@ private struct DPGlassBackground<S: Shape>: ViewModifier {
     let tint: Color?
     let interactive: Bool
     let paper: Bool
-    @Environment(\.dpGlassMode) private var mode
+    let sticker: Bool
+    private var surface: Color {
+        if sticker && scheme == .light && DP.theme.id == DPTheme.mist.id {
+            return Color(red: 1, green: 0.992, blue: 0.972)
+        }
+        return DP.surface.color(scheme)
+    }
+    private var paperOpacity: Double {
+        if sticker { return scheme == .dark ? 0.87 : 0.76 }
+        return scheme == .dark ? 0.40 : 0.60
+    }
+    @Environment(\.dpGlassMode) private var requested
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+    private var mode: DPGlassMode {
+        requested.resolved(reduceTransparency: reduceTransparency, increasedContrast: contrast == .increased)
+    }
     @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
@@ -55,16 +75,17 @@ private struct DPGlassBackground<S: Shape>: ViewModifier {
             // 纸面色不能当玻璃的 tint 用：液态玻璃会把 tint 的色相放大，近白的纸色（樱花 #FFF9FA）会被染成整块粉红。
             // 所以玻璃本身不染色，纸面色作为一层半透明底铺在玻璃上面、内容下面
             content
-                .background { if paper { shape.fill(DP.surface.color(scheme).opacity(scheme == .dark ? 0.40 : 0.60)) } }
+                .background { if paper { shape.fill(surface.opacity(paperOpacity)) } }
                 .glassEffect(Glass.regular.tint(tint).interactive(interactive), in: shape)
         } else {
             content
                 .background {
                     ZStack {
                         if mode == .flat {
-                            shape.fill(DP.surface.color(scheme).opacity(0.94))
+                            shape.fill(surface)
                         } else {
                             shape.fill(.regularMaterial)
+                            if sticker { shape.fill(surface.opacity(paperOpacity)) }
                         }
                         if let tint { shape.fill(tint.opacity(0.10)) }
                         // 上边缘一道高光，下边缘稍暗：让旧系统的磨砂玻璃也有一点厚度感
@@ -75,7 +96,7 @@ private struct DPGlassBackground<S: Shape>: ViewModifier {
                             lineWidth: 1)
                     }
                 }
-                .overlay { shape.edge(DP.hairline, lineWidth: 0.5) }
+                .overlay { shape.edge(DP.hairline, lineWidth: 0.5).allowsHitTesting(false) }
                 .dpShadow(2)
         }
     }

@@ -68,3 +68,21 @@ private func pet(_ name: String, _ s: DPPetStatus, id: UUID = UUID()) -> DPPetIn
     #expect(DPPetStatus.following.isOnDesk)
     #expect(pet("跟班", .following).moodLine == "跟着你的鼠标跑")
 }
+
+@Test func panelGlassRespectsAccessibilitySettings() {
+    for mode in [DPGlassMode.automatic, .frosted, .flat] {
+        #expect(mode.resolved(reduceTransparency: false, increasedContrast: false) == mode)
+        #expect(mode.resolved(reduceTransparency: true, increasedContrast: false) == .flat)
+        #expect(mode.resolved(reduceTransparency: false, increasedContrast: true) == .flat)
+        #expect(mode.resolved(reduceTransparency: true, increasedContrast: true) == .flat)
+    }
+}
+
+@MainActor @Test func panelActionsAdaptToMeasuredLabels() {
+    let width = DPMenuPanel.width - 2 * DPMenuPanel.inset
+    let short = ["Feed", "Nap", "Recall", "Save"]
+    #expect(DPPetActionGrid.columnCount(labels: short, width: width) == 4)
+    #expect(DPPetActionGrid.columnCount(labels: short, width: 100) == 2)
+    let long = ["Feed", "Nap", "Recall", "Replace with a friend"]
+    #expect(DPPetActionGrid.columnCount(labels: long, width: width) == 2)
+}

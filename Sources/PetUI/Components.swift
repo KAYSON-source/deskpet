@@ -596,7 +596,7 @@ package struct DPFollowRow: View {
                 Text(Tr.s("ui.followRow.title")).font(DP.text(12, .medium)).foregroundStyle(DP.ink)
                 Text(on ? Tr.s("ui.followRow.on")
                         : follower.map { Tr.s("ui.followRow.other", ["名字": $0]) } ?? Tr.s("ui.followRow.off"))
-                    .font(DP.caption).foregroundStyle(DP.ink3).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    .font(DP.caption).foregroundStyle(DP.ink2).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 4)
             DPFollowSwitch(following: on) { perform(.setFollower(on ? nil : pet.id)) }
@@ -639,7 +639,7 @@ package struct DPShowHideSwitch: View {
             .accessibilityLabel(Tr.s("ui.showHide.label"))
             .accessibilityValue(concealed ? Tr.s("ui.showHide.value.hidden") : Tr.s("ui.showHide.value.shown"))
             if let keys {
-                Text(keys.joined()).font(DP.text(11, .medium)).foregroundStyle(DP.ink3)
+                Text(keys.joined()).font(DP.text(11, .medium)).foregroundStyle(DP.ink2)
                     .help(Tr.s("ui.showHide.keysHelp"))
                     .accessibilityLabel(Tr.s("ui.showHide.keysLabel", ["按键": keys.joined()]))
             }

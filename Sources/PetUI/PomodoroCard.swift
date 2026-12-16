@@ -66,12 +66,12 @@ struct DPPomodoroCard: View {
                     .lineLimit(1).fixedSize()
                 }
                 Text(info.phase == .idle ? info.doneText : info.progressText)
-                    .font(DP.caption).foregroundStyle(DP.ink3).lineLimit(1)
+                    .font(DP.caption).foregroundStyle(DP.ink2).lineLimit(2)
             }
             Spacer(minLength: 4)
             if info.phase == .idle {
                 Button { send(.start) } label: { Text(Tr.s("ui.pomodoroCard.start", ["分钟": "\(info.focusMinutes)"])) }
-                    .dpButton(.secondary, size: .small)
+                    .dpButton(.primary, size: .small)
                     .fixedSize()
                     .help(Tr.s("ui.pomodoroCard.startHelp"))
             } else {
