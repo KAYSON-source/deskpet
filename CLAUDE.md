@@ -1,7 +1,7 @@
 # Tufty 工作约定（给 Claude 看的）
 
 Tufty 是一个用朋友照片做成的桌宠。Mac 版（Swift）在仓库根目录，已经做到第 7 阶段（见 ROADMAP.md、PHASE7_PLAN.md）。
-Claude 负责 Windows，Codex 负责 Mac 核心和 Mac UI。先读[Windows 计划第 4 节 · Claude 执行单](WINDOWS_PLAN_2.md#4-claude-执行单)、[两端差异](windows/MAC_GAPS.md) 和 [总任务书](TUFTY_TASKS.md)。保留现有 Windows 桌宠。视觉任务先交托盘浅深色扁平对照稿，选稿后再改正式 UI。按任务号对照 Mac 提交，记录 Windows 验证和剩余差异。只改 Windows 或文档时无需构建或安装 Mac 应用。
+Claude 负责 Windows，Codex 负责 Mac 核心和 Mac UI。先读[Windows 计划第 4 节 · Claude 执行单](WINDOWS_PLAN_2.md#4-claude-执行单)、[两端差异](windows/MAC_GAPS.md) 和 [总任务书](TUFTY_TASKS.md)。保留现有 Windows 桌宠。视觉任务先交托盘浅深色奶油贴纸与轻玻璃对照稿，选稿后再改正式 UI。按任务号对照 Mac 提交，记录 Windows 验证和剩余差异。只改 Windows 或文档时无需构建或安装 Mac 应用。
 
 ## 跟用户说话
 
@@ -13,7 +13,7 @@ Claude 负责 Windows，Codex 负责 Mac 核心和 Mac UI。先读[Windows 计�
 - 先读 [同步流程](SYNC.md)。每次开发使用独立副本和唯一的 `claude/<任务>` 分支，不与 Codex 在同一目录编辑。只提交本任务文件。提交前检查差异，合并前运行适用测试并核对 GitHub 检查。
 - 主线更新后整合并复测，冲突时保留双方工作。禁止强推、覆盖本地改动或自动清空工作区。应用更新先验证新包、备份当前安装，文档变更无需重装。
 
-- 用户已经同意：每做完一步就提交、推送到私有仓库 KAYSON-source/deskpet，不用每次问
+- 用户已经同意：每做完一步就提交、推送到公开仓库 KAYSON-source/deskpet，不用每次问
 - 做法：新建分支 → 提交（提交说明最后一行 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`）→ 推送分支 → `git merge --no-ff` 回 main（合并说明带同样的最后一行）→ 推送 main
 - 对外公开的事（建公开仓库、放网页、上架商店、发给别人）**要先问用户**
 
