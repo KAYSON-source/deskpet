@@ -67,8 +67,6 @@ public sealed class MochiPainter : IPetLook
     readonly SKPaint whitePaint, linePaint, fillPaint, shadowLayer;
     readonly SKImage head;
     readonly bool ownsHead;
-    /// 头在 300×300 画稿里贴纸图的大小（Mac：裁掉透明边 256×272，再加 16 的贴纸边）
-    const float DrawnHeadW = 288, DrawnHeadH = 304;
     /// 头图的大小（画出来的蘑菇头，或者照片抠出来的头）
     readonly float HeadImgW, HeadImgH;
     /// 头按最大 128×124 等比放（Mac HeadLayer.set）
@@ -102,8 +100,8 @@ public sealed class MochiPainter : IPetLook
         head = headImage ?? DrawHeadImage();
         headSprites = new FaceSprites(head, headImage == null ? null : face);
         faceAnchors = face?.Anchors;
-        HeadImgW = headImage?.Width ?? DrawnHeadW;
-        HeadImgH = headImage?.Height ?? DrawnHeadH;
+        HeadImgW = head.Width;
+        HeadImgH = head.Height;
         HeadScale = Math.Min(128 / HeadImgW, 124 / HeadImgH);
     }
 
@@ -595,58 +593,148 @@ public sealed class MochiPainter : IPetLook
         c.DrawPath(path, linePaint);
     }
 
-    // MARK: 默认的头（Mac 版 DefaultPet.drawHead，300×300 画稿，y 朝上）+ 贴纸白边和投影（ImageKit.sticker）
+    // MARK: 默认的头（Mac 版 DefaultPet.drawHead：栗色卷发小团子，300×300 画稿，y 朝下）
+    // 和 Mac DefaultPet.make 一样：画好 → 裁掉透明边 → 加 8 像素白色贴纸边和淡投影（ImageKit.sticker）
 
     static SKImage DrawHeadImage()
     {
-        // 画稿里的内容范围（裁掉透明边后）是 x 22…278、y 18…290；贴纸边每边再加 16
-        const float ox = 22 - 16, oy = 18 - 16;
-        var info = new SKImageInfo((int)DrawnHeadW, (int)DrawnHeadH, SKColorType.Bgra8888, SKAlphaType.Premul);
+        var info = new SKImageInfo(300, 300, SKColorType.Bgra8888, SKAlphaType.Premul);
         using var surface = SKSurface.Create(info);
         var c = surface.Canvas;
         c.Clear(SKColors.Transparent);
-        // 画稿坐标（y 朝上）→ 图片像素（y 朝下）
-        c.Translate(-ox, DrawnHeadH + oy);
-        c.Scale(1, -1);
+        DrawHead(c);
+        using var raw = surface.Snapshot();
+        return StickerOf(raw, 8);
+    }
 
-        var face = SKRect.Create(30, 18, 240, 230);
-        var hair = SKRect.Create(22, 150, 256, 140);
-
-        // 白色贴纸边（往外 8）+ 淡淡的投影（往下 1.5，模糊 9.6，28% 黑）
-        using (var sil = new SKPaint { Color = SKColors.White, IsAntialias = true, Style = SKPaintStyle.StrokeAndFill, StrokeWidth = 16 })
-        using (var sh = new SKPaint { ImageFilter = SKImageFilter.CreateDropShadow(0, 1.5f, 4.8f, 4.8f, new SKColor(0, 0, 0, (byte)(0.28 * 255))) })
+    /// 团子的头（矢量），300×300、y 朝下（和 Mac 翻转后的坐标一样）
+    internal static void DrawHead(SKCanvas c)
+    {
+        static SKColor C(int rgb) => new((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+        const int outline = 0x542718;
+        using var fill = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Fill };
+        using var stroke = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeJoin = SKStrokeJoin.Round, StrokeCap = SKStrokeCap.Round };
+        var pb = new SKPathBuilder();
+        void Paint(int f, int? line = null, float width = 5)
         {
-            c.Save(); c.ResetMatrix(); c.SaveLayer(sh);
-            c.Translate(-ox, DrawnHeadH + oy); c.Scale(1, -1);
-            c.DrawOval(face, sil);
-            c.DrawOval(hair, sil);
-            c.Restore(); c.Restore();
+            using var path = pb.Detach();
+            pb = new SKPathBuilder();
+            fill.Color = C(f);
+            c.DrawPath(path, fill);
+            if (line is int l)
+            {
+                stroke.Color = C(l);
+                stroke.StrokeWidth = width;
+                c.DrawPath(path, stroke);
+            }
+        }
+        void Oval(float x, float y, float w, float h, int f, int? line = null) { pb.AddOval(SKRect.Create(x, y, w, h)); Paint(f, line); }
+        void Start(float x, float y) => pb.MoveTo(x, y);
+        void Curve(float x1, float y1, float x2, float y2, float x, float y) => pb.CubicTo(x1, y1, x2, y2, x, y);
+        void Strokes(int color, float width)
+        {
+            using var path = pb.Detach();
+            pb = new SKPathBuilder();
+            stroke.Color = C(color);
+            stroke.StrokeWidth = width;
+            c.DrawPath(path, stroke);
         }
 
-        using var fill = new SKPaint { IsAntialias = true };
-        // 脸
-        fill.Color = Rgb(1.0, 0.86, 0.74);
-        c.DrawOval(face, fill);
-        // 头发（蘑菇头）
-        fill.Color = Rgb(0.36, 0.25, 0.2);
-        c.DrawOval(hair, fill);
+        // 耳朵、奶油色脸颊
+        Oval(14, 169, 47, 46, 0xF5BA95, outline);
+        Oval(239, 169, 47, 46, 0xF5BA95, outline);
+        Start(31, 179);
+        Curve(31, 43, 269, 43, 269, 179);
+        Curve(281, 255, 214, 273, 150, 273);
+        Curve(86, 273, 19, 255, 31, 179);
+        Paint(0xFFE0BE, outline);
+        // 栗色卷发和偏向一侧的翘发
+        Start(19, 181);
+        Curve(-3, 133, 36, 101, 49, 99);
+        Curve(48, 74, 83, 52, 117, 54);
+        Curve(125, 51, 130, 50, 140, 50);
+        Curve(124, 9, 180, -3, 191, 30);
+        Curve(166, 22, 159, 39, 165, 49);
+        Curve(210, 42, 249, 65, 253, 95);
+        Curve(286, 108, 301, 151, 277, 184);
+        Curve(272, 173, 259, 178, 253, 165);
+        Curve(237, 173, 212, 158, 212, 139);
+        Curve(180, 137, 177, 110, 170, 106);
+        Curve(175, 125, 169, 142, 145, 143);
+        Curve(154, 153, 150, 162, 136, 166);
+        Curve(118, 169, 107, 152, 106, 142);
+        Curve(93, 157, 77, 154, 66, 148);
+        Curve(63, 166, 39, 171, 19, 181);
+        pb.Close();
+        Paint(0x8F472A, outline);
+        Start(56, 101);
+        Curve(60, 68, 94, 56, 118, 60);
+        Curve(106, 62, 95, 74, 92, 82);
+        Curve(80, 104, 65, 108, 56, 101);
+        Paint(0xC37850);
+        Oval(99, 76, 13, 11, 0xE6A077);
+        Oval(139, 22, 12, 19, 0xC8784D);
+        Start(216, 138);
+        Curve(237, 140, 243, 133, 243, 121);
+        Curve(248, 142, 232, 153, 216, 138);
+        Paint(0x632F1E);
+        // 腮红（带两道小斜线）
+        foreach (float x in new[] { 69f, 231f })
+        {
+            Oval(x - 28, 192, 56, 36, 0xFFAF98);
+            foreach (float d in new[] { -7f, 3f })
+            {
+                Start(x + d + 3, 205);
+                pb.LineTo(x + d - 2, 215);
+            }
+            Strokes(0xE8796B, 3);
+        }
         // 眼睛
-        fill.Color = Rgb(0.1, 0.1, 0.1);
-        c.DrawOval(SKRect.Create(98, 108, 24, 32), fill);
-        c.DrawOval(SKRect.Create(178, 108, 24, 32), fill);
-        fill.Color = SKColors.White;
-        c.DrawOval(SKRect.Create(106, 125, 9, 9), fill);
-        c.DrawOval(SKRect.Create(186, 125, 9, 9), fill);
-        // 腮红
-        fill.Color = new SKColor(250, 140, 153, 128);
-        c.DrawOval(SKRect.Create(60, 84, 46, 24), fill);
-        c.DrawOval(SKRect.Create(194, 84, 46, 24), fill);
+        foreach (float x in new[] { 99f, 201f })
+        {
+            Oval(x - 12, 167, 24, 34, 0x452016);
+            Oval(x - 7, 170, 9, 10, 0xFFF9EE);
+            Oval(x + 2, 190, 5, 6, 0xAB6240);
+        }
         // ω 嘴
-        using var mouth = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 5, StrokeCap = SKStrokeCap.Round, Color = Rgb(0.45, 0.25, 0.2) };
-        using var mb = new SKPathBuilder();
-        mb.MoveTo(134, 92); mb.QuadTo(142, 80, 150, 92); mb.QuadTo(158, 80, 166, 92);
-        using var m = mb.Detach();
-        c.DrawPath(m, mouth);
+        Start(135, 194);
+        Curve(137, 205, 147, 202, 150, 196);
+        Curve(153, 202, 163, 205, 165, 194);
+        Strokes(outline, 5);
+        pb.Dispose();
+    }
+
+    /// 裁掉透明边，加一圈白色贴纸边 + 淡投影（和 Tufty.Studio ImageKit.Sticker 同一个做法；画布四周各加 2r）
+    static SKImage StickerOf(SKImage raw, float r)
+    {
+        using var bmp = SKBitmap.FromImage(raw);
+        int x0 = bmp.Width, y0 = bmp.Height, x1 = -1, y1 = -1;
+        var span = bmp.GetPixelSpan();
+        for (int y = 0; y < bmp.Height; y++)
+            for (int x = 0; x < bmp.Width; x++)
+                if (span[(y * bmp.Width + x) * 4 + 3] > 0) { x0 = Math.Min(x0, x); x1 = Math.Max(x1, x); y0 = Math.Min(y0, y); y1 = Math.Max(y1, y); }
+        if (x1 < 0) return SKImage.FromBitmap(bmp);
+        using var img = raw.Subset(SKRectI.Create(x0, y0, x1 - x0 + 1, y1 - y0 + 1));
+        int w = img.Width, h = img.Height, pad = (int)(r * 2);
+        using var white = new SKPaint { ColorFilter = SKColorFilter.CreateBlendMode(SKColors.White, SKBlendMode.SrcIn) };
+        var info = new SKImageInfo(w + pad * 2, h + pad * 2, SKColorType.Bgra8888, SKAlphaType.Premul);
+        using var surface = SKSurface.Create(info);
+        var c = surface.Canvas;
+        c.Clear(SKColors.Transparent);
+        var linear = new SKSamplingOptions(SKFilterMode.Linear);
+        using (var shadow = SKImageFilter.CreateDropShadow(0, 1.5f, r * 0.6f, r * 0.6f, new SKColor(0, 0, 0, (byte)Math.Round(0.28 * 255))))
+        using (var layer = new SKPaint { ImageFilter = shadow })
+        {
+            c.SaveLayer(layer);
+            foreach (float radius in new[] { r, r * 0.5f })
+                for (int i = 0; i < 28; i++)
+                {
+                    double a = i / 28.0 * 2 * Math.PI;
+                    c.DrawImage(img, pad + (float)Math.Cos(a) * radius, pad + (float)Math.Sin(a) * radius, linear, white);
+                }
+            c.Restore();
+        }
+        c.DrawImage(img, pad, pad, SKSamplingOptions.Default);
         return surface.Snapshot();
     }
 }
