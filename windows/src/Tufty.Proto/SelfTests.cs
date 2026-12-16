@@ -649,6 +649,54 @@ static class SelfTests
         return 0;
     }
 
+    /// 装扮：6 种造型 × 每顶帽子、每副眼镜、每样脖子上的、一身全套；给了桌宠文件夹就用真照片（找五官才戴得了眼镜）
+    public static int RenderOutfits(string dir, string? petDir)
+    {
+        Directory.CreateDirectory(dir);
+        using var head = petDir != null && File.Exists(Path.Combine(petDir, "head.png")) ? SKImage.FromEncodedData(Path.Combine(petDir, "head.png")) : null;
+        using var bodyImg = petDir != null && File.Exists(Path.Combine(petDir, "body.png")) ? SKImage.FromEncodedData(Path.Combine(petDir, "body.png")) : null;
+        Tufty.Core.FaceFrames? face = null, bodyFace = null;
+        if (head != null && bodyImg != null)
+        {
+            using var cutter = new Tufty.Studio.PhotoCutter(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Tufty-models"));
+            face = cutter.Faces(head);
+            bodyFace = cutter.Faces(bodyImg);
+        }
+        var styles = new[] { Tufty.Core.PetStyle.Hoodie, Tufty.Core.PetStyle.Suit, Tufty.Core.PetStyle.Uniform, Tufty.Core.PetStyle.Cat, Tufty.Core.PetStyle.Mochi, Tufty.Core.PetStyle.Paper };
+        var outfits = new List<(string, Tufty.Core.Outfit)>();
+        foreach (var h in Enum.GetValues<Tufty.Core.HatKind>()) outfits.Add((h.ToString(), new(hat: h)));
+        foreach (var g in Enum.GetValues<Tufty.Core.GlassesKind>()) outfits.Add((g.ToString(), new(glasses: g)));
+        foreach (var n in Enum.GetValues<Tufty.Core.NeckKind>()) outfits.Add((n.ToString(), new(neck: n)));
+        outfits.Add(("全套", new(Tufty.Core.HatKind.Beanie, Tufty.Core.GlassesKind.Round, Tufty.Core.NeckKind.Scarf)));
+        const double unit = 1.5;
+        int w = (int)(260 * unit), h2 = (int)(250 * unit);
+        using var s = SKSurface.Create(new SKImageInfo(w * outfits.Count, h2 * styles.Length, SKColorType.Rgba8888, SKAlphaType.Premul));
+        s.Canvas.Clear(new SKColor(0xE9, 0xEE, 0xF5));
+        using var text = new SKPaint { Color = SKColors.Gray, IsAntialias = true };
+        using var font = new SKFont(SKTypeface.FromFamilyName("Microsoft YaHei"), 18);
+        var st = new RigState { Mode = Tufty.Core.PetMode.Idle, T = 0.45, ModeTime = 0.1, Squash = 1, Facing = 1, Reveal = 1 };
+        for (int row = 0; row < styles.Length; row++)
+        {
+            using var look = PetLooks.Make(styles[row], head, Tufty.Core.PetDefaults.Shirt, Tufty.Core.PetDefaults.Skin, bodyImg, face, bodyFace);
+            for (int col = 0; col < outfits.Count; col++)
+            {
+                look.Outfit = outfits[col].Item2;
+                var c = s.Canvas;
+                c.Save();
+                c.Translate(w * col, h2 * row);
+                look.Draw(c, new SKPoint((float)(130 * unit), (float)(226 * unit)), unit, st);
+                c.Restore();
+                c.Save();
+                c.Translate(w * col, h2 * row);
+                c.DrawText($"{styles[row].RawValue} · {outfits[col].Item1} → {look.OutfitShown.Summary}", 8, h2 - 8, SKTextAlign.Left, font, text);
+                c.Restore();
+            }
+        }
+        Save(s, Path.Combine(dir, petDir == null ? "outfits-默认.png" : "outfits-照片.png"));
+        Console.WriteLine($"→ {dir}");
+        return 0;
+    }
+
     public static int RenderPoses(string dir)
     {
         Directory.CreateDirectory(dir);

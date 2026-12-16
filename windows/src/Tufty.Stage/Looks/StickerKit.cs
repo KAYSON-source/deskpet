@@ -18,6 +18,10 @@ public interface IPetLook : IDisposable
     SKMatrix Root { get; }
     /// 道具拿在哪（Mac propSpot）
     PropSpot SpotFor(PropKind k) => PropSpots.Default(this, k);
+    /// 戴的帽子、眼镜、脖子上的（Mac setOutfit）；下一帧开始画
+    Outfit Outfit { get; set; }
+    /// 上一帧真的戴上了的（没找到眼睛就戴不了眼镜）
+    Outfit OutfitShown { get; }
 }
 
 /// 头图（或纸片人的全身照）缩到屏幕大小的贴图。有表情图时 9 张各缩一张，用到哪张才缩哪张；缩放变了全部重来
@@ -326,6 +330,11 @@ public sealed class HeadArt : IDisposable
     public double Width => image.Width * Scale;
     public double Height => image.Height * Scale;
     readonly SKPaint paint = new() { IsAntialias = true };
+    readonly Dressing dressing = new(0.72);
+    readonly FaceAnchors? anchors;
+    /// 戴的东西（挂在头上，跟着头转）
+    public Outfit Outfit = new();
+    public Outfit OutfitShown => dressing.Shown;
 
     /// image = null：画出来的蘑菇头（默认团子）；face = 照片头的 9 张表情图
     public HeadArt(SKImage? image, FaceFrames? face = null, double maxW = 128, double maxH = 124)
@@ -334,6 +343,7 @@ public sealed class HeadArt : IDisposable
         this.image = image ?? MochiPainter.DefaultHead();
         Scale = Math.Min(maxW / this.image.Width, maxH / this.image.Height);
         sprites = new FaceSprites(this.image, image == null ? null : face);
+        anchors = sprites.HasFace ? face!.Anchors : null;
     }
 
     public SKImage Image => image;
@@ -356,11 +366,15 @@ public sealed class HeadArt : IDisposable
         float w = (float)Width, h = (float)Height;
         c.DrawImage(sprite, SKRect.Create(-w / 2, -h, w, h), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None), paint);
         c.Restore();
+        // 装扮：照片左下角为原点，y 向上
+        var photo = root.PreConcat(SKMatrix.CreateTranslation(0, (float)neckY)).PreConcat(SKMatrix.CreateRotation((float)tilt)).PreConcat(SKMatrix.CreateTranslation(-w / 2, 0));
+        dressing.Draw(c, photo, image, Scale, anchors, Outfit, unit);
     }
 
     public void Dispose()
     {
         sprites.Dispose();
+        dressing.Dispose();
         paint.Dispose();
         if (owns) image.Dispose();
     }

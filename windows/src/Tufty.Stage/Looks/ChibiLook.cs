@@ -133,6 +133,8 @@ public sealed class ChibiLook : IPetLook
     public Box HeadRect => head.Rect(NeckY).Tilted(tilted);
     public Box HitRect => new Box(-38, 0, 38, NeckY + 8).Tilted(tilted);
     public int? FaceShown => head.FaceShown;
+    public Outfit Outfit { get => head.Outfit; set => head.Outfit = value; }
+    public Outfit OutfitShown => head.OutfitShown;
     public SKMatrix Root { get; private set; } = SKMatrix.Identity;
 
     public void Dispose()

@@ -53,6 +53,7 @@ switch (opts.Command)
     case "--self-test-screens": return SelfTests.ScreensTest(opts);
     case "--render-looks": return SelfTests.RenderLooks(opts.Rest.FirstOrDefault() ?? opts.Out, opts.Rest.Skip(1).FirstOrDefault());
     case "--render-props": return SelfTests.RenderProps(opts.Rest.FirstOrDefault() ?? opts.Out, opts.Rest.Skip(1).FirstOrDefault());
+    case "--render-outfits": return SelfTests.RenderOutfits(opts.Rest.FirstOrDefault() ?? opts.Out, opts.Rest.Skip(1).FirstOrDefault());
     case "--render-poses": return SelfTests.RenderPoses(opts.Rest.FirstOrDefault() ?? opts.Out);
     case "--bench-draw": return SelfTests.BenchDraw();
     case "--ui-sample" when args.Length >= 2:

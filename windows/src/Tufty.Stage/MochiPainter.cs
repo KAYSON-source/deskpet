@@ -101,6 +101,7 @@ public sealed class MochiPainter : IPetLook
         ownsHead = headImage == null;
         head = headImage ?? DrawHeadImage();
         headSprites = new FaceSprites(head, headImage == null ? null : face);
+        faceAnchors = face?.Anchors;
         HeadImgW = headImage?.Width ?? DrawnHeadW;
         HeadImgH = headImage?.Height ?? DrawnHeadH;
         HeadScale = Math.Min(128 / HeadImgW, 124 / HeadImgH);
@@ -124,7 +125,7 @@ public sealed class MochiPainter : IPetLook
         foreach (var p in new[] { body, handL, handR, footL, footR }) p.Dispose();
         FreeSprites();
         shadowLayer.ImageFilter?.Dispose();
-        whitePaint.Dispose(); linePaint.Dispose(); fillPaint.Dispose(); shadowLayer.Dispose(); shadeLayer.Dispose(); spritePaint.Dispose(); headSprites.Dispose(); if (ownsHead) head.Dispose();
+        whitePaint.Dispose(); linePaint.Dispose(); fillPaint.Dispose(); shadowLayer.Dispose(); shadeLayer.Dispose(); spritePaint.Dispose(); headSprites.Dispose(); dressing.Dispose(); if (ownsHead) head.Dispose();
     }
 
     static SKColor Rgb(double r, double g, double b) => new((byte)Math.Round(r * 255), (byte)Math.Round(g * 255), (byte)Math.Round(b * 255));
@@ -455,12 +456,15 @@ public sealed class MochiPainter : IPetLook
         c.RotateRadians((float)tilt);
         float hs = (float)HeadScale;
         var headRect = SKRect.Create(-HeadImgW / 2 * hs, -HeadImgH * hs, HeadImgW * hs, HeadImgH * hs);
+        // 装扮挂在头上：照片左下角为原点、y 向上（画完头再画）
+        var photo = c.TotalMatrix.PreConcat(SKMatrix.CreateTranslation((float)(-HeadImgW / 2 * hs), 0));
         c.Scale(1, -1);                                    // 回到图片的 y 朝下
         // 换表情（眨眼、闭眼睡觉、嚼、说话……）；没有表情图就一直是原图
         int face = headSprites.HasFace ? Expression.Index(s) : 0;
         FaceShown = headSprites.HasFace ? face : null;
         if (UseSprites) c.DrawImage(headSprites.Get(face, headPx.Width, headPx.Height), headRect, Sampling, spritePaint);
         else c.DrawImage(headSprites.Source(face), headRect, new SKSamplingOptions(SKCubicResampler.Mitchell), spritePaint);
+        dressing.Draw(c, photo, head, HeadScale, headSprites.HasFace ? faceAnchors : null, Outfit, unit);
         c.Restore();
 
         c.Restore();
@@ -491,6 +495,10 @@ public sealed class MochiPainter : IPetLook
     /// 有表情图时上一帧画的是第几张（Mac faceShown）
     public int? FaceShown { get; private set; }
     public SKMatrix Root { get; private set; } = SKMatrix.Identity;
+    readonly Dressing dressing = new(0.72);
+    readonly FaceAnchors? faceAnchors;
+    public Outfit Outfit { get; set; } = new();
+    public Outfit OutfitShown => dressing.Shown;
     double spriteUnit = -1, shadowUnit = -1;
     readonly SKPaint spritePaint = new() { IsAntialias = true };
 

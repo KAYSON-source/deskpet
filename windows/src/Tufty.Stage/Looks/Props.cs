@@ -215,15 +215,16 @@ public static class PropArt
     }
 
     /// 白色贴纸底 + 画上去的本体（Mac AccessoryArt.render），再做一张模糊的投影
-    static PropSticker Sticker(SKPath[] shapes, float k, Action<SKCanvas> draw)
+    /// outline = 白色贴纸底多宽（眼镜细一点：1.3）
+    internal static PropSticker Sticker(SKPath[] shapes, float k, Action<SKCanvas> draw, float outline = Outline)
     {
         using var white = new SKPaint
         {
-            Color = SKColors.White, IsAntialias = true, Style = SKPaintStyle.StrokeAndFill, StrokeWidth = Outline * 2,
+            Color = SKColors.White, IsAntialias = true, Style = SKPaintStyle.StrokeAndFill, StrokeWidth = outline * 2,
             StrokeJoin = SKStrokeJoin.Round, StrokeCap = SKStrokeCap.Round,
         };
         var box = StickerArt.Bounds(shapes);
-        box.Inflate(Outline + 2, Outline + 2);
+        box.Inflate(outline + 2, outline + 2);
         var (image, rect) = Draw(box, k, c =>
         {
             foreach (var p in shapes) c.DrawPath(p, white);
@@ -237,7 +238,7 @@ public static class PropArt
             using var blur = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 0.7f);
             using var black = new SKPaint
             {
-                Color = SKColors.Black, IsAntialias = true, Style = SKPaintStyle.StrokeAndFill, StrokeWidth = Outline * 2,
+                Color = SKColors.Black, IsAntialias = true, Style = SKPaintStyle.StrokeAndFill, StrokeWidth = outline * 2,
                 StrokeJoin = SKStrokeJoin.Round, StrokeCap = SKStrokeCap.Round, MaskFilter = blur,
             };
             foreach (var p in shapes) c.DrawPath(p, black);

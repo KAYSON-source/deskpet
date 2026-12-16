@@ -125,6 +125,7 @@ public sealed class Stage : IDisposable
         }
         if (a == null || !actors.Contains(a)) return;
         var t = new TagalongActor(this, desk, a.PetID, a.Head, TagScale, TagalongPointer?.Invoke(), a.Style, a.Shirt, a.Skin, a.BodyImage, a.Face, a.BodyFace);
+        t.SetOutfit(a.Outfit);
         t.Place(a.Feet);
         Follower = a;
         a.StartFollowing(t);

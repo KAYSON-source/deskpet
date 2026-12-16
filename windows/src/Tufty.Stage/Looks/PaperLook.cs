@@ -19,6 +19,7 @@ public sealed class PaperLook : IPetLook
         owns = body == null;
         image = body ?? MochiPainter.DefaultHead();
         sprites = new FaceSprites(image, body == null ? null : face);
+        anchors = sprites.HasFace ? face!.Anchors : null;
         double s = Math.Min(150.0 / image.Width, 190.0 / image.Height);
         w = image.Width * s; h = image.Height * s;
         // 整张纸的轮廓就是照片里不透明的部分（身子当成很窄的一条，只为了让脚底在 y = 0）
@@ -30,6 +31,10 @@ public sealed class PaperLook : IPetLook
     public Box HeadRect => new Box(-w * 0.4, h * 0.6, w * 0.4, h).Tilted(tilted);
     public Box HitRect => new Box(-w / 2, 0, w / 2, h).Tilted(tilted);
     public int? FaceShown { get; private set; }
+    readonly Dressing dressing = new(0.95);
+    readonly FaceAnchors? anchors;
+    public Outfit Outfit { get; set; } = new();
+    public Outfit OutfitShown => dressing.Shown;
     public SKMatrix Root { get; private set; } = SKMatrix.Identity;
     /// 纸片人没有手：扇子贴在脸旁边（左肩上面）（Mac PaperRig.propSpot）
     public PropSpot SpotFor(PropKind k) => k == PropKind.Fan ? new(-w * 0.4, h * 0.52, 0.3) : PropSpots.Default(this, k);
@@ -131,6 +136,8 @@ public sealed class PaperLook : IPetLook
             ;
         c.SetMatrix(Root.PreConcat(SKMatrix.CreateScale(1, -1)));
         c.DrawImage(sprite, SKRect.Create((float)(-w / 2), (float)-h, (float)w, (float)h), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None), paint);
+        // 装扮：整张照片左下角为原点
+        dressing.Draw(c, Root.PreConcat(SKMatrix.CreateTranslation((float)(-w / 2), 0)), image, w / image.Width, anchors, Outfit, unit);
         c.Restore();
         tilted = s.Mode is PetMode.Lying or PetMode.Rolling ? turn : SKMatrix.Identity;
     }
@@ -138,6 +145,7 @@ public sealed class PaperLook : IPetLook
     public void Dispose()
     {
         sprites.Dispose();
+        dressing.Dispose();
         paint.Dispose();
         if (owns) image.Dispose();
     }
