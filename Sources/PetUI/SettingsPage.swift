@@ -10,15 +10,59 @@ package struct DPSettingsPage: View {
 
     package init(model: DPSettingsModel) { self.model = model }
 
+    private func destination(_ section: DPSettingsSection) -> (String, String) {
+        switch section {
+        case .appearance: (Tr.s("settings.appearance.title"), "paintpalette")
+        case .behavior: (Tr.s("settings.behavior.title"), "pawprint")
+        case .links: (Tr.s("settings.links.title"), "link")
+        case .voice: (Tr.s("talk.title"), "bubble.left")
+        case .hotKey: (Tr.s("settings.hotKey.title"), "keyboard")
+        case .general: (Tr.s("settings.general.title"), "gearshape")
+        }
+    }
+
+    private var shortcuts: some View {
+        ForEach(DPSettingsSection.allCases, id: \.self) { section in
+            let (title, symbol) = destination(section)
+            Button { model.scrollTarget = section } label: {
+                Label(title, systemImage: symbol)
+                    .font(DP.headline).foregroundStyle(StickerPalette.ink)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 9).contentShape(Rectangle())
+            }
+        }
+    }
+
     package var body: some View {
+        GeometryReader { geometry in
+            let wide = geometry.size.width >= 760
+            HStack(alignment: .top, spacing: 0) {
+                if wide {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Tufty").font(DP.display).foregroundStyle(StickerPalette.key)
+                        Divider().padding(.vertical, 6)
+                        shortcuts.buttonStyle(.plain)
+                    }
+                    .padding(18).frame(width: 178)
+                    .dpGlass(cornerRadius: 22, sticker: true)
+                    .padding(.leading, 20).padding(.top, 40)
+                }
+                content(wide: wide)
+            }
+        }
+        .background { StickerPaper() }
+    }
+
+    private var heading: some View {
+        StickerTitle(symbol: "slider.horizontal.3", title: Tr.s("settings.title"),
+                     detail: Tr.s("settings.subtitle"))
+    }
+
+    private func content(wide: Bool) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: DP.Space.xl) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(Tr.s("settings.title")).font(DP.display).foregroundStyle(DP.ink)
-                        Text(Tr.s("settings.subtitle")).font(DP.callout).foregroundStyle(DP.ink2)
-                    }
-                    .id("top")
+                    if wide { heading.id("top") }
                     AppearanceSection(model: model).id(DPSettingsSection.appearance)
                     BehaviorSection(model: model).id(DPSettingsSection.behavior)
                     LinksSection(model: model).id(DPSettingsSection.links)
@@ -33,18 +77,32 @@ package struct DPSettingsPage: View {
                 .padding(.bottom, 32)
             }
             // 标题栏（红绿灯）的位置：内容从它下面开始，往上滚时从它底下穿过；滚到某一块时也停在它下面
-            .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 36) }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if wide {
+                    Color.clear.frame(height: 36)
+                } else {
+                    HStack {
+                        heading
+                        Spacer(minLength: 0)
+                        Menu { shortcuts } label: {
+                            Label(Tr.s("settings.title"), systemImage: "list.bullet").labelStyle(.iconOnly)
+                        }
+                        .menuStyle(.borderlessButton).fixedSize()
+                    }
+                    .padding(.horizontal, 28).padding(.top, 36).padding(.bottom, 12)
+                    .background { StickerPaper() }
+                }
+            }
             .onChange(of: model.scrollTarget) { _, t in
                 guard let t else { return }
                 // 第一块直接回到页面最上面（连页面标题一起看到）
                 withAnimation(.easeInOut(duration: 0.3)) {
-                    if t == .appearance { proxy.scrollTo("top", anchor: .top) } else { proxy.scrollTo(t, anchor: .top) }
+                    if wide && t == .appearance { proxy.scrollTo("top", anchor: .top) } else { proxy.scrollTo(t, anchor: .top) }
                 }
                 model.scrollTarget = nil
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(DP.canvas)
     }
 
 }
@@ -610,7 +668,7 @@ private struct LanguageRow: View {
 
     package init(model: DPSettingsModel) {
         self.model = model
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 760),
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 842, height: 760),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                           backing: .buffered, defer: true)
         window.title = Tr.s("settings.title")

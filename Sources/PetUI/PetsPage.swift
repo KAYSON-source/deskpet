@@ -120,7 +120,7 @@ package struct DPPetsPage: View {
         }
         .animation(.spring(response: 0.38, dampingFraction: 0.9), value: model.openID)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(DP.canvas)
+        .background { StickerPaper() }
         .overlay { if dropping { DPDropHint() } }
         .overlay {
             if let d = model.importing {
@@ -157,12 +157,9 @@ private struct DPPetsGrid: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DP.Space.l + 4) {
-                HStack(alignment: .lastTextBaseline) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(Tr.s("pets.grid.title")).font(DP.display).foregroundStyle(DP.ink)
-                        Text(DPPetsModel.summary(model.pets, concealed: model.concealed))
-                            .font(DP.callout).foregroundStyle(DP.ink2)
-                    }
+                HStack(spacing: 12) {
+                    StickerTitle(symbol: "pawprint", title: Tr.s("pets.grid.title"),
+                                 detail: DPPetsModel.summary(model.pets, concealed: model.concealed))
                     Spacer()
                     Button { model.perform(.importPack) } label: { Label(Tr.s("pets.grid.import"), systemImage: "tray.and.arrow.down") }
                         .dpButton(.secondary)
@@ -186,7 +183,7 @@ private struct DPPetsGrid: View {
     /// 「全部桌宠 显示 | 隐藏」：一直在这里（隐藏了才冒出个「显示」按钮的话，平时就找不到隐藏在哪）
     private var showHideBar: some View {
         HStack(spacing: 10) {
-            Image(systemName: model.concealed ? "eye.slash.fill" : "eye.fill").foregroundStyle(DP.ink2).accessibilityHidden(true)
+            Image(systemName: model.concealed ? "eye.slash" : "eye").font(.system(size: 18)).foregroundStyle(StickerPalette.key).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(model.concealed ? Tr.s("pets.showHide.title.hidden") : Tr.s("pets.showHide.title.shown")).font(DP.headline).foregroundStyle(DP.ink)
                 Text(model.concealed ? Tr.s("pets.showHide.detail.hidden")
@@ -197,14 +194,30 @@ private struct DPPetsGrid: View {
             DPShowHideSwitch(concealed: model.concealed, keys: model.hideKeys) { model.perform(.toggleConcealed) }
         }
         .padding(DP.Space.m)
-        .background(DP.ink.opacity(model.concealed ? 0.07 : 0.035), in: RoundedRectangle(cornerRadius: DP.Radius.m, style: .continuous))
+        .dpGlass(cornerRadius: 18, sticker: true)
     }
 }
 
-/// 卡片墙里的一张：头像、等级、名字、心情、两条属性；点卡片进详情
+/// 饱食度和心情变化时复用全身照，换图、造型和装扮时刷新。
+struct DPCardPreviewKey: Equatable {
+    let id: UUID
+    let head: ObjectIdentifier?
+    let style: PetStyle
+    let outfit: Outfit
+
+    init(_ pet: DPPetInfo) {
+        id = pet.id
+        head = pet.head.map { ObjectIdentifier($0) }
+        style = pet.style
+        outfit = pet.outfit
+    }
+}
+
+/// 卡片墙里的一张：全身照、等级、名字、心情、两条属性；点卡片进详情
 private struct DPPetCard: View {
     @ObservedObject var model: DPPetsModel
     let pet: DPPetInfo
+    @ViewState private var portrait: CGImage?
     @ViewState private var hover = false
     @Environment(\.colorScheme) private var scheme
 
@@ -212,21 +225,38 @@ private struct DPPetCard: View {
         let shape = RoundedRectangle(cornerRadius: DP.Radius.l, style: .continuous)
         let stored = pet.status == .stored
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top) {
-                DPAvatar(pet.head, size: 52, status: pet.status)
-                    .grayscale(stored ? 0.8 : 0)
-                    .opacity(stored ? 0.75 : 1)
-                Spacer()
+            ZStack(alignment: .topTrailing) {
+                StickerScenery(style: pet.style)
+                Group {
+                    if let portrait {
+                        Image(decorative: portrait, scale: 2).resizable().interpolation(.high).scaledToFit()
+                            .padding(.vertical, 8)
+                    } else {
+                        DPAvatar(pet.head, size: 66)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .saturation(stored ? 0.65 : 1)
+                .opacity(stored ? 0.84 : 1)
+                .shadow(color: .black.opacity(0.08), radius: 3, y: 3)
                 DPChip("Lv \(pet.level)", symbol: "star.fill", tone: .accent)
                     .help(Tr.s("pets.card.level.help", ["等级": pet.bondTitle]))
                     .accessibilityRepresentation { Text(Tr.s("pets.card.level.a11y", ["级数": "\(pet.level)", "等级": pet.bondTitle])) }
+                    .padding(8)
+            }
+            .frame(height: 116)
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .task(id: DPCardPreviewKey(pet)) {
+                await Task.yield()
+                guard !Task.isCancelled else { return }
+                portrait = model.portrait(pet.id, pet.style)
             }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(pet.name).font(DP.name).foregroundStyle(DP.ink).lineLimit(1)
+                    Text(pet.name).font(DP.name).foregroundStyle(StickerPalette.ink).lineLimit(1).help(pet.name)
                     if pet.status != .onDesk { DPStatusChip(pet.status).fixedSize() }
                 }
-                Text(pet.moodLine).font(DP.callout).foregroundStyle(DP.ink3).lineLimit(1)
+                Text(pet.moodLine).font(DP.callout).foregroundStyle(StickerPalette.muted).lineLimit(1)
             }
             DPStatBar(.hunger, value: pet.hunger, compact: true)
             DPStatBar(.affection, value: pet.affection, compact: true)
@@ -290,7 +320,7 @@ private struct NewPetCard: View {
                 Text(Tr.s("pets.newCard.title")).font(DP.headline).foregroundStyle(DP.ink)
                 Text(Tr.s("pets.newCard.detail")).font(DP.caption).foregroundStyle(DP.ink3)
             }
-            .frame(maxWidth: .infinity, minHeight: 208)
+            .frame(maxWidth: .infinity, minHeight: 301)
             .background(DP.ink.color(scheme).opacity(hover ? 0.05 : 0.025), in: shape)
             .overlay {
                 shape.strokeBorder(hover ? DP.accent.color(scheme).opacity(0.6) : DP.ink3.color(scheme).opacity(0.45),
@@ -396,9 +426,7 @@ private struct DPPetDetail: View {
     private var stage: some View {
         let shape = RoundedRectangle(cornerRadius: DP.Radius.l, style: .continuous)
         return ZStack(alignment: .bottom) {
-            // 上面是纸面，往下渐渐有一点暖色，像站在地上
-            shape.fill(LinearGradient(colors: [DP.amber.color(scheme).opacity(0), DP.amber.color(scheme).opacity(scheme == .dark ? 0.10 : 0.12)],
-                                      startPoint: .top, endPoint: .bottom))
+            StickerScenery(style: pet.style).clipShape(shape)
             // 地上的影子
             Ellipse().fill(DP.ink.opacity(0.10)).frame(width: 120, height: 14).blur(radius: 4).padding(.bottom, 22)
             if let img = model.portrait(pet.id, pet.style) {

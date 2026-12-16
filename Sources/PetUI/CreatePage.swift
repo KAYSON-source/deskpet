@@ -32,7 +32,7 @@ package struct DPCreatePage: View {
         }
         .animation(.easeOut(duration: 0.2), value: model.step)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(DP.canvas)
+        .background { StickerPaper() }
         .confirmationDialog(model.isEditing ? Tr.s("create.cancel.confirm.title.edit") : Tr.s("create.cancel.confirm.title.new"), isPresented: $model.confirmingCancel) {
             Button(model.isEditing ? Tr.s("create.cancel.confirm.discard.edit") : Tr.s("create.cancel.confirm.discard.new"), role: .destructive) { model.onClose() }
             Button(Tr.s("create.cancel.confirm.keep"), role: .cancel) {}
@@ -43,8 +43,12 @@ package struct DPCreatePage: View {
 
     private var header: some View {
         VStack(spacing: DP.Space.m) {
-            Text(title).font(DP.title).foregroundStyle(DP.ink)
-            if model.steps.count > 1 { StepBar(model: model) }
+            Text(title).font(DP.titleFont(22, .bold)).foregroundStyle(StickerPalette.ink)
+            if model.steps.count > 1 {
+                StepBar(model: model)
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .dpGlass(cornerRadius: 20, sticker: true)
+            }
         }
         .padding(.top, 34)
         .padding(.horizontal, 28)
@@ -66,7 +70,7 @@ private struct StepBar: View {
             ForEach(Array(model.steps.enumerated()), id: \.element) { i, s in
                 if i > 0 {
                     Capsule().fill(i <= model.index ? DP.accent.opacity(0.55) : DP.hairline)
-                        .frame(width: 26, height: 2)
+                        .frame(minWidth: 6, maxWidth: 22, maxHeight: 2)
                 }
                 StepPill(number: i + 1, title: s.title, state: i < model.index ? .done : i == model.index ? .current : .todo) {
                     model.jump(to: s)
@@ -100,11 +104,11 @@ private struct StepPill: View {
                 }
                 .frame(width: 20, height: 20)
                 Text(title).font(DP.text(12, state == .current ? .semibold : .medium))
-                    .foregroundStyle(state == .todo ? DP.ink3 : DP.ink)
+                    .foregroundStyle(state == .current ? StickerPalette.key : StickerPalette.muted)
             }
             .padding(.vertical, 3)
             .padding(.horizontal, 4)
-            .background(Capsule().fill(DP.ink.opacity(hover && state == .done ? 0.05 : 0)))
+            .background(Capsule().fill(state == .current ? DP.accentSoft : DP.ink.opacity(hover && state == .done ? 0.05 : 0)))
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -129,8 +133,9 @@ private struct CreateFooter: View {
             let problem = model.blocker ?? (model.step == .photo ? nil : model.error)
             Label(problem ?? model.step.hint, systemImage: problem == nil ? "lightbulb" : "exclamationmark.circle")
                 .font(DP.caption)
-                .foregroundStyle(problem == nil ? DP.ink3 : DP.accentText)
-                .lineLimit(1)
+                .foregroundStyle(problem == nil ? DP.ink2 : DP.brick)
+                .lineLimit(2)
+                .help(problem ?? model.step.hint)
                 .truncationMode(.tail)
             Spacer(minLength: DP.Space.m)
             if !model.isFirst {
@@ -151,7 +156,7 @@ private struct CreateFooter: View {
         }
         .padding(.horizontal, 28)
         .padding(.vertical, DP.Space.m + 2)
-        .background(DP.surface)
+        .background(DP.surface.opacity(0.92))
         .overlay(alignment: .top) { DPDivider() }
     }
 
@@ -205,7 +210,9 @@ private struct PhotoStep: View {
     private var empty: some View {
         VStack(spacing: DP.Space.m) {
             Image(systemName: "photo.on.rectangle.angled")
-                .font(.system(size: 44, weight: .light))
+                .font(.system(size: 36, weight: .medium))
+                .frame(width: 82, height: 82)
+                .background(StickerPalette.soft, in: RoundedRectangle(cornerRadius: 26))
                 .foregroundStyle(DP.accentText)
             Text(Tr.s("create.photo.drop.title")).font(DP.headline).foregroundStyle(DP.ink)
             Text(Tr.s("create.photo.drop.formats")).font(DP.callout).foregroundStyle(DP.ink3)
@@ -653,6 +660,7 @@ private struct HeadCanvas: View {
 
 /// 全身照小舞台（和详情页一样：上面纸面，下面一点暖色 + 地上的影子）
 private struct PortraitStage: View {
+    var style: PetStyle = .hoodie
     let image: CGImage?
     let busy: Bool
     let height: CGFloat
@@ -661,8 +669,7 @@ private struct PortraitStage: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: DP.Radius.l, style: .continuous)
         ZStack(alignment: .bottom) {
-            shape.fill(LinearGradient(colors: [DP.amber.color(scheme).opacity(0), DP.amber.color(scheme).opacity(scheme == .dark ? 0.10 : 0.12)],
-                                      startPoint: .top, endPoint: .bottom))
+            StickerScenery(style: style).clipShape(shape)
             Ellipse().fill(DP.ink.opacity(0.10)).frame(width: 110, height: 13).blur(radius: 4).padding(.bottom, 20)
             if let image {
                 Image(decorative: image, scale: 3)
@@ -694,16 +701,16 @@ private struct OutfitStep: View {
             GeometryReader { geo in
                 // 两行卡片要放得下：窗口矮的时候全身照跟着变矮（文字那一截大约 84pt）
                 let rows = CGFloat((BodyCatalog.all.count + 2) / 3)
-                let stage = min(168, max(96, (geo.size.height - DP.Space.m * (rows - 1)) / rows - 84))
+                let stage = min(168, max(68, (geo.size.height - DP.Space.m * (rows - 1)) / rows - 94))
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: DP.Space.m), count: 3), spacing: DP.Space.m) {
                     ForEach(BodyCatalog.all) { t in
-                        StyleCard(title: t.name, detail: t.blurb, stageHeight: stage,
+                        StyleCard(style: t.id, title: t.name, detail: t.blurb, stageHeight: stage,
                                   image: model.portraits[t.id], busy: model.rendering, selected: model.style == t.id) {
                             model.style = t.id
                         }
                     }
                 }
-                .frame(maxWidth: 680)
+                .frame(maxWidth: 716)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             if !model.hasFace && !model.headBoxIsCustom && model.style.template.usesHead {
@@ -716,6 +723,7 @@ private struct OutfitStep: View {
 }
 
 private struct StyleCard: View {
+    let style: PetStyle
     let title: String
     let detail: String
     var stageHeight: CGFloat = 168
@@ -730,7 +738,7 @@ private struct StyleCard: View {
         let shape = RoundedRectangle(cornerRadius: DP.Radius.l, style: .continuous)
         Button(action: action) {
             VStack(spacing: DP.Space.m) {
-                PortraitStage(image: image, busy: busy, height: stageHeight)
+                PortraitStage(style: style, image: image, busy: busy, height: stageHeight)
                 VStack(spacing: 3) {
                     Text(title).font(DP.name).foregroundStyle(selected ? DP.accentText : DP.ink)
                     Text(detail).font(DP.caption).foregroundStyle(DP.ink2).multilineTextAlignment(.center)
@@ -774,7 +782,7 @@ private struct IdentityStep: View {
                 SpeechBubble(text: model.personality.sample)
                     .id(model.personality)
                     .transition(.scale(scale: 0.9).combined(with: .opacity))
-                PortraitStage(image: model.portraits[model.style], busy: model.rendering, height: 300)
+                PortraitStage(style: model.style, image: model.portraits[model.style], busy: model.rendering, height: 300)
                     .padding(.top, 6)
             }
             .frame(width: 250)
