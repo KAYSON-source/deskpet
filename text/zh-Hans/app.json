@@ -1,6 +1,6 @@
 {
   "说明": "App 本体：桌宠在 App 里说的话（启动、换造型、跟班……）、提示框、聊天输入框下面的说明、分享、会说话的设置、台词本",
-  "app.default_pet.name": "团子",
+  "app.default_pet.name": "小团子",
   "app.say.launch.moved": "我搬家啦!\n现在 App 叫 Tufty~",
   "app.say.launch.back": "我回来啦~",
   "app.say.launch.first_run": "嗨! 我是团子~",

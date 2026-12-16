@@ -1239,7 +1239,15 @@ import PetVoice
     }
 
     private func refreshPanel() {
-        panelModel.update(pets: petInfos(), concealed: stage.isConcealed)
+        var pets = petInfos()
+        let screens = NSScreen.screens
+        for i in pets.indices where pets[i].status == .onDesk {
+            guard let a = actor(for: pets[i].id),
+                  let screen = screens.first(where: { $0.frame.contains(a.feet) }) else { continue }
+            pets[i].panelLocation = DPMenuModel.position(fraction: (a.feet.x - screen.frame.minX) / screen.frame.width,
+                                                     primary: screen == screens.first, walking: a.mode == .walking)
+        }
+        panelModel.update(pets: pets, concealed: stage.isConcealed)
         panelModel.pomodoro = pomodoroInfo()
     }
 
@@ -1249,6 +1257,10 @@ import PetVoice
         case .feed(let id):
             panelWindow.close()
             stage.spawnFood(near: actor(for: id))
+        case .chat(let id):
+            guard let a = actor(for: id), !a.isConcealed else { return }
+            panelWindow.close()
+            openChat(a)
         case .toggleSleep(let id):
             actor(for: id)?.toggleSleep()
         case .recall(let id):

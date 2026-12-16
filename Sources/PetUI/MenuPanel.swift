@@ -8,6 +8,7 @@ import PetCore
 /// 界面里（菜单栏面板、我的桌宠）能对桌宠做的事。界面只负责「用户想干什么」，真正去做由 App 处理
 package enum DPPetAction: Equatable {
     case feed(UUID)
+    case chat(UUID)
     case toggleSleep(UUID)
     case recall(UUID)
     case putOnDesk(UUID)
@@ -119,122 +120,174 @@ package enum DPPetAction: Equatable {
 
 // MARK: - 界面
 
-/// 点菜单栏 🐾 弹出来的玻璃面板：选中那只的头像、属性、快捷按钮；底部切换桌宠、新建一只
+extension DPMenuModel {
+    nonisolated package static func position(fraction: CGFloat, primary: Bool, walking: Bool) -> String {
+        let label: String
+        if fraction < 1.0 / 3 {
+            label = primary ? Tr.s("panel.sticker.mainLeft") : Tr.s("panel.sticker.otherLeft")
+        } else if fraction > 2.0 / 3 {
+            label = primary ? Tr.s("panel.sticker.mainRight") : Tr.s("panel.sticker.otherRight")
+        } else {
+            label = primary ? Tr.s("panel.sticker.mainCenter") : Tr.s("panel.sticker.otherCenter")
+        }
+        return walking ? Tr.s("panel.sticker.walking", ["位置": label]) : label
+    }
+
+    // 三只常驻，第四格在只有四只时直接放头像。切换后保持选中项可见。
+    var visiblePets: [DPPetInfo] {
+        guard pets.count > 4 else { return pets }
+        var first = Array(pets.prefix(3))
+        if let selected, !first.contains(where: { $0.id == selected.id }) { first[2] = selected }
+        return first
+    }
+
+    var morePets: [DPPetInfo] {
+        let shown = Set(visiblePets.map(\.id))
+        return pets.filter { !shown.contains($0.id) }
+    }
+}
+
 package struct DPMenuPanel: View {
     @ObservedObject var model: DPMenuModel
-    static let width: CGFloat = 300
-
+    static let width: CGFloat = 352
+    static let inset: CGFloat = 20
     package init(model: DPMenuModel) { self.model = model }
 
     package var body: some View {
         let pet = model.selected
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 18) {
             header(pet)
             if let pet {
-                VStack(spacing: 10) {
-                    DPStatBar(.hunger, value: pet.hunger)
-                    DPStatBar(.affection, value: pet.affection)
+                let low = DPStat.hunger.low.map { pet.hunger < $0 } ?? false
+                let layout = low ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 18))
+                layout {
+                    StickerStat(stat: .hunger, value: pet.hunger, food: true)
+                    StickerStat(stat: .affection, value: pet.affection, food: false)
+                }
+                if pet.status == .stored {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Button { model.perform(.putOnDesk(pet.id)) } label: {
+                            Label(Tr.s("panel.stored.putOnDesk"), systemImage: "arrow.down.to.line").frame(maxWidth: .infinity)
+                        }
+                        .dpButton(.primary)
+                        Text(Tr.s("panel.stored.hint")).font(DP.caption).foregroundStyle(DP.ink2)
+                    }
+                } else {
+                    StickerActions(pet: pet, concealed: model.concealed, perform: model.perform)
+                }
+                VStack(spacing: 0) {
+                    DPDivider().padding(.bottom, 10)
+                    if pet.status != .stored {
+                        let following = pet.status == .following
+                        StickerChoice(symbol: .pointer, label: Tr.s("panel.sticker.single"),
+                                      first: Tr.s("panel.sticker.desk"), second: Tr.s("panel.sticker.follow"),
+                                      secondSelected: following) {
+                            model.perform(.setFollower(following ? nil : pet.id))
+                        }
+                        .disabled(model.concealed)
+                        .opacity(model.concealed ? 0.45 : 1)
+                        .help(following ? Tr.s("ui.followRow.on") : model.followerName.map {
+                            Tr.s("ui.followRow.other", ["名字": $0])
+                        } ?? Tr.s("ui.followRow.off"))
+                    }
+                    StickerChoice(symbol: .eye, label: Tr.s("panel.sticker.all"),
+                                  first: Tr.s("ui.showHide.show"), second: Tr.s("ui.showHide.hide"),
+                                  secondSelected: model.concealed) { model.perform(.toggleConcealed) }
+                        .accessibilityLabel(Tr.s("panel.showHide.title"))
+                        .help((model.concealed ? Tr.s("panel.showHide.detail.hidden") : Tr.s("panel.showHide.detail.shown"))
+                              + (model.hideKeys.map { " · " + $0.joined() } ?? ""))
+                    if let p = model.pomodoro {
+                        DPPomodoroCard(info: p) { model.perform(.pomodoro($0)) }
+                            .padding(.horizontal, 12).frame(minHeight: 55)
+                            .background(StickerPalette.soft, in: RoundedRectangle(cornerRadius: 18))
+                            .padding(.top, 8)
+                    }
                 }
             }
-            content(pet)
-            if let p = model.pomodoro {
-                DPDivider()
-                DPPomodoroCard(info: p) { model.perform(.pomodoro($0)) }
-            }
-            DPDivider()
             footer
         }
-        .padding(DP.Space.l)
+        .padding(.horizontal, Self.inset)
+        .padding(.top, 21).padding(.bottom, 20)
         .frame(width: Self.width)
-        .dpGlass(cornerRadius: DP.Radius.xl)
+        .foregroundStyle(StickerPalette.ink)
+        .dpGlass(cornerRadius: 25, sticker: true)
+        .overlay {
+            RoundedRectangle(cornerRadius: 25, style: .continuous)
+                .strokeBorder(.linearGradient(colors: [.white.opacity(0.8), .white.opacity(0.25)],
+                                              startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+                .allowsHitTesting(false)
+        }
     }
-
-    // MARK: 顶部：选中的那只
 
     private func header(_ pet: DPPetInfo?) -> some View {
-        HStack(spacing: 10) {
-            // 点头像、名字：去「我的桌宠」看这只的详情
-            HStack(spacing: 10) {
-                DPAvatar(pet?.head, size: 44, status: pet?.status)
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 6) {
-                        Text(pet?.name ?? Tr.s("panel.header.noPet")).font(DP.name).foregroundStyle(DP.ink).lineLimit(1)
-                        // 状态标签永远完整显示，名字太长就让名字省略
-                        if let pet, pet.status != .onDesk { DPStatusChip(pet.status).fixedSize() }
+        HStack(spacing: 8) {
+            Button { if let pet { model.perform(.showPets(pet.id)) } } label: {
+                HStack(spacing: 10) {
+                    StickerAvatar(pet: pet, size: 55)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(pet?.name ?? Tr.s("panel.header.noPet"))
+                            .font(DP.titleFont(22, .bold)).lineLimit(1)
+                        Text(pet?.panelLocation ?? pet?.moodLine ?? Tr.s("panel.header.noPet.detail"))
+                            .font(DP.text(13, .semibold)).foregroundStyle(StickerPalette.muted)
+                            .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                     }
-                    Text(pet?.moodLine ?? Tr.s("panel.header.noPet.detail")).font(DP.callout).foregroundStyle(DP.ink2).lineLimit(1)
-                }
+                }.contentShape(Rectangle())
             }
-            .contentShape(Rectangle())
-            .onTapGesture { if let pet { model.perform(.showPets(pet.id)) } }
+            .buttonStyle(DPPressStyle())
+            .disabled(pet == nil)
+            .contextMenu { if let pet { avatarMenu(pet) } }
             .help(pet.map { Tr.s("panel.header.help", ["名字": $0.name]) } ?? "")
-            // 读屏：头像 + 名字 + 心情读成一句，能当按钮按
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(pet == nil ? [] : .isButton)
             .accessibilityHint(pet == nil ? "" : Tr.s("panel.header.a11yHint"))
-            .accessibilityAction { if let pet { model.perform(.showPets(pet.id)) } }
-            Spacer(minLength: 4)
-            DPIconButton("square.grid.2x2", help: Tr.s("panel.header.pets"), size: 28) { model.perform(.showPets(nil)) }
-            DPIconButton("gearshape", help: Tr.s("panel.header.settings"), size: 28) { model.perform(.settings) }
-        }
+            Spacer(minLength: 0)
+            tool("square.grid.2x2", Tr.s("panel.header.pets"), .showPets(nil))
+            tool("gearshape", Tr.s("panel.header.settings"), .settings)
+        }.frame(minHeight: 57)
     }
 
-    // MARK: 中间：能做的事
-
-    @ViewBuilder private func content(_ pet: DPPetInfo?) -> some View {
-        switch DPMenuModel.body(for: pet, concealed: model.concealed) {
-        case .stored:
-            VStack(alignment: .leading, spacing: 8) {
-                Button { if let pet { model.perform(.putOnDesk(pet.id)) } } label: {
-                    Label(Tr.s("panel.stored.putOnDesk"), systemImage: "arrow.down.to.line").frame(maxWidth: .infinity)
-                }
-                .dpButton(.primary)
-                Text(Tr.s("panel.stored.hint")).font(DP.caption).foregroundStyle(DP.ink3)
-            }
-        case .concealed, .actions:
-            // 全部隐藏时按钮照样摆着，只是灰掉（不整块换掉）；显示 / 隐藏在下面那一行
-            if let pet {
-                DPPetActionGrid(pet: pet, pets: model.pets, disabled: model.concealed, perform: model.perform)
-                DPFollowRow(pet: pet, follower: model.followerName, disabled: model.concealed, perform: model.perform)
-            }
-        }
-        if !model.pets.isEmpty {
-            HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(Tr.s("panel.showHide.title")).font(DP.text(12, .medium)).foregroundStyle(DP.ink)
-                    Text(model.concealed ? Tr.s("panel.showHide.detail.hidden") : Tr.s("panel.showHide.detail.shown"))
-                        .font(DP.caption).foregroundStyle(DP.ink3).lineLimit(1)
-                }
-                Spacer(minLength: 4)
-                DPShowHideSwitch(concealed: model.concealed, keys: model.hideKeys) { model.perform(.toggleConcealed) }
-            }
-        }
+    private func tool(_ symbol: String, _ title: String, _ action: DPPetAction) -> some View {
+        Button { model.perform(action) } label: {
+            Image(systemName: symbol).font(.system(size: 17, weight: .medium))
+                .frame(width: 28, height: 32).foregroundStyle(StickerPalette.muted).contentShape(Rectangle())
+        }.buttonStyle(.plain).help(title).accessibilityLabel(title)
     }
-
-    // MARK: 底部：所有桌宠 + 新建
 
     private var footer: some View {
-        HStack(spacing: 8) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(model.pets) { p in avatarButton(p) }
+        HStack(spacing: 10) {
+            ForEach(model.visiblePets) { p in avatarButton(p) }
+            let more = model.morePets
+            if !more.isEmpty {
+                Menu {
+                    ForEach(more) { p in
+                        Button(p.name) { model.select(p.id) }
+                    }
+                } label: {
+                    Text("+\(more.count)").font(DP.text(12, .semibold)).minimumScaleFactor(0.7)
+                        .frame(width: 34, height: 34)
                 }
-                .padding(3)   // 给选中的圈留地方
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: 34, height: 34)
+                .background(StickerPalette.avatar, in: Circle())
+                .accessibilityLabel(Tr.s("panel.sticker.more", ["数量": "\(more.count)"]))
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Button { model.perform(.newPet) } label: { Label(Tr.s("panel.footer.new"), systemImage: "plus") }
-                .dpButton(.primary, size: .small)
-                .fixedSize()
+            Spacer(minLength: 0)
+            Button { model.perform(.newPet) } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "plus")
+                    Text(Tr.s("panel.footer.new"))
+                }
+                .font(DP.text(13, .semibold)).foregroundStyle(StickerPalette.key)
+                .padding(.horizontal, 10).frame(height: 34)
+                .background(StickerPalette.soft, in: Capsule())
+            }.buttonStyle(DPPressStyle()).fixedSize()
         }
     }
 
     private func avatarButton(_ p: DPPetInfo) -> some View {
         let selected = p.id == model.selectedID
         return Button { model.select(p.id) } label: {
-            DPAvatar(p.head, size: 28)
+            StickerAvatar(pet: p, size: 34)
                 .grayscale(p.status == .stored ? 0.9 : 0)          // 收起来的：灰掉，一眼能看出不在桌面上
                 .opacity(p.status == .stored ? 0.6 : 1)
-                .overlay { Circle().strokeBorder(DP.accent, lineWidth: selected ? 2 : 0).padding(-3) }
+                .overlay { Circle().strokeBorder(StickerPalette.key, lineWidth: selected ? 2 : 0).padding(-3) }
         }
         .buttonStyle(DPPressStyle())
         .help(p.status == .stored ? Tr.s("panel.avatar.stored.help", ["名字": p.name]) : p.name)
@@ -248,7 +301,9 @@ package struct DPMenuPanel: View {
         Button(Tr.s("panel.menu.detail")) { model.perform(.showPets(p.id)) }
         if p.status == .stored {
             Button(Tr.s("panel.menu.putOnDesk")) { model.perform(.putOnDesk(p.id)) }
-        } else if !p.isDefault {
+        } else if p.isDefault {
+            Button(Tr.s("panel.action.replace")) { model.perform(.newPet) }
+        } else {
             Button(Tr.s("panel.menu.putAway")) { model.perform(.putAway(p.id)) }
                 .disabled(model.onDeskCount <= 1)
         }
@@ -266,7 +321,7 @@ package struct DPMenuPanel: View {
 // MARK: - 一只的快捷按钮
 
 /// 一只桌宠的四个快捷按钮：投喂、哄睡 / 叫醒、叫回来、收起（默认团子是「换成朋友」）。
-/// 菜单栏面板和详情页共用，两边一样；全部隐藏时也摆着，只是灰掉
+/// 详情页保留原有操作，菜单栏面板使用 StickerActions。
 package struct DPPetActionGrid: View {
     let pet: DPPetInfo
     let pets: [DPPetInfo]

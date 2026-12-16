@@ -6,6 +6,7 @@ import PetCore
 package struct DPPetInfo: Identifiable, Sendable {
     package let id: UUID
     package var name: String
+    package var panelLocation: String?
     package var head: CGImage?
     package var hunger: Double
     package var affection: Double

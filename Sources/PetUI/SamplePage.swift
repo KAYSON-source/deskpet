@@ -242,9 +242,9 @@ package struct DesignSamplePage: View {
                 DesktopScene()
                 MenuPanelMock(pets: pets)
                     .padding(.top, 26)
-                    .padding(.horizontal, 22)
+                    .scaleEffect(0.85, anchor: .top)
             }
-            .frame(height: 420)
+            .frame(height: 480)
             .clipShape(RoundedRectangle(cornerRadius: DP.Radius.l, style: .continuous))
             .overlay { RoundedRectangle(cornerRadius: DP.Radius.l, style: .continuous).strokeBorder(DP.hairline, lineWidth: 0.5) }
         }
@@ -411,7 +411,7 @@ package struct StylePreviewCard: View {
         HStack(alignment: .top, spacing: DP.Space.xl) {
             ZStack(alignment: .top) {
                 DesktopScene()
-                MenuPanelMock(pets: pets).padding(.top, 26).padding(.horizontal, 18)
+                MenuPanelMock(pets: pets).padding(.top, 26).scaleEffect(0.80, anchor: .top)
             }
             .frame(width: 326, height: 438)
             .clipShape(RoundedRectangle(cornerRadius: DP.Radius.l, style: .continuous))

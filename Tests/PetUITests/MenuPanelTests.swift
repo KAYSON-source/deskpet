@@ -68,3 +68,40 @@ private func pet(_ name: String, _ s: DPPetStatus, id: UUID = UUID()) -> DPPetIn
     #expect(DPPetStatus.following.isOnDesk)
     #expect(pet("跟班", .following).moodLine == "跟着你的鼠标跑")
 }
+
+@Test func panelGlassRespectsAccessibilitySettings() {
+    for mode in [DPGlassMode.automatic, .frosted, .flat] {
+        #expect(mode.resolved(reduceTransparency: false, increasedContrast: false) == mode)
+        #expect(mode.resolved(reduceTransparency: true, increasedContrast: false) == .flat)
+        #expect(mode.resolved(reduceTransparency: false, increasedContrast: true) == .flat)
+        #expect(mode.resolved(reduceTransparency: true, increasedContrast: true) == .flat)
+    }
+}
+
+@MainActor @Test func panelActionsAdaptToMeasuredLabels() {
+    let width = DPMenuPanel.width - 2 * DPMenuPanel.inset
+    let short = ["Feed", "Nap", "Recall", "Save"]
+    #expect(StickerActions.columnCount(labels: short, width: width) == 4)
+    #expect(StickerActions.columnCount(labels: short, width: 100) == 2)
+    let long = ["Feed", "Nap", "Recall", "Replace with a friend"]
+    #expect(StickerActions.columnCount(labels: long, width: width) == 2)
+}
+
+@MainActor @Test func overflowKeepsSelectedPetVisible() {
+    let m = DPMenuModel()
+    let pets = (1...6).map { pet(String($0), .onDesk) }
+    m.update(pets: pets, concealed: false)
+    #expect(m.visiblePets.map(\.id) == pets.prefix(3).map(\.id))
+    #expect(m.morePets.count == 3)
+    m.select(pets[5].id)
+    #expect(m.visiblePets.last?.id == pets[5].id)
+    #expect(Set((m.visiblePets + m.morePets).map(\.id)) == Set(pets.map(\.id)))
+    m.update(pets: Array(pets.prefix(4)), concealed: false)
+    #expect(m.visiblePets.count == 4 && m.morePets.isEmpty)
+}
+
+@Test func menuPositionMatchesScreenAndMotion() {
+    #expect(DPMenuModel.position(fraction: 0.85, primary: true, walking: true) == "在主屏右侧散步")
+    #expect(DPMenuModel.position(fraction: 0.5, primary: true, walking: false) == "在主屏中间")
+    #expect(DPMenuModel.position(fraction: 0.15, primary: false, walking: false) == "在副屏左侧")
+}
