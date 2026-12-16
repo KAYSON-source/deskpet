@@ -73,8 +73,9 @@ public static class Gallery
     {
         ImageSource? Head() => avatarPng is { } p && File.Exists(p) ? Load(p) : null;
         var all = new List<string>();
-        all.AddRange(RenderAll(outDir, "flat-compare", _ => FlatPanelSheet.Compare(Head(), dango), FlatPanelSheet.CompareWidth, languages, themes));
+        all.AddRange(RenderAll(outDir, "panel-compare", _ => FlatPanelSheet.Compare(Head(), dango), FlatPanelSheet.CompareWidth, languages, themes));
         all.AddRange(RenderAll(outDir, "flat-all", _ => FlatPanelSheet.All(Head(), dango), FlatPanelSheet.AllWidth, languages, themes));
+        all.AddRange(RenderAll(outDir, "cream-all", _ => FlatPanelSheet.AllCream(Head(), dango), FlatPanelSheet.AllWidth, languages, themes));
         return all;
     }
 
