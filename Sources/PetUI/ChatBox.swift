@@ -8,6 +8,7 @@ import PetCore
 
 /// 输入框的状态
 @MainActor package final class DPChatModel: ObservableObject {
+    package var head: CGImage?
     @Published package var petName = ""
     @Published package var text = ""
     /// 在等它回话（这时不能再发）
@@ -35,14 +36,15 @@ import PetCore
 package struct DPChatBox: View {
     @ObservedObject var model: DPChatModel
     @FocusState private var focused: Bool
-    package static let width: CGFloat = 270
+    package static let width: CGFloat = 320
 
     package init(model: DPChatModel) { self.model = model }
 
     package var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                TextField("", text: $model.text, prompt: Text(Tr.s("talk.chatBox.placeholder", ["名字": model.petName])).foregroundStyle(DP.ink3))
+                DPAvatar(model.head, size: 34).accessibilityHidden(true)
+                TextField("", text: $model.text, prompt: Text(Tr.s("talk.chatBox.placeholder", ["名字": model.petName])).foregroundStyle(DP.ink2))
                     .textFieldStyle(.plain)
                     .font(DP.body)
                     .foregroundStyle(DP.ink)
@@ -50,14 +52,14 @@ package struct DPChatBox: View {
                     .onSubmit { model.send() }
                     .accessibilityLabel(Tr.s("talk.chatBox.fieldLabel", ["名字": model.petName]))
                 if model.waiting {
-                    ProgressView().controlSize(.small).frame(width: 22, height: 22)
+                    ProgressView().controlSize(.small).frame(width: 27, height: 27)
                         .accessibilityLabel(Tr.s("talk.chatBox.thinking", ["名字": model.petName]))
                 } else {
                     Button { model.send() } label: {
                         Image(systemName: "arrow.up.circle.fill")
-                            .font(.system(size: 21))
+                            .font(.system(size: 27))
                             .symbolRenderingMode(.palette)
-                            .foregroundStyle(DP.onAccent, model.canSend ? DP.accent : DP.ink3.opacity(0.5))
+                            .foregroundStyle(DP.onAccent, model.canSend ? StickerPalette.key : DP.ink3.opacity(0.5))
                     }
                     .buttonStyle(.plain)
                     .disabled(!model.canSend)
@@ -65,9 +67,10 @@ package struct DPChatBox: View {
                     .accessibilityLabel(Tr.s("talk.chatBox.send"))
                 }
             }
-            .padding(.leading, 12)
-            .padding(.trailing, 7)
-            .frame(height: 38)
+            .padding(.leading, 8)
+            .padding(.trailing, 10)
+            .frame(height: 50)
+            .background(StickerPalette.soft, in: RoundedRectangle(cornerRadius: 17))
             if let note = model.note {
                 HStack(spacing: 6) {
                     Text(note).font(DP.caption).foregroundStyle(DP.ink2)
@@ -81,8 +84,9 @@ package struct DPChatBox: View {
                 .padding(.bottom, 8)
             }
         }
+        .padding(5)
         .frame(width: Self.width)
-        .dpGlass(cornerRadius: DP.Radius.l)
+        .dpGlass(cornerRadius: 22, sticker: true)
         .onAppear { focused = true }
     }
 }

@@ -73,3 +73,13 @@ private func pet(_ name: String, _ s: DPPetStatus, affection: Double = 10, isDef
     #expect(p.dayCount(now: cal.date(byAdding: .day, value: -3, to: came)!, calendar: cal) == 1)     // 时钟被往回调了
     #expect(pet("团子", .onDesk, isDefault: true).dayCount() == nil)
 }
+
+@Test func cardPreviewTracksAppearanceOnly() {
+    var info = pet("A", .onDesk)
+    let original = DPCardPreviewKey(info)
+    info.hunger = 25
+    info.affection = 90
+    #expect(original == DPCardPreviewKey(info))
+    info.style = .cat
+    #expect(original != DPCardPreviewKey(info))
+}

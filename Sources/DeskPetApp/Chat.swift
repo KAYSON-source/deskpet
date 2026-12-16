@@ -30,6 +30,7 @@ extension AppDelegate {
         guard !a.isConcealed, stage.actors.contains(where: { $0 === a }) else { return }
         let m = DPChatModel()
         m.petName = a.name
+        m.head = a.headImage
         m.waiting = chatTasks[a.petID ?? Self.defaultPetID] != nil
         m.onSend = { [weak self, weak a] t in
             guard let self, let a else { return }
