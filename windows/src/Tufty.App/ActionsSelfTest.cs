@@ -843,6 +843,57 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
             dressed.SetOutfit(new Outfit());
             yield return Until(3, () => dressed.OutfitShown.IsEmpty);
             r.Check("全部摘下：都不画了", ok);
+
+            // 建好以后换造型、换装扮（Mac 详情页 6 格、右键「造型」「装扮」）
+            var did = made.Id;
+            var originalStyle = dressed.Style;
+            var menu = app.PetMenu(dressed);
+            var styleMenu = menu.FirstOrDefault(i => i.Text == Text.One("menu.pet.style", ("造型", BodyCatalog.Name(dressed.Style))));
+            var outfitMenu = menu.FirstOrDefault(i => i.Text == Text.One("menu.outfit.title", ("装扮", new Outfit().Summary)));
+            r.Check("右键菜单有「造型」（6 种）和「装扮」（帽子 / 眼镜 / 脖子）", styleMenu?.Sub?.Count == 6 && outfitMenu?.Sub?.Count == 3
+                    && outfitMenu.Sub[1].Enabled);
+            int cat = Array.FindIndex(BodyCatalog.All, t => t.Id == PetStyle.Cat);
+            app.RunPet(dressed, (int)TuftyApp.PetCmd.StyleBase + cat);
+            r.Check("右键换成猫猫：存档、桌面上的都换了", app.Store.Profile(did)?.Style == PetStyle.Cat && dressed.Style == PetStyle.Cat);
+            app.RunPet(dressed, (int)TuftyApp.PetCmd.HatBase + 1 + Array.IndexOf(Enum.GetValues<HatKind>(), HatKind.Crown));
+            Here(dressed);
+            yield return Until(3, () => dressed.OutfitShown.Hat == HatKind.Crown);
+            r.Check("右键戴皇冠：存档里记下、头上画出来、说了句话", ok && app.Store.Profile(did)?.Wearing.Hat == HatKind.Crown
+                    && Text.Lines("app.say.outfit_changed").Contains(dressed.LastSaid), dressed.LastSaid ?? "");
+            r.Check("戴了东西：右键「装扮」最后有「全部摘掉」", app.PetMenu(dressed).Any(i => i.Sub?.Any(x => x.Id == (int)TuftyApp.PetCmd.TakeOffAll) == true));
+            Shot("右键换造型和装扮", [dressed]);
+            app.RunPet(dressed, (int)TuftyApp.PetCmd.TakeOffAll);
+            r.Check("右键「全部摘掉」：存档里也清空了", app.Store.Profile(did)?.Outfit == null && dressed.Outfit.IsEmpty);
+
+            // 详情页：点造型格子、装扮小按钮（界面发的就是这两个操作）
+            app.PetsModel.Perform(new PetAction.SetStyle(did, PetStyle.Paper));
+            app.PetsModel.Perform(new PetAction.SetOutfit(did, new Outfit(HatKind.Party, GlassesKind.Heart, NeckKind.Bowtie)));
+            var info = app.PetInfos().First(i => i.Id == did);
+            r.Check("详情页换成纸片人、戴派对帽 + 爱心眼镜 + 领结：列表里也是新的", info.Style == PetStyle.Paper.RawValue
+                    && info is { Hat: HatKind.Party, Glasses: GlassesKind.Heart, Neck: NeckKind.Bowtie, CanWearGlasses: true });
+            var portraits = BodyCatalog.All.Select(t => app.PortraitOf(did, t.Id)).ToList();
+            r.Check("6 种造型的全身照都画出来了", portraits.All(x => x is { Width: > 20, Height: > 20 }));
+            r.Check("全身照记住了（再要一次是同一张）", ReferenceEquals(portraits[0], app.PortraitOf(did, BodyCatalog.All[0].Id)));
+            app.ShowPets(did, focus: false);
+            yield return Until(2, () => app.PetsWin.IsShown && app.PetsModel.OpenId == did);
+            SavePng(app.PetsWin.Render(), "pets-detail-dressed");
+            r.Check("详情页画出来了（全身照、6 格造型、装扮）", app.PetsWin.Render() is { PixelWidth: > 1000 });
+
+            // 收起来以后：全身照照样戴眼镜（后台补找眼睛，找到了换一张）
+            app.PetsModel.Perform(new PetAction.PutAway(did));
+            r.Check("收起来了", stage.Actor(did) == null);
+            var storedBefore = app.PortraitOf(did, PetStyle.Hoodie);
+            yield return Until(60, () => app.FacesPending == 0);
+            var storedAfter = app.PortraitOf(did, PetStyle.Hoodie);
+            r.Check("收起来的那只戴着眼镜：找眼睛时先用头像，找到了换成全身照", storedBefore == null && storedAfter != null);
+            yield return Sleep(0.3);
+            SavePng(app.PetsWin.Render(), "pets-detail-stored-dressed");
+            app.PetsModel.Perform(new PetAction.SetOutfit(did, new Outfit()));
+            app.PetsModel.Perform(new PetAction.SetStyle(did, originalStyle));
+            r.Check("收起来的也能换回原来的造型、摘掉装扮", app.Store.Profile(did) is { } back && back.Style == originalStyle && back.Outfit == null);
+            app.PetsModel.Perform(new PetAction.PutOnDesk(did));
+            yield return Until(5, () => stage.Actor(did) != null);
+            app.PetsWin.Close();
         }
 
         // 没有原图的老桌宠：不能重新修图
@@ -1058,14 +1109,16 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         var was = a.Personality;
         app.RunPet(a, (int)TuftyApp.PetCmd.PersonalityBase + (int)other);
         r.Check("性格子菜单：换了、存了，打勾跟着换", a.Personality == other && app.Store.Profile(a.PetID!.Value)?.Temper == other
-                && app.PetMenu(a).First(i => i.Sub != null).Sub!.Single(i => i.Checked).Id == (int)TuftyApp.PetCmd.PersonalityBase + (int)other);
+                && app.PetMenu(a).First(i => i.Sub?.Any(x => x.Id == (int)TuftyApp.PetCmd.PersonalityBase) == true).Sub!.Single(i => i.Checked).Id == (int)TuftyApp.PetCmd.PersonalityBase + (int)other);
         app.RunPet(a, (int)TuftyApp.PetCmd.PersonalityBase + (int)was);
         app.RunPet(a, (int)TuftyApp.PetCmd.Detail);
         yield return Sleep(0.4);
         r.Check("「详情…」打开我的桌宠，就是这一只", app.PetsWin.IsShown && app.PetsModel.OpenId == a.PetID);
         app.PetsWin.Close();
         var dango = stage.Actor(null);
-        r.Check("默认团子：没有性格、收起、删除", dango == null || app.PetMenu(dango).All(i => i.Sub?.Any(x => x.Id >= (int)TuftyApp.PetCmd.PersonalityBase && x.Id < TuftyApp.PomodoroBase) != true && i.Id != (int)TuftyApp.PetCmd.Delete && i.Id != (int)TuftyApp.PetCmd.PutAway));
+        r.Check("默认团子：没有性格、装扮、收起、删除", dango == null || app.PetMenu(dango).All(i => i.Sub?.Any(x => x.Id >= (int)TuftyApp.PetCmd.PersonalityBase && x.Id < (int)TuftyApp.PetCmd.StyleBase) != true
+                && i.Sub?.Any(x => x.Sub != null) != true && i.Id != (int)TuftyApp.PetCmd.Delete && i.Id != (int)TuftyApp.PetCmd.PutAway));
+        r.Check("默认团子：能换造型（和 Mac 一样）", dango == null || app.PetMenu(dango).Any(i => i.Sub?.Count == BodyCatalog.All.Length && i.Sub.All(x => x.Id >= (int)TuftyApp.PetCmd.StyleBase && x.Id < (int)TuftyApp.PetCmd.HatBase)));
 
         // 拖文件给它吃：窗口接得住，文件进回收站，说一句
         r.Check("桌宠的窗口接得住拖来的文件", stage.Actors.All(x => x.AcceptsFiles));

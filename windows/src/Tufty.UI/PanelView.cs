@@ -282,6 +282,11 @@ public static class PanelView
             menu.Items.Add(Item(Text.One("panel.menu.putOnDesk"), () => m.Perform(new PetAction.PutOnDesk(p.Id))));
         else if (!p.IsDefault)
             menu.Items.Add(Item(Text.One("panel.menu.putAway"), () => m.Perform(new PetAction.PutAway(p.Id)), m.OnDeskCount > 1));
+        if (p.Status != PetStatus.Stored)
+        {
+            menu.Items.Add(new Separator());
+            menu.Items.Add(PetMenus.Style(p, m.Perform));
+        }
         if (!p.IsDefault)
         {
             menu.Items.Add(new Separator());

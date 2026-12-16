@@ -650,6 +650,40 @@ static class SelfTests
     }
 
     /// 装扮：6 种造型 × 每顶帽子、每副眼镜、每样脖子上的、一身全套；给了桌宠文件夹就用真照片（找五官才戴得了眼镜）
+    /// 「我的桌宠」出图用的全身照：照片头取 petDir 里的 head.png / body.png（找一次眼睛），默认团子用画的头
+    public static Func<Tufty.UI.PetInfo, Tufty.Core.PetStyle, System.Windows.Media.ImageSource?> SheetPortraits(string? petDir)
+    {
+        SKImage? head = petDir != null && File.Exists(Path.Combine(petDir, "head.png")) ? SKImage.FromEncodedData(Path.Combine(petDir, "head.png")) : null;
+        SKImage? body = petDir != null && File.Exists(Path.Combine(petDir, "body.png")) ? SKImage.FromEncodedData(Path.Combine(petDir, "body.png")) : null;
+        Tufty.Core.FaceFrames? face = null, bodyFace = null;
+        if (head != null && body != null)
+        {
+            using var cutter = new Tufty.Studio.PhotoCutter(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Tufty-models"));
+            face = cutter.Faces(head);
+            bodyFace = cutter.Faces(body);
+        }
+        var cache = new Dictionary<(Guid, string), System.Windows.Media.ImageSource?>();
+        return (p, style) =>
+        {
+            if (cache.TryGetValue((p.Id, style.RawValue), out var hit)) return hit;
+            bool photo = !p.IsDefault && head != null;
+            using var look = PetLooks.Make(style, photo ? head : null, Tufty.Core.PetDefaults.Shirt, Tufty.Core.PetDefaults.Skin,
+                                           photo ? body : null, photo ? face : null, photo ? bodyFace : null);
+            look.Outfit = p.Outfit;
+            using var still = Portrait.Render(look, 3);
+            System.Windows.Media.ImageSource? img = null;
+            if (still != null)
+            {
+                using var bmp = new SKBitmap(new SKImageInfo(still.Width, still.Height, SKColorType.Bgra8888, SKAlphaType.Premul));
+                still.ReadPixels(bmp.Info, bmp.GetPixels(), bmp.RowBytes, 0, 0);
+                var src = System.Windows.Media.Imaging.BitmapSource.Create(bmp.Width, bmp.Height, 288, 288, System.Windows.Media.PixelFormats.Pbgra32, null, bmp.GetPixels(), bmp.ByteCount, bmp.RowBytes);
+                src.Freeze();
+                img = src;
+            }
+            return cache[(p.Id, style.RawValue)] = img;
+        };
+    }
+
     public static int RenderOutfits(string dir, string? petDir)
     {
         Directory.CreateDirectory(dir);

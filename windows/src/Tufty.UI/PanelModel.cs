@@ -22,6 +22,13 @@ public sealed record PetInfo(Guid Id, string Name, ImageSource? Head, double Hun
     public bool CanEditCutout { get; init; }
     /// 人设（没有就是空的）
     public PetPersona Persona { get; init; } = new();
+    /// 戴着的东西（分开存三样，这样两份信息能直接比较有没有变）
+    public HatKind? Hat { get; init; }
+    public GlassesKind? Glasses { get; init; }
+    public NeckKind? Neck { get; init; }
+    public Outfit Outfit => new(Hat, Glasses, Neck);
+    /// 照片上找到了眼睛：戴得上眼镜（默认团子、没找到脸的戴不上）
+    public bool CanWearGlasses { get; init; }
 
     /// 亲密等级（亲密度每 20 点一级）
     public int Level => Bond.Level(Affection);
@@ -122,6 +129,10 @@ public abstract record PetAction
     public sealed record Rename(Guid Id, string Name) : PetAction;
     /// 换性格
     public sealed record SetPersonality(Guid Id, PetPersonality Personality) : PetAction;
+    /// 换造型（身体模板）
+    public sealed record SetStyle(Guid Id, PetStyle Style) : PetAction;
+    /// 换装扮（整套给出：要摘掉哪样就把那样设成 null）
+    public sealed record SetOutfit(Guid Id, Outfit Outfit) : PetAction;
     /// 改人设（已经整理过）
     public sealed record SetPersona(Guid Id, PetPersona Persona) : PetAction;
     /// 试听：桌面上的它按人设说一句

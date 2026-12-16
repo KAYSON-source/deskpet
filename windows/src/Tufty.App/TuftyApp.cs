@@ -81,6 +81,7 @@ sealed partial class TuftyApp : IDisposable
         SettingsModel.Perform = PerformSetting;
         SettingsWin = new SettingsWindow(SettingsModel);
         PetsModel.Perform = Perform;
+        PetsModel.Portrait = PortraitOf;
         Tray.Clicked = TrayClicked;
         Tray.RightClicked = (x, y) => { Panel.Close(); ShowTrayMenu(x, y); };
         Tray.HotKeyPressed = TogglePetsHidden;
@@ -172,6 +173,8 @@ sealed partial class TuftyApp : IDisposable
                 Personality = a.Personality,
                 CanEditCutout = a.PetID is Guid id && Store.SourcePhotoPath(id) != null,
                 Persona = a.Persona,
+                Hat = a.Outfit.Hat, Glasses = a.Outfit.Glasses, Neck = a.Outfit.Neck,
+                CanWearGlasses = a.PetID is Guid gid && CanWearGlasses(gid),
             };
         }).ToList();
         foreach (var p in profiles.Where(p => Stage.Actor(p.Id) == null))
@@ -185,6 +188,8 @@ sealed partial class TuftyApp : IDisposable
                 Personality = p.Temper,
                 CanEditCutout = Store.SourcePhotoPath(p.Id) != null,
                 Persona = p.Voice,
+                Hat = p.Wearing.Hat, Glasses = p.Wearing.Glasses, Neck = p.Wearing.Neck,
+                CanWearGlasses = p.HasFace,
             });
         }
         return list;
@@ -261,6 +266,12 @@ sealed partial class TuftyApp : IDisposable
             case PetAction.SetPersonality t:
                 SetPersonality(t.Id, t.Personality);
                 break;
+            case PetAction.SetStyle st:
+                SetStyle(st.Id, st.Style);
+                break;
+            case PetAction.SetOutfit so:
+                SetOutfit(so.Id, so.Outfit);
+                break;
             case PetAction.SetPersona sp:
                 SetPersona(sp.Id, sp.Persona);
                 break;
@@ -304,6 +315,43 @@ sealed partial class TuftyApp : IDisposable
             a.Personality = t;
             if (!Stage.IsConcealed) a.Say(Text.One($"personality.{Text.KeyOf(t)}.sample"));
             ScheduleBooks();
+        }
+    }
+
+    /// 换造型：存档，桌面上的马上换（默认团子不存，只换桌面上的；和 Mac setStyle 一样）
+    public void SetStyle(Guid id, PetStyle style)
+    {
+        style = BodyCatalog.Known(style);
+        if (id != DefaultPetID)
+        {
+            if (Store.Profile(id) is not { } p) return;
+            if (p.Style != style)
+            {
+                p.Style = style;
+                try { Store.SaveProfile(p); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Alert(Text.One("app.alert.outfit_failed"), e.Message); return; }
+            }
+        }
+        ActorFor(id)?.SetStyle(style);
+    }
+
+    /// 换装扮：存档，桌面上的马上戴上；戴上新东西说一句（和 Mac setOutfit 一样）
+    public void SetOutfit(Guid id, Outfit o)
+    {
+        if (Store.Profile(id) is not { } p) return;
+        var old = p.Wearing;
+        if (old.Hat == o.Hat && old.Glasses == o.Glasses && old.Neck == o.Neck) return;
+        p.Outfit = o.IsEmpty ? null : new Outfit(o.Hat, o.Glasses, o.Neck);
+        try { Store.SaveProfile(p); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Alert(Text.One("app.alert.outfit_failed"), e.Message); return; }
+        if (Stage.Actor(id) is { } a)
+        {
+            a.SetOutfit(o);
+            if (!Stage.IsConcealed && !o.IsEmpty)
+            {
+                var lines = Text.Lines("app.say.outfit_changed");
+                a.Say(lines[Random.Shared.Next(lines.Length)]);
+            }
         }
     }
 
@@ -375,7 +423,7 @@ sealed partial class TuftyApp : IDisposable
             (a ?? Stage.Actors.FirstOrDefault())?.Say(Text.One("app.say.delete_failed", ("原因", e.Message)));
             return;
         }
-        heads.Remove(id);
+        ForgetImages(id);
         CancelChats(id);
         if (a != null) Stage.Remove(a);
         RefillIfEmpty();
@@ -440,6 +488,7 @@ sealed partial class TuftyApp : IDisposable
             if (made.Face == null && made.Body == null) return;
             if (!Stage.Actors.Contains(a) || a.Head != head || a.BodyImage != body) return;
             a.SetLook(head, a.Shirt, a.Skin, body, made.Face, made.Body);
+            PetsModel.Redraw();         // 详情页的全身照能戴上眼镜了
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
@@ -798,8 +847,9 @@ sealed partial class TuftyApp : IDisposable
 
     const uint MF_CHECKED = 0x8, MF_SEPARATOR = 0x800;
 
-    /// 右键某一只的菜单（和 Mac petMenu 一样；跟它说话、造型、装扮、跟班、分享等那几项随 W2 / W7 加）
-    public enum PetCmd { Chat = 499, Detail = 500, EditCutout, Feed, Awake, Sleep, Undock, Dock, Recall, PutAway, Delete, NewPet, Follow, FollowBack, Share, PersonalityBase = 600 }
+    /// 右键某一只的菜单（和 Mac petMenu 一样）
+    public enum PetCmd { Chat = 499, Detail = 500, EditCutout, Feed, Awake, Sleep, Undock, Dock, Recall, PutAway, Delete, NewPet, Follow, FollowBack, Share,
+        PersonalityBase = 600, StyleBase = 620, HatBase = 640, GlassesBase = 660, NeckBase = 680, TakeOffAll = 699 }
 
     public List<TrayItem> PetMenu(PetActor a)
     {
@@ -810,6 +860,10 @@ sealed partial class TuftyApp : IDisposable
             new((int)PetCmd.Chat, Text.One("menu.pet.chat")),
             new((int)PetCmd.Detail, Text.One("menu.pet.detail")),
             TrayItem.Separator,
+            new(0, Text.One("menu.pet.style", ("造型", BodyCatalog.Name(a.Style))))
+            {
+                Sub = BodyCatalog.All.Select((t, i) => new TrayItem((int)PetCmd.StyleBase + i, t.Name, t.Id == BodyCatalog.Known(a.Style)) { Radio = true }).ToList(),
+            },
         };
         if (a.PetID is Guid id)
         {
@@ -817,6 +871,7 @@ sealed partial class TuftyApp : IDisposable
             {
                 Sub = Enum.GetValues<PetPersonality>().Select(t => new TrayItem((int)PetCmd.PersonalityBase + (int)t, PetPersonalityInfo.Title(t), t == a.Personality) { Radio = true }).ToList(),
             });
+            items.Add(OutfitMenu(a.Outfit, CanWearGlasses(id)));
             if (Store.SourcePhotoPath(id) != null) items.Add(new((int)PetCmd.EditCutout, Text.One("menu.pet.edit_cutout")));
             items.Add(TrayItem.Separator);
         }
@@ -843,6 +898,45 @@ sealed partial class TuftyApp : IDisposable
         items.Add(TrayItem.Separator);
         items.Add(new((int)PetCmd.NewPet, Text.One("menu.common.new_pet")));
         return items;
+    }
+
+    /// 「装扮」子菜单：帽子 / 眼镜 / 脖子上的各一层，第一项是「不戴」（和 Mac outfitMenu 一样）
+    static TrayItem OutfitMenu(Outfit o, bool glasses)
+    {
+        static List<TrayItem> Slot<T>(int baseId, T? cur, Func<T, string> name) where T : struct, Enum
+        {
+            var list = new List<TrayItem> { new(baseId, Text.One("menu.outfit.none"), cur == null) { Radio = true } };
+            var all = Enum.GetValues<T>();
+            for (int i = 0; i < all.Length; i++)
+                list.Add(new(baseId + 1 + i, name(all[i]), cur is { } c && c.Equals(all[i])) { Radio = true });
+            return list;
+        }
+        string Title(string part, string? now) => Text.One("menu.outfit.slot", ("部位", part), ("装扮", now ?? Text.One("menu.outfit.none")));
+        var sub = new List<TrayItem>
+        {
+            new(0, Title(Text.One("menu.outfit.hat"), o.Hat?.Name())) { Sub = Slot((int)PetCmd.HatBase, o.Hat, k => k.Name()) },
+            new(0, Title(Text.One("menu.outfit.glasses"), o.Glasses?.Name()), Enabled: glasses) { Sub = Slot((int)PetCmd.GlassesBase, o.Glasses, k => k.Name()) },
+            new(0, Title(Text.One("menu.outfit.neck"), o.Neck?.Name())) { Sub = Slot((int)PetCmd.NeckBase, o.Neck, k => k.Name()) },
+        };
+        if (!o.IsEmpty) sub.AddRange([TrayItem.Separator, new((int)PetCmd.TakeOffAll, Text.One("menu.outfit.take_off_all"))]);
+        return new(0, Text.One("menu.outfit.title", ("装扮", o.Summary))) { Sub = sub };
+    }
+
+    /// 装扮子菜单的一项换成整套装扮（不是装扮的项返回 null）
+    static Outfit? OutfitFor(Outfit o, int cmd)
+    {
+        static T? Kind<T>(int i) where T : struct, Enum => i == 0 ? null : Enum.GetValues<T>()[i - 1];
+        return cmd switch
+        {
+            >= (int)PetCmd.HatBase and < (int)PetCmd.GlassesBase when cmd - (int)PetCmd.HatBase <= Enum.GetValues<HatKind>().Length
+                => new Outfit(Kind<HatKind>(cmd - (int)PetCmd.HatBase), o.Glasses, o.Neck),
+            >= (int)PetCmd.GlassesBase and < (int)PetCmd.NeckBase when cmd - (int)PetCmd.GlassesBase <= Enum.GetValues<GlassesKind>().Length
+                => new Outfit(o.Hat, Kind<GlassesKind>(cmd - (int)PetCmd.GlassesBase), o.Neck),
+            >= (int)PetCmd.NeckBase and < (int)PetCmd.TakeOffAll when cmd - (int)PetCmd.NeckBase <= Enum.GetValues<NeckKind>().Length
+                => new Outfit(o.Hat, o.Glasses, Kind<NeckKind>(cmd - (int)PetCmd.NeckBase)),
+            (int)PetCmd.TakeOffAll => new Outfit(),
+            _ => null,
+        };
     }
 
     /// 执行右键菜单里的一项（菜单和自测都走这里）
@@ -872,7 +966,13 @@ sealed partial class TuftyApp : IDisposable
             case (int)PetCmd.Follow: SetFollower(a); break;
             case (int)PetCmd.FollowBack: SetFollower(null); break;
             case (int)Cmd.Show or (int)Cmd.Hide: Run((Cmd)cmd); break;
-            case >= (int)PetCmd.PersonalityBase when cmd - (int)PetCmd.PersonalityBase < Enum.GetValues<PetPersonality>().Length:
+            case >= (int)PetCmd.StyleBase and < (int)PetCmd.HatBase when cmd - (int)PetCmd.StyleBase < BodyCatalog.All.Length:
+                SetStyle(id, BodyCatalog.All[cmd - (int)PetCmd.StyleBase].Id);
+                break;
+            case >= (int)PetCmd.HatBase and <= (int)PetCmd.TakeOffAll when OutfitFor(a.Outfit, cmd) is { } outfit:
+                SetOutfit(id, outfit);
+                break;
+            case >= (int)PetCmd.PersonalityBase and < (int)PetCmd.StyleBase when cmd - (int)PetCmd.PersonalityBase < Enum.GetValues<PetPersonality>().Length:
                 if (a.PetID is Guid pid) SetPersonality(pid, (PetPersonality)(cmd - (int)PetCmd.PersonalityBase));
                 break;
         }
@@ -982,7 +1082,7 @@ sealed partial class TuftyApp : IDisposable
             return;
         }
         CreateWin?.Close();
-        heads.Remove(id);
+        ForgetImages(id);
         if (Stage.Actor(id) is { } a)
         {
             a.SetLook(assets.Head, assets.Shirt, assets.Skin, assets.Body, assets.Face, assets.BodyFace);

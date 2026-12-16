@@ -477,17 +477,25 @@ public static class Portrait
     /// 裁掉四周全透明的部分（留一点边，阴影不会被切掉）
     public static SKImage? Trimmed(SKImage img, int margin = 0)
     {
-        using var bmp = SKBitmap.FromImage(img);
-        int w = bmp.Width, h = bmp.Height, minX = w, minY = h, maxX = -1, maxY = -1;
+        // 直接读像素内存（逐个 GetPixel 太慢：详情页一次要画 7 张 780×780 的）
+        int w = img.Width, h = img.Height, minX = w, minY = h, maxX = -1, maxY = -1;
+        using var bmp = new SKBitmap(new SKImageInfo(w, h, SKColorType.Bgra8888, SKAlphaType.Premul));
+        if (!img.ReadPixels(bmp.Info, bmp.GetPixels(), bmp.RowBytes, 0, 0)) return img.Subset(SKRectI.Create(0, 0, w, h));
+        var px = bmp.GetPixelSpan();
+        int stride = bmp.RowBytes;
         for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++)
-                if (bmp.GetPixel(x, y).Alpha > 8)
+        {
+            var row = px.Slice(y * stride, w * 4);
+            for (int x = 3; x < row.Length; x += 4)
+                if (row[x] > 8)
                 {
-                    if (x < minX) minX = x;
-                    if (x > maxX) maxX = x;
+                    int cx = x >> 2;
+                    if (cx < minX) minX = cx;
+                    if (cx > maxX) maxX = cx;
                     if (y < minY) minY = y;
                     if (y > maxY) maxY = y;
                 }
+        }
         if (maxX < minX || maxY < minY) return null;     // 什么都没画出来
         var r = SKRectI.Create(minX - margin, minY - margin, maxX - minX + 1 + 2 * margin, maxY - minY + 1 + 2 * margin);
         r.Intersect(SKRectI.Create(0, 0, w, h));
