@@ -59,7 +59,7 @@ private struct DPGlassBackground<S: Shape>: ViewModifier {
         return DP.surface.color(scheme)
     }
     private var paperOpacity: Double {
-        if sticker { return scheme == .dark ? 0.87 : 0.76 }
+        if sticker { return scheme == .dark ? 0.85 : 0.62 }
         return scheme == .dark ? 0.40 : 0.60
     }
     @Environment(\.dpGlassMode) private var requested

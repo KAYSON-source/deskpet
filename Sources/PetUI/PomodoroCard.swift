@@ -46,6 +46,30 @@ struct DPPomodoroCard: View {
     let send: (DPPomodoroCommand) -> Void
 
     var body: some View {
+        if info.phase == .idle {
+            HStack(spacing: 8) {
+                StickerGlyph.timer.stroke(style: StrokeStyle(lineWidth: 1.8, lineCap: .round))
+                    .frame(width: 21, height: 21)
+                    .foregroundStyle(StickerPalette.key).accessibilityHidden(true)
+                Text(Tr.s("ui.pomodoroCard.title")).font(DP.text(14, .semibold))
+                    .help(info.doneText).accessibilityValue(info.doneText)
+                Spacer(minLength: 0)
+                Button { send(.start) } label: {
+                    Text(Tr.s("ui.pomodoroCard.start", ["分钟": "\(info.focusMinutes)"]))
+                        .font(DP.text(13, .semibold)).foregroundStyle(DPColor(0xFFFFFF, 0x14243A))
+                        .padding(.horizontal, 13).frame(minHeight: 33)
+                        .background(StickerPalette.key, in: RoundedRectangle(cornerRadius: 11))
+                }
+                .buttonStyle(DPPressStyle()).fixedSize().help(Tr.s("ui.pomodoroCard.startHelp"))
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(Tr.s("ui.pomodoroCard.a11yIdle", ["完成情况": info.doneText]))
+        } else {
+            activeCard
+        }
+    }
+
+    private var activeCard: some View {
         HStack(spacing: 10) {
             ZStack {
                 Circle().fill(tint.opacity(0.16))
@@ -55,41 +79,29 @@ struct DPPomodoroCard: View {
             }
             .frame(width: 32, height: 32)
             VStack(alignment: .leading, spacing: 2) {
-                if info.phase == .idle {
-                    Text(Tr.s("ui.pomodoroCard.title")).font(DP.headline).foregroundStyle(DP.ink)
-                } else {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(info.paused ? Tr.s("ui.pomodoroCard.paused") : info.phase.title).font(DP.headline).foregroundStyle(DP.ink)
-                        Text(info.clock).font(DP.text(17, .semibold).monospacedDigit())
-                            .foregroundStyle(info.paused ? DP.ink3 : DP.ink)
-                    }
-                    .lineLimit(1).fixedSize()
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(info.paused ? Tr.s("ui.pomodoroCard.paused") : info.phase.title).font(DP.headline).foregroundStyle(DP.ink)
+                    Text(info.clock).font(DP.text(17, .semibold).monospacedDigit())
+                        .foregroundStyle(info.paused ? DP.ink3 : DP.ink)
                 }
-                Text(info.phase == .idle ? info.doneText : info.progressText)
+                .lineLimit(1).fixedSize()
+                Text(info.progressText)
                     .font(DP.caption).foregroundStyle(DP.ink2).lineLimit(2)
             }
             Spacer(minLength: 4)
-            if info.phase == .idle {
-                Button { send(.start) } label: { Text(Tr.s("ui.pomodoroCard.start", ["分钟": "\(info.focusMinutes)"])) }
-                    .dpButton(.primary, size: .small)
-                    .fixedSize()
-                    .help(Tr.s("ui.pomodoroCard.startHelp"))
-            } else {
-                HStack(spacing: 6) {
-                    if info.paused {
-                        DPIconButton("play.fill", help: Tr.s("ui.pomodoroCard.resume"), size: 26) { send(.resume) }
-                    } else {
-                        DPIconButton("pause.fill", help: Tr.s("ui.pomodoroCard.pause"), size: 26) { send(.pause) }
-                    }
-                    DPIconButton("forward.end.fill", help: info.phase == .focus ? Tr.s("ui.pomodoroCard.skipFocus") : Tr.s("ui.pomodoroCard.skipBreak"),
-                                 size: 26) { send(.skip) }
-                    DPIconButton("stop.fill", help: Tr.s("ui.pomodoroCard.stop"), size: 26) { send(.stop) }
+            HStack(spacing: 6) {
+                if info.paused {
+                    DPIconButton("play.fill", help: Tr.s("ui.pomodoroCard.resume"), size: 26) { send(.resume) }
+                } else {
+                    DPIconButton("pause.fill", help: Tr.s("ui.pomodoroCard.pause"), size: 26) { send(.pause) }
                 }
+                DPIconButton("forward.end.fill", help: info.phase == .focus ? Tr.s("ui.pomodoroCard.skipFocus") : Tr.s("ui.pomodoroCard.skipBreak"),
+                             size: 26) { send(.skip) }
+                DPIconButton("stop.fill", help: Tr.s("ui.pomodoroCard.stop"), size: 26) { send(.stop) }
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(info.phase == .idle ? Tr.s("ui.pomodoroCard.a11yIdle", ["完成情况": info.doneText])
-                            : Tr.s("ui.pomodoroCard.a11y", ["状态": info.summary, "完成情况": info.doneText]))
+        .accessibilityLabel(Tr.s("ui.pomodoroCard.a11y", ["状态": info.summary, "完成情况": info.doneText]))
     }
 
     private var tint: DPColor { info.phase.isBreak ? DP.sage : DP.brick }
