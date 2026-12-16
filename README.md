@@ -1,8 +1,58 @@
-# Tufty（macOS 桌宠）
+<p align="center">
+  <img src="docs/design/tufty.png" width="100%" alt="Tufty · 让照片里的朋友，住进桌面。支持 macOS 和 Windows">
+</p>
 
-把朋友的照片变成桌面宠物。抠图全部在本机用 Apple Vision 完成，照片不会上传。
+<p align="center">
+  <strong>把一张照片变成会散步、会打盹、会跟着鼠标跑的桌宠。</strong><br>
+  Turn a photo into a little desktop companion. Start with Tufty, no photo needed.
+</p>
 
-## 运行
+<p align="center">
+  <a href="#快速开始">快速开始</a>　·　<a href="#玩法">玩法</a>　·　<a href="#造型">六种造型</a>　·　<a href="windows/MAC_GAPS.md">Windows 进度</a>　·　<a href="ARCHITECTURE.md">开发文档</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/KAYSON-source/deskpet/actions/workflows/windows.yml"><img alt="Windows 构建与测试" src="https://github.com/KAYSON-source/deskpet/actions/workflows/windows.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/KAYSON-source/deskpet/actions/workflows/shared-answers.yml"><img alt="跨平台规则校验" src="https://github.com/KAYSON-source/deskpet/actions/workflows/shared-answers.yml/badge.svg?branch=main"></a>
+</p>
+
+## 认识团子
+
+第一次打开，团子就住在桌面上了。拖起它轻轻一甩，看看落地时会弹几下。等你忙起来，它会躲到屏幕边上，留半个脑袋等你回来。
+
+| <img src="site/img/typing.png" width="108" alt="团子敲键盘"> | <img src="site/img/mochi.png" width="108" alt="圆滚滚的团子"> | <img src="site/img/perched.png" width="108" alt="团子坐在窗口边"> |
+|:---:|:---:|:---:|
+| **一起专注** | **换个模样** | **陪你工作** |
+| 开个 25 分钟番茄钟 | 从小猫到西装，试试六种造型 | 在窗口边坐坐，或跟着指针走 |
+
+界面支持简体中文、英语和韩语。照片抠图在本机完成。可选的联网 AI 对话会向所配置的服务发送对话内容。
+
+## 快速开始
+
+当前提供源码构建。下方玩法和快捷键以 macOS 为例，Windows 版仍在补齐部分操作，详见[双端差异](windows/MAC_GAPS.md)。
+
+### macOS 14 及以上
+
+安装 Xcode 命令行工具后，在仓库根目录运行以下命令。生成的应用留在本地构建目录，已有安装保持不变。
+
+```bash
+DESKPET_NO_INSTALL=1 ./build_app.sh
+open build/Tufty.app
+```
+
+点菜单栏的爪印就能投喂。想让桌面安静下来，按 **⌃⌥P** 隐藏全部桌宠，再按一次就能找回来。
+
+### Windows 10 22H2 或 Windows 11 · x64
+
+安装 .NET 10 SDK 后，在仓库根目录打开 PowerShell。
+
+```powershell
+dotnet build windows/Tufty.slnx -c Release
+dotnet run --project windows/src/Tufty.App/Tufty.App.csproj -c Release
+```
+
+<details>
+<summary>macOS 安装、打包与签名说明</summary>
 
 ```bash
 ./build_app.sh          # 生成 build/Tufty.app，并装一份到 /Applications/Tufty.app（改名前装的 DeskPet.app 挪到废纸篓）
@@ -17,6 +67,8 @@ open /Applications/Tufty.app
 App 叫 Tufty（2026-12-08 定名；之前临时叫 DeskPet / 桌宠），标识 `io.github.kayson-source.tufty`，版本号在 `build_app.sh` 里（内部版本号 = 提交次数）。打包时打开「加固运行时」（公证必须开），要额外声明的权限在 `Resources/Tufty.entitlements`（只有日历）。现在用本机证书「DeskPet Local Signing」签名，别人下载后打开会被系统拦，等开发者账号（7.3）。
 
 App 图标是用代码画的（现在用的是 `Sources/DeskPetApp/AppIconFlat.swift` 里平面风格的「探头」D 白底黑标，`AppIconFlat.chosen`），改了画法后运行 `./make_icon.sh` 重新生成 `Resources/AppIcon.icns`（打包时会带上）。
+
+</details>
 
 ## 玩法
 
@@ -86,6 +138,9 @@ App 图标是用代码画的（现在用的是 `Sources/DeskPetApp/AppIconFlat.s
 
 ## 开发
 
+<details>
+<summary>展开 macOS 开发、自测和诊断命令</summary>
+
 ```bash
 ./test.sh                                              # 单元测试（存储、大脑、身体物理、窗口顶边、舞台、联动、各造型的动作、气泡、抠图、界面风格和对比度）
 .build/debug/Tufty --snapshot <目录> [--photo <照片>]   # 不开窗口，把每种造型的各个动作渲染成 sheet.png（一行一种），actions.png 是坐 / 坐在窗口边上 / 两种趴 / 打滚 / 伸懒腰，palettes.png 是颜色取自照片的造型在 8 种衣服颜色下的样子
@@ -122,3 +177,5 @@ DESKPET_DATA_DIR=<副本> .build/debug/Tufty --open-create <照片> [light|dark]
 设置 → 外观可以换界面风格（雾蓝（默认）/ 陶土 / 奶糖 / 抹茶 / 樱花），桌宠的对话气泡也会跟着变，重启后记住。
 
 界面样板页（颜色、字体、组件，能切风格、浅色 / 深色、液态玻璃 / 旧系统效果）是开发用的，不在菜单里，用 `--open-ui-sample` 打开。
+
+</details>
