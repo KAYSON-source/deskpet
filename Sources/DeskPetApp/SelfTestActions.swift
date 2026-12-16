@@ -96,6 +96,10 @@ import PetStage
     // MARK: 步骤
 
     private func run() async {
+        // 场景截图和桌面上的复制会打断取文件等动作。只在真感官这一段接收。
+        let external: [PetLink] = [.screenshot, .copy]
+        check("截图和复制按保存的开关启动", external.allSatisfy { app.linkHub.isEnabled($0) == app.settings.isOn($0) })
+        for link in external { app.linkHub?.setEnabled(link, false) }
         await wait(800)
         guard let a = stage.actors.first else { check("数据副本里有桌宠在桌面上", false); return }
         let originalPlay = app.settings.windowPlay
@@ -548,7 +552,9 @@ import PetStage
         check("退出全屏不再安静", loud)
         for p in [a, b] { p.noteInteraction(); p.force(.idle, duration: 5) }
 
+        for link in [PetLink.screenshot, .copy] { app.linkHub?.setEnabled(link, app.settings.isOn(link)) }
         await realSensors(a, b)
+        for link in [PetLink.screenshot, .copy] { app.linkHub?.setEnabled(link, false) }
         await pomodoroRun(a, b)
         await downloadsRun(a, b)
         await calendarRun(a, b)
