@@ -71,6 +71,17 @@ switch (opts.Command)
         foreach (var f in Tufty.UI.Gallery.Pets(args[1], avatar, Pick(3), Pick(4), Pick(5), portraits)) Console.WriteLine($"  → {f}");
     }
         return 0;
+    case "--ui-panel-flat" when args.Length >= 2:
+    {
+        // 托盘面板扁平样稿评审图：--ui-panel-flat <dir> [头像.png] [语言,..|all] [风格,..|all]
+        string[]? Pick(int i) => args.Length > i && args[i] != "all" ? args[i].Split(',') : null;
+        using var dangoHead = Tufty.Stage.PetLooks.DefaultHead();
+        using var data = dangoHead.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+        var bmp = new System.Windows.Media.Imaging.BitmapImage();
+        bmp.BeginInit(); bmp.StreamSource = new MemoryStream(data.ToArray()); bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad; bmp.EndInit(); bmp.Freeze();
+        foreach (var f in Tufty.UI.Gallery.StickerPanel(args[1], args.Length >= 3 && args[2] != "none" ? args[2] : null, bmp, Pick(3), Pick(4))) Console.WriteLine($"  → {f}");
+        return 0;
+    }
     case "--ui-onboarding" when args.Length >= 2:
     {
         string[]? Pick(int i) => args.Length > i && args[i] != "all" ? args[i].Split(',') : null;

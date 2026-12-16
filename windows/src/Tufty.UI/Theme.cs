@@ -14,6 +14,17 @@ public readonly record struct DPColor(uint Light, uint Dark, double Alpha = 1)
     }
 
     public DPColor Opacity(double a) => this with { Alpha = Alpha * a };
+
+    /// 两种颜色按 t 混合（0 = a，1 = b；浅色、深色各混各的，透明度用 a 的）
+    public static DPColor Mix(DPColor a, DPColor b, double t)
+    {
+        static uint M(uint x, uint y, double t)
+        {
+            uint C(int sh) => (uint)Math.Round(((x >> sh) & 0xFF) * (1 - t) + ((y >> sh) & 0xFF) * t) << sh;
+            return C(16) | C(8) | C(0);
+        }
+        return new(M(a.Light, b.Light, t), M(a.Dark, b.Dark, t), a.Alpha);
+    }
 }
 
 /// 字体风格：系统 / 衬线 / 圆体（Mac 的 Font.Design）

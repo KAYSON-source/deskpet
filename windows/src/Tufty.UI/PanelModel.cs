@@ -22,6 +22,8 @@ public sealed record PetInfo(Guid Id, string Name, ImageSource? Head, double Hun
     public bool CanEditCutout { get; init; }
     /// 人设（没有就是空的）
     public PetPersona Persona { get; init; } = new();
+    /// 托盘面板第二行：在哪块屏幕的哪一边（「在主屏右侧散步」）。收起、隐藏、跟班时是 null，用心情那句
+    public string? PanelLocation { get; init; }
     /// 戴着的东西（分开存三样，这样两份信息能直接比较有没有变）
     public HatKind? Hat { get; init; }
     public GlassesKind? Glasses { get; init; }
@@ -97,6 +99,8 @@ public static class PersonalityLook
 public abstract record PetAction
 {
     public sealed record Feed(Guid Id) : PetAction;
+    /// 打开和它聊天的输入框（只打开，不会自动发消息）
+    public sealed record Chat(Guid Id) : PetAction;
     public sealed record ToggleSleep(Guid Id) : PetAction;
     public sealed record Recall(Guid Id) : PetAction;
     public sealed record PutOnDesk(Guid Id) : PetAction;
@@ -192,6 +196,34 @@ public sealed class PanelModel
     }
 
     public PetInfo? Selected => Pets.FirstOrDefault(p => p.Id == SelectedId);
+
+    /// 底部头像：四只以内全摆出来；五只及以上摆三只（选中的那只一定在里面），剩下的收进「+N」菜单（和 Mac visiblePets 一样）
+    public IReadOnlyList<PetInfo> VisiblePets
+    {
+        get
+        {
+            if (Pets.Count <= 4) return Pets;
+            var first = Pets.Take(3).ToList();
+            if (Selected is { } sel && !first.Any(p => p.Id == sel.Id)) first[2] = sel;
+            return first;
+        }
+    }
+    public IReadOnlyList<PetInfo> MorePets
+    {
+        get
+        {
+            var shown = VisiblePets.Select(p => p.Id).ToHashSet();
+            return Pets.Where(p => !shown.Contains(p.Id)).ToList();
+        }
+    }
+
+    /// 「在主屏右侧」「在副屏中间散步」：fraction = 脚在这块屏幕上从左往右的位置（0–1），和 Mac position 一样分三段
+    public static string Position(double fraction, bool primary, bool walking)
+    {
+        string side = fraction < 1.0 / 3 ? "Left" : fraction > 2.0 / 3 ? "Right" : "Center";
+        string label = Text.One($"panel.sticker.{(primary ? "main" : "other")}{side}");
+        return walking ? Text.One("panel.sticker.walking", ("位置", label)) : label;
+    }
 
     /// 桌面上有几只（藏着的也算；最后一只不能收起）
     public int OnDeskCount => OnDesk(Pets);

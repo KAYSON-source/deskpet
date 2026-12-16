@@ -507,7 +507,7 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         var px = app.Panel.PanelPixels;
         r.Check("在任务栏上面、不出屏幕", px.Bottom <= work.Bottom && px.Top >= work.Top && px.Left >= work.Left && px.Right <= work.Right, px.ToString());
         r.Check("在爪印附近（横着离得不远）", Math.Abs(px.Left + px.Width / 2 - ax) < px.Width / 2 + 10 * Px || px.Right >= work.Right - 9 * Px, $"{px} / {ax}");
-        r.Check("宽 300 点", Math.Abs(px.Width - PanelView.Width * Px) < 2, $"{px.Width} / {Px}");
+        r.Check("宽 352 点（和 Mac 一样）", Math.Abs(px.Width - StickerPanelView.Width * Px) < 2, $"{px.Width} / {Px}");
         var infos = m.Pets;
         r.Check("面板里：桌面上的在前、收起来的在后", infos.Count == stage.Actors.Count + app.Store.ListPets().Count(p => stage.Actor(p.Id) == null)
                 && infos.Take(stage.Actors.Count).All(i => i.Status != PetStatus.Stored) && infos.Skip(stage.Actors.Count).All(i => i.Status == PetStatus.Stored),
@@ -516,7 +516,9 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         r.Check("收起来的那只有头像", infos.First(i => i.Id == two.Id).Head != null);
         Save("open");
 
-        // 每半秒刷新一次，看得见的没变就不重搭
+        // 每半秒刷新一次，看得见的没变就不重搭（先让大家站着别动：走动时第二行「散步」会变，那是真的变了）
+        foreach (var still in stage.Actors) { Here(still); still.Force(PetMode.Idle, 30); }
+        app.RefreshPanel();
         changes = 0;
         yield return Sleep(1.6);
         r.Check("开着时定时刷新，但没变的时候不整块重搭", changes <= 1, $"{changes} 次");
@@ -584,7 +586,60 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         Save("hidden");
         app.SetPetsHidden(false);
 
+        // 新版面板：第二行写着在哪、默认团子用画出来的头像
+        app.RefreshPanel();
+        var oneInfo = m.Pets.FirstOrDefault(i => i.Id == one.Id);
+        var places = new[] { "mainLeft", "mainCenter", "mainRight", "otherLeft", "otherCenter", "otherRight" }.Select(k => Text.One($"panel.sticker.{k}")).ToList();
+        r.Check("面板第二行：桌面上的写着在哪块屏幕哪一边", oneInfo?.PanelLocation is { } loc && places.Any(loc.Contains), oneInfo?.PanelLocation ?? "（空）");
+        r.Check("默认团子有头像（画出来的团子，不是爪印）", m.Pets.Where(i => i.IsDefault).All(i => i.Head != null));
+
+        // 聊天：只打开输入框，不自己发消息
+        app.ShowPanel(ax, ay, focus: false);
+        m.Select(one.Id);
+        var said = stage.Actor(one.Id)?.LastSaid;
+        m.Perform(new PetAction.Chat(one.Id));
+        yield return Sleep(0.4);
+        r.Check("聊天：面板收起，打开和它聊天的输入框", !app.Panel.IsShown && app.ChatWin is { IsShown: true } && app.ChatPet == stage.Actor(one.Id));
+        r.Check("聊天：只是打开，没有替用户发消息", stage.Actor(one.Id)?.LastSaid == said);
+        app.CloseChat();
+
+        // 轻玻璃：面板后面先垫一张 App 自己的测试壁纸（只截自己的窗口），再分别看玻璃和纯色回退
+        app.ShowPanel(ax, ay, focus: false);
+        yield return Sleep(0.3);
+        var area = app.Panel.PanelPixels;
+        app.Panel.Close();
+        var wall = TestWallpaper(area);
+        yield return Sleep(0.3);
+        app.ShowPanel(ax, ay, focus: false);
+        yield return Sleep(0.8);
+        bool allowed = PanelWindow.GlassAllowed();
+        r.Check(allowed ? "系统开着透明效果：用轻玻璃，玻璃垫在面板正下方" : "系统关了透明效果 / 高对比度：用纯色",
+                app.Panel.UsingGlass == allowed && (!allowed || Native.GetWindow(app.Panel.Hwnd, 2 /* 下一个 */) == app.Panel.GlassHwnd));
+        var shotGlass = ScreenShot.Capture(app.Panel.PanelPixels);
+        SavePng(shotGlass, "panel-glass-screen");
+        app.Panel.Close();
+        r.Check("收起时玻璃也一起收起", app.Panel.GlassHwnd == 0 || Native.IsWindowVisible(app.Panel.GlassHwnd) == 0);
+        app.Panel.ForceSolid = true;
+        app.ShowPanel(ax, ay, focus: false);
+        yield return Sleep(0.6);
+        r.Check("纯色回退：没有玻璃那层", !app.Panel.UsingGlass && (app.Panel.GlassHwnd == 0 || Native.IsWindowVisible(app.Panel.GlassHwnd) == 0));
+        var shotSolid = ScreenShot.Capture(app.Panel.PanelPixels);
+        SavePng(shotSolid, "panel-solid-screen");
+        int ry = (int)(8 * Px), rx0 = (int)(40 * Px), rx1 = (int)(app.Panel.PanelPixels.Width - 40 * Px);
+        var gRow = ScreenShot.Row(shotGlass, ry, rx0, rx1);
+        var sRow = ScreenShot.Row(shotSolid, ry, rx0, rx1);
+        r.Check("纯色：面板顶上一整条颜色均匀（后面的壁纸透不过来）", sRow.Spread < 3, $"起伏 {sRow.Spread:0.0}");
+        if (allowed)
+            r.Check("玻璃：透出后面柔化过的壁纸（和纯色不一样、颜色有起伏）",
+                    gRow.Spread > sRow.Spread + 2 && Math.Abs(gRow.Mean.R - sRow.Mean.R) + Math.Abs(gRow.Mean.G - sRow.Mean.G) + Math.Abs(gRow.Mean.B - sRow.Mean.B) > 12,
+                    $"玻璃起伏 {gRow.Spread:0.0} 平均 {gRow.Mean} / 纯色 {sRow.Spread:0.0} {sRow.Mean}");
+        app.Panel.ForceSolid = false;
+        app.Panel.Close();
+        wall.Close();
+
         // 再点一次爪印：收起
+        app.ShowPanel(ax, ay, focus: false);
+        yield return Sleep(0.2);
         app.TrayClicked(ax, ay);
         r.Check("再点一次爪印：收起", !app.Panel.IsShown);
 
@@ -594,6 +649,27 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         r.Check("删除：档案没了，面板里也没了", app.Store.Profile(two.Id) == null && app.Store.Profile(one.Id) == null
                 && app.PetInfos().All(i => i.Id != one.Id && i.Id != two.Id) && stage.Actor(one.Id) == null);
         r.Check("桌面上还有桌宠", stage.Actors.Count > 0);
+    }
+
+    /// 测试壁纸窗口：盖住面板要出现的地方（四周多出 60 点），花哨的壁纸 + 宽竖条，玻璃柔化后还看得出起伏
+    System.Windows.Window TestWallpaper(System.Windows.Rect panelPx)
+    {
+        var g = new System.Windows.Controls.Grid();
+        g.Children.Add(StickerPanelSheet.Wallpaper(DP.Dark));
+        var bars = new System.Windows.Controls.StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, Opacity = 0.55 };
+        for (int i = 0; i < 12; i++)
+            bars.Children.Add(new System.Windows.Controls.Border { Width = 70, Background = new System.Windows.Media.SolidColorBrush(i % 2 == 0 ? System.Windows.Media.Color.FromRgb(0x24, 0x4F, 0xA8) : System.Windows.Media.Color.FromRgb(0xFF, 0xC2, 0x4A)) });
+        g.Children.Add(bars);
+        var w = new System.Windows.Window
+        {
+            WindowStyle = System.Windows.WindowStyle.None, ResizeMode = System.Windows.ResizeMode.NoResize, ShowInTaskbar = false,
+            Topmost = true, ShowActivated = false, Content = g, Width = 100, Height = 100, Title = "Tufty test wallpaper",
+        };
+        w.Show();
+        var h = new System.Windows.Interop.WindowInteropHelper(w).Handle;
+        int m = (int)(60 * Px);
+        Native.SetWindowPos(h, -1, (int)panelPx.X - m, (int)panelPx.Y - m, (int)panelPx.Width + 2 * m, (int)panelPx.Height + 2 * m, 0x0010);
+        return w;
     }
 
     static SKImage Face(SKColor c)
@@ -1714,7 +1790,7 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
     /// 面板现在的样子（不打开面板窗口，直接把同一个界面画出来）
     void PanelShot(string name)
     {
-        var v = Tufty.UI.PanelView.Build(app.PanelModel);
+        var v = StickerPanelView.Build(app.PanelModel);
         v.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
         v.Arrange(new System.Windows.Rect(v.DesiredSize));
         SavePng(SettingsWindow.RenderView(v), name);

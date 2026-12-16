@@ -267,7 +267,7 @@ public static class PanelView
     }
 
     /// 头像右键：详情、放到桌面上 / 收起、删除（造型、装扮在 W2 的画法做好后加）
-    static ContextMenu AvatarMenu(PanelModel m, PetInfo p)
+    internal static ContextMenu AvatarMenu(PanelModel m, PetInfo p)
     {
         var menu = new ContextMenu();
         menu.Items.Add(new MenuItem { Header = p.Name, IsEnabled = false });
@@ -280,7 +280,11 @@ public static class PanelView
         if (m.HasPetsPage) menu.Items.Add(Item(Text.One("panel.menu.detail"), () => m.Perform(new PetAction.ShowPets(p.Id))));
         if (p.Status == PetStatus.Stored)
             menu.Items.Add(Item(Text.One("panel.menu.putOnDesk"), () => m.Perform(new PetAction.PutOnDesk(p.Id))));
-        else if (!p.IsDefault)
+        else if (p.IsDefault)
+        {
+            if (m.HasCreate) menu.Items.Add(Item(Text.One("panel.action.replace"), () => m.Perform(new PetAction.NewPet())));
+        }
+        else
             menu.Items.Add(Item(Text.One("panel.menu.putAway"), () => m.Perform(new PetAction.PutAway(p.Id)), m.OnDeskCount > 1));
         if (p.Status != PetStatus.Stored)
         {
@@ -295,7 +299,7 @@ public static class PanelView
         return menu;
     }
 
-    static ControlTemplate PlainTemplate()
+    internal static ControlTemplate PlainTemplate()
     {
         var t = new ControlTemplate(typeof(Button));
         var cp = new FrameworkElementFactory(typeof(ContentPresenter));

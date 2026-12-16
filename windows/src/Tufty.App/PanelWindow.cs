@@ -10,7 +10,9 @@ using Tufty.UI;
 namespace Tufty.App;
 
 /// 点托盘爪印弹出来的面板窗口（和 Mac 版 DPMenuPanelWindow 一样）：贴着任务栏、在爪印旁边；
-/// 点别的地方、按 Esc、再点一次爪印都会收起
+/// 点别的地方、按 Esc、再点一次爪印都会收起。
+/// 轻玻璃：面板下面垫一个切成同样圆角的小窗口，交给系统亚克力柔化桌面；面板本身铺半透明奶油纸面，
+/// 文字、图标、桌宠都不透明。系统关了透明效果、开了高对比度、亚克力打不开时直接用不透明纸面
 sealed class PanelWindow
 {
     /// 面板四周留给阴影的透明边（和 Mac 一样）
@@ -20,6 +22,15 @@ sealed class PanelWindow
     readonly PanelModel model;
     Window? win;
     Border? holder;
+    /// 面板底下那块亚克力（只在用玻璃时显示）
+    Window? glassWin;
+    /// 这次打开用不用玻璃
+    bool glass;
+    /// 自测用：强制用纯色（检查回退）
+    public bool ForceSolid { get; set; }
+    /// 现在是不是玻璃外观（自测看）
+    public bool UsingGlass => glass && glassWin?.IsVisible == true;
+    public nint GlassHwnd => glassWin == null ? 0 : new WindowInteropHelper(glassWin).Handle;
     DateTime autoClosedAt = DateTime.MinValue;
     /// 收起来了（App 用来停掉刷新）
     public Action? OnClose;
@@ -44,6 +55,7 @@ sealed class PanelWindow
     public void Show(int x, int y, bool focus = true)
     {
         win ??= Make();
+        glass = !ForceSolid && GlassAllowed();
         Rebuild();
         win.ShowActivated = focus;
         win.Opacity = 0;
@@ -57,7 +69,21 @@ sealed class PanelWindow
     {
         if (win is not { IsVisible: true }) return;
         win.Hide();
+        glassWin?.Hide();
         OnClose?.Invoke();
+    }
+
+    /// 系统允许半透明：没开高对比度、「透明效果」开着（设置 → 个性化 → 颜色）
+    public static bool GlassAllowed()
+    {
+        if (SystemParameters.HighContrast) return false;
+        try
+        {
+            using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+            if (k?.GetValue("EnableTransparency") is int v && v == 0) return false;
+        }
+        catch { }
+        return Environment.OSVersion.Version.Build >= 17763;   // 亚克力从 Windows 10 1809 起才稳定
     }
 
     /// 自测用：面板自己画一张（不截屏）
@@ -103,10 +129,78 @@ sealed class PanelWindow
     void Rebuild()
     {
         if (holder == null) return;
-        var panel = PanelView.Build(model, translucent: false);
-        panel.Effect = new DropShadowEffect { Color = Colors.Black, Opacity = 0.22, BlurRadius = 32, ShadowDepth = 8, Direction = 270 };
-        holder.Child = panel;
+        var panel = StickerPanelView.Build(model, glass ? StickerPanelView.Glass.Tinted : StickerPanelView.Glass.Solid);
+        // 阴影单独一层，只留面板外面那一圈（玻璃纸面是半透明的，阴影不能透到面板里面去把它压暗）
+        var shade = new Border
+        {
+            CornerRadius = new CornerRadius(StickerPanelView.Radius), Background = Brushes.Black,
+            Effect = new DropShadowEffect { Color = Colors.Black, Opacity = 0.22, BlurRadius = 32, ShadowDepth = 8, Direction = 270 },
+        };
+        shade.SizeChanged += (_, e) =>
+        {
+            var outside = new RectangleGeometry(new Rect(-60, -60, e.NewSize.Width + 120, e.NewSize.Height + 120));
+            var inside = new RectangleGeometry(new Rect(e.NewSize), StickerPanelView.Radius, StickerPanelView.Radius);
+            shade.Clip = new CombinedGeometry(GeometryCombineMode.Exclude, outside, inside);
+        };
+        holder.Child = new Grid { Children = { shade, panel } };
     }
+
+    Window MakeGlass()
+    {
+        var g = new Window
+        {
+            WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Topmost = true,
+            ShowActivated = false, Focusable = false, Background = Brushes.Transparent, Width = 10, Height = 10, Title = "Tufty glass",
+        };
+        g.SourceInitialized += (_, _) =>
+        {
+            var h = new WindowInteropHelper(g).Handle;
+            var src = HwndSource.FromHwnd(h);
+            if (src?.CompositionTarget != null) src.CompositionTarget.BackgroundColor = Colors.Transparent;
+            SetWindowLongPtrW(h, -20 /* EXSTYLE */, GetWindowLongPtrW(h, -20) | 0x08000000 /* NOACTIVATE */ | 0x00000080 /* TOOLWINDOW */ | 0x00000020 /* TRANSPARENT */);
+            int round = 1;   // 不要系统圆角和阴影：形状由下面的圆角区域决定
+            DwmSetWindowAttribute(h, 33 /* WINDOW_CORNER_PREFERENCE */, ref round, 4);
+        };
+        return g;
+    }
+
+    /// 亚克力：系统把窗口底下的桌面柔化，再铺一层淡淡的纸色。成功返回 true
+    static bool Acrylic(nint h)
+    {
+        var c = StickerPanelView.Pal.Paper.Resolve(DP.Dark);
+        var accent = new AccentPolicy { AccentState = 4 /* ACRYLICBLURBEHIND */, GradientColor = (uint)((DP.Dark ? 0x60 : 0x30) << 24 | c.B << 16 | c.G << 8 | c.R) };
+        int size = Marshal.SizeOf(accent);
+        var ptr = Marshal.AllocHGlobal(size);
+        try
+        {
+            Marshal.StructureToPtr(accent, ptr, false);
+            var data = new WindowCompositionAttributeData { Attribute = 19 /* ACCENT_POLICY */, Data = ptr, SizeOfData = size };
+            return SetWindowCompositionAttribute(h, ref data);
+        }
+        finally { Marshal.FreeHGlobal(ptr); }
+    }
+
+    /// 玻璃垫在面板正下方：同样的位置、同样的圆角（往里缩 1 像素，锯齿藏在面板的亮边底下）
+    void PlaceGlass(nint content)
+    {
+        if (!glass) { glassWin?.Hide(); return; }
+        glassWin ??= MakeGlass();
+        if (!glassWin.IsVisible) glassWin.Show();
+        var h = new WindowInteropHelper(glassWin).Handle;
+        if (!glassApplied.Contains(h))
+        {
+            if (!Acrylic(h)) { glass = false; glassWin.Hide(); Rebuild(); return; }
+            glassApplied.Add(h);
+        }
+        var p = PanelPixels;
+        int x = (int)Math.Round(p.X), y = (int)Math.Round(p.Y), w = (int)Math.Round(p.Width), ht = (int)Math.Round(p.Height);
+        SetWindowPos(h, content, x, y, w, ht, 0x0010 /* NOACTIVATE */);
+        double k = p.Width / StickerPanelView.Width;
+        int d = (int)Math.Round(2 * StickerPanelView.Radius * k);
+        var rgn = CreateRoundRectRgn(1, 1, w, ht, d, d);
+        SetWindowRgn(h, rgn, true);
+    }
+    readonly HashSet<nint> glassApplied = [];
 
     (int X, int Y)? lastAnchor;
 
@@ -137,6 +231,7 @@ sealed class PanelWindow
         py = Math.Clamp(py, work.Top + 8 * k, Math.Max(work.Top + 8 * k, work.Bottom - ph - 8 * k));
         PanelPixels = new Rect(px, py, pw, ph);
         SetWindowPos(h, -1 /* HWND_TOPMOST */, (int)Math.Round(px - pad), (int)Math.Round(py - pad), 0, 0, 0x0001 /* NOSIZE */ | 0x0010 /* NOACTIVATE */);
+        PlaceGlass(h);
     }
 
     /// 主屏幕的可用范围（不含任务栏），物理像素：左、上、右、下
@@ -157,4 +252,12 @@ sealed class PanelWindow
     [DllImport("user32.dll")] static extern bool GetMonitorInfoW(nint mon, ref MONITORINFO mi);
     [DllImport("shcore.dll")] static extern int GetDpiForMonitor(nint mon, int type, out uint x, out uint y);
     [DllImport("user32.dll")] static extern bool SetWindowPos(nint h, nint after, int x, int y, int cx, int cy, uint flags);
+    [StructLayout(LayoutKind.Sequential)] struct AccentPolicy { public int AccentState, AccentFlags; public uint GradientColor; public int AnimationId; }
+    [StructLayout(LayoutKind.Sequential)] struct WindowCompositionAttributeData { public int Attribute; public nint Data; public int SizeOfData; }
+    [DllImport("user32.dll")] static extern bool SetWindowCompositionAttribute(nint h, ref WindowCompositionAttributeData data);
+    [DllImport("gdi32.dll")] static extern nint CreateRoundRectRgn(int l, int t, int r, int b, int w, int h);
+    [DllImport("user32.dll")] static extern int SetWindowRgn(nint h, nint rgn, bool redraw);
+    [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(nint h, int attr, ref int value, int size);
+    [DllImport("user32.dll")] static extern nint GetWindowLongPtrW(nint h, int i);
+    [DllImport("user32.dll")] static extern nint SetWindowLongPtrW(nint h, int i, nint v);
 }

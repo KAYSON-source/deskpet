@@ -170,7 +170,7 @@ public static class UI
         return b;
     }
 
-    static Style FocusRing(CornerRadius radius)
+    internal static Style FocusRing(CornerRadius radius)
     {
         var s = new Style();
         var tpl = new ControlTemplate();
