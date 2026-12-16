@@ -25,3 +25,9 @@ Mac 面板宽 340 pt，左右留白 18 pt，圆角 25 pt。四个操作按钮最
 |浅色|深色|
 |---|---|
 |![浅色面板](docs/design/mac-panel-light.png)|![深色面板](docs/design/mac-panel-dark.png)|
+
+### Mac 首批验证记录
+
+- 面板实现 [a5f97aa](https://github.com/KAYSON-source/deskpet/commit/a5f97aa)，合入 Windows T06 后在 567f897 复测 427 项单元测试。签名通用包通过 68 项宠物屋和面板、75 项跟班与恢复、54 项发布和迁移检查。
+- 生成 60 张隔离截图。五主题、三语、浅深色共 30 张纯色基线，雾蓝另测 24 张状态图和 6 张原生材质图。修复低饱食英文断词和跟班提示截断。未在 Intel 实机、旧 macOS 或 Windows 上验证。
+- Windows 样稿分支 `claude/v08-flat-panel` 与正式入口分开。同步时保留各端记录，核对禁用条件和四个操作，Windows 结果以 Claude 的实测为准。
