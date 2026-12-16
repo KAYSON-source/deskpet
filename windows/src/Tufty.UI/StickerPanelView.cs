@@ -526,6 +526,17 @@ public static class StickerPanelView
             };
             RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
             g.Children.Add(img);
+            // 默认小团子穿卫衣时，下巴下面露一点蓝色领口（和 Mac StickerAvatar 一样）
+            if (pet.IsDefault && pet.Style == "hoodie")
+                foreach (int side in new[] { -1, 1 })
+                    g.Children.Add(new Border
+                    {
+                        Width = size * 0.41, Height = size * 0.23, CornerRadius = new CornerRadius(size * 0.115),
+                        Background = new SolidColorBrush(Color.FromRgb(0x8E, 0xBF, 0xE6)),
+                        BorderBrush = new SolidColorBrush(Color.FromRgb(0x59, 0x38, 0x2B)), BorderThickness = new Thickness(size * 0.018),
+                        RenderTransformOrigin = new Point(0.5, 0.5),
+                        RenderTransform = new TransformGroup { Children = { new RotateTransform(side * -16), new TranslateTransform(side * size * 0.18, size * 0.48) } },
+                    });
         }
         else
         {
