@@ -807,6 +807,12 @@ import PetRender
     private func mainArea() -> CGRect { (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame ?? .zero }
 }
 
+// AppKit 的下边界属于本屏，上边界属于上屏。接缝处不能先扩展下屏。
+func screenAtPoint<T>(_ p: CGPoint, on screens: [T], frame: (T) -> CGRect) -> T? {
+    screens.first { frame($0).contains(p) }
+        ?? screens.first { frame($0).insetBy(dx: 0, dy: -1).contains(p) }
+}
+
 @MainActor func screen(containing p: CGPoint, on screens: [NSScreen] = NSScreen.screens) -> NSScreen? {
-    screens.first { $0.frame.insetBy(dx: 0, dy: -1).contains(p) } ?? NSScreen.main ?? screens.first
+    screenAtPoint(p, on: screens) { $0.frame } ?? NSScreen.main ?? screens.first
 }

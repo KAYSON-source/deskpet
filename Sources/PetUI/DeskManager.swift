@@ -7,6 +7,7 @@ package enum RecallTarget: Equatable {
     // AppKit 全局坐标，显示器可能在原点左边或下方。拔屏时优先回到发起操作的屏幕。
     package func point(in displays: [(id: CGDirectDisplayID, frame: CGRect, work: CGRect)],
                        source: CGDirectDisplayID?, pointer: CGPoint, scale: CGFloat) -> CGPoint? {
+        let displays = displays.filter { !$0.work.isEmpty }
         let current = displays.first { $0.id == source }
         let mouse = displays.first { $0.frame.contains(pointer) }
         let requested: (id: CGDirectDisplayID, frame: CGRect, work: CGRect)?
@@ -18,7 +19,7 @@ package enum RecallTarget: Equatable {
         guard let area = (requested ?? current ?? mouse ?? displays.first)?.work, !area.isEmpty else { return nil }
         let side = min(area.width / 2, 90 * scale)
         let top = min(area.height / 2, 220 * scale)
-        let desired = self == .pointer ? CGPoint(x: pointer.x + side, y: pointer.y - 20)
+        let desired = self == .pointer && mouse != nil ? CGPoint(x: pointer.x + side, y: pointer.y - 20)
                                       : CGPoint(x: area.midX, y: area.maxY - max(220, top))
         return CGPoint(x: min(area.maxX - side, max(area.minX + side, desired.x)),
                        y: min(area.maxY - top, max(area.minY + 12, desired.y)))

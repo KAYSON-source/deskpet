@@ -229,6 +229,16 @@ import PetCore
     private var shown = 0
     var faceShown: Int? { face == nil ? nil : shown }
     private lazy var dressing = AccessoryLayers(host: img, neckScale: 0.95)
+    private static let fallStretch: CGFloat = 1.05
+    private static let fallAngle: CGFloat = 0.1
+    // 只在换图或换装时读帽子图层，移动窗口的每帧路径只读缓存。
+    private(set) var fallingHeight: CGFloat?
+    private func measureFallingHeight() -> CGFloat? {
+        guard let hat = dressing.hatFrame else { return nil }
+        let bounds = img.bounds.union(hat)
+        let reach = max(img.bounds.midX - bounds.minX, bounds.maxX - img.bounds.midX)
+        return ceil(bounds.maxY * Self.fallStretch + reach * sin(Self.fallAngle) + 2)
+    }
     private var outfit = Outfit()
     private var photo: CGImage?
     func setOutfit(_ o: Outfit) { outfit = o; redress() }
@@ -240,6 +250,7 @@ import PetCore
     private func redress() {
         guard let photo else { return }
         dressing.update(outfit: outfit, image: photo, anchors: face?.anchors, size: size)
+        fallingHeight = measureFallingHeight()
     }
 
     func setAssets(_ a: PetAssets) {
@@ -281,7 +292,7 @@ import PetCore
             rot = -s.swing * 0.5 + CGFloat(sin(t * 8)) * 0.08
             sy = 1.06; sx = 0.95
         case .falling:
-            sy = 1.05; rot = CGFloat(sin(t * 12)) * 0.1
+            sy = Self.fallStretch; rot = CGFloat(sin(t * 12)) * Self.fallAngle
         case .eating:
             let c = abs(CGFloat(sin(s.modeTime * 13)))
             sy = 1 - c * 0.07; sx = 1 + c * 0.05

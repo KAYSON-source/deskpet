@@ -213,6 +213,7 @@ final class CatBodyPainter {
     let root = CALayer()
     private let head = HeadLayer()
     private let ears = CALayer()
+    private var earOutline: [CGPoint] = []
     private let tail = StickerPart(), hindL = StickerPart(), hindR = StickerPart(), body = StickerPart()
     private let pawL = StickerPart(), pawR = StickerPart()
     private let template: BodyTemplate
@@ -246,7 +247,9 @@ final class CatBodyPainter {
     func setAssets(_ a: PetAssets) {
         head.set(a.head, face: a.face, maxW: 99, maxH: 96)
         ears.bounds = head.layer.bounds
-        ears.contents = PhotoDetails.ears(size: head.size)
+        let image = PhotoDetails.ears(size: head.size)
+        ears.contents = image
+        earOutline = Figure.outline(of: image, in: head.rect(neckY: neckY))
         figure = Figure(head: (a.head, head.rect(neckY: neckY)), body: CatBodyPainter.bodyPath().boundingBox)   // 不算尾巴
         let sp = CatBodyPainter(main: template.main.resolve(shirt: a.shirt), accent: template.accent.resolve(shirt: a.shirt)).sprites()
         body.set(sp.body); tail.set(sp.tail)
@@ -351,7 +354,7 @@ final class CatBodyPainter {
             tilt = CGFloat(sin(t * 0.6)) * 0.05
             p.tail = -0.45 * e + CGFloat(sin(t * 1.1)) * 0.1
         case .rolling:
-            turn = figure.grounded(s.rollAngle(radius: figure.center))
+            turn = figure.grounded(s.rollAngle(radius: figure.center), extra: ears.isHidden ? [] : earOutline)
             p.pawL = 0.5; p.pawR = -0.5; p.liftL = 4; p.liftR = 4
             p.tail = 0.3
         case .stretching:
