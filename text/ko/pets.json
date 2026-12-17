@@ -70,7 +70,7 @@
   "pets.detail.bond.next": "친밀도가 {点数}점 더 오르면 Lv {级数} “{等级}” · 머리를 쓰다듬거나 밥을 주면 친밀도가 올라가요",
   "pets.detail.putOnDesk": "바탕화면에 꺼내기",
   "pets.detail.putOnDesk.hint": "화면 위쪽에서 톡 떨어져요",
-  "pets.detail.concealedHint": "모든 펫이 숨어 있어요. ‘보이기’로 바꿔야 밥을 주거나 재울 수 있어요",
+  "pets.detail.concealedHint": "밥을 주거나 재우려면 먼저 펫을 바탕화면에 다시 불러오세요.",
   "pets.detail.defaultFooter": "친구 사진으로 펫을 만들면 모찌가 새 친구에게 자리를 내줘요",
   "pets.detail.delete": "“{名字}” 삭제…",
   "pets.detail.delete.help": "사진과 파일은 휴지통으로 옮겨져서 되살릴 수 있어요",

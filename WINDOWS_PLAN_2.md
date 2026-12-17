@@ -138,7 +138,37 @@ Mac 的界面（`PetUI` 约 7400 行 + App 里的窗口）是最大的一块。�
 
 <a id="desktop-selection"></a>
 
-### 多宠物勾选、撤销与分屏召回 · Windows 端 Codex 负责实装
+### 混合方案 · 两轮界面定稿与交互修复
+
+[Mac 产品基线](https://github.com/KAYSON-source/deskpet/commit/212524712a1d72d99761098dd8fe0da6f6b6cf1c) · [Mac 实拍与验证](docs/qa/mac-hybrid/README.md) · [交给 Windows Codex 的提示词](docs/qa/windows-hybrid-ui-prompt.txt) · [复查与坐标复现](https://github.com/KAYSON-source/deskpet/blob/641b1e14f6231a1e66530e1080bc1b2614a62ef0/docs/design/round2/windows-review.md)
+
+[Windows 产品 1d4a262](https://github.com/KAYSON-source/deskpet/commit/1d4a26265a7ead5e60ba05d4a21febad3e61deb0) 已实现勾选、单只显示、撤销和召回。[原验收报告](https://github.com/KAYSON-source/deskpet/blob/b2b15c7937cdf57faf0814132f1fd8f81b93fc6f/docs/qa/windows-pet-manager-20261217-022c3e.md) 的 715 项单测与 470 项动作只对应旧基线。主线 2d1c9e1 已包含上述功能与[交互复测](docs/qa/windows-p0-interaction-20261217-fe28f7.md)，无需重复移植。两块 96 DPI 屏幕上的指定屏和发起屏召回已经实测。混合缩放、上下屏交界仍需验证。本节优先于下方初版任务。Windows 端先修交互，再对齐界面，分开提交。保留旧报告分支，P0 继续待验。
+
+#### 先补回归，再修改 Windows 行为
+
+| 优先级 | 入口与改法 | 验收 |
+|---|---|---|
+| P0 | RecallTarget 指针归属按 Windows 像素边界判断。Box.FromScreen 翻转 Y 后使用 MinX ≤ X < MaxX、MinY < Y ≤ MaxY。保留物理碰撞 Contains、工作区约束和现有回退顺序。 | 上屏与主屏各 1920×1080，X=400，原生 Y 取 -1080、-1079、-1、0、1、1079，分别测 96、120、144、192 DPI。原实现 16/24，隔离对照 24/24。还需 Windows 产品复测。 |
+| P0 | TuftyApp 托盘全隐藏后切换跟班走一次 ChangeDesk，记录成员、隐藏及跟班。无效 ID 不改变任何状态。 | A+B，B 跟班，C 收起。隐藏后选 A，只显示 A 并跟随。撤销恢复隐藏的 A+B 及 B 跟班，持久化与界面一致。普通换跟班、成员被删或满 5 秒时不可套用旧记录。 |
+| P0 | PetsPage、StickerPanelView、详情与右键统一。部分显示用实际数量，全隐藏时收起「加入桌面」操作。 | 覆盖 1/3、3/3、全隐藏。只显示 C 与恢复 A+B 要分开，恢复按钮写明数量。跟班不能哄睡或召回。 |
+| P0 | 默认召回按发起窗口选屏，详情的召回按钮保留指定屏入口。 | 面板和详情分处两屏，各自召回到所在屏。检查指针屏、已拔屏、负坐标、任务栏及混合缩放。 |
+| P0-3 | 面板哄睡变叫醒后，按宠物 ID 和动作身份保留键盘焦点。 | Tab → 哄睡 → Space，焦点应留在叫醒。下一次 Tab 继续到相邻控件。窗口失焦或用户已移开时不得抢回焦点。 |
+| P1 | 追查菜单打开数秒后选择偶发丢失，以及应用组合后部分角色在屏外的报告。 | 区分刷新重建、失焦和主动取消。记录菜单生命周期。区分正常躲边与真实出界，复查现有召回。 |
+
+#### 再对齐 WPF 界面
+
+沿用[第一轮卡片](https://github.com/KAYSON-source/deskpet/commit/b669e1896cc81981f0d441d5fa850af49bf20c14)和[第二轮稿](https://github.com/KAYSON-source/deskpet/tree/641b1e14f6231a1e66530e1080bc1b2614a62ef0/docs/design/round2)，行为以本节 Mac 产品基线为准。保留 C 版角色、奶油贴纸配色、轻玻璃和纯色回退。
+
+| 页面 | 实装与验收要点 |
+|---|---|
+| 宠物列表、引导、聊天 | 卡片以角色和状态为主，收起的宠物保持清晰。保留顶部新建、导入、详情、右键及键盘入口。引导展示照片变团子，输入框有头像和发送反馈。 |
+| 详情 A | 左侧大图、状态、六造型与可展开装扮。右侧饱食和亲密、四个动作、跟班、档案和人设。窄窗动作排 2×2。默认角色与自建宠物区分新建和收起。 |
+| 向导 A | 照片、修图、头部、造型、名字和性格。主画布保持可见，右侧工具独立滚动。造型左侧大图与右侧六选一联动。下一步和完成固定。重验 T07，快速切换不得回填旧图。 |
+| 设置 B | 外观、行为、联动、对话、快捷键、通用。宽窗侧栏，窄窗顶部三列两行。大小滑块实时预览，跳转直接定位，离开快捷键页取消录制并恢复原快捷键。 |
+
+检查中英韩、长名字、深浅色、最小窗口、100% 至 200% DPI、悬停、焦点、禁用及 Narrator。单列自动测试和真人验收，保留安装、登录、Explorer 重启、热插拔和唤醒的待验记录。T01、T02 和其他新功能继续暂缓。
+
+### 多宠物勾选、撤销与分屏召回 · 原始验收基线
 
 [Mac 界面 a327c78](https://github.com/KAYSON-source/deskpet/commit/a327c786870ad7f0d0b93875c53d2bfa24662097) 新增三语键 `panel.manage.willShow`、`willStore`、`willHide`、`followHint`（均用相同前缀）。先整合最新主线，再按[界面复查步骤](docs/qa/pet-visibility.md#mac-管理面板复查与-windows-对照)验证。区别勾选草稿与当前桌面，清空时保留原组合。Windows 端提交独立分支和实机证据，Mac 端以提交 SHA 审查。
 

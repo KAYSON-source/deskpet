@@ -63,7 +63,7 @@ package struct DPOnboardingPage: View {
         }
         .animation(.spring(response: 0.42, dampingFraction: 0.88), value: model.page)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(DP.canvas)
+        .background { StickerPaper() }
     }
 
     /// 窗口大小（固定；内容不会把窗口撑大，见 DPOnboardingWindow）
@@ -154,6 +154,8 @@ private struct WelcomePage: View {
                     .opacity(appeared ? 1 : 0)
             }
             .frame(height: 230)
+            .frame(maxWidth: .infinity)
+            .background { StickerScenery(style: .hoodie).clipShape(RoundedRectangle(cornerRadius: 30)) }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Tr.s("onboarding.welcome.art.a11y"))
             Heading(title: Tr.s("onboarding.welcome.title"),

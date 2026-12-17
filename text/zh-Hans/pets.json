@@ -70,7 +70,7 @@
   "pets.detail.bond.next": "再亲近 {点数} 点升到 Lv {级数}「{等级}」· 摸摸头、喂它吃东西都会涨",
   "pets.detail.putOnDesk": "放到桌面上",
   "pets.detail.putOnDesk.hint": "它会从屏幕上方掉下来",
-  "pets.detail.concealedHint": "全部桌宠隐藏中，切回「显示」才能投喂、哄睡",
+  "pets.detail.concealedHint": "宠物隐藏时不能投喂或哄睡。先让它回到桌面吧。",
   "pets.detail.defaultFooter": "用朋友的照片做一只桌宠，团子就会把位置让给新朋友",
   "pets.detail.delete": "删除「{名字}」…",
   "pets.detail.delete.help": "照片和素材会移到废纸篓，可以找回",

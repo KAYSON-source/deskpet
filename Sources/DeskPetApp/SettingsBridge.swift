@@ -6,13 +6,14 @@ import PetUI
 extension AppDelegate {
     @objc func showSettingsItem() { showSettings() }
 
-    /// 打开设置；带 section 就滚到那一块
+    /// 打开设置；带 section 时先选中目标页，避免打开时闪过上一页
     func showSettings(_ section: DPSettingsSection? = nil) {
-        refreshSettings(force: true)
-        settingsWindow.show(focus: !isTestCopy)
-        if let section {
-            DispatchQueue.main.async { self.settingsModel.scrollTarget = section }
+        if settingsModel.preview == nil {
+            settingsModel.preview = portrait(Self.defaultPetID, style: .hoodie)
         }
+        refreshSettings(force: true)
+        if let section { settingsModel.select(section) }
+        settingsWindow.show(focus: !isTestCopy)
     }
 
     /// 设置页开着就把最新状态填回去（菜单里改了自动躲边、风格……也会同步过来）
@@ -73,6 +74,7 @@ extension AppDelegate {
                 }
             }
         case .setTagalong(let id):
+            if let id, actor(for: id) == nil { refreshSettings(); return }
             setFollower(id.flatMap(actor(for:)))
         case .setTagalongSize(let s):
             guard s != settings.tagalongSize else { break }

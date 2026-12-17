@@ -4,7 +4,7 @@ import PetCore
 
 // MARK: - 页面
 
-/// 设置：一页从上滚到下。改了马上生效、自动保存，没有「确定」按钮
+/// 设置：按分类浏览。改了马上生效、自动保存，没有「确定」按钮
 package struct DPSettingsPage: View {
     @ObservedObject var model: DPSettingsModel
 
@@ -21,92 +21,73 @@ package struct DPSettingsPage: View {
         }
     }
 
-    private var shortcuts: some View {
+    private func shortcuts(compact: Bool) -> some View {
         ForEach(DPSettingsSection.allCases, id: \.self) { section in
             let (title, symbol) = destination(section)
-            Button { model.scrollTarget = section } label: {
-                Label(title, systemImage: symbol)
-                    .font(DP.headline).foregroundStyle(StickerPalette.ink)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.vertical, 9).contentShape(Rectangle())
+            let active = model.section == section
+            Button { model.select(section) } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: symbol).frame(width: 20).accessibilityHidden(true)
+                    Text(title).font(DP.headline).fixedSize(horizontal: false, vertical: true)
+                }
+                .foregroundStyle(active ? StickerPalette.key : StickerPalette.ink)
+                .padding(.horizontal, compact ? 6 : 12)
+                .frame(maxWidth: .infinity, minHeight: compact ? 36 : 44, alignment: .leading)
+                .background(StickerPalette.soft.opacity(active ? 1 : 0), in: RoundedRectangle(cornerRadius: 14))
+                .contentShape(Rectangle())
             }
+            .buttonStyle(DPPressStyle(radius: 14, lift: 0))
+            .accessibilityAddTraits(active ? .isSelected : [])
+            .id(section)
         }
     }
 
     package var body: some View {
         GeometryReader { geometry in
             let wide = geometry.size.width >= 760
-            HStack(alignment: .top, spacing: 0) {
-                if wide {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Tufty").font(DP.display).foregroundStyle(StickerPalette.key)
-                        Divider().padding(.vertical, 6)
-                        shortcuts.buttonStyle(DPPressStyle(radius: 8, lift: 0))
+            VStack(alignment: .leading, spacing: 16) {
+                HStack {
+                    Text(Tr.s("settings.title")).font(DP.display)
+                    Spacer()
+                    Text(Tr.s("settings.subtitle")).font(DP.callout).foregroundStyle(StickerPalette.muted)
+                }
+                if !wide {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 4) {
+                        shortcuts(compact: true)
                     }
-                    .padding(18).frame(width: 178)
-                    .dpGlass(cornerRadius: 22, sticker: true)
-                    .padding(.leading, 20).padding(.top, 40)
                 }
-                content(wide: wide)
-            }
-        }
-        .background { StickerPaper() }
-    }
-
-    private var heading: some View {
-        StickerTitle(symbol: "slider.horizontal.3", title: Tr.s("settings.title"),
-                     detail: Tr.s("settings.subtitle"))
-    }
-
-    private func content(wide: Bool) -> some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: DP.Space.xl) {
-                    if wide { heading.id("top") }
-                    AppearanceSection(model: model).id(DPSettingsSection.appearance)
-                    BehaviorSection(model: model).id(DPSettingsSection.behavior)
-                    LinksSection(model: model).id(DPSettingsSection.links)
-                    VoiceSection(model: model).id(DPSettingsSection.voice)
-                    HotKeySection(model: model).id(DPSettingsSection.hotKey)
-                    GeneralSection(model: model).id(DPSettingsSection.general)
-                }
-                .frame(maxWidth: 620, alignment: .leading)
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, 28)
-                .padding(.top, DP.Space.xs)
-                .padding(.bottom, 32)
-            }
-            // 标题栏（红绿灯）的位置：内容从它下面开始，往上滚时从它底下穿过；滚到某一块时也停在它下面
-            .safeAreaInset(edge: .top, spacing: 0) {
-                if wide {
-                    Color.clear.frame(height: 36)
-                } else {
-                    HStack {
-                        heading
-                        Spacer(minLength: 0)
-                        Menu { shortcuts } label: {
-                            Label(Tr.s("settings.title"), systemImage: "list.bullet").labelStyle(.iconOnly)
-                        }
-                        .menuStyle(.borderlessButton).dpFeedback(radius: 7).fixedSize()
+                HStack(alignment: .top, spacing: 24) {
+                    if wide {
+                        ScrollView {
+                            VStack(spacing: 5) { shortcuts(compact: false) }
+                        }.frame(width: 166)
                     }
-                    .padding(.horizontal, 28).padding(.top, 36).padding(.bottom, 12)
-                    .background { StickerPaper() }
+                    ScrollView {
+                        selectedPage.frame(maxWidth: 700, alignment: .leading)
+                            .padding(.horizontal, 4).padding(.bottom, 36)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .id(model.section)
                 }
             }
-            .onChange(of: model.scrollTarget) { _, t in
-                guard let t else { return }
-                // 第一块直接回到页面最上面（连页面标题一起看到）
-                withAnimation(.easeInOut(duration: 0.3)) {
-                    if wide && t == .appearance { proxy.scrollTo("top", anchor: .top) } else { proxy.scrollTo(t, anchor: .top) }
-                }
-                model.scrollTarget = nil
-            }
+            .padding(.horizontal, 24).padding(.top, 36)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .foregroundStyle(StickerPalette.ink)
+        .background(DP.canvas)
     }
 
+    @ViewBuilder private var selectedPage: some View {
+        switch model.section {
+        case .appearance: AppearanceSection(model: model)
+        case .behavior: BehaviorSection(model: model)
+        case .links: LinksSection(model: model)
+        case .voice: VoiceSection(model: model)
+        case .hotKey: HotKeySection(model: model)
+        case .general: GeneralSection(model: model)
+        }
+    }
 }
-
 
 /// 一个区块：标题 + 一张卡片
 struct Section<Content: View>: View {
@@ -123,9 +104,9 @@ struct Section<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: DP.Space.s + 2) {
             DPSectionHeader(title, detail: detail)
-            DPCard(padding: DP.Space.l) {
-                VStack(alignment: .leading, spacing: DP.Space.s) { content }
-            }
+            DPDivider()
+            VStack(alignment: .leading, spacing: DP.Space.m) { content }
+                .padding(.vertical, DP.Space.m)
         }
     }
 }
@@ -153,9 +134,23 @@ private struct AppearanceSection: View {
 
     var body: some View {
         Section(Tr.s("settings.appearance.title")) {
+            HStack(spacing: 18) {
+                ZStack {
+                    StickerScenery(style: .hoodie)
+                    if let image = model.preview {
+                        Image(decorative: image, scale: 3).resizable().interpolation(.high)
+                            .scaledToFit().frame(height: 90 * model.state.petScale)
+                    }
+                }
+                .frame(width: 154, height: 150)
+                .clipShape(RoundedRectangle(cornerRadius: 20))
+                .accessibilityHidden(true)
+                SizeRow(model: model)
+            }
+            DPDivider().padding(.vertical, 6)
             Text(Tr.s("settings.appearance.theme.title")).font(DP.headline).foregroundStyle(DP.ink)
             Text(Tr.s("settings.appearance.theme.detail")).font(DP.callout).foregroundStyle(DP.ink3)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 100, maximum: 140), spacing: DP.Space.s + 2)],
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 91, maximum: 142), spacing: DP.Space.s + 2)],
                       alignment: .leading, spacing: DP.Space.s + 2) {
                 ForEach(DPTheme.all) { t in
                     ThemeTile(theme: t, selected: model.state.themeID == t.id) { model.send(.setTheme(t.id)) }
@@ -163,8 +158,7 @@ private struct AppearanceSection: View {
             }
             .padding(.top, 4)
             .padding(.bottom, DP.Space.s)
-            DPDivider()
-            SizeRow(model: model).padding(.top, DP.Space.xs)
+
         }
     }
 }
@@ -193,7 +187,10 @@ private struct ThemeTile: View {
                                 Circle().fill([t.amber, t.rose, t.sage][i].color(scheme)).frame(width: 6, height: 6)
                             }
                         }
-                        Capsule().fill(t.accent.color(scheme)).frame(width: 34, height: 9)
+                        HStack(spacing: 5) {
+                            Image(systemName: "pawprint.fill").font(.system(size: 11))
+                            Capsule().frame(width: 28, height: 6)
+                        }.foregroundStyle(t.accent.color(scheme)).accessibilityHidden(true)
                     }
                     .padding(8)
                     .frame(maxWidth: .infinity, alignment: .leading)

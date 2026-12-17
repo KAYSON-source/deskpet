@@ -287,8 +287,15 @@ package enum DPSettingsAction: Equatable, Sendable {
     @Published package private(set) var recordProblem: String?
     /// 录的时候已经按住的修饰键（显示「⌃⌥…」）
     @Published package var heldModifiers: [String] = []
-    /// 要滚到哪一块（滚完清掉）
-    @Published package var scrollTarget: DPSettingsSection?
+    /// 窄窗、侧栏、外部跳转共用选择状态。离开快捷键页前解除按键监听。
+    @Published package private(set) var section: DPSettingsSection = .appearance
+    package var preview: CGImage?
+
+    package func select(_ target: DPSettingsSection) {
+        guard target != section else { return }
+        if recording && target != .hotKey { cancelRecording() }
+        section = target
+    }
     package var perform: (DPSettingsAction) -> Void
     /// 录快捷键时监听本 App 的按键（只在我们自己的窗口里，不是全局监听，不需要权限）
     private var monitor: Any?
@@ -347,6 +354,7 @@ package enum DPSettingsAction: Equatable, Sendable {
     // MARK: 录快捷键
 
     package func startRecording() {
+        select(.hotKey)
         guard !recording else { return }
         recording = true
         recordProblem = nil

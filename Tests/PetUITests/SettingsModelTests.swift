@@ -102,3 +102,15 @@ import PetCore
     #expect(m.state.tagalongID == nil)
     #expect(box.sent == [.setTagalong(id), .setTagalongSize(.small), .setTagalong(nil)])
 }
+
+@MainActor @Test func changingSettingsSectionEndsShortcutCaptureWithoutSaving() {
+    let (m, box) = model()
+    #expect(m.section == .appearance)
+    m.startRecording()
+    #expect(m.section == .hotKey && m.recording)
+    m.select(.hotKey)
+    #expect(m.recording)
+    m.select(.appearance)
+    #expect(!m.recording && m.section == .appearance)
+    #expect(box.sent == [.recordingHotKey(true), .recordingHotKey(false)])
+}

@@ -527,10 +527,15 @@ import PetVoice
     /// 让某只当鼠标跟班（nil = 不要跟班，原来那只掉回桌面）。全部隐藏着的时候先显示出来，不然看不见跟班
     func setFollower(_ a: PetController?) {
         guard a !== stage.follower else { return }
-        if stage.isConcealed, let a { keepOnlyOnDesk(a) }
-        stage.setFollower(a)
+        if let a, !stage.actors.contains(where: { $0 === a }) { return }
+        if stage.isConcealed, let a {
+            let id = a.petID ?? Self.defaultPetID
+            changeDesk { applyDesk(DeskState(members: [id], follower: id, hidden: false)) }
+        } else {
+            stage.setFollower(a)
+            saveDesk()
+        }
         a?.sayImportant(Tr.list("app.say.follow.start").randomElement()!, duration: 3.5, flavored: true)
-        saveDesk()
         refreshUI()
     }
 
@@ -1427,6 +1432,8 @@ import PetVoice
             recall(actor(for: id), at: .current, source: display)
         case .recallAt(let id, let target):
             recall(actor(for: id), at: target, source: panelWindow.displayID)
+        case .detailRecall(let id, let target):
+            recall(actor(for: id), at: target, source: petsWindow.nsWindow.screen?.tuftyDisplayID)
         case .applyDesk(let ids):
             changeDesk {
                 if ids.isEmpty { setPetsHidden(true) }
@@ -1450,6 +1457,7 @@ import PetVoice
                 changeDesk { takeOff(a); saveDesk() }
             }
         case .setFollower(let id):
+            if let id, actor(for: id) == nil { return }
             panelWindow.close()          // 收起面板，看它跑过来 / 掉回桌面
             setFollower(id.flatMap { actor(for: $0) })
         case .setStyle(let id, let s):
