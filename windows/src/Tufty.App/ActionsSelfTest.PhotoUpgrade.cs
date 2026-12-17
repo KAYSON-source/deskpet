@@ -55,7 +55,11 @@ sealed partial class ActionsSelfTest
             r.Check($"照片跟班换装 {template.Id.RawValue}", actor.Style == template.Id && stage.Tagalong?.PetID == old.Id
                 && frame != null && Pixels.From(frame).Data.Any(v => v != 0));
         }
+        app.SetStyle(old.Id, PetStyle.Paper);
+        actor.SetOutfit(new Outfit(HatKind.Party));
         app.SetFollower(null);
+        yield return Until(8, () => actor.OutfitShown.Hat == HatKind.Party && OnFloor(actor));
+        r.Check("纸片人戴派对帽解除跟班后回到地面", ok && stage.Follower == null && !actor.IsFollowing);
         app.DeletePet(old.Id, ask: false);
         app.DeletePet(other.Id, ask: false);
 

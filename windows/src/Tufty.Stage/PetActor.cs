@@ -144,17 +144,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
         tagalong = null;
         IsFollowing = false;
         dockScreen = null;
-        var screen = ScreenAt(p);
-        if (look is PaperLook paper)
-        {
-            // 通用召回点已选好目标屏，仅在完整纸片与帽尖将越过上缘时下移。
-            var area = screen.Visible;
-            double ceiling = area.MaxY - paper.FallingHeight() * Scale * screen.Scale;
-            if (p.Y > ceiling) p = new Vec(p.X, Math.Max(area.MinY, ceiling));
-        }
-        body.Place(p, screen);
-        brain.Recall();
-        Flush();
+        Recall(p);
         Render();
         if (!IsConcealed) window.Show();
     }
