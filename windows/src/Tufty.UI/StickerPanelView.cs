@@ -219,6 +219,24 @@ public static partial class StickerPanelView
         return 4 * (widest + 8) + 3 * 7 <= width ? 4 : 2;
     }
 
+    // 哄睡/叫醒的名称会变，头像可能重名。优先按稳定标识，其余只接受唯一同名控件。
+    public static ButtonBase? FocusTarget(FrameworkElement panel, ButtonBase old)
+    {
+        static IEnumerable<ButtonBase> Buttons(DependencyObject root)
+        {
+            if (root is ButtonBase b) { yield return b; yield break; }
+            foreach (var child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
+                foreach (var button in Buttons(child)) yield return button;
+        }
+        string id = AutomationProperties.GetAutomationId(old);
+        string name = AutomationProperties.GetName(old);
+        var matches = Buttons(panel).Where(b => b.GetType() == old.GetType() && (id.Length > 0
+            ? AutomationProperties.GetAutomationId(b) == id
+            : name.Length > 0 && AutomationProperties.GetAutomationId(b).Length == 0 && AutomationProperties.GetName(b) == name))
+            .Take(2).ToArray();
+        return matches is [ { IsEnabled: true, Focusable: true } target ] ? target : null;
+    }
+
     public static FrameworkElement Actions(PetInfo pet, bool concealed, Action<PetAction> perform, double width = Width - 2 * Inset,
         Func<IReadOnlyList<(nint Handle, string Name)>>? displays = null)
     {
@@ -239,6 +257,7 @@ public static partial class StickerPanelView
             t.Margin = new Thickness(2, 7, 2, 0);
             v.Children.Add(t);
             var b = TileButton(v, title, fill);
+            AutomationProperties.SetAutomationId(b, $"Panel.{action.GetType().Name}");
             b.Margin = new Thickness(3.5);
             b.IsEnabled = !disabled && !concealed;
             string? why = concealed ? Text.One("panel.action.concealed.help") : help;
@@ -501,6 +520,7 @@ public static partial class StickerPanelView
         var holder = new Grid { Width = 34, Height = 34, Children = { ring } };
         var btn = new Button { Content = holder, Margin = new Thickness(0, 0, 10, 0), Cursor = Cursors.Hand, Focusable = true, Template = PanelView.PlainTemplate() };
         btn.FocusVisualStyle = UI.FocusRing(new CornerRadius(20));
+        AutomationProperties.SetAutomationId(btn, $"Panel.Avatar.{p.Id:N}");
         btn.Click += (_, _) => m.Select(p.Id);
         btn.ToolTip = stored ? Text.One("panel.avatar.stored.help", ("名字", p.Name)) : p.Name;
         AutomationProperties.SetName(btn, stored ? Text.One("panel.avatar.stored.a11y", ("名字", p.Name)) : p.Name);

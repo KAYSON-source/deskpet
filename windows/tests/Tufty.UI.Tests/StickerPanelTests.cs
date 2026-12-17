@@ -1,5 +1,7 @@
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
@@ -64,6 +66,74 @@ public class StickerPanelTests
                 }
         }
         Text.Use("zh-Hans");
+    });
+
+    [Fact]
+    public void RebuiltActionsKeepIdentityAndExposeStateInAllLanguages() => Sta.Run(() =>
+    {
+        try
+        {
+            foreach (var lang in Text.All)
+            {
+                Text.Use(lang);
+                var pet = P("A");
+                FrameworkElement View(PetStatus status) => StickerPanelView.Build(M([pet with { Status = status }]));
+                var awake = Tiles(View(PetStatus.OnDesk));
+                var sleeping = View(PetStatus.Sleeping);
+                var following = View(PetStatus.Following);
+                Assert.Equal(4, awake.Count);
+                for (int i = 0; i < awake.Count; i++)
+                {
+                    var next = Tiles(sleeping)[i];
+                    Assert.Same(next, StickerPanelView.FocusTarget(sleeping, awake[i]));
+                    var peer = new ButtonAutomationPeer(next);
+                    Assert.True(next.IsTabStop && next.Focusable);
+                    Assert.NotNull(next.FocusVisualStyle);
+                    Assert.IsAssignableFrom<IInvokeProvider>(peer.GetPattern(PatternInterface.Invoke));
+                    Assert.False(string.IsNullOrWhiteSpace(peer.GetName()));
+                    if (i < 2) continue;
+                    var disabled = new ButtonAutomationPeer(Tiles(following)[i]);
+                    Assert.False(disabled.IsEnabled());
+                    Assert.False(string.IsNullOrWhiteSpace(disabled.GetHelpText()));
+                    Assert.Null(StickerPanelView.FocusTarget(following, awake[i]));
+                }
+                Assert.Equal(Text.One("panel.action.wake"), new ButtonAutomationPeer(Tiles(sleeping)[2]).GetName());
+            }
+        }
+        finally { Text.Use("zh-Hans"); }
+    });
+
+    [Fact]
+    public void ManagerTracksSameNamedPetsAndExposesToggleState() => Sta.Run(() =>
+    {
+        var m = M([P("A"), P("A")]);
+        m.BeginSelection();
+        var old = All(StickerPanelView.Build(m)).OfType<CheckBox>().Last();
+        m.Check(m.Pets[1].Id, false);
+        var rebuilt = StickerPanelView.Build(m);
+        var target = Assert.IsType<CheckBox>(StickerPanelView.FocusTarget(rebuilt, old));
+        Assert.Same(All(rebuilt).OfType<CheckBox>().Last(), target);
+        var peer = new CheckBoxAutomationPeer(target);
+        var toggle = Assert.IsAssignableFrom<IToggleProvider>(peer.GetPattern(PatternInterface.Toggle));
+        Assert.Equal(ToggleState.Off, toggle.ToggleState);
+        Assert.Contains(Text.One("panel.manage.willStore"), peer.GetName());
+        m.CancelSelection();
+        Assert.Null(StickerPanelView.FocusTarget(StickerPanelView.Build(m), target));
+    });
+
+    [Fact]
+    public void HighContrastUsesSystemFocusAndDisablesMotion() => Sta.Run(() =>
+    {
+        var style = Tufty.UI.UI.FocusRing(new CornerRadius(4), highContrast: true);
+        var template = Assert.IsType<ControlTemplate>(Assert.Single(style.Setters.OfType<Setter>()).Value);
+        var host = new Control { Template = template };
+        host.ApplyTemplate();
+        var ring = Assert.IsType<Border>(VisualTreeHelper.GetChild(host, 0));
+        Assert.Equal(SystemColors.HighlightColor, Assert.IsType<SolidColorBrush>(ring.BorderBrush).Color);
+        Assert.True(ButtonFeedback.CanAnimate(true, true, false));
+        Assert.False(ButtonFeedback.CanAnimate(true, false, false));
+        Assert.False(ButtonFeedback.CanAnimate(true, true, true));
+        Assert.False(ButtonFeedback.CanAnimate(false, true, false));
     });
 
     [Fact]

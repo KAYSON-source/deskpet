@@ -172,12 +172,15 @@ public static class UI
         return b;
     }
 
-    internal static Style FocusRing(CornerRadius radius)
+    internal static Style FocusRing(CornerRadius radius) => FocusRing(radius, SystemParameters.HighContrast);
+
+    internal static Style FocusRing(CornerRadius radius, bool highContrast)
     {
         var s = new Style();
         var tpl = new ControlTemplate();
         var r = new FrameworkElementFactory(typeof(Border));
-        r.SetValue(Border.BorderBrushProperty, DP.B(DP.AccentText));
+        if (highContrast) r.SetResourceReference(Border.BorderBrushProperty, SystemColors.HighlightBrushKey);
+        else r.SetValue(Border.BorderBrushProperty, DP.B(DP.AccentText));
         r.SetValue(Border.BorderThicknessProperty, new Thickness(2));
         r.SetValue(Border.CornerRadiusProperty, new CornerRadius(radius.TopLeft + 2));
         r.SetValue(FrameworkElement.MarginProperty, new Thickness(-3));

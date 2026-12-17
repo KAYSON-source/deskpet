@@ -22,6 +22,7 @@ sealed class ChatWindow
     public readonly ChatBox Box;
     /// 上次摆的位置对着的桌宠身体（桌面坐标，y 朝上）
     Stage.Box anchor;
+    internal Stage.Box Anchor => anchor;
     bool closed;
 
     public ChatWindow(ChatModel model)
@@ -78,7 +79,7 @@ sealed class ChatWindow
     /// 桌宠动了（被拖走、掉下来）：跟过去
     public void Follow(Stage.Box body)
     {
-        if (!win.IsVisible || (Math.Abs(body.MidX - anchor.MidX) <= 1 && Math.Abs(body.MidY - anchor.MidY) <= 1)) return;
+        if (!win.IsVisible || body == anchor) return;
         anchor = body;
         Place();
     }
@@ -117,6 +118,7 @@ sealed class ChatWindow
         double k = dpi / 96.0;
         var work = new Rect(mi.rcWork.Left, mi.rcWork.Top, mi.rcWork.Right - mi.rcWork.Left, mi.rcWork.Bottom - mi.rcWork.Top);
         var f = ChatBox.Frame(new Size(win.ActualWidth * k, win.ActualHeight * k), body, work, Pad * k, k);
+        if (Pixels == f) return;
         Pixels = f;
         SetWindowPos(h, -1 /* HWND_TOPMOST */, (int)f.X, (int)f.Y, 0, 0, 0x0001 /* NOSIZE */ | 0x0010 /* NOACTIVATE */);
     }

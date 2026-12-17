@@ -711,6 +711,10 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         r.Check("全隐藏放回单只只出现目标", !stage.IsConcealed && stage.Actors.Count == 1 && stage.Actor(third.Id) != null);
         m.Perform(new PetAction.UndoDesk());
         r.Check("撤销回到隐藏组合", stage.IsConcealed && stage.Follower?.PetID == two.Id && stage.Actor(third.Id) == null);
+        var restoredDesk = app.Store.LoadSettings();
+        r.Check("隐藏撤销同步保存成员及跟班", restoredDesk.PetsHidden && restoredDesk.TagalongOn
+            && restoredDesk.TagalongID == two.Id && restoredDesk.ActivePetIDs.ToHashSet().SetEquals(
+                stage.Actors.Select(actor => actor.PetID).OfType<Guid>()));
         m.Perform(new PetAction.ShowOnly(one.Id));
         r.Check("只显示目标并保存", !stage.IsConcealed && stage.Actors.Count == 1 && app.Store.LoadSettings().ActivePetIDs.SequenceEqual([one.Id]));
         yield return Sleep(5.2);

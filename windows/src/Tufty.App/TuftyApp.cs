@@ -935,7 +935,7 @@ sealed partial class TuftyApp : IDisposable
             if (PetsWin.IsShown && now - lastPetsRefresh >= 1) { lastPetsRefresh = now; RefreshPets(); }
             if (SettingsWin.IsShown && now - lastSettingsRefresh >= 1) { lastSettingsRefresh = now; RefreshSettings(); }
             // 聊天框跟着桌宠走
-            if (ChatWin != null && now - lastChatTick >= 0.1) { lastChatTick = now; ChatTick(); }
+            if (ChatWin != null) ChatTick(now);
             BooksTick(now);
             Frames++;
             if (now - lastSave >= SaveEvery) { lastSave = now; SaveAllStats(); }

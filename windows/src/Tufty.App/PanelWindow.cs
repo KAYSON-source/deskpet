@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -158,7 +159,11 @@ sealed class PanelWindow
             var inside = new RectangleGeometry(new Rect(e.NewSize), StickerPanelView.Radius, StickerPanelView.Radius);
             shade.Clip = new CombinedGeometry(GeometryCombineMode.Exclude, outside, inside);
         };
+        // 只在旧面板仍持有键盘焦点时交接，不从聊天框、菜单或别的应用抢焦点。
+        var target = holder.IsKeyboardFocusWithin && Keyboard.FocusedElement is ButtonBase old
+            ? StickerPanelView.FocusTarget(panel, old) : null;
         holder.Child = new Grid { Children = { shade, panel } };
+        if (target != null && win?.IsActive == true) target.Focus();
     }
 
     Window MakeGlass()
