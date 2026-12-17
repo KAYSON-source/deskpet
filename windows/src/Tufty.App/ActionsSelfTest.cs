@@ -97,7 +97,13 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         bool originalPlay = app.Settings.WindowPlay;
         if (!originalPlay) app.SetWindowPlay(true);
         stage.AutoHide = false;
-        foreach (var p in stage.Actors.Skip(1)) { p.Recall(new Vec(Main.Visible.MaxX - 150 * Px, FloorY + 100 * Px)); }
+        // 单宠落地和跳窗时，其他桌宠不能随机游走到落点触发问候，或抢先跳到同一扇窗口。
+        // 下一节 Together 会重新布置两只桌宠并独立验证相遇、抢食和挨着睡。
+        foreach (var p in stage.Actors.Skip(1))
+        {
+            p.Recall(new Vec(Main.Visible.MinX + 90 * Px, FloorY));
+            p.Force(PetMode.Idle, 120);
+        }
 
         foreach (var x in TaskbarGround(a)) yield return x;
         // 你正全屏玩游戏、看视频：主屏被盖住，测试窗口在下面（桌宠本来就不该站到被盖住的窗口上）。不把测试窗口弹到你的游戏上面，这几节跳过
@@ -221,6 +227,10 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
 
         r.Section("走出边掉下来");
         Here(a); a.Force(PetMode.Walking, 30, FakeFrame.MaxX + 120 * px);
+        var startX = a.Feet.X;
+        yield return Until(10, () => a.PerchWindow == null && a.Mode == PetMode.Falling);
+        r.Check("离开窗口右侧进入下落", ok && a.Feet.X > startX && a.Feet.X >= FakeFrame.MaxX,
+            $"start={startX} feet={a.Feet} mode={a.Mode} window={FakeFrame}");
         yield return Until(15, () => a.PerchWindow == null && a.Mode != PetMode.Walking && a.Mode != PetMode.Falling);
         r.Check("走过头掉到地上，往前划了一道弧", ok && OnFloor(a) && a.Feet.X > FakeFrame.MaxX + 10 * px, $"feet={a.Feet} mode={a.Mode} 窗口 {FakeFrame}");
 
@@ -408,6 +418,15 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         r.Check("「不用时自动躲到侧边」换了、存进设置", stage.AutoHide != auto && app.Store.LoadSettings().AutoHide != auto);
         app.Run(TuftyApp.Cmd.AutoHide);
         stage.AutoHide = false;
+        var reaction = app.TrayMenu().Single(x => x.Text == Text.One("settings.links.title")).Sub!;
+        int toggleId = TuftyApp.LinkBase + (int)PetLink.Pomodoro;
+        bool wasEnabled = app.IsEnabled(PetLink.Pomodoro);
+        r.Check("托盘联动菜单反映当前状态", reaction.Any(x => x.Id == toggleId && x.Checked == wasEnabled && x.Enabled));
+        app.Run((TuftyApp.Cmd)toggleId);
+        r.Check("托盘切换联动后保存且与设置一致", app.IsEnabled(PetLink.Pomodoro) != wasEnabled
+            && app.Store.LoadSettings().LinkSwitches[Text.KeyOf(PetLink.Pomodoro)] != wasEnabled
+            && app.SettingsStateNow().Links.Single(x => x.Id == Text.KeyOf(PetLink.Pomodoro)).IsOn != wasEnabled);
+        app.Run((TuftyApp.Cmd)toggleId);
         bool login = app.Login.IsOn;
         app.Run(TuftyApp.Cmd.Login);
         r.Check("开机启动：打开（测试副本只记在内存里，不碰你电脑上的）", app.Login.IsOn != login && app.Login is MemoryLoginItem);
@@ -618,7 +637,7 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         app.ShowPanel(ax, ay, focus: false);
         yield return Sleep(0.8);
         bool allowed = PanelWindow.GlassAllowed();
-        r.Check(allowed ? "系统开着透明效果：用轻玻璃，玻璃垫在面板正下方" : "系统关了透明效果 / 高对比度：用纯色",
+        r.Check(allowed ? "系统开着透明效果：用轻玻璃，玻璃垫在面板正下方" : "当前会话不支持玻璃：使用纯色",
                 app.Panel.UsingGlass == allowed && (!allowed || Native.GetWindow(app.Panel.Hwnd, 2 /* 下一个 */) == app.Panel.GlassHwnd));
         var shotGlass = ScreenShot.Capture(app.Panel.PanelPixels);
         SavePng(shotGlass, "panel-glass-screen");
@@ -638,6 +657,8 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
             r.Check("玻璃：透出后面柔化过的壁纸（和纯色不一样、颜色有起伏）",
                     gRow.Spread > sRow.Spread + 2 && Math.Abs(gRow.Mean.R - sRow.Mean.R) + Math.Abs(gRow.Mean.G - sRow.Mean.G) + Math.Abs(gRow.Mean.B - sRow.Mean.B) > 12,
                     $"玻璃起伏 {gRow.Spread:0.0} 平均 {gRow.Mean} / 纯色 {sRow.Spread:0.0} {sRow.Mean}");
+        else
+            r.Check("系统回退：与强制纯色相同", gRow.Spread < 3 && gRow.Mean == sRow.Mean);
         app.Panel.ForceSolid = false;
         app.Panel.Close();
         wall.Close();
@@ -830,6 +851,7 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         r.Note($"抠图用了 {(DateTime.UtcNow - t0).TotalSeconds:0.0} 秒");
         if (m.Editor == null) { w.Close(); yield break; }
         r.Check("找到了脸", m.HasFace);
+        yield return Until(10, () => m.PreviewImage != null);
         r.Check("修图预览出来了", m.PreviewImage != null);
 
         // 擦一笔（右下角的背景），撤销、重做
@@ -1087,7 +1109,8 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         foreach (var kv in original.LinkSwitches) app.Settings.LinkSwitches[kv.Key] = kv.Value;
         app.SaveSettings();
         yield return Until(5, () => stage.Pending == 0);
-        foreach (var p in stage.Actors) { Here(p); p.NoteInteraction(); }
+        // 设定可拿道具的姿势。自动趴下、睡眠、打滚都会按设计隐藏道具。
+        foreach (var p in stage.Actors) { Here(p); p.NoteInteraction(); p.Force(PetMode.Sitting, 15); }
         stage.ResetLinkCooldowns();
         m.Send(new SettingsAction.DemoLink("heat"));
         yield return Until(3, () => stage.Actors.Any(p => p.Prop is Prop.Fan));
@@ -1095,8 +1118,18 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         if (!stage.IsConcealed)
         {
             yield return Until(3, () => stage.Actors.Any(p => p.PropShown is Prop.Fan));
-            r.Check("扇子画出来了（拿在手上）", ok);
+            r.Check("扇子画出来了（拿在手上）", ok,
+                string.Join(", ", stage.Actors.Select(p => $"{p.Mode}/{p.Prop}/{p.PropShown}")));
             Shot("道具-扇子", [.. stage.Actors.Where(p => p.Prop is Prop.Fan)]);
+            if (stage.Actors.FirstOrDefault(p => p.PropShown is Prop.Fan) is { } holding)
+            {
+                holding.Force(PetMode.Lying, 15);
+                yield return Until(1, () => holding.PropShown == null);
+                r.Check("趴下时扇子隐藏，联动仍在", ok && holding.Prop is Prop.Fan);
+                holding.Force(PetMode.Sitting, 15);
+                yield return Until(1, () => holding.PropShown is Prop.Fan);
+                r.Check("坐回去重新显示扇子", ok);
+            }
         }
         yield return Until(10, () => stage.Actors.All(p => p.Prop == null));
         m.Send(new SettingsAction.SetQuietInFullscreen(!original.QuietInFullscreen));
@@ -1149,7 +1182,12 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         w.Page.ScrollToBottom();
         SavePng(w.Render(), "settings-language");
         m.Send(new SettingsAction.SetLanguage(original.Language));
-        r.Check("换回来：不用重开", Saved().Language == original.Language && !m.State.LanguageNeedsRelaunch);
+        // 自测强制中文，但 CI 的系统语言可能是英文。验证显式切回当前语言，再恢复原来的跟随系统选项。
+        bool expected = Text.Resolve(original.Language, m.State.SystemLanguage) != Text.Language;
+        r.Check("还原语言设置：重开提示符合系统语言", Saved().Language == original.Language && m.State.LanguageNeedsRelaunch == expected);
+        m.Send(new SettingsAction.SetLanguage(Text.Language));
+        r.Check("换回正在使用的语言：不用重开", Saved().Language == Text.Language && !m.State.LanguageNeedsRelaunch);
+        m.Send(new SettingsAction.SetLanguage(original.Language));
         var now = (System.Text.Json.Nodes.JsonObject)Saved().ToJson();
         var was = (System.Text.Json.Nodes.JsonObject)original.ToJson();
         var diff = now.Select(kv => kv.Key).Union(was.Select(kv => kv.Key))
@@ -1640,10 +1678,13 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         ptr.Down = false;
         yield return Until(4, () => t.Motion.Pose == TagPose.Sit);
 
+        // 仅切换测试角色的动画偏好，不改系统设置。两种偏好都要通过。
+        var previousMotion = t.ReduceMotionOverride;
+        t.ReduceMotionOverride = false;
         // 按鼠标：单击蹦、双击转圈、右键歪头
         ptr.Clicks.Add(PointerClick.Single);
         yield return Until(1, () => t.Motion.Action == TagAction.Hop && t.Motion.Lift > t.Motion.Size.Y * 0.15);
-        r.Check("单击：蹦一下", ok);
+        r.Check("单击：蹦一下", ok && !t.Motion.ReduceMotion, $"动画减弱={t.Motion.ReduceMotion}, 动作={t.Motion.Action}, 高度={t.Motion.Lift}");
         TagShot("跟班-蹦", t, ptr.Last);
         yield return Until(1, () => t.Motion.Action == null && t.Motion.Lift == 0);
         ptr.Clicks.Add(PointerClick.Double);
@@ -1656,6 +1697,17 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         r.Check("右键：歪头看", ok);
         TagShot("跟班-歪头", t, ptr.Last);
         yield return Until(1.5, () => t.Motion.Action == null);
+
+        t.ReduceMotionOverride = true;
+        ptr.Clicks.Add(PointerClick.Single);
+        yield return Until(1, () => t.Motion.Action == TagAction.Hop && t.Motion.ActionProgress > 0.2);
+        r.Check("减弱动画：单击有回应但不离地", ok && t.Motion.ReduceMotion && t.Motion.Lift == 0);
+        yield return Until(1, () => t.Motion.Action == null);
+        ptr.Clicks.Add(PointerClick.Double);
+        yield return Until(1, () => t.Motion.Action == TagAction.Tilt && t.Motion.ActionProgress > 0.2);
+        r.Check("减弱动画：双击歪头代替转圈", ok && t.Motion.Lift == 0);
+        yield return Until(1.5, () => t.Motion.Action == null);
+        t.ReduceMotionOverride = previousMotion;
 
         // 快速来回晃指针：晕了（冒星星）
         var mid = ptr.Last;

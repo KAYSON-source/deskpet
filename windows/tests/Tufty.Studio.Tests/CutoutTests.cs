@@ -23,6 +23,56 @@ public class CutoutTests
         return new CutoutDraft(src, mask, faceBox);
     }
 
+    [Fact]
+    public void FastAndSharpUseTheSameMaskAndRespectCancellation()
+    {
+        const int w = 768, h = 1152;
+        var src = ImageKit.Render(w, h, c => c.Clear(SKColors.White));
+        var mask = new byte[w * h];
+        Array.Fill(mask, (byte)255, w * h / 2, w * h / 2);
+        foreach (int side in new[] { 512, 1000 })
+        {
+            var scaled = ImageKit.Scaled(src, side);
+            var plain = CutoutEditor.RenderPreview(scaled, mask, w, h, false);
+            Assert.Equal(side, plain.H);
+            Assert.Equal(0, plain.Data[3]);
+            Assert.Equal(255, plain.Data[^1]);
+            Assert.Throws<OperationCanceledException>(() =>
+                CutoutEditor.RenderPreview(scaled, mask, w, h, false, new CancellationToken(true)));
+        }
+    }
+
+    [Fact]
+    public void ReopenEditedPetPreservesSourceEditsAndAlpha()
+    {
+        var dir = Directory.CreateTempSubdirectory("TuftyCutout");
+        try
+        {
+            var store = new PetStore(dir.FullName);
+            var draft = MakeDraft();
+            string path = Path.Combine(dir.FullName, "sample.png");
+            draft.Source.SavePng(path);
+            var e = new CutoutEditor(draft);
+            var pet = store.CreatePet("test", PetStyle.Cat, e.MakeAssets(), PhotoCutter.Version, path);
+            e.BeginStroke(true, 0.05, 0.5, 0.6);
+            e.EndStroke();
+            e.HeadBox = SKRect.Create(0.25f, 0.2f, 0.45f, 0.3f);
+            var assets = e.MakeAssets();
+            store.UpdateAssets(pet.Id, assets, PhotoCutter.Version, e.Edits);
+            var reopened = new PetStore(dir.FullName);
+            Assert.Equal(e.Edits, reopened.LoadEdits(pet.Id));
+            Assert.Equal(File.ReadAllBytes(path), File.ReadAllBytes(reopened.SourcePhotoPath(pet.Id)!));
+            var actual = reopened.LoadAssets(reopened.Profile(pet.Id)!)!;
+            foreach (var (before, after) in new[] { (assets.Head, actual.Head), (assets.Body, actual.Body) })
+            {
+                Assert.Equal((before.Width, before.Height), (after.Width, after.Height));
+                static byte[] Alpha(SKImage image) => Pixels.From(image).Data.Where((_, i) => i % 4 == 3).ToArray();
+                Assert.Equal(Alpha(before), Alpha(after));
+            }
+        }
+        finally { dir.Delete(true); }
+    }
+
     static byte At(byte[] m, int x, int y, int w = 200) => m[y * w + x];
 
     static CutoutStroke Stroke(bool erase, double radius, params (double, double)[] pts) => new() { Erase = erase, Radius = radius, Points = [.. pts] };

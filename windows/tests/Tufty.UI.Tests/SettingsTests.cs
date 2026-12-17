@@ -97,6 +97,46 @@ public class SettingsModelTests
     }
 
     [Fact]
+    public void SectionsWorkInBothLayouts() => Sta.Run(() =>
+    {
+        var (model, _) = Model();
+        var page = new SettingsPage(model);
+        foreach (int width in new[] { 600, 900, 640 })
+        {
+            var size = new System.Windows.Size(width, 540);
+            page.View.Measure(size);
+            page.View.Arrange(new System.Windows.Rect(size));
+            page.View.UpdateLayout();
+            Assert.Equal(width >= 760, page.Wide);
+            page.Navigate(0);
+            double start = page.Offset;
+            page.ScrollToVoice();
+            Assert.True(page.Offset > start);
+            double voice = page.Offset;
+            page.Navigate(5);
+            Assert.True(page.Offset > voice);
+        }
+    });
+
+    [Fact]
+    public void MotionRespectsDisabledAndReducedAnimation()
+    {
+        Assert.Equal((1d, -2d), ButtonFeedback.Motion(true, true, false, true, true));
+        Assert.Equal((0.97, 0d), ButtonFeedback.Motion(true, true, true, true, true));
+        Assert.Equal((1d, 0d), ButtonFeedback.Motion(true, true, true, true, false));
+        Assert.Equal((1d, 0d), ButtonFeedback.Motion(false, true, true, true, true));
+    }
+
+    [Fact]
+    public void SegmentReportsSelectionAndShortcut() => Sta.Run(() =>
+    {
+        var row = UI.ShowHideSwitch(true, ["Ctrl", "P"]);
+        Assert.Equal(Text.One("ui.showHide.value.hidden"), System.Windows.Automation.AutomationProperties.GetItemStatus(row.Children[0]));
+        Assert.Contains("Ctrl+P", System.Windows.Automation.AutomationProperties.GetName(row.Children[1]));
+        Assert.Equal(Text.One("ui.followSwitch.value.following"), System.Windows.Automation.AutomationProperties.GetItemStatus(UI.FollowSwitch(true)));
+    });
+
+    [Fact]
     public void HeldModifiersShowWhileRecording() => Sta.Run(() =>
     {
         var (m, _) = Model();

@@ -41,6 +41,7 @@ public sealed record Stat(string Name, string Symbol, DPColor Tint, double? Low 
 /// 和 Mac 版 Components 一样的一套组件。都是调用一次搭一块界面（风格一换整页重建）
 public static class UI
 {
+    static UI() => ButtonFeedback.Register();
     // MARK: 文字
 
     public static TextBlock Label(string text, TextStyle style, DPColor color, bool wrap = false, int maxLines = 1)
@@ -118,12 +119,12 @@ public static class UI
         cp.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
         bd.AppendChild(cp);
         tpl.VisualTree = bd;
-        var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+        var hover = ButtonFeedback.WhenEnabled(UIElement.IsMouseOverProperty);
         hover.Setters.Add(new Setter(Border.BackgroundProperty, background(true, false), "bd"));
-        var press = new Trigger { Property = ButtonBase.IsPressedProperty, Value = true };
+        var press = ButtonFeedback.WhenEnabled(ButtonBase.IsPressedProperty);
         press.Setters.Add(new Setter(Border.BackgroundProperty, background(true, true), "bd"));
-        press.Setters.Add(new Setter(UIElement.RenderTransformProperty, new ScaleTransform(0.97, 0.97), "bd"));
-        press.Setters.Add(new Setter(UIElement.RenderTransformOriginProperty, new Point(0.5, 0.5), "bd"));
+
+
         var disabled = new Trigger { Property = UIElement.IsEnabledProperty, Value = false };
         disabled.Setters.Add(new Setter(UIElement.OpacityProperty, 0.45, "bd"));
         tpl.Triggers.Add(hover); tpl.Triggers.Add(press); tpl.Triggers.Add(disabled);
@@ -155,18 +156,19 @@ public static class UI
         tpl.VisualTree = bd;
         if (!selected)
         {
-            var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+            var hover = ButtonFeedback.WhenEnabled(UIElement.IsMouseOverProperty);
             hover.Setters.Add(new Setter(Border.BorderBrushProperty, DP.B(DP.Ink3.Opacity(0.6)), "bd"));
             hover.Setters.Add(new Setter(Border.BorderThicknessProperty, new Thickness(1), "bd"));
             tpl.Triggers.Add(hover);
         }
-        var press = new Trigger { Property = ButtonBase.IsPressedProperty, Value = true };
-        press.Setters.Add(new Setter(UIElement.RenderTransformProperty, new ScaleTransform(0.97, 0.97), "bd"));
+        var press = ButtonFeedback.WhenEnabled(ButtonBase.IsPressedProperty);
+
+        press.Setters.Add(new Setter(UIElement.OpacityProperty, 0.85, "bd"));
         tpl.Triggers.Add(press);
         b.FocusVisualStyle = FocusRing(new CornerRadius(radius));
         b.Template = tpl;
         AutomationProperties.SetName(b, name);
-        if (selected) AutomationProperties.SetItemStatus(b, "selected");
+        if (selected) AutomationProperties.SetItemStatus(b, Text.One("win.ui.selected"));
         return b;
     }
 
@@ -471,7 +473,17 @@ public static class UI
         onT.Setters.Add(new Setter(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Right, "knob"));
         var dis = new Trigger { Property = UIElement.IsEnabledProperty, Value = false };
         dis.Setters.Add(new Setter(UIElement.OpacityProperty, 0.45, "track"));
-        tpl.Triggers.Add(onT); tpl.Triggers.Add(dis);
+        // 描边在轨道内侧。静态高亮不会改变开关位置或缩小命中区。
+        var over = ButtonFeedback.WhenEnabled(UIElement.IsMouseOverProperty);
+        Brush edge = SystemParameters.HighContrast ? SystemColors.HighlightBrush : DP.B(DP.AccentText);
+        over.Setters.Add(new Setter(Border.BorderBrushProperty, edge, "track"));
+        over.Setters.Add(new Setter(Border.BorderThicknessProperty, new Thickness(1), "track"));
+        over.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(1), "knob"));
+        var down = ButtonFeedback.WhenEnabled(ButtonBase.IsPressedProperty);
+        down.Setters.Add(new Setter(Border.BorderBrushProperty, edge, "track"));
+        down.Setters.Add(new Setter(Border.BorderThicknessProperty, new Thickness(2), "track"));
+        down.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(0), "knob"));
+        tpl.Triggers.Add(onT); tpl.Triggers.Add(over); tpl.Triggers.Add(down); tpl.Triggers.Add(dis);
         tb.Template = tpl;
         tb.FocusVisualStyle = FocusRing(new CornerRadius(10));
         AutomationProperties.SetName(tb, label);
@@ -633,7 +645,7 @@ public static class UI
             b.Height = 24;
             b.Margin = new Thickness(sp.Children.Count == 0 ? 0 : 2, 0, 0, 0);
             AutomationProperties.SetName(b, title(o));
-            if (on) AutomationProperties.SetItemStatus(b, "selected");
+            if (on) AutomationProperties.SetItemStatus(b, Text.One("win.ui.selected"));
             if (pick != null) b.Click += (_, _) => pick(o);
             sp.Children.Add(b);
         }
@@ -656,12 +668,14 @@ public static class UI
         string[] opts = ["show", "hide"];
         sp.Children.Add(Segmented(opts, concealed ? "hide" : "show", o => Text.One($"ui.showHide.{o}"),
                                   o => { if ((o == "hide") != concealed) toggle?.Invoke(); }, Text.One("ui.showHide.label")));
+        AutomationProperties.SetItemStatus(sp.Children[0], Text.One(concealed ? "ui.showHide.value.hidden" : "ui.showHide.value.shown"));
         if (keys != null)
         {
             var k = Label(string.Join("+", keys), Fonts.Body(11, FontWeights.Medium), DP.Ink3);
             k.VerticalAlignment = VerticalAlignment.Center;
             k.Margin = new Thickness(8, 0, 0, 0);
             k.ToolTip = Text.One("ui.showHide.keysHelp");
+            AutomationProperties.SetName(k, Text.One("ui.showHide.keysLabel", ("按键", k.Text)));
             sp.Children.Add(k);
         }
         return sp;
@@ -671,7 +685,9 @@ public static class UI
     public static Border FollowSwitch(bool following, Action? toggle = null)
     {
         string[] opts = ["desk", "follow"];
-        return Segmented(opts, following ? "follow" : "desk", o => Text.One($"ui.followSwitch.{o}"),
+        var group = Segmented(opts, following ? "follow" : "desk", o => Text.One($"ui.followSwitch.{o}"),
                          o => { if ((o == "follow") != following) toggle?.Invoke(); }, Text.One("ui.followSwitch.label"));
+        AutomationProperties.SetItemStatus(group, Text.One(following ? "ui.followSwitch.value.following" : "ui.followSwitch.value.desk"));
+        return group;
     }
 }

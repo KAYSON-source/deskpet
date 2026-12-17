@@ -654,18 +654,40 @@ sealed partial class TuftyApp : IDisposable
             : k != null ? Text.One("menu.status.tooltip.key", ("快捷键", k)) : "Tufty";
         // 番茄钟在走：Mac 在菜单栏图标旁边写剩余时间；Windows 托盘图标旁边放不了字，写在鼠标悬停的提示里
         if (PomodoroInfoNow() is { Phase: not Core.Pomodoro.Phase.Idle } pi) tip = $"{tip}\n🍅 {pi.Summary}";
-        if (tip == lastTrayTip && Tray.IconShown) return;
-        lastTrayTip = tip;
+        if (Tray.Displays(Stage.IsConcealed, tip)) return;
         Tray.Show(Stage.IsConcealed, tip);
     }
 
-    string? lastTrayTip;
 
     // MARK: 托盘菜单（Mac 菜单栏右键的「完整菜单」里 W3 用得到的几项；左键的面板在 W5）
 
     public enum Cmd { Show = 1, Hide, Feed, UndockAll, DockAll, RecallAll, AutoHide, WindowPlay, Login, Quit, Settings, MyPets, NewPet, Onboarding, About, ExportDiagnostics }
     /// 「桌面上的桌宠」子菜单：OnDeskBase + 第几只（按「我的桌宠」的顺序）
     public const int OnDeskBase = 3000;
+    public const int LinkBase = 2000;
+
+    void ChangeLogin(bool on)
+    {
+        var before = Login.State;
+        bool success = (before is LoginState.On or LoginState.Off) && Login.Set(on);
+        var actual = Login.State;
+        if (!success || actual.Enabled() != on)
+        {
+            string detail = actual is LoginState.On or LoginState.Off ? Text.One("win.login.failed") : actual.Detail();
+            Alert(Text.One("settings.general.login.title"), detail);
+        }
+        RefreshSettings();
+    }
+
+    TrayItem LinkMenu()
+    {
+        var ready = ReadyLinks;
+        return new TrayItem(0, Text.One("settings.links.title"))
+        {
+            Sub = Enum.GetValues<PetLink>().Where(l => !Links.Unavailable.Contains(l))
+                .Select(l => new TrayItem(LinkBase + (int)l, l.Name(), IsEnabled(l), ready.Contains(l))).ToList()
+        };
+    }
     List<Guid> menuPets = [];
 
     /// 菜单最上面那行：名字 · 饱食度 · 亲密度 · 心情（灰的，只看）
@@ -714,6 +736,7 @@ sealed partial class TuftyApp : IDisposable
         items.Add(new((int)Cmd.Login, Text.One("menu.status.login_item"), Login.IsOn));
         items.Add(TrayItem.Separator);
         if (PomodoroMenuItem() is { } pomo) items.Add(pomo);
+        items.Add(LinkMenu());
         items.Add(ThemeMenu());
         items.Add(new((int)Cmd.Onboarding, Text.One("menu.status.onboarding")));
         items.Add(new((int)Cmd.About, Text.One("menu.status.about")));
@@ -817,7 +840,7 @@ sealed partial class TuftyApp : IDisposable
                 if (!Stage.IsConcealed && Stage.Actors.FirstOrDefault(a => !a.IsHidden) is { } p)
                     p.Say(Text.One(Stage.WindowPlay ? "app.say.window_play.on" : "app.say.window_play.off"));
                 break;
-            case Cmd.Login: Login.Set(!Login.IsOn); break;
+            case Cmd.Login: ChangeLogin(!Login.IsOn); break;
             case Cmd.Quit: Quit(); break;
             case Cmd.Settings: ShowSettings(focus: !PetStore.IsTestCopy); break;
             case Cmd.MyPets: ShowPets(null, focus: !PetStore.IsTestCopy); break;
@@ -831,6 +854,14 @@ sealed partial class TuftyApp : IDisposable
                 SetFollower(Stage.Actors[(int)c - FollowerBase - 1]);
                 break;
             case >= (Cmd)TagSizeBase and < (Cmd)(TagSizeBase + 3): SetTagalongSize((TagalongSize)((int)c - TagSizeBase)); break;
+            case >= (Cmd)LinkBase and < (Cmd)OnDeskBase:
+                var link = (PetLink)((int)c - LinkBase);
+                if (ReadyLinks.Contains(link) && !Links.Unavailable.Contains(link))
+                {
+                    SetLink(Text.KeyOf(link), !IsEnabled(link));
+                    RefreshSettings();
+                }
+                break;
             case >= (Cmd)OnDeskBase when (int)c - OnDeskBase < menuPets.Count:
                 ToggleOnDesk(menuPets[(int)c - OnDeskBase]);
                 break;
@@ -890,7 +921,7 @@ sealed partial class TuftyApp : IDisposable
             Sensors.Tick(now);
             Links.Tick(now);
             if (now - lastNameCheck >= 5) { lastNameCheck = now; RememberCalendarNames(); }
-            if (now - lastPomodoroTick >= 1) { lastPomodoroTick = now; PomodoroTick(); }
+            if (now - lastPomodoroTick >= 1) { lastPomodoroTick = now; Tray.RetryRegistration(); PomodoroTick(); }
             // 面板开着：每半秒刷新一次（属性条、睡没睡、躲没躲）
             if (panelOpen && now - lastPanelRefresh >= 0.5) { lastPanelRefresh = now; RefreshPanel(); }
             // 我的桌宠开着：每秒刷新一次
@@ -958,7 +989,8 @@ sealed partial class TuftyApp : IDisposable
         {
             items.Add(TrayItem.Separator);
             items.Add(new((int)PetCmd.Share, Text.One("menu.pet.share")));
-            items.Add(new((int)PetCmd.PutAway, Text.One("menu.pet.put_away"), Enabled: Stage.Actors.Count > 1));
+            items.Add(new((int)PetCmd.PutAway, Text.One("menu.pet.put_away") +
+                (Stage.Actors.Count > 1 ? "" : " · " + Text.One("pets.card.putAway.lastOne")), Enabled: Stage.Actors.Count > 1));
             items.Add(new((int)PetCmd.Delete, Text.One("menu.pet.delete", ("名字", a.Name))));
         }
         items.Add(TrayItem.Separator);
@@ -1088,7 +1120,7 @@ sealed partial class TuftyApp : IDisposable
         if (Store.Profile(id) is not { } p || Store.SourcePhotoPath(id) is not { } src) return;
         if (CreateWin is { IsShown: true } w) { w.Show(focus: !PetStore.IsTestCopy); return; }
         var edits = Store.LoadEdits(id);
-        var m = new CreateModel(path => Analyze(path, edits), edit: (id, p.Name)) { Style = p.Style };
+        var m = new CreateModel(path => Analyze(path, edits), edit: (id, p.Name)) { Style = p.Style, Portrait = WizardPortrait };
         m.OnSave = SaveCutout;
         OpenCreate(m);
         m.Load(src);
@@ -1367,7 +1399,22 @@ sealed partial class TuftyApp : IDisposable
 
     // MARK: 刚打开、新手介绍、关于（和 Mac applicationDidFinishLaunching、Onboarding.swift、About.swift 一样）
 
-    public static string AppVersion => typeof(TuftyApp).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "";
+    public static string AppVersion
+    {
+        get
+        {
+            if (Packaged.IsPackaged)
+            {
+                var p = Windows.ApplicationModel.Package.Current.Id.Version;
+                return Text.One("about.version.build", ("版本", $"{p.Major}.{p.Minor}.{p.Build}"), ("内部版本", p.Revision.ToString(CultureInfo.InvariantCulture)));
+            }
+            var assembly = typeof(TuftyApp).Assembly;
+            var v = assembly.GetName().Version;
+            var id = System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(assembly)?.InformationalVersion.Split('+');
+            var build = id is { Length: > 1 } ? id[1][..Math.Min(8, id[1].Length)] : Text.One("about.version.dev");
+            return v == null ? build : Text.One("about.version.build", ("版本", $"{v.Major}.{v.Minor}.{v.Build}"), ("内部版本", build));
+        }
+    }
 
     /// 刚打开：每只说一句；第一次用就打开新手介绍（老用户已经有桌宠的，直接记成看过了）
     void Greet()
@@ -1402,7 +1449,7 @@ sealed partial class TuftyApp : IDisposable
             var work = PanelWindow.PrimaryWork();
             at = (work.Right - 120, work.Bottom + 10);
         }
-        if (!Panel.IsShown) ShowPanel(at.Value.X, at.Value.Y, focus: !PetStore.IsTestCopy);
+        ShowPanel(at.Value.X, at.Value.Y, focus: !PetStore.IsTestCopy);
     }
 
     /// 别处来的桌宠包（双击 .tufty、又开了一个 Tufty）：打开「我的桌宠」拿到前面，弹确认卡片
@@ -1537,7 +1584,7 @@ sealed partial class TuftyApp : IDisposable
             HotKeyState = state,
             HotKeyWhy = why,
             HotKeyNote = hotKeyNote,
-            Login = Login.IsOn ? LoginState.On : LoginState.Off,
+            Login = Login.State,
             DataPath = path,
             Version = AppVersion,
             Language = Settings.Language,
@@ -1614,7 +1661,7 @@ sealed partial class TuftyApp : IDisposable
                 SaveSettings();
                 break;
             case SettingsAction.SetLoginItem li:
-                Login.Set(li.On);
+                ChangeLogin(li.On);
                 break;
             case SettingsAction.SetHotKey k:
                 ChangeHotKey(k.Key);

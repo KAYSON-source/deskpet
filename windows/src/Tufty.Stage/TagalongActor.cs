@@ -85,7 +85,16 @@ public sealed class TagalongActor : IPetWindowEvents, IDisposable
     /// 最后说的一句话（自测用）
     public string LastSaid { get; private set; } = "";
     /// 系统的「动画效果」关了（减弱动态效果）。自测可以直接设
-    public bool? ReduceMotionOverride;
+    public bool? ReduceMotionOverride
+    {
+        get;
+        set
+        {
+            field = value;
+            // 覆盖值需要在下一次动作之前生效，不能等下一次两秒轮询。
+            PollSettings(desk.Now, force: true);
+        }
+    }
     /// 发生的事（App 用来冒气泡；自测记下来）
     public Action<TagEvent>? OnEvent;
     public bool Shown { get; private set; }

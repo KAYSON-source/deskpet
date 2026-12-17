@@ -54,6 +54,12 @@ sealed class PanelWindow
     /// focus = false：只显示、不抢焦点（数据副本上的自测用；也就不会因为「点了别处」自己收起）
     public void Show(int x, int y, bool focus = true)
     {
+        if (win?.IsVisible == true)
+        {
+            Place(x, y);
+            if (focus) win.Activate();
+            return;
+        }
         win ??= Make();
         glass = !ForceSolid && GlassAllowed();
         Rebuild();
@@ -76,9 +82,18 @@ sealed class PanelWindow
     /// 系统允许半透明：没开高对比度、「透明效果」开着（设置 → 个性化 → 颜色）
     public static bool GlassAllowed()
     {
-        if (SystemParameters.HighContrast) return false;
+        // 远程会话或纯软件渲染环境里，亚克力调用可能成功，实际却只画出一块纯色。
+        if (SystemParameters.HighContrast || SystemParameters.IsRemoteSession || RenderCapability.Tier == 0) return false;
         try
         {
+            if (!new Windows.UI.ViewManagement.UISettings().AdvancedEffectsEnabled) return false;
+        }
+        catch (Exception e) when (e is COMException or TypeLoadException or PlatformNotSupportedException) { return false; }
+        try
+        {
+            // Server 的桌面体验可以报告透明可用、接受亚克力参数，实际却返回不透明填充。
+            using var os = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
+            if (os?.GetValue("InstallationType") is string kind && kind.StartsWith("Server", StringComparison.OrdinalIgnoreCase)) return false;
             using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
             if (k?.GetValue("EnableTransparency") is int v && v == 0) return false;
         }

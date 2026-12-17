@@ -1,5 +1,7 @@
 {
   "说明": "공통 컴포넌트(Components), 테마 이름과 설명(Theme, ThemeStore), 패널의 뽀모도로 카드(PomodoroCard)",
+  "win.ui.selected": "선택됨",
+  "win.ui.sections": "설정 목차",
   "ui.theme.mist.name": "안개",
   "ui.theme.mist.summary": "회색 + 파랑 · 시스템 서체 · 깔끔하고 모던한 느낌",
   "ui.theme.clay.name": "테라코타",

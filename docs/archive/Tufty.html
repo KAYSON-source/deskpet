@@ -1,0 +1,1072 @@
+<!doctype html><html lang="zh-Hans"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Tufty · macOS 体验与工程审查</title><style>
+body{background:#f6f6f3;color:#202730;margin:0;font:16px/1.78 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}main{max-width:910px;margin:auto;padding:40px min(5vw,60px) 100px}header{font:700 13px ui-monospace,monospace;color:#185d50;letter-spacing:.13em}nav{display:flex;flex-wrap:wrap;gap:8px 18px;padding:18px 0;border-bottom:1px solid #c5cfcb;font-size:14px}h1,h2,h3{line-height:1.42;letter-spacing:-.02em}h1{font-size:clamp(26px,4.2vw,40px)}h2{margin-top:2.2em;color:#17574d;border-top:2px solid;padding-top:.7em}h3{margin:1.9em 0 .6em;font-size:20px}.hot{color:#a83920}a{color:#21599a;text-underline-offset:3px;overflow-wrap:anywhere}table{width:100%;border-collapse:collapse;font-size:15px;background:white}td,th{padding:10px;text-align:left;border-bottom:1px solid #ddd;vertical-align:top;overflow-wrap:anywhere}th{background:#e2ebe8}li{margin:.6em 0}ul,ol{padding-left:1.4em}.panels{display:flex;gap:1%;align-items:flex-start}.panels img{width:32%}pre{overflow:auto;background:#e3e9e9;padding:16px}summary{cursor:pointer;font-weight:650;color:#185d50}details{padding:20px;background:white}details h1{font-size:22px}@media(max-width:600px){.panels{display:block}.panels img{width:94%}table{display:block;overflow:auto}td{min-width:95px}}@media print{nav{display:none}h3,h2{break-after:avoid}tr{break-inside:avoid}}</style><main><header>TUFTY &nbsp; / &nbsp; MACOS &nbsp; + &nbsp; BUILD 171</header><nav><a href="#s0">测试范围</a><a href="#s1">15 项有复现证据的问题</a><a href="#s2">仍需验证的代码风险</a><a href="#s3">实测性能与优化顺序</a><a href="#s4">交互、算法和新功能</a><a href="#s5">建议执行次序</a><a href="#s6">回归测试交付</a></nav><h1>Tufty 1.0 · macOS 体验与工程审查</h1>
+<p>2026 年 12 月 15 日 · Apple Silicon，macOS 27.2.1，Swift 6.4.2 · 只读审查，未修改原仓库、安装包或正式桌宠档案</p>
+<p><strong>建议先处理保存可靠性、聊天清空和联动演示，再发下一版。</strong> 日常创建、养成和跟随已经能连贯使用。最容易伤害信任的情况是软件明确告诉用户操作成功，实际结果却会在几秒后或下次启动时改变。最值得投入的新体验是让用户在合照里选对人，并让每只宠物在日常动作上体现个性。</p>
+<h2 id="s0">测试范围与证据</h2>
+<ul>
+<li>直接运行 /Applications/Tufty.app 的 Build 171，用独立目录和系统企鹅图、Matplotlib 示例人像创建测试宠物。窗口由 App 自带的操作入口驱动，查看了向导、修图、详情、设置、分享、菜单、对话和动作画面。没有自动点击每个像素，也没有给系统新增权限。</li>
+<li>本机代码副本来自干净的 d90b51e，与提交计数为 171 的 <a href="https://github.com/KAYSON-source/deskpet/commit/be2b70ccac79a80cd514ee3119bcc658d7b964e5">be2b70c</a> 仅差文档。安装包内文案与该版对应。构建号与打包方式支持这个判断，未证明二进制逐字节一致。</li>
+<li><a href="https://github.com/KAYSON-source/deskpet/commit/e3278bf3155006b9672b91f27245af5d08a4db59">主分支固定版本</a> 相对上述提交新增 81 个提交。<a href="https://github.com/KAYSON-source/deskpet/compare/be2b70ccac79a80cd514ee3119bcc658d7b964e5...e3278bf3155006b9672b91f27245af5d08a4db59">对比记录</a> 中没有 Mac Swift 源码或测试变更。取回 37 份改动过的共享 JSON，分别跑了两个版本的原有测试，再在副本加入额外测试和计时。</li>
+<li>本地基线 <strong>411/411</strong>，主分支 <strong>410/411</strong>。后者同一个测试报两项断言，详见 15。首次精简拷贝漏带 site，补齐后基线通过。额外编写的 <strong>10 个针对性测试全部复现下列异常</strong>，不计入原测试的失败率。</li>
+<li>安装版 14 组常规流程在最终采用的隔离条件下通过 <strong>721 项检查</strong>。聊天初跑有 2 条、跟随初跑有 1 条断言失败。清空测试日统计、停掉真实截图及复制监听并关闭截图采集后重跑均通过。多项条件同时改变，不能唯一归因。模拟崩溃重启和新增专项测试另列，不合并计数。</li>
+<li>没有使用私人照片、真实日程、真实下载目录做样本。模型使用项目内置假模型，未拨打付费接口或验证真实 Apple 模型。未验证生产钥匙串、系统级快捷键冲突、真实通知授权、登录启动、外部分享送达、公证、Intel、Windows 或实体双屏。未对 29,052 行 Swift 逐行做形式化检查。下文标明实测、模拟和代码推断。</li>
+</ul>
+<h2 id="s1">15 项有复现证据的问题</h2>
+<p>优先级按影响和触发条件综合排序。P1 建议发版前修，P2 在下一轮体验修复中处理，P3 适合跟随对应模块维护。源码链接固定到审查时的主分支。</p>
+<h3 class="hot">01 · P1 · 清空聊天后，最后一条回复会回来</h3>
+<p><strong>应用副本、假模型。</strong> 发送一句话，120 ms 后调用设置的清空操作，记录数由 1 变 0。再等 1.8 秒，文件里又出现 1 条宠物回复。假模型会在回复中复述输入，所以删除后的内容可能再次出现。没有观察到用户原消息整条恢复。</p>
+<p><a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/DeskPetApp/Voice.swift#L132">Voice.swift L132</a> 只删磁盘记录。<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/DeskPetApp/Chat.swift#L123">Chat.swift L123</a> 在异步回复完成后重新读取并写入，<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/PetCore/PetStore.swift#L178">PetStore.swift L178</a> 也吞掉删除错误。清空时取消所有相关任务，递增会话版本号，写回前检查版本与宠物 ID。删除失败时显示尚未清除的数量。验收要覆盖生成中、生成完、重启和删除失败，清空后下一次提示词不应包含旧内容。</p>
+<h3 class="hot">02 · P1 · 修图写入失败，仍报告成功</h3>
+<p><strong>故障注入。</strong> 将测试宠物的 body.png 替换为同名目录，触发素材更新。调用未抛错，算法版本仍由 2 升到 3。<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/PetCore/Bitmap.swift#L21">Bitmap.swift L21</a> 忽略创建失败和 Finalize 的布尔结果。<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/PetCore/PetStore.swift#L232">PetStore.swift L232</a> 继续写档案，<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/DeskPetApp/AppDelegate.swift#L751">AppDelegate.swift L751</a> 关闭编辑器并更新内存。重启若读不到素材，<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/DeskPetApp/AppDelegate.swift#L366">AppDelegate.swift L366</a> 会用默认团子代替。</p>
+<p>让 PNG 写入抛错。将两张图、修图记录和档案作为同一版本写到临时目录，回读验证后再替换，保留上一版用于回退。失败应保持编辑器打开，重启仍能看到旧造型。导入流程 <a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/PetCore/PetStore.swift#L212">PetStore.swift L212</a> 已经有部分回读校验，可以共用。</p>
+<h3 class="hot">03 · P1 · 一个错误字段会重置整份设置，隐藏状态也会解除</h3>
+<p><strong>安装版。</strong> 仅把 autoHide 改成字符串，保留隐藏、clay、1.3 倍、韩语。启动后回读为显示、mist、1 倍、跟随系统。<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/PetCore/Profiles.swift#L121">Profiles.swift L121</a> 的部分字段解码失败会整体抛错，<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/PetCore/PetStore.swift#L91">PetStore.swift L91</a> 返回全套默认值，<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/DeskPetApp/AppDelegate.swift#L136">AppDelegate.swift L136</a> 启动后立即保存。</p>
+<p>各字段独立解码，坏文件先保留副本。整份不可读时，优先用上一次成功保存的版本，恢复前保持隐藏并通过菜单栏提示。验证损坏字段和未来版本未知字段，尤其检查语言、联动开关和隐藏状态。</p>
+<h3 class="hot">04 · P1 · 演示番茄钟会解除正在进行的免打扰</h3>
+<p><strong>应用副本。</strong> 开始专注，确认计时器运行且存在 focus。点番茄钟演示，8.5 秒后计时器仍运行，focus 已被移除。<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/DeskPetApp/ComputerLinks.swift#L93">ComputerLinks.swift L93</a> 把模拟事件送进真实舞台，<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/PetCore/Computer.swift#L127">Computer.swift L127</a> 在 8 秒后发送结束，<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/PetCore/Computer.swift#L332">Computer.swift L332</a> 清除同一标记。</p>
+<p>演示独立显示动作和气泡，不改真实状态。若共用状态机，让每个来源独立持有状态，结束时只移除自己的记录。测试演示期间真专注开始、暂停、结束、连续演示两次。电量、热度和打字也共用类似逻辑，建议一并测。</p>
+<h3 class="hot">05 · P1 · 联动演示进入真实统计和聊天上下文</h3>
+<p><strong>应用副本。</strong> 关闭截图和下载联动，计数均为 0。各演示一次后均为 1，voiceToday() 生成了“今天下载好了 1 个文件”和“今天截了 1 次图”。验证到本地提示词组装，未发送给外部模型。<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/PetStage/Stage.swift#L478">Stage.swift L478</a> 在派发前就计数，<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/DeskPetApp/Voice.swift#L39">Voice.swift L39</a> 读取，<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/DeskPetApp/ComputerLinks.swift#L95">ComputerLinks.swift L95</a> 还会重置其他事件的冷却。</p>
+<p>区分真实、演示、自动测试三种来源。只有真实事件推进统计和冷却。演示使用局部状态，按钮说明“只预览动作，不计入今天”。另测真实批量下载，<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/PetSensors/LinkRules.swift#L235">LinkRules.swift L235</a> 把多个文件合成一次事件，而统计加 1。应明确统计单位并单独携带文件数。</p>
+<h3>06 · P2 · 切到第二只发消息，会中断第一只</h3>
+<p><strong>应用副本、假模型。</strong> A 发言后 120 ms 切到 B 并发送，等待后 A 留下 1 条用户消息，B 有完整的 2 条。<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/DeskPetApp/Chat.swift#L95">Chat.swift L95</a> 取消全局唯一任务，<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/DeskPetApp/Chat.swift#L146">Chat.swift L146</a> 直接修改当前窗口等待状态。关闭聊天后继续回复的既有设计与跨宠物取消不一致。</p>
+<p>按宠物 ID 管理任务和等待态，重新打开同一只应能看到生成进度。若产品决定仅允许一个请求，切换时明确提示停止上一条，并给 A 留下重试入口。取消后的已发生用量另行结算。</p>
+<h3>07 · P2 · 原图为符号链接时，创建成功但无法再修图</h3>
+<p><strong>安装版及单测。</strong> 系统自带 Penguin.heic 是相对符号链接。首次引导 26 项全过，存档中的 source.img 却指向不存在的位置。普通文件对照可再次修图。<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/PetCore/PetStore.swift#L194">PetStore.swift L194</a> 和 <a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/PetCore/PetStore.swift#L337">PetStore.swift L337</a> 复制了链接，<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/DeskPetApp/AppDelegate.swift#L1133">AppDelegate.swift L1133</a> 根据文件是否存在决定入口。</p>
+<p>导入时读取选中的实际字节，保留格式和方向信息，验证副本能够独立解码。对旧档案提供“重新关联原图”。验收在移动或删除来源后重新打开编辑器。</p>
+<h3>08 · P2 · 创建失败会遗留头像和身体图片</h3>
+<p><strong>故障注入。</strong> 照片分析完成后、保存前源文件不可读，创建抛错，但 pets 下保留一个含图片且没有 profile.json 的目录。<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/PetCore/PetStore.swift#L192">PetStore.swift L192</a> 先写图片再拷原图，<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/PetCore/PetStore.swift#L105">PetStore.swift L105</a> 列表跳过该目录。用户看不到也无法通过应用删除。</p>
+<p>进入向导时保留受控临时副本。创建失败清理本次新建目录，已存在的历史残留只提供查看与恢复选项，避免误删手动备份。</p>
+<h3>09 · P2 · 旧版迁移失败重试会生成两只</h3>
+<p><strong>故障注入。</strong> 用普通文件占住 legacy-backup 路径，第一次迁移在归档阶段失败，解除阻塞重试，列表里从一份旧素材生成了两只。<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/PetCore/PetStore.swift#L296">PetStore.swift L296</a> 每次先生成新 UUID，归档在保存之后。</p>
+<p>迁移写入固定来源标记和进度，重试优先继续归档。备份同名时保留原备份。对创建后、设置写入后、归档一半三个中断点分别验收。</p>
+<h3>10 · P2 · 同一份崩溃记录会跨重启反复提醒</h3>
+<p><strong>安装版，合成 .ips。</strong> 注入一份时间尾数为 .56 的记录，三个独立进程都识别成新崩溃。设置只保留整秒，下一次比较时原始时间永远较新。<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/PetCore/Diagnostics.swift#L84">PetCore/Diagnostics.swift L84</a>、<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/PetCore/Diagnostics.swift#L140">PetCore/Diagnostics.swift L140</a>、<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/DeskPetApp/Diagnostics.swift#L46">DeskPetApp/Diagnostics.swift L46</a>、<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/PetCore/PetStore.swift#L343">PetStore.swift L343</a>。</p>
+<p>存最近已读报告的稳定 ID 和毫秒时间，兼容历史整秒值。验收一份记录仅提醒一次，同一秒的两份仍可识别。未人为制造系统崩溃，合成报告不会生成“马上故意崩一次”的前置日志，该条自测失败不算产品缺陷。</p>
+<h3>11 · P2 · 屏幕边缘有食物，宠物一直够不到</h3>
+<p><strong>物理层模拟。</strong> 把食物中心拖到 x=5，默认比例从 x=200 追 600 帧，脚停在 x=40，始终没有 reachedFood。<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/PetStage/Food.swift#L56">Food.swift L56</a> 允许自由拖动，<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/PetStage/PetBody.swift#L136">PetBody.swift L136</a> 要求距离小于 24，<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/PetStage/PetBody.swift#L169">PetBody.swift L169</a> 又限制脚离边至少 40。</p>
+<p>松手且未命中手喂时，将落点吸附到当前屏幕可达区。追逐目标按身体宽度和比例计算，持续无进展时重新选路。覆盖左右两边、70% 至 130% 和 Dock 侧置。</p>
+<h3>12 · P2 · 站在窗口顶上能隔空吃掉地面食物</h3>
+<p><strong>物理层模拟。</strong> 脚在 y=350 的窗口，地面 y=0，食物与脚的 x 同为 300，下一帧发出了 reachedFood。<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/PetStage/PetController.swift#L419">PetController.swift L419</a> 只传 x，<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/PetStage/PetBody.swift#L136">PetBody.swift L136</a> 只算横向距离，<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/PetStage/Stage.swift#L435">Stage.swift L435</a> 也按 x 分配食物。</p>
+<p>分配时加入屏幕、落地点和所在平台。优先同层，跨层先规划安全下落，再以嘴部或身体接触食物为准。直接拖到身上的手喂应继续立即生效。</p>
+<h3>13 · P2 · 跨屏窗口只能识别一侧的顶边</h3>
+<p><strong>几何模拟。</strong> 两块并排的 1440 点显示器，窗口横跨 x=1200 至 1680，x=1300 可站，1560 不可站。<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/PetStage/Platforms.swift#L37">Platforms.swift L37</a> 用第一个相交屏幕裁剪后结束。逐屏求交、各自检查头部空间和遮挡，再按窗口 ID 合并同高度相邻片段。实体双屏还需覆盖负坐标、错位和拔插。</p>
+<h3>14 · P3 · 重复的活动 ID 会生成两个共用存档的角色</h3>
+<p><strong>应用副本。</strong> 向 activePetIDs 写入同一 ID 两次，启动得到 2 个角色、1 个唯一 ID。<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/PetCore/Profiles.swift#L122">Profiles.swift L122</a> 原样读取，<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/DeskPetApp/AppDelegate.swift#L124">AppDelegate.swift L124</a> 逐项放入。普通 UI 未发现会生成重复 ID 的路径。读入时保序去重，舞台添加时再校验，避免两个实例分别回写同一份状态。</p>
+<h3>15 · 工程回归 · 主分支语言测试失败</h3>
+<p><a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Tests/PetCoreTests/LanguageTests.swift#L49">LanguageTests.swift L49</a> 直接比较原始键名。韩语多出 diag.settings.links@windows、talk.on.detailOn@windows，英语多出 talk.on.detailOn@windows。<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/PetCore/Tr.swift#L108">Tr.swift L108</a> 支持语言独立的平台覆盖。这是测试规则与文案组织方式不一致，不能据此判断 Mac 界面缺字。</p>
+<p>分别用 mac、windows 解析三个语言表，比较实际生效的基础键和占位符。单独检查后缀是否合法、覆盖项是否有基础键。保留多余基础键的报错。CI 在共享 text 改动时也运行 Swift 测试。</p>
+<h2 id="s2">仍需验证的代码风险</h2>
+<p>这些是从调用路径推导的风险，不计入上面的 15 项。</p>
+<table>
+<thead>
+<tr>
+<th>风险</th>
+<th>依据与建议</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>自测目录判定有缺口，建议最先修</td>
+<td><a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/PetCore/PetStore.swift#L29">PetStore.swift L29</a> 忽略空字符串，<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/PetCore/PetStore.swift#L52">PetStore.swift L52</a> 却按环境变量是否存在判定。空值可能让修改型自测落到正式目录，而 <a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/DeskPetApp/AppDelegate.swift#L885">AppDelegate.swift L885</a> 在测试模式会直接移除目录。未用正式数据尝试。用一个解析器同时返回根目录和运行模式，禁止空值、正式目录及解析链接后指向正式目录的测试路径。用注入的临时 home 验证。</td>
+</tr>
+<tr>
+<td>测试模式隔离不完整</td>
+<td><a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/DeskPetApp/ComputerLinks.swift#L26">ComputerLinks.swift L26</a> 和 <a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/DeskPetApp/ComputerLinks.swift#L37">ComputerLinks.swift L37</a> 仅在有 DATA_DIR 时提供假日历和假下载目录。只指定 SUPPORT_DIR 时有可能构造系统来源。统一从已解析的测试根目录创建替身。</td>
+</tr>
+<tr>
+<td>后台重抠可能覆盖刚保存的手工结果</td>
+<td><a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/DeskPetApp/AppDelegate.swift#L800">AppDelegate.swift L800</a> 读取旧笔画后异步分析，回写时没比对修图版本。用源图摘要和编辑版本号校验，用户保存后旧任务自动作废。</td>
+</tr>
+<tr>
+<td>造型修改可能在重启时消失</td>
+<td><a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/DeskPetApp/AppDelegate.swift#L901">AppDelegate.swift L901</a> 先改变舞台，再用 try? 写档案。复用相邻的装扮处理方式，失败提示并恢复上一个选项。</td>
+</tr>
+<tr>
+<td>消费上限是按已入账金额判断</td>
+<td><a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/DeskPetApp/Voice.swift#L15">DeskPetApp/Voice.swift L15</a>、<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/DeskPetApp/Chat.swift#L141">Chat.swift L141</a>、<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/DeskPetApp/LineBooks.swift#L102">LineBooks.swift L102</a>。聊天、试用和写台词本可能同时开始。取消流时可能绕过已接收用量的记账。建议共用 actor 预留预算、结算已知用量，明确显示“估算”，用假模型并发测。未验证真实账单。</td>
+</tr>
+<tr>
+<td>多文件分享容易遗漏</td>
+<td><a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/DeskPetApp/Share.swift#L162">Share.swift L162</a> 只取首个文件，<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/DeskPetApp/Share.swift#L51">Share.swift L51</a> 生成新分享时先删除整个临时分享目录。多选时提示仅支持单个或逐个确认。临时文件按请求管理，分享完成后或到期再清理。</td>
+</tr>
+<tr>
+<td>自测容易受到真实桌面事件干扰</td>
+<td><a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/DeskPetApp/SelfTestChat.swift#L164">SelfTestChat.swift L164</a> 假定截图总数为一次。带截图运行时，历史计数或同时发生的截图也会被统计。改用计数差和可注入的事件源，测试截图输出到不被监听的位置。设置与发布自测里直接比对中文的断言要限定语言。</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s3">实测性能与优化顺序</h2>
+<h3>常驻进程</h3>
+<p>安装版、相同企鹅素材。启动 3 秒后每秒采一次进程 CPU 和 RSS，共 12 次，表中为中位数。CPU 的 100% 约为一个逻辑核，RSS 是驻留内存。其他桌宠自测同时运行，动作有随机性。短样本只描述这台机器上的现象，不能推算耗电量、长时间泄漏或其他 Mac 的性能。</p>
+<table>
+<thead>
+<tr>
+<th>场景</th>
+<th style="text-align: right;">CPU</th>
+<th style="text-align: right;">RSS</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>桌面 1 只</td>
+<td style="text-align: right;">2.0%</td>
+<td style="text-align: right;">122.1 MiB</td>
+</tr>
+<tr>
+<td>桌面 4 只</td>
+<td style="text-align: right;">5.2%</td>
+<td style="text-align: right;">127.5 MiB</td>
+</tr>
+<tr>
+<td>4 只全部隐藏</td>
+<td style="text-align: right;">0.0%</td>
+<td style="text-align: right;">123.3 MiB</td>
+</tr>
+</tbody>
+</table>
+<p>跟班内置基准测得无跟班 2.5%、坐着 2.3%、跑动 5.0%、睡眠 3.1%，跑动时平均每秒移动窗口 1.5 次。保留 <a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/PetStage/Stage.swift#L216">Stage.swift L216</a> 隐藏时暂停帧回调、安静时降帧以及跟班窗口批量移动的设计。隐藏后内存保留可以换取快速恢复，单凭这个数字不能判定泄漏。</p>
+<h3>打开菜单与宠物列表</h3>
+<p>在 Debug 副本里直接计时 petInfos()，每组仅 1 只在桌面，其余收起，头像素材相同且为独立文件。首次调用后再取 40 次。计时不含 SwiftUI 绘制，首次调用也不能视为磁盘完全冷启动。</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: right;">总数</th>
+<th style="text-align: right;">首次 ms</th>
+<th style="text-align: right;">后续中位附近 ms</th>
+<th style="text-align: right;">P95 ms</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0.77</td>
+<td style="text-align: right;">0.23</td>
+<td style="text-align: right;">0.33</td>
+</tr>
+<tr>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">8.63</td>
+<td style="text-align: right;">0.88</td>
+<td style="text-align: right;">1.01</td>
+</tr>
+<tr>
+<td style="text-align: right;">50</td>
+<td style="text-align: right;">42.68</td>
+<td style="text-align: right;">3.16</td>
+<td style="text-align: right;">3.63</td>
+</tr>
+<tr>
+<td style="text-align: right;">100</td>
+<td style="text-align: right;">74.31</td>
+<td style="text-align: right;">6.19</td>
+<td style="text-align: right;">6.72</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li><strong>先改列表读盘。</strong> <a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/DeskPetApp/AppDelegate.swift#L1122">AppDelegate.swift L1122</a> 每次列目录、解档案和属性，<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/DeskPetApp/AppDelegate.swift#L1152">AppDelegate.swift L1152</a> 只需头像时仍加载头和身体。菜单每 0.5 秒，宠物页每 1 秒刷新。按 ID 缓存档案和缩略图，只更新在桌宠物的易变属性。后台按需解图，按修改事件失效。建议目标为 50 只时首次主线程工作少于 16 ms，热刷新 P95 小于 2 ms，再以 Release 复测。</li>
+<li><strong>让社交行为按事件更新。</strong> <a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/PetStage/Stage.swift#L430">Stage.swift L430</a> 每帧为每只找同伴、食物及睡点，<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/PetStage/Social.swift#L90">Social.swift L90</a> 为每项重新扫描目标。先将竞争计数改为一次建表，食物落地、被拖走或吃掉时再分配，低频重新评估距离。给当前目标小幅优先权，避免两只中途反复换道。碰撞和拖拽仍逐帧更新。先在 10 只、20 份食物下测帧时间，再决定是否需要空间索引。</li>
+<li><strong>统一时间基准。</strong> <a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/PetStage/Stage.swift#L345">Stage.swift L345</a> 把每帧 dt 限为 50 ms，<a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/PetCore/PetBrain.swift#L209">PetBrain.swift L209</a> 也用这段时间扣饱食。人工卡顿时物理限步合理，但养成时间可能变慢。用可注入时钟计算耗时，睡眠和隐藏继续沿用 <a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/PetCore/Stats.swift#L29">Stats.swift L29</a>，避免重复扣减。</li>
+<li><strong>降低重绘成本。</strong> <a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/PetUI/CreateModel.swift#L326">CreateModel.swift L326</a> 一次出图会为所有造型生成肖像。先显示当前造型，其余按可见性生成。快速拖动头框时只保留最新请求，把等待轮询换成可取消的 Task。复测连续拖动后立即保存，最后预览必须等于重开结果。</li>
+</ol>
+<h2 id="s4">交互、算法和新功能</h2>
+<h3>最值得先做的三个改动</h3>
+<p><strong>让用户在合照中点选主角。</strong> <a href="https://github.com/KAYSON-source/deskpet/blob/e3278bf3155006b9672b91f27245af5d08a4db59/Sources/PetStudio/Matting.swift#L50">Matting.swift L50</a> 目前取面积最大的脸，再取脸框中心一个像素对应的实例。选错时要靠笔刷擦掉别人。保留单人快速路径，多脸时在原图给每张脸加可点轮廓。按脸框内部多点投票选实例，结合脸部关键点和实例覆盖率，低置信度显示两个候选。没有人脸时允许点选前景对象。存归一化选择区域，模型版本更新后重新匹配。用遮挡、帽子、眼镜、逆光、多人贴脸和宠物照片组成授权测试集，记录选对率、手工笔画数和首次完成用时。</p>
+<p><strong>把第一次创建缩短为一次确认。</strong> 现有五步适合精修。自动结果可用时，先显示真实大小的桌宠，给“放到桌面”和“继续调整”两个操作。保留现有修图、头框、造型和性格页。人脸定位不可靠时默认展示纸片人，同时允许手动框头。企鹅自测中换装会出现整只企鹅架在短身体上的效果，建议明确提供“保留原样”。取消后可选择保留本机草稿，并能随时删除。</p>
+<p><strong>让用户分清收起、隐藏和躲边。</strong> 面板已有四个动作、鼠标跟班、全局显示、番茄钟和切宠区。建议在名字下显示位置，如“在主屏右边”“在跟随鼠标”“已收进宠物屋”。始终标明单只或全部。最后一只的“收起”目前变灰，提供原因和“隐藏全部”替代入口。多宠时在头像行末显示剩余数量或渐隐，键盘可左右切换。保留已有右键和快捷键。</p>
+<h3>下一轮可以直接拆成需求的体验建议</h3>
+<table>
+<thead>
+<tr>
+<th>使用场景</th>
+<th>具体改动</th>
+<th>怎么验收</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>一边工作一边养宠</td>
+<td>在现有全屏、会议和番茄钟规则上增加定时安静 30 分钟、直至会议结束、只保留紧急提醒。菜单显示当前原因和恢复条件</td>
+<td>同时进入会议与专注，会议结束后仍保持专注免打扰</td>
+</tr>
+<tr>
+<td>想聊两句</td>
+<td>面板给选中宠物加小型聊天入口。生成时提供停止，失败保留重试。明确当前为内置台词、本机模型或云端</td>
+<td>无密钥、离线、超限、换宠时能看清回复来源和是否会保存</td>
+</tr>
+<tr>
+<td>使用朋友的照片</td>
+<td>创建结束展示本机保留原图的原因，允许删除原图并说明之后不能重新抠图。分享前逐项展示即将带出的口头禅、例句和留言</td>
+<td>导入包检查无源照片和聊天记录，例句可单独取消分享</td>
+</tr>
+<tr>
+<td>让个性更明显</td>
+<td>把性格落实为反应延迟、行动路线和主动接近偏好。亲密等级解锁专属小动作，例如熟悉后主动靠近、一起趴下。避免反复摸头刷满</td>
+<td>同一触发在不同性格下可辨认，连续操作有递减收益，长时间离线无惩罚</td>
+</tr>
+<tr>
+<td>多宠相处</td>
+<td>记住最近的玩伴和争抢结果，允许指定某份食物的优先对象。自由投喂仍可争抢</td>
+<td>一分钟内不重复同一对白，较慢或较饿的宠物不会长期吃不到</td>
+</tr>
+<tr>
+<td>偏爱安静或有视觉敏感</td>
+<td>接入系统减少动态效果，替代大幅弹跳和甩动。对主要动作、状态和灰色不可用项补 VoiceOver 说明，检查键盘焦点顺序</td>
+<td>仅键盘可创建、切换、找回和隐藏，减少动态效果后状态仍清晰</td>
+</tr>
+<tr>
+<td>希望陪伴有延续</td>
+<td>做可关闭的本地纪念册，记录第一次见面、一起完成的专注和两只宠物第一次互动。默认不记录文件名、日程标题、截图或原始对话</td>
+<td>用户可单独关闭和清空，演示事件不入册，离线可用</td>
+</tr>
+</tbody>
+</table>
+<h3>三语界面</h3>
+<p><a href="#zh-Hans">简体中文</a> · <a href="#en">English</a> · <a href="#ko">한국어</a>。三张均来自基于主分支资源的实际菜单渲染，同一份测试档案，宠物名“桌宠 1”沿用创建时名称。英文 Cursor Buddy 的副说明换为两行，面板随之增高，在这组样本中未遮挡按钮。建议固定测试最长名称、跟随中、全局隐藏、番茄钟暂停和 5 只以上宠物。设置页可加分区跳转，在原授权行就地说明为何需要日历或下载访问，以及关闭后停止什么。</p>
+<div class="panels"><img alt="zh-Hans" id="zh-Hans" src="zh-Hans.png"/><img alt="en" id="en" src="en.png"/><img alt="ko" id="ko" src="ko.png"/></div><h2 id="s5">建议执行次序</h2>
+<ol>
+<li>将自测目录解析、隔离和生产保护收敛到同一处。先让下面的回归测试进入独立测试分支，保留失败证据。</li>
+<li>修复 01–05，再统一处理 07–10 的文件与恢复逻辑。每个故障都做一次退出重启后的回读。</li>
+<li>修复 06、11–15，给系统事件加可控时钟和假数据源。发布检查同时覆盖三语和双平台文案规则。</li>
+<li>优先上线合照选择、快速创建和状态说明。按完成耗时与返工次数判断效果，之后再做长期养成。</li>
+</ol>
+<h2 id="s6">回归测试交付</h2>
+<p>在临时检出中，将 TuftyAuditTests.swift 放进 Tests/PetCoreTests，将 TuftyStageAuditTests.swift 放进 Tests/PetStageTests。运行下列命令。当前代码会出现 7 个存储及状态失败、3 个舞台失败，合计 11 条断言。测试描述的是修复后的期望行为。若将修复放在更上层，例如松手时夹取食物坐标，应将对应测试改为覆盖该入口。</p>
+<pre><code class="language-sh">bash test.sh --filter 'Tufty(Audit|StageAudit)'
+</code></pre>
+<p>应用层的清空与切宠、演示、列表计时使用临时插入自测入口的探针。探针只改变测试步骤，沿用原业务实现。每组操作的输入、时序、读数和验收条件见正文。<a href="#checks">测试明细</a></p><details id="checks" open><summary>附录 · 721 项应用检查</summary><h1>Tufty · Build 171 应用内自测明细</h1>
+<p>采用每组最终一次结果。检查名取自项目内置自测，标记“真实”的操作也可能使用测试目录、假模型、模拟日历或应用内部回调。没有实际发送、付费或访问真实日历。隐私相关输出、进程日志和路径不附。</p>
+<table>
+<thead>
+<tr>
+<th>流程</th>
+<th style="text-align: right;">通过</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>首次引导</td>
+<td style="text-align: right;">26</td>
+</tr>
+<tr>
+<td>人像创建与修图</td>
+<td style="text-align: right;">76</td>
+</tr>
+<tr>
+<td>设置</td>
+<td style="text-align: right;">111</td>
+</tr>
+<tr>
+<td>宠物管理</td>
+<td style="text-align: right;">68</td>
+</tr>
+<tr>
+<td>分享导入</td>
+<td style="text-align: right;">37</td>
+</tr>
+<tr>
+<td>聊天复测</td>
+<td style="text-align: right;">46</td>
+</tr>
+<tr>
+<td>台词本</td>
+<td style="text-align: right;">33</td>
+</tr>
+<tr>
+<td>跟随复测</td>
+<td style="text-align: right;">60</td>
+</tr>
+<tr>
+<td>跟随重启</td>
+<td style="text-align: right;">15</td>
+</tr>
+<tr>
+<td>跟班动作与CPU</td>
+<td style="text-align: right;">41</td>
+</tr>
+<tr>
+<td>发布检查</td>
+<td style="text-align: right;">44</td>
+</tr>
+<tr>
+<td>迁移重启</td>
+<td style="text-align: right;">6</td>
+</tr>
+<tr>
+<td>诊断初次启动</td>
+<td style="text-align: right;">12</td>
+</tr>
+<tr>
+<td>动作与电脑联动</td>
+<td style="text-align: right;">146</td>
+</tr>
+<tr>
+<td>合计</td>
+<td style="text-align: right;">721</td>
+</tr>
+</tbody>
+</table>
+<h3>首次引导</h3>
+<ul>
+<li>数据是空的（这个自测要用空目录）</li>
+<li>介绍自己打开了</li>
+<li>没有抢焦点（测试副本）</li>
+<li>桌面上是默认团子</li>
+<li>还没看完：先不记</li>
+<li>第一页，有团子的全身照</li>
+<li>下一步 → 第二页</li>
+<li>下一步 → 第三页（最后一页）</li>
+<li>最后一页再按下一步：不会翻出去</li>
+<li>上一步</li>
+<li>跳页夹在范围里</li>
+<li>跳过：窗口关了</li>
+<li>记下来了，以后不再自动打开</li>
+<li>团子还在</li>
+<li>下次启动不会再弹</li>
+<li>又打开了，从第一页开始</li>
+<li>再点一次不会开第二个</li>
+<li>点红色按钮 = 跳过：关了</li>
+<li>设置页的「再看一遍」</li>
+<li>Esc = 跳过：关了</li>
+<li>选好照片：介绍关了</li>
+<li>新建向导打开了，照片已经在抠</li>
+<li>抠好直接到「修图」</li>
+<li>做好了第一只</li>
+<li>团子让位：桌面上是新的那只</li>
+<li>以后启动不会再弹介绍</li>
+</ul>
+<h3>人像创建与修图</h3>
+<ul>
+<li>向导窗口打开了</li>
+<li>窗口没有抢焦点</li>
+<li>从「照片」开始，一共 5 步</li>
+<li>没选照片不能下一步</li>
+<li>默认名字按顺序排</li>
+<li>再点「新建」不会开第二个</li>
+<li>读不了的文件：留在这一步，说清楚原因</li>
+<li>开始抠图时显示照片缩略图</li>
+<li>抠好自动进入「修图」</li>
+<li>错误提示清掉了</li>
+<li>找到了脸</li>
+<li>有脸默认选大头Q版卫衣</li>
+<li>修图预览出来了</li>
+<li>还没修过：不能撤销</li>
+<li>擦掉一笔：人少了一块</li>
+<li>可以撤销</li>
+<li>撤销：回到原样</li>
+<li>重做：又擦掉了</li>
+<li>全部还原</li>
+<li>全部还原也能撤销</li>
+<li>补回背景：人「多」了一块</li>
+<li>全擦光：不让下一步，说明原因</li>
+<li>撤销后又能下一步</li>
+<li>现在一共 2 笔</li>
+<li>笔刷大小：] 变大，有上限</li>
+<li>笔刷大小：[ 变小，有下限</li>
+<li>进入「头部」</li>
+<li>有脸：自动框好了</li>
+<li>大头Q版预览出来了</li>
+<li>拖动中头部预览跟着变</li>
+<li>手动调过框</li>
+<li>框不会跑出照片、不会太小</li>
+<li>恢复自动框</li>
+<li>进入「造型」</li>
+<li>每种造型都有全身照（6 种）</li>
+<li>进入「名字和性格」</li>
+<li>名字是空的：不让完成</li>
+<li>名字填好能完成</li>
+<li>上一步回到「造型」，选的还在</li>
+<li>点步骤条跳回「修图」，笔画还在</li>
+<li>不能跳过中间的步骤</li>
+<li>一路下一步回到最后一步</li>
+<li>完成中：按钮变成「正在生成…」</li>
+<li>完成后窗口关掉了</li>
+<li>多了一只新桌宠</li>
+<li>名字整理过：「测试新宠」</li>
+<li>性格存了：傲娇</li>
+<li>造型存了：猫猫</li>
+<li>用的是现在的抠图算法</li>
+<li>修图记录存了（2 笔 + 手动头部框）</li>
+<li>原图留了一份（以后能重新修图）</li>
+<li>放到桌面上了</li>
+<li>桌面上那只是傲娇的</li>
+<li>记住了在桌面上</li>
+<li>界面信息：能重新修图、性格是傲娇</li>
+<li>存档里的修改能原样重放</li>
+<li>修图窗口打开了：只有「修图」「头部」两步</li>
+<li>「我的桌宠」窗口还开着</li>
+<li>读回了上次的修改（能撤销）</li>
+<li>上次的头部框也在</li>
+<li>没改过：取消不用问</li>
+<li>改过：取消要先问</li>
+<li>进入「头部」</li>
+<li>最后一步的按钮是「保存」</li>
+<li>保存后窗口关掉了</li>
+<li>修改多了一笔</li>
+<li>全身照重新生成了（缓存清掉了）</li>
+<li>还在桌面上</li>
+<li>没做什么就取消：直接关</li>
+<li>选了照片再取消：先问一句，窗口还在</li>
+<li>点红色关闭按钮也一样先问</li>
+<li>放弃：窗口关掉</li>
+<li>放弃：没有多出桌宠</li>
+<li>存档里换成慵懒</li>
+<li>桌面上那只马上变慵懒</li>
+<li>界面上也是慵懒</li>
+</ul>
+<h3>设置</h3>
+<ul>
+<li>设置窗口打开了</li>
+<li>没有抢焦点</li>
+<li>菜单栏面板收起来了</li>
+<li>显示的是现在的设置</li>
+<li>每种电脑联动一行，名字、说明、图标都有</li>
+<li>数据文件夹是这份副本</li>
+<li>测试副本：说明不注册全局快捷键</li>
+<li>开机启动的状态和系统一致</li>
+<li>再点齿轮还是同一个窗口</li>
+<li>换了风格</li>
+<li>存下来了</li>
+<li>桌宠的气泡也换了</li>
+<li>换回来</li>
+<li>拖滑块：桌面上的桌宠马上变大</li>
+<li>窗口跟着变大</li>
+<li>脚底的位置没动</li>
+<li>还没松手：先不存</li>
+<li>松手：存下来了</li>
+<li>超出范围：夹到最大</li>
+<li>对齐到 5%：0.72 → 0.7</li>
+<li>小一点时窗口不缩（气泡要地方放）</li>
+<li>标签：小一点 · 70%</li>
+<li>恢复标准</li>
+<li>自动躲边：改了</li>
+<li>自动躲边：改回来</li>
+<li>在窗口上玩：改了</li>
+<li>关掉后不再读窗口位置</li>
+<li>在窗口上玩：改回来</li>
+<li>提醒多一点：每只桌宠都知道</li>
+<li>提醒多一点：深夜提醒也知道</li>
+<li>提醒多一点：存下来了</li>
+<li>说明跟着变</li>
+<li>提醒少一点</li>
+<li>提醒改回来</li>
+<li>关掉「离开时睡觉」</li>
+<li>设置页里那一行也关了</li>
+<li>再打开</li>
+<li>不认识的联动：不理它</li>
+<li>电脑联动各一行（这台 Mac 用不上的不列）</li>
+<li>接上感官的能开关，还没接上的是灰的</li>
+<li>不认识的开关按了不算</li>
+<li>「电脑热」开关能用</li>
+<li>改回来</li>
+<li>数据副本用的是假的下载文件夹</li>
+<li>「下载完成」要权限</li>
+<li>没拿到权限：开关回到关</li>
+<li>没拿到权限：提示去系统设置</li>
+<li>拿到权限：打开了、提示没了</li>
+<li>关掉</li>
+<li>用的是假日程</li>
+<li>会议提醒现在能开关了</li>
+<li>日历没给权限：开关回到关、提示去系统设置</li>
+<li>给了权限：打开了，列出两个日历（都勾着）</li>
+<li>提前 10 分钟：存下了、感官也改了</li>
+<li>不看「生活」：存下了、感官也改了</li>
+<li>关掉会议提醒：选项收起来</li>
+<li>点「演示」派一只去反应</li>
+<li>关掉「全屏时安静」</li>
+<li>再打开</li>
+<li>开始录：先放开旧的</li>
+<li>⌘C 不行，说明原因</li>
+<li>不带修饰键不行</li>
+<li>取消：什么都没改</li>
+<li>⌃⇧D 可以</li>
+<li>存下来了</li>
+<li>设置页显示新的键帽</li>
+<li>恢复默认 ⌃⌥P</li>
+<li>关掉快捷键</li>
+<li>关掉时说明怎么藏</li>
+<li>录到一半关掉再打开：不会卡在录制里</li>
+<li>录到一半关窗口：放回原来的</li>
+<li>能注册</li>
+<li>同一个组合再注册：认出被占用了</li>
+<li>放开以后又能注册</li>
+<li>菜单里的键：⌃⌥P → p</li>
+<li>菜单里的键：F5</li>
+<li>菜单里的键：空格</li>
+<li>默认关</li>
+<li>测试副本标明用假模型</li>
+<li>默认：Apple、Opus、每天 $1、不带具体内容</li>
+<li>打开：存下来</li>
+<li>本机模型的状态有说明</li>
+<li>试一试：马上显示在等</li>
+<li>本机模型（假）回了一句</li>
+<li>桌宠说出来了（不加口头禅）</li>
+<li>本机模型免费：不记账</li>
+<li>换成 Claude：存下来，旧结果清掉</li>
+<li>还没有 Key</li>
+<li>没 Key 试一试：马上说缺 Key</li>
+<li>不像 Key 的不收</li>
+<li>存好 Key：只露头尾</li>
+<li>Key 不在数据文件夹的任何文件里</li>
+<li>Claude（假）回了一句</li>
+<li>记账：今天 1 次、花了钱</li>
+<li>结果写了 token 和钱</li>
+<li>看看会发什么：发给谁、人设、规则、这句话</li>
+<li>发的文字里没有 Key</li>
+<li>收起预览</li>
+<li>换 Haiku：存下来</li>
+<li>到上限了：设置页标出来</li>
+<li>到上限了：不发，说明原因</li>
+<li>不设上限：存得下来</li>
+<li>带具体内容：存下来</li>
+<li>打开 Claude 控制台（测试副本只记下）</li>
+<li>打开 Apple 智能设置（测试副本只记下）</li>
+<li>删掉 Key</li>
+<li>关掉：回到默认</li>
+<li>菜单里改了自动躲边：设置页跟着变</li>
+<li>菜单里换了风格：设置页跟着变</li>
+<li>设置都回到原样</li>
+<li>窗口关了</li>
+</ul>
+<h3>宠物管理</h3>
+<ul>
+<li>「我的桌宠」窗口打开了</li>
+<li>打开的是卡片墙</li>
+<li>卡片数 = 桌宠数</li>
+<li>窗口没有抢焦点</li>
+<li>开着时会定时刷新</li>
+<li>进入「桌宠 2」的详情</li>
+<li>详情里显示「收起来了」</li>
+<li>每种造型都有全身照</li>
+<li>名字整理：去掉首尾空白和换行</li>
+<li>名字整理：全是空白不改名</li>
+<li>名字整理：太长截到 12 个字</li>
+<li>收起来的改名后存档里是新名字</li>
+<li>详情页马上显示新名字</li>
+<li>桌面上的改名：存档</li>
+<li>桌面上的改名：桌面上那只也改了</li>
+<li>收起来的也能换造型（存档）</li>
+<li>界面上选中的造型跟着变</li>
+<li>桌面上的把 6 种造型挨个换一遍：桌面、存档、界面都跟着变</li>
+<li>详情里有人设（还是空的）</li>
+<li>存档：整理过的人设（去空白、去重复）</li>
+<li>桌面上那只马上用上</li>
+<li>界面上显示新的人设</li>
+<li>「让它说一句」：带上称呼和口头禅</li>
+<li>平时说话：有时叫「老板」、有时带口头禅、有时原样</li>
+<li>模型写好的话不加料</li>
+<li>清空人设：存档里不留空壳</li>
+<li>清空后桌面上那只不再加料</li>
+<li>掉下来的途中哄睡：落稳就睡着</li>
+<li>放上桌面了</li>
+<li>用的是刚换的造型</li>
+<li>记住了（重启后还在桌面上）</li>
+<li>详情页变成「在桌面上」的按钮</li>
+<li>放上桌面后窗口还开着、还在这只的详情</li>
+<li>哄睡：状态变成睡觉中</li>
+<li>叫醒：不再是睡觉中</li>
+<li>收起：从桌面上拿走了</li>
+<li>收起：记住了</li>
+<li>收起：界面显示收起来了</li>
+<li>最后一只不让收起（按钮是灰的）</li>
+<li>最后一只就算发了「收起」也还在桌面上</li>
+<li>隐藏后界面知道「全部隐藏中」</li>
+<li>隐藏时详情页的按钮灰掉、旁边是「显示 | 隐藏」</li>
+<li>再按一次就都出来了</li>
+<li>菜单栏右键：「显示」「隐藏」两项都在，显示打勾</li>
+<li>菜单栏右键：「出来玩」「躲到边上」两项都在</li>
+<li>点「隐藏桌宠」：隐藏了</li>
+<li>隐藏后：两项还在，「隐藏」打勾</li>
+<li>隐藏后：投喂、叫回来、躲边还在，只是灰掉</li>
+<li>隐藏后：有一行说明为什么灰</li>
+<li>隐藏前后菜单项一样多（只多一行说明）</li>
+<li>点已经打勾的「隐藏」：还是隐藏</li>
+<li>点「显示桌宠」：显示出来</li>
+<li>桌宠右键：「醒着」「睡觉」两项都在，只有一个打勾</li>
+<li>桌宠右键：「出来玩」「躲到边上」两项都在，只有一个打勾</li>
+<li>桌宠右键：「显示桌宠」「隐藏桌宠」两项都在，只有一个打勾</li>
+<li>点「睡觉」：睡了</li>
+<li>再打开：「睡觉」打勾</li>
+<li>点「醒着」：醒了</li>
+<li>Esc：从详情回到卡片墙</li>
+<li>主菜单里有「编辑」（输入框里 ⌘C ⌘V ⌘A 要靠它）</li>
+<li>⌘W：关掉窗口</li>
+<li>关掉后停止刷新</li>
+<li>点面板上的头像 / 网格：面板收起</li>
+<li>「我的桌宠」打开在这只的详情</li>
+<li>删掉后存档没有了</li>
+<li>界面上也没有了</li>
+<li>正在看它的详情：回到卡片墙</li>
+<li>桌面上至少还有一只</li>
+</ul>
+<h3>分享导入</h3>
+<ul>
+<li>分享：打开「我的桌宠」在这只的详情</li>
+<li>分享卡片开着</li>
+<li>有人设：默认带上</li>
+<li>打开分享卡片：没抢焦点</li>
+<li>存成文件：桌宠 1.tufty，446 KB</li>
+<li>读回来：名字、造型、留言一样</li>
+<li>人设：带口头禅、风格、例句</li>
+<li>人设：不带称呼和关系</li>
+<li>不带属性、原图、算法版本</li>
+<li>取消「带上人设」：包里没有人设</li>
+<li>「发送…」的临时文件：名字对、读得出来</li>
+<li>临时文件不在数据目录里</li>
+<li>不是桌宠包：不弹确认、说明原因</li>
+<li>新版做的：提示先更新</li>
+<li>图片坏了：说明原因</li>
+<li>坏文件什么都没导入</li>
+<li>拖进来的只认 .deskpet</li>
+<li>弹出确认卡片</li>
+<li>卡片：名字、留言、包里有什么</li>
+<li>卡片：全身照画出来了</li>
+<li>认出是同一只（自己那只）</li>
+<li>弹出导入卡片：没抢焦点</li>
+<li>没勾同意：不导入</li>
+<li>勾了同意：导入一只</li>
+<li>新的 id，记下来源</li>
+<li>名字、造型、性格、装扮跟过来</li>
+<li>人设只有口头禅那些</li>
+<li>没有原图（不能调整抠图）</li>
+<li>放到桌面上了</li>
+<li>卡片关了，打开它的详情</li>
+<li>提示「来啦」</li>
+<li>导入后：没抢焦点</li>
+<li>再导一次：两只都认出来</li>
+<li>别人的：不提示重复</li>
+<li>开分享卡片时导入卡片关掉</li>
+<li>导入后桌宠都出来了</li>
+<li>一共多了两只</li>
+</ul>
+<h3>聊天复测</h3>
+<ul>
+<li>右键菜单里有「跟它说话…」</li>
+<li>输入框出来了</li>
+<li>没有抢焦点（数据副本）</li>
+<li>它在听</li>
+<li>名字在输入框里</li>
+<li>输入框里有能放光标的地方（打开时光标直接放进去）</li>
+<li>输入框在它旁边、不挡住它</li>
+<li>没开「会说话」：说明用内置台词，给「去设置」</li>
+<li>再打开同一只：还是那个框</li>
+<li>发出去：清空输入、在等</li>
+<li>它先「…」</li>
+<li>内置台词回了一句</li>
+<li>按话里的意思挑（累了 → 安慰）</li>
+<li>没开「会说话」：你说的、它回的都不记（以后打开也不会被发出去）</li>
+<li>聊天框开着的 6 秒里没走开、没睡</li>
+<li>别的事想让它说话：先不说（气泡留给聊天）</li>
+<li>今天的小事记了一次截图</li>
+<li>开了以后小字收起</li>
+<li>它先「…」</li>
+<li>说到一半：气泡里只有前几个字</li>
+<li>说完：整句话</li>
+<li>模型的话不加口头禅</li>
+<li>记下这一问一答</li>
+<li>发给模型的：今天的小事在你这句前面（时间、截图次数）</li>
+<li>没开时说的「今天好累」不发给模型</li>
+<li>本机模型免费：不记账</li>
+<li>第二句：带着上一问一答</li>
+<li>没 Key：小字说明，给「去设置」</li>
+<li>没 Key：内置台词回</li>
+<li>有 Key 了：小字收起</li>
+<li>Claude（假）回了</li>
+<li>记账：1 次</li>
+<li>中途出错：换内置台词</li>
+<li>中途出错：小字说原因</li>
+<li>到上限：小字说明</li>
+<li>到上限：不再记账</li>
+<li>它被挪走：输入框跟过去</li>
+<li>你离开电脑 3 分钟：自己收起，它接着自己玩</li>
+<li>Esc / 点别处：收起，它接着自己玩</li>
+<li>双击它：打开</li>
+<li>桌宠藏起来：输入框收起</li>
+<li>小字旁的「去设置」：收起输入框，打开设置</li>
+<li>设置页显示一共几句（只有跟模型聊的）</li>
+<li>清空</li>
+<li>设置回到原样</li>
+<li>Key 不在数据文件夹里</li>
+</ul>
+<h3>台词本</h3>
+<ul>
+<li>不写台词本</li>
+<li>事件照常用内置台词</li>
+<li>桌面上的每只都有了（1 只）</li>
+<li>存进它自己的文件夹</li>
+<li>写的人记下来了</li>
+<li>不合格的句子丢掉了</li>
+<li>没开「带具体内容」：带文件名的那种没收</li>
+<li>本机模型（假）免费：不记账</li>
+<li>设置页：每只一行，几句、什么时候写的、给你看几句</li>
+<li>截图：说台词本里的</li>
+<li>再截一次：换一句</li>
+<li>原样说，不再加口头禅</li>
+<li>快没电：{电量} 在本机填好</li>
+<li>开游戏：没开带具体内容，不说游戏名</li>
+<li>免打扰：不出声</li>
+<li>打开「带具体内容」：重写</li>
+<li>这次有带文件名的了</li>
+<li>游戏名在本机填进去</li>
+<li>改了人设：重写</li>
+<li>桌宠都藏起来：不写</li>
+<li>出来以后补上</li>
+<li>没 Key：说没写成、为什么</li>
+<li>旧的照样用</li>
+<li>填好 Key：不等 30 分钟，马上写</li>
+<li>模型太忙：没写成，旧的照样用</li>
+<li>Claude（假）重写成了</li>
+<li>Claude 写台词本记账</li>
+<li>设置页：没有「没写成」了</li>
+<li>7 天以前写的：不用了</li>
+<li>事件用内置台词</li>
+<li>关掉「会说话」：都不用台词本了</li>
+<li>事件用内置台词</li>
+<li>设置回到原样</li>
+</ul>
+<h3>跟随复测</h3>
+<ul>
+<li>一开始没有跟班</li>
+<li>右键菜单里有「当鼠标跟班」</li>
+<li>还没有跟班：没有「让…回到桌面」</li>
+<li>它当跟班了</li>
+<li>从桌面上它站的地方出发</li>
+<li>桌面上的它收起来了</li>
+<li>跟班大小：桌宠的 35%</li>
+<li>跑向指针（不是一下子出现）</li>
+<li>跑到了：坐在指针旁边</li>
+<li>打了声招呼（气泡在跟班这边）</li>
+<li>存下来了：开着、是它</li>
+<li>菜单栏：「鼠标跟班：桌宠 1」</li>
+<li>菜单栏第一行：当跟班中</li>
+<li>界面状态：当跟班中</li>
+<li>打开：没抢焦点</li>
+<li>桌面上那只说的话冒在跟班旁边</li>
+<li>坐着：气泡没挡住箭头</li>
+<li>坐着：气泡在屏幕里</li>
+<li>跑起来气泡跟着走</li>
+<li>跑着：气泡没挡住箭头</li>
+<li>跑着：气泡在屏幕里</li>
+<li>靠右边：跟班换到左边</li>
+<li>靠右边：气泡没挡住箭头</li>
+<li>靠右边：气泡在屏幕里</li>
+<li>直接喂到嘴里：地上不掉食物</li>
+<li>吃到了、饱了一些</li>
+<li>开心的话和小 emoji 冒在跟班身上</li>
+<li>桌面上还有别的：派别的去，不派跟班</li>
+<li>只剩跟班：在指针旁边说一声</li>
+<li>没跑去取快递（桌面上看不见它）</li>
+<li>打字这类不说（太吵）</li>
+<li>别的放回桌面了</li>
+<li>全屏：跟班先不跟</li>
+<li>「全屏时安静」关着也不跟（跟班挡画面）</li>
+<li>退出全屏：回来</li>
+<li>全屏：没抢焦点</li>
+<li>开会：跟班先不跟（可能在共享屏幕）</li>
+<li>开完会：回来</li>
+<li>跟班也藏起来</li>
+<li>显示：跟班回来</li>
+<li>显示：当跟班的那只还是不在桌面上</li>
+<li>显示：别的都在桌面上</li>
+<li>隐藏又显示：没抢焦点</li>
+<li>换造型：跟班跟着换</li>
+<li>小：桌宠的 25%</li>
+<li>大：桌宠的一半</li>
+<li>设置页：显示的是它、能选桌面上的每一只</li>
+<li>菜单栏子菜单：大小打勾在「中」</li>
+<li>面板：知道谁在当跟班</li>
+<li>详情页没抢焦点</li>
+<li>别的桌宠右键菜单里能让它回来</li>
+<li>换成别的那只当跟班</li>
+<li>原来那只落回桌面</li>
+<li>从跟班的位置掉下去</li>
+<li>原来的跟班窗口收起</li>
+<li>存下来的是新的那只</li>
+<li>落到地上了</li>
+<li>又是它当跟班</li>
+<li>存下来了</li>
+<li>第 1 步结束：没抢焦点</li>
+</ul>
+<h3>跟随重启</h3>
+<ul>
+<li>还是上次那只</li>
+<li>跟班在、桌面上的它收着</li>
+<li>用的是自测指针（没跟着真鼠标）</li>
+<li>坐在指针旁边</li>
+<li>重启后：没抢焦点</li>
+<li>菜单栏有「不要跟班」</li>
+<li>没有跟班了</li>
+<li>落回桌面，变回原来大小</li>
+<li>说了「我回来啦」</li>
+<li>存下来了：关着</li>
+<li>菜单栏显示「鼠标跟班：不要」</li>
+<li>它当跟班了</li>
+<li>收起它：跟班也没了</li>
+<li>存下来了：关着</li>
+<li>第 2 步结束：没抢焦点</li>
+</ul>
+<h3>跟班动作与CPU</h3>
+<ul>
+<li>窗口出来了</li>
+<li>永远点不到</li>
+<li>比桌宠窗口高一层</li>
+<li>坐在指针右下</li>
+<li>大小：设置里的「中」</li>
+<li>坐着：没挡住箭头尖</li>
+<li>出现：点不到、没抢焦点</li>
+<li>追：跑</li>
+<li>跑：没挡住箭头尖</li>
+<li>一下子离远了：冲刺</li>
+<li>按住拖着走：帮忙搬</li>
+<li>停下：坐</li>
+<li>单击：蹦起来</li>
+<li>落回来</li>
+<li>双击：转圈</li>
+<li>右键：歪头</li>
+<li>按鼠标：点不到、没抢焦点</li>
+<li>停了 30 秒：打哈欠、趴下</li>
+<li>停了 2 分钟：睡着、冒 Zzz</li>
+<li>睡着时窗口一动不动</li>
+<li>指针一动：吓一跳醒过来</li>
+<li>快速来回晃：晕了</li>
+<li>过一会儿缓过来</li>
+<li>单击：不蹦</li>
+<li>双击：只歪头，不转圈</li>
+<li>靠右下角：换到指针左上</li>
+<li>靠边：没挡住箭头尖</li>
+<li>回到中间：回到右下</li>
+<li>跟班也藏起来</li>
+<li>显示：跟班也回来</li>
+<li>藏起来又出来：点不到、没抢焦点</li>
+<li>大头小人：坐、跑、帮忙搬、趴、睡、晕都对</li>
+<li>大头小人：点不到、没抢焦点</li>
+<li>猫猫：坐、跑、帮忙搬、趴、睡、晕都对</li>
+<li>猫猫：点不到、没抢焦点</li>
+<li>团子：坐、跑、帮忙搬、趴、睡、晕都对</li>
+<li>团子：点不到、没抢焦点</li>
+<li>跑着：窗口不是每帧都挪（每秒最多 6 次）</li>
+<li>跑着比没有跟班多不到 5%</li>
+<li>坐着、睡着比没有跟班多不到 3%</li>
+<li>拿掉跟班：窗口收起</li>
+</ul>
+<h3>发布检查</h3>
+<ul>
+<li>从 Tufty.app 里跑（不是的话下面这节只查一半）</li>
+<li>名字 Tufty</li>
+<li>App 标识是正式的</li>
+<li>版本号 1.0</li>
+<li>内部版本号是数字</li>
+<li>最低系统 macOS 14</li>
+<li>权限说明 NSCalendarsFullAccessUsageDescription</li>
+<li>权限说明 NSDownloadsFolderUsageDescription</li>
+<li>权限说明 NSDesktopFolderUsageDescription</li>
+<li>权限说明 NSDocumentsFolderUsageDescription</li>
+<li>声明了 .tufty 文件</li>
+<li>旧的 .deskpet 文件还能打开</li>
+<li>双击两种文件都用 Tufty 打开</li>
+<li>签过名</li>
+<li>开了加固运行时</li>
+<li>声明了日历权限（加固运行时下读日历要它）</li>
+<li>没有多余的权限声明</li>
+<li>文字表从 App 包里读</li>
+<li>文字表读得出、没有问题</li>
+<li>Info.plist 里的权限说明和文字表一样</li>
+<li>权限说明是现在的语言（zh-Hans，系统给的是 zh-Hans）</li>
+<li>zh-Hans.lproj 里有文件类型名</li>
+<li>ko.lproj 里有文件类型名</li>
+<li>en.lproj 里有文件类型名</li>
+<li>取得到界面上的字</li>
+<li>读得到日历授权状态（不弹框）</li>
+<li>数据在新的 Tufty 文件夹</li>
+<li>没出错</li>
+<li>旧文件夹还在（当备份）</li>
+<li>桌宠一只不少：4 只</li>
+<li>这次是刚搬过来</li>
+<li>桌宠说了「搬家啦」，没被闲话盖掉</li>
+<li>桌面上的还是上次那几只</li>
+<li>打开了关于窗口</li>
+<li>写着 Tufty</li>
+<li>写着版本号 1.0</li>
+<li>隐私说明：朋友照片做成的桌宠。…</li>
+<li>隐私说明：照片只在这台 Mac 上处理…</li>
+<li>隐私说明：没有账号，不统计你怎么用它。…</li>
+<li>隐私说明：「会说话」默认关着。用 Ap…</li>
+<li>没抢焦点</li>
+<li>存成 .tufty</li>
+<li>新文件读得回来</li>
+<li>以前的 .deskpet 文件也认</li>
+</ul>
+<h3>迁移重启</h3>
+<ul>
+<li>数据在新的 Tufty 文件夹</li>
+<li>没出错</li>
+<li>旧文件夹还在（当备份）</li>
+<li>桌宠一只不少：4 只</li>
+<li>重启以后不再搬</li>
+<li>也不再说「搬家啦」</li>
+</ul>
+<h3>诊断初次启动</h3>
+<ul>
+<li>从现在开始算（以前的崩溃记录不提）</li>
+<li>没提崩溃</li>
+<li>记了运行记录（启动、版本）</li>
+<li>已保存测试报告</li>
+<li>开头说清楚有什么、没有什么</li>
+<li>有版本号</li>
+<li>有设置开关</li>
+<li>有运行记录</li>
+<li>没有桌宠名字、昵称、用户名、家目录</li>
+<li>混进运行记录的名字也换掉了</li>
+<li>没有 API Key 之类</li>
+<li>菜单栏菜单里有「导出诊断报告…」</li>
+</ul>
+<h3>动作与电脑联动</h3>
+<ul>
+<li>没有抢焦点</li>
+<li>找到了假窗口的顶边</li>
+<li>落在窗口顶边上</li>
+<li>舞台知道有桌宠站在窗口上（读得更勤）</li>
+<li>坐着还在窗口上</li>
+<li>换造型时还在窗口上</li>
+<li>趴着还在窗口上</li>
+<li>跟着窗口往右上挪</li>
+<li>窗口往下挪也跟着下去，不会掉</li>
+<li>走过头掉到地上，往前划了一道弧</li>
+<li>找到跳得上去的地方</li>
+<li>跳上去落在窗口上</li>
+<li>打滚没滚下去</li>
+<li>伸完懒腰回到发呆</li>
+<li>掉到地上</li>
+<li>又站到窗口上</li>
+<li>存进设置</li>
+<li>关掉后掉下来，也不再找窗口</li>
+<li>关着时直接穿过窗口掉到地上</li>
+<li>设置改回原样</li>
+<li>纸片人：照片做出了表情图（后台，几秒内）</li>
+<li>纸片人：睡觉闭着眼</li>
+<li>纸片人：开心时张大嘴笑</li>
+<li>发呆时会眨眼</li>
+<li>说话时嘴一张一合</li>
+<li>吃东西时在嚼</li>
+<li>卫衣：照片做出了表情图（后台，几秒内）</li>
+<li>卫衣：睡觉闭着眼</li>
+<li>卫衣：开心时张大嘴笑</li>
+<li>存进档案</li>
+<li>界面列表里显示戴着的</li>
+<li>纸片人：戴上了帽子、眼镜、围巾</li>
+<li>卫衣：戴上了帽子、眼镜、围巾</li>
+<li>猫猫：戴上了帽子、眼镜、围巾</li>
+<li>团子：戴上了帽子、眼镜、围巾</li>
+<li>西装：戴上了帽子、眼镜、围巾</li>
+<li>换造型后装扮还在</li>
+<li>摘掉后什么都不画</li>
+<li>详情页全身照会戴上装扮</li>
+<li>详情页开着没抢焦点</li>
+<li>走到同伴身边会打招呼</li>
+<li>对方也挥手回应</li>
+<li>说的是打招呼的话（带名字或回应）</li>
+<li>面对面</li>
+<li>两只都冲过去</li>
+<li>被吃掉了</li>
+<li>抢赢的得意</li>
+<li>没抢到的退开一步再嘟囔</li>
+<li>走过去挨着睡下</li>
+<li>挨得很近（身子稍微叠着）</li>
+<li>你回来了一起醒</li>
+<li>演示电脑热：两只都拿起扇子</li>
+<li>台词不重样</li>
+<li>演示完凉快了，放下扇子</li>
+<li>截图只派一只去比耶</li>
+<li>比耶说「拍到我了吗」之类</li>
+<li>「下载」默认关着：不反应</li>
+<li>小跑到左边屏幕边，叼起文件往回走</li>
+<li>回到原来的地方，文件放在身边</li>
+<li>说「文件到啦」之类</li>
+<li>点一下在访达里显示（这里只记下来）</li>
+<li>点了就收起来</li>
+<li>举着会议牌子</li>
+<li>走到屏幕中间</li>
+<li>点一下知道了，放下牌子</li>
+<li>专注：大家都坐下看书</li>
+<li>各自坐到近的屏幕下角，不挤在一起</li>
+<li>专注时免打扰</li>
+<li>休息时间到：不再安静</li>
+<li>叫你起来动一动</li>
+<li>坐下敲键盘</li>
+<li>不打了就收起键盘</li>
+<li>全屏时进入免打扰</li>
+<li>全屏时截图不反应</li>
+<li>会议提醒照样说</li>
+<li>退出全屏不再安静</li>
+<li>不要权限的几项都接上了</li>
+<li>能读到 CPU 占用</li>
+<li>默认开着的都在跑</li>
+<li>关掉「复制」：感官停了、记下来了</li>
+<li>再打开</li>
+<li>设置页里这几项的开关能用了</li>
+<li>番茄钟默认开着、能开关</li>
+<li>没开始：菜单栏只有图标</li>
+<li>面板上有番茄钟一块</li>
+<li>开始：在专注</li>
+<li>专注时免打扰</li>
+<li>两只都拿起书（一只比一只晚一点）</li>
+<li>菜单栏显示剩余时间</li>
+<li>右键菜单里有番茄钟：暂停 / 跳过 / 结束</li>
+<li>面板开着没抢焦点</li>
+<li>暂停：放下书、不再安静</li>
+<li>暂停时不走</li>
+<li>菜单栏显示暂停</li>
+<li>继续：又拿起书</li>
+<li>时间到：自己进入休息</li>
+<li>今天完成 1 个</li>
+<li>休息：放下书</li>
+<li>叫你起来动一动</li>
+<li>存盘了，重开能接着算</li>
+<li>休息完：接着下一个专注</li>
+<li>又坐下看书</li>
+<li>跳过专注：直接休息、不算完成</li>
+<li>跳过休息：开始下一个</li>
+<li>结束：停下、放下书、菜单栏只剩图标</li>
+<li>结束后不再安静</li>
+<li>关掉番茄钟：停下、菜单里没有了</li>
+<li>关掉时按开始没反应</li>
+<li>再打开：回来了</li>
+<li>关了马上又打开：排队晚到的那只不会自己坐下看书</li>
+<li>用的是假的下载文件夹（不是你的）</li>
+<li>打开「下载完成」（假文件夹能读，不弹系统框）</li>
+<li>下载中（.crdownload）不反应</li>
+<li>下完了：派一只去取、叼回来</li>
+<li>只派了一只</li>
+<li>点一下在访达里显示的是这个文件</li>
+<li>自己拖进来的文件不反应</li>
+<li>同时下好几个：只取一趟，名字写「等 2 个」</li>
+<li>关掉以后不再反应</li>
+<li>用的是假日程（不是你的日历）</li>
+<li>打开「会议前举牌提醒」（假日程，不弹系统框）</li>
+<li>还没到提前 5 分钟：不举牌</li>
+<li>到了提前 5 分钟：举牌写着时间和标题</li>
+<li>只派一只</li>
+<li>不看的日历（生活）、全天的（团建）不提醒</li>
+<li>走到屏幕中间举牌</li>
+<li>点一下知道了，放下牌子</li>
+<li>同一个会不再提醒</li>
+<li>提前 10 分钟也行</li>
+<li>关掉以后不提醒</li>
+<li>打开「陪你一起打字」（不要权限，马上开）</li>
+<li>一下子按很多不算打字</li>
+<li>连着打字：坐下敲小键盘</li>
+<li>只派一只</li>
+<li>大约 4 秒后坐下</li>
+<li>一直打：一直坐着敲</li>
+<li>停一下想一想：还坐着</li>
+<li>打了很久：「歇会儿手吧」</li>
+<li>是敲键盘那只说的</li>
+<li>刚停下还坐着</li>
+<li>不打了：收起键盘站起来</li>
+<li>开会：大家躲到边上</li>
+<li>开会时打字：躲着的不出来</li>
+<li>藏起来时打字：放出来不会都在敲键盘</li>
+<li>关掉了</li>
+<li>关掉以后打字不理</li>
+</ul></details></main></html>

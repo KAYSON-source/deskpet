@@ -18,7 +18,20 @@ public sealed record CalendarRow(string Id, string Name, int Color, bool IsOn, s
 public enum HotKeyState { Active, Off, Unavailable }
 
 /// 开机自动启动（以系统为准）。Windows 上总能设（Mac 那种「要从 Tufty.app 打开」的情况这里没有）
-public enum LoginState { Off, On }
+public enum LoginState { Off, On, NeedsApproval, PolicyOn, PolicyOff, Unavailable }
+
+public static class LoginStatus
+{
+    public static bool Enabled(this LoginState state) => state is LoginState.On or LoginState.PolicyOn;
+    public static string Detail(this LoginState state) => Text.One(state switch
+    {
+        LoginState.NeedsApproval => "win.login.approval",
+        LoginState.PolicyOff or LoginState.PolicyOn => "win.login.policy",
+        LoginState.Unavailable => "win.login.failed",
+        LoginState.On => "settings.general.login.on",
+        _ => "settings.general.login.off"
+    });
+}
 
 /// 一只桌宠的事件台词本（设置页显示）。Failed != null = 刚才没写成（原因）
 public sealed record BookInfo(string Id, string Name)

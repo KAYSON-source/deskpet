@@ -24,7 +24,19 @@ public sealed partial class SettingsPage
     {
         m = model;
         scroll = UI.Scroll(new Border());
+        root.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        root.ColumnDefinitions.Add(new ColumnDefinition());
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition());
+        Grid.SetRow(scroll, 1);
+        Grid.SetColumn(scroll, 1);
+        Grid.SetRow(rail, 1);
+        Grid.SetColumn(directory, 1);
         root.Children.Add(scroll);
+        root.Children.Add(rail);
+        root.Children.Add(directory);
+        root.SizeChanged += (_, e) => LayoutDirectory(e.NewSize.Width);
+        LayoutDirectory(0);
         m.Changed += Refresh;
         Rebuild();
     }
@@ -44,13 +56,51 @@ public sealed partial class SettingsPage
     public FrameworkElement? VoiceSectionView => voiceSection;
 
     /// 滚到「会说话」那一块（聊天框里点「去设置」）
-    public void ScrollToVoice()
+    public void ScrollToVoice() => Navigate(3);
+
+    readonly StackPanel rail = new() { Margin = new Thickness(14, 24, 0, 0), Width = 148 };
+    readonly Border directory = new() { Margin = new Thickness(28, 10, 28, 0), HorizontalAlignment = HorizontalAlignment.Left };
+    readonly List<FrameworkElement> sections = [];
+    internal bool Wide => rail.Visibility == Visibility.Visible;
+    internal double Offset => scroll.VerticalOffset;
+
+    void LayoutDirectory(double width)
+    {
+        rail.Visibility = width >= 760 ? Visibility.Visible : Visibility.Collapsed;
+        directory.Visibility = Wide ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    internal void Navigate(int index)
     {
         root.UpdateLayout();
-        if (voiceSection == null || scroll.Content is not FrameworkElement content) return;
-        var y = voiceSection.TransformToAncestor(content).Transform(new Point(0, 0)).Y;
+        if (index < 0 || index >= sections.Count || scroll.Content is not FrameworkElement content) return;
+        var y = sections[index].TransformToAncestor(content).Transform(new Point()).Y;
         scroll.ScrollToVerticalOffset(Math.Max(0, y - 12));
         root.UpdateLayout();
+    }
+
+    void BuildDirectory()
+    {
+        rail.Children.Clear();
+        var menu = new ContextMenu { Placement = PlacementMode.Bottom };
+        var pick = UI.Button(Text.One("win.ui.sections"), ButtonKind.Secondary, ButtonSize.Small,
+            () => menu.IsOpen = true, "chevron.down", symbolAfter: true);
+        menu.PlacementTarget = pick;
+        directory.Child = pick;
+        string[] keys = ["settings.appearance.title", "settings.behavior.title", "settings.links.title",
+                         "talk.title", "settings.hotKey.title", "settings.general.title"];
+        for (int i = 0; i < keys.Length; i++)
+        {
+            int index = i;
+            var label = Text.One(keys[i]);
+            var link = UI.Button(label, ButtonKind.Ghost, ButtonSize.Small, () => Navigate(index));
+            link.Margin = new Thickness(0, 0, 0, 6);
+            link.ToolTip = label;
+            rail.Children.Add(link);
+            var item = new MenuItem { Header = label };
+            item.Click += (_, _) => Navigate(index);
+            menu.Items.Add(item);
+        }
     }
 
     /// 换风格：整页重搭
@@ -69,13 +119,11 @@ public sealed partial class SettingsPage
         sub.Margin = new Thickness(0, 4, 0, 0);
         head.Children.Add(sub);
         Add(head);
-        Add(Appearance());
-        Add(Behavior());
-        Add(Links());
         voiceSection = Voice();
-        Add(voiceSection);
-        Add(HotKey());
-        Add(General());
+        sections.Clear();
+        sections.AddRange([Appearance(), Behavior(), Links(), voiceSection, HotKey(), General()]);
+        foreach (var section in sections) Add(section);
+        BuildDirectory();
         scroll.Content = sp;
     }
 
@@ -194,7 +242,7 @@ public sealed partial class SettingsPage
             b.MouseLeave += (_, _) => { frame.BorderBrush = DP.B(DP.Hairline); frame.BorderThickness = new Thickness(0.5); };
         }
         AutomationProperties.SetName(b, Text.One("settings.appearance.theme.a11y", ("名字", t.Name)));
-        if (selected) AutomationProperties.SetItemStatus(b, "selected");
+        if (selected) AutomationProperties.SetItemStatus(b, Text.One("win.ui.selected"));
         return b;
     }
 
@@ -371,7 +419,7 @@ public sealed partial class SettingsPage
             var b = new Button { Content = cell, Template = Plain(), Cursor = Cursors.Hand };
             b.Click += (_, _) => { if (!on) pick(o); };
             AutomationProperties.SetName(b, title(o));
-            if (on) AutomationProperties.SetItemStatus(b, "selected");
+            if (on) AutomationProperties.SetItemStatus(b, Text.One("win.ui.selected"));
             row.Children.Add(b);
         }
         var bg = new Border { Child = row, Padding = new Thickness(2), CornerRadius = new CornerRadius(DP.Radius.S + 1), Background = DP.B(DP.Ink.Opacity(0.07)) };
@@ -655,13 +703,13 @@ public sealed partial class SettingsPage
     FrameworkElement General()
     {
         var st = m.State;
-        string loginDetail = Text.One(st.Login == LoginState.On ? "settings.general.login.on" : "settings.general.login.off");
+        string loginDetail = st.Login.Detail();
         var reveal = UI.Button(Text.One("settings.general.data.reveal"), ButtonKind.Secondary, ButtonSize.Small, () => m.Send(new SettingsAction.RevealData()));
         var quit = UI.Button(Text.One("settings.general.quit"), ButtonKind.Ghost, ButtonSize.Small, () => m.Send(new SettingsAction.Quit()));
         return Section(Text.One("settings.general.title"), null,
             LanguageRow(),
             Div(),
-            ToggleRow(Text.One("settings.general.login.title"), loginDetail, "power", st.Login == LoginState.On,
+            ToggleRow(Text.One("settings.general.login.title"), loginDetail, "power", st.Login.Enabled(),
                 on => m.Send(new SettingsAction.SetLoginItem(on)), DP.Sage),
             Div(),
             UI.SettingRow(Text.One("settings.general.data.title"), Text.One("settings.general.data.detail", ("路径", st.DataPath)), "folder.fill", reveal, DP.Ink2),

@@ -7,6 +7,7 @@ namespace Tufty.App;
 interface ILoginItem
 {
     bool IsOn { get; }
+    UI.LoginState State => IsOn ? UI.LoginState.On : UI.LoginState.Off;
     /// 打开 / 关掉。返回是否成功
     bool Set(bool on);
 }
@@ -25,8 +26,15 @@ sealed class RunKeyLoginItem : ILoginItem
     {
         get
         {
-            using var k = Registry.CurrentUser.OpenSubKey(Key);
-            return k?.GetValue(Name) as string;
+            try
+            {
+                using var k = Registry.CurrentUser.OpenSubKey(Key);
+                return k?.GetValue(Name) as string;
+            }
+            catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+            {
+                return null;
+            }
         }
     }
 

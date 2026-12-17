@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Media.Imaging;
 using System.Windows.Media;
 using Tufty.Core;
 
@@ -40,6 +41,8 @@ public interface ICutoutEditing
     ImageSource? HeadPreview();
     /// 按当前修改出素材（耗时，在后台算）
     Task<PetAssets?> MakeAssets();
+    Task<PetAssets?> MakeAssetsAsync(CancellationToken token) => MakeAssets();
+    Task<ImageSource?> PreviewAsync(bool ghost, bool fast, CancellationToken token) => Task.FromResult(Preview(ghost));
     void BeginStroke(bool erase, double radius, Point p);
     void ContinueStroke(Point p);
     void EndStroke();
@@ -92,13 +95,20 @@ public sealed class CreateModel
     // 出图
     public PetAssets? Assets { get; private set; }
     public bool Rendering { get; private set; }
-    bool assetsStale = true;
-    int renderGeneration;
+    bool closed, previewDirty;
+    int renderGeneration, previewGeneration;
+    CancellationTokenSource work = new(), preview = new();
+    CancellationTokenSource? pause;
+    Task? previewTask, pauseTask;
+    Task<PetAssets?>? assetTask;
+    public PetStyle HeadStyle => Style == PetStyle.Paper ? PetStyle.Hoodie : Style;
+    public ImageSource? HeadPortrait => Portraits.GetValueOrDefault(HeadStyle) ?? HeadImage;
+    CreateStep? renderingStep;
     Task? renderTask;
 
     // 造型、名字、性格
     PetStyle style = PetStyle.Hoodie;
-    public PetStyle Style { get => style; set { if (style != value) { style = value; Notify(); } } }
+    public PetStyle Style { get => style; set { if (style != value) { style = value; if (Step == CreateStep.Outfit && !Rendering) RenderIfStale(); Notify(); } } }
     /// 这张照片穿每种造型的全身照（素材出来后在后台画好；Mac portraits）
     public IReadOnlyDictionary<PetStyle, ImageSource?> Portraits { get; private set; } = new Dictionary<PetStyle, ImageSource?>();
     /// 怎么画全身照（App 给；要能在后台线程调用，画好的图要 Freeze）。null = 没有「造型」这一步
@@ -146,7 +156,7 @@ public sealed class CreateModel
     /// 打开时读回来的修改（重新修图时用来判断改没改过）
     CutoutEdits initialEdits = new();
 
-    void Notify() => Changed?.Invoke();
+    void Notify() { if (!closed) Changed?.Invoke(); }
 
     // MARK: 走到哪一步
 
@@ -171,7 +181,7 @@ public sealed class CreateModel
 
     public void Back()
     {
-        if (IsFirst || Finishing) return;
+        if (closed || IsFirst || Finishing || Stroking) return;
         Go(Steps[Index - 1]);
     }
 
@@ -179,13 +189,16 @@ public sealed class CreateModel
     public void Jump(CreateStep s)
     {
         int i = Steps.ToList().IndexOf(s);
-        if (i < 0 || Finishing) return;
+        if (closed || i < 0 || Finishing || Stroking) return;
         if (i < Index) Go(s); else if (i == Index + 1) Next();
     }
 
     void Go(CreateStep s)
     {
+        pause?.Cancel();
         Step = s;
+        if (s is CreateStep.TouchUp or CreateStep.Head) RefreshPreview();
+        if (Rendering && renderingStep != s) { renderGeneration++; Rendering = false; }
         if (s == CreateStep.Head) RefreshHead();
         if (s >= CreateStep.Head) RenderIfStale();
         Notify();
@@ -195,17 +208,20 @@ public sealed class CreateModel
 
     Task? loadTask, finishTask;
     /// 自测、测试用：等正在做的事做完
-    public Task Pending => Task.WhenAll(new[] { loadTask, renderTask, finishTask }.OfType<Task>());
+    public Task Pending => Task.WhenAll(new[] { loadTask, renderTask, finishTask, previewTask, pauseTask }.OfType<Task>());
 
     /// 选好（或拖进来）一张照片：开始抠图，抠好自动进入「修图」
     public void Load(string path)
     {
-        if (Analyzing || Finishing) return;
+        if (closed || Analyzing || Finishing) return;
         loadTask = LoadAsync(path);
     }
 
     async Task LoadAsync(string path)
     {
+        Invalidate();
+        previewGeneration++;
+        preview.Cancel();
         Photo = path;
         Error = null;
         Analyzing = true;
@@ -217,13 +233,13 @@ public sealed class CreateModel
         try
         {
             var e = await analyze(path);
-            if (Photo != path) return;                    // 等的时候又换了一张
+            if (closed || Photo != path) return;                    // 等的时候又换了一张
             Adopt(e);
             if (Step == CreateStep.Photo) Step = CreateStep.TouchUp;
         }
         catch (Exception ex)
         {
-            if (Photo != path) return;
+            if (closed || Photo != path) return;
             Error = ex is MessageException ? ex.Message : Text.One("create.error.analyzeFailed");
         }
         finally
@@ -238,7 +254,6 @@ public sealed class CreateModel
         Editor = e;
         initialEdits = e.Edits;
         if (!IsEditing) Style = e.HasFace ? PetStyle.Hoodie : PetStyle.Paper;    // 没找到脸的，大头Q版会把整个人当头，纸片人更合适
-        assetsStale = true;
         SyncEditor();
         RefreshPreview();
         RefreshHead();
@@ -252,14 +267,67 @@ public sealed class CreateModel
         Remaining = e.RemainingFraction;
     }
 
-    void RefreshPreview() => PreviewImage = Editor?.Preview(ghost);
+    // 移动时合并请求，允许当前小图先显示。松手或切换页面时丢弃途中旧图。
+    void RefreshPreview()
+    {
+        if (closed || Editor == null) return;
+        if (!Stroking) { previewGeneration++; preview.Cancel(); }
+        previewDirty = true;
+        if (previewTask?.IsCompleted != false) previewTask = PumpPreview();
+    }
+
+    async Task PumpPreview()
+    {
+        while (!closed && previewDirty && Editor is { } e)
+        {
+            previewDirty = false;
+            int rev = previewGeneration;
+            preview.Dispose();
+            preview = new();
+            try
+            {
+                var image = await e.PreviewAsync(Step != CreateStep.Head && ghost, Stroking, preview.Token);
+                if (closed || rev != previewGeneration) continue;
+                PreviewImage = image;
+                if (Step >= CreateStep.Head) RefreshHead();
+                Notify();
+            }
+            catch (OperationCanceledException) when (preview.IsCancellationRequested) { }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                if (rev == previewGeneration) { Error = Text.One("create.error.renderFailed"); Notify(); }
+            }
+        }
+    }
+
+    void Invalidate()
+    {
+        pause?.Cancel();
+        work.Cancel();
+        work.Dispose();
+        work = new();
+        renderGeneration++;
+        assetTask = null;
+        Assets = null;
+        HeadImage = null;
+        Portraits = new Dictionary<PetStyle, ImageSource?>();
+        Rendering = false;
+    }
+
+    public void StopRendering()
+    {
+        closed = true;
+        preview.Cancel();
+        Invalidate();
+    }
 
     // MARK: 修图
 
     /// 鼠标按下（照片上的归一化坐标，原点左上）
     public void StrokeBegan(Point p)
     {
-        if (Editor is not { } e) return;
+        if (!MayEdit || Editor is not { } e) return;
+        Invalidate();
         Stroking = true;
         e.BeginStroke(Erase, Brush, p);
         RefreshPreview();
@@ -282,9 +350,10 @@ public sealed class CreateModel
         EditsChanged();
     }
 
-    public void Undo() { Editor?.Undo(); EditsChanged(); }
-    public void Redo() { Editor?.Redo(); EditsChanged(); }
-    public void ResetStrokes() { Editor?.ResetStrokes(); EditsChanged(); }
+    bool MayEdit => !closed && !Finishing && !Stroking && Editor != null;
+    public void Undo() { if (MayEdit) { Editor?.Undo(); EditsChanged(); } }
+    public void Redo() { if (MayEdit) { Editor?.Redo(); EditsChanged(); } }
+    public void ResetStrokes() { if (MayEdit) { Editor?.ResetStrokes(); EditsChanged(); } }
 
     /// 笔刷大小：[ 变小，] 变大
     public void NudgeBrush(bool bigger)
@@ -297,8 +366,7 @@ public sealed class CreateModel
     {
         SyncEditor();
         RefreshPreview();
-        assetsStale = true;
-        HeadImage = null;
+        Invalidate();
         Notify();
     }
 
@@ -309,18 +377,28 @@ public sealed class CreateModel
     /// 手动调过框
     public bool HeadBoxIsCustom => Editor?.HeadBox != null;
 
-    DateTime lastHeadPreview = DateTime.MinValue;
-
-    /// 拖框。final = 松手了：马上出新的全身照
     public void SetHeadBox(Rect r, bool final)
     {
-        if (Editor is not { } e) return;
+        if (closed || Finishing || Editor is not { } e) return;
+        var previous = e.HeadBox;
         e.HeadBox = Clamp(r);
-        assetsStale = true;
-        // 拖动中最多每 50 毫秒重新裁一次头，松手时一定裁
-        if (final || (DateTime.UtcNow - lastHeadPreview).TotalSeconds > 0.05) RefreshHead();
+        if (previous != e.HeadBox) Invalidate();
+        pause?.Cancel();
+        RefreshHead();
         if (final) RenderIfStale();
+        else
+        {
+            pause = new();
+            pauseTask = RefineAfterPause(pause.Token);
+        }
         Notify();
+    }
+
+    async Task RefineAfterPause(CancellationToken token)
+    {
+        try { await Task.Delay(150, token); }
+        catch (OperationCanceledException) { return; }
+        if (!token.IsCancellationRequested && Step == CreateStep.Head) RenderIfStale();
     }
 
     /// 没找到脸时：要不要单独框出头（不框 = 整个人当头）
@@ -333,9 +411,9 @@ public sealed class CreateModel
     /// 回到自动框（没脸 = 不框）
     public void ResetHeadBox()
     {
-        if (Editor is not { } e || e.HeadBox == null) return;
+        if (closed || Finishing || Editor is not { } e || e.HeadBox == null) return;
         e.HeadBox = null;
-        assetsStale = true;
+        Invalidate();
         RefreshHead();
         RenderIfStale();
         Notify();
@@ -343,11 +421,16 @@ public sealed class CreateModel
 
     void RefreshHead()
     {
-        lastHeadPreview = DateTime.UtcNow;
-        HeadImage = Editor?.HeadPreview();
+        HeadImage = PreviewImage;
+        if (PreviewImage is not BitmapSource b || HeadBox is not { } r) return;
+        int w = b.PixelWidth, h = b.PixelHeight;
+        int x = Math.Clamp((int)(r.X * w), 0, w - 1), y = Math.Clamp((int)(r.Y * h), 0, h - 1);
+        var crop = new CroppedBitmap(b, new Int32Rect(x, y,
+            Math.Clamp((int)(r.Width * w), 1, w - x), Math.Clamp((int)(r.Height * h), 1, h - y)));
+        crop.Freeze();
+        HeadImage = crop;
     }
 
-    /// 框限制在照片里，不能太小
     public static Rect Clamp(Rect r)
     {
         double w = Math.Clamp(Math.Abs(r.Width), MinHeadSide, 1), h = Math.Clamp(Math.Abs(r.Height), MinHeadSide, 1);
@@ -357,59 +440,79 @@ public sealed class CreateModel
 
     // MARK: 出图
 
+    Task<PetAssets?> AssetsFor(ICutoutEditing e) => assetTask ??= Build(e, work.Token);
+
+    async Task<PetAssets?> Build(ICutoutEditing e, CancellationToken token)
+    {
+        try { return await e.MakeAssetsAsync(token); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { return null; }
+    }
+
+    IEnumerable<PetStyle> Wanted()
+    {
+        var first = Step == CreateStep.Head ? HeadStyle : Style;
+        yield return first;
+        if (Step == CreateStep.Outfit)
+            foreach (var (id, _) in BodyCatalog.All) if (id != first) yield return id;
+    }
+
     void RenderIfStale()
     {
-        if (!assetsStale || Editor is not { } e) return;
-        assetsStale = false;
-        int gen = ++renderGeneration;
+        if (closed || Finishing || Editor is not { } e) return;
+        if (Assets != null && (Portrait == null || Wanted().All(Portraits.ContainsKey))) return;
+        if (Rendering && renderingStep == Step) return;
+        renderingStep = Step;
         Rendering = true;
-        renderTask = Render(e, gen);
+        renderTask = Render(AssetsFor(e), ++renderGeneration, work.Token);
     }
 
-    async Task Render(ICutoutEditing e, int gen)
+    async Task Render(Task<PetAssets?> task, int gen, CancellationToken token)
     {
-        var a = await e.MakeAssets();
-        if (gen != renderGeneration) return;              // 等的时候又改了，用后面那次的
-        Dictionary<PetStyle, ImageSource?> ps = [];
+        var a = await task;
+        if (gen != renderGeneration) return;
+        Assets = a;
         if (a != null && Portrait is { } draw)
         {
-            // 六张全身照在后台画（每张几十毫秒，放在界面线程上会卡一下）
-            try { ps = await Task.Run(() => BodyCatalog.All.ToDictionary(t => t.Id, t => draw(a, t.Id))); }
-            catch (Exception ex) when (ex is not OutOfMemoryException) { Console.Error.WriteLine($"Tufty: 新建向导的全身照没画出来：{ex.Message}"); }
-            if (gen != renderGeneration) return;
+            var ps = new Dictionary<PetStyle, ImageSource?>(Portraits);
+            // 每画完一张重新读取当前选择，用户刚选中的造型排到下一张。
+            while (Wanted().Where(id => !ps.ContainsKey(id)).Select(id => (PetStyle?)id).FirstOrDefault() is { } id)
+            {
+                ImageSource? image;
+                try { image = await Task.Run(() => draw(a, id), token); }
+                catch (Exception ex) when (ex is not OutOfMemoryException) { image = null; }
+                if (gen != renderGeneration) return;
+                ps[id] = image;
+                Portraits = ps;
+                Notify();
+                if (gen != renderGeneration) return;
+            }
         }
         Rendering = false;
-        Assets = a;
-        Portraits = ps;
         Notify();
     }
-
-    /// 等最新的素材出来（完成时用）
-    async Task<PetAssets?> FreshAssets()
-    {
-        if (!assetsStale && !Rendering && Assets != null) return Assets;
-        assetsStale = true;
-        RenderIfStale();
-        while (Rendering && renderTask is { } t) await t;
-        return Assets;
-    }
-
-    // MARK: 完成 / 取消
 
     async Task Finish()
     {
-        if (Editor is not { } e) return;
+        if (closed || Editor is not { } e) return;
         Finishing = true;
+        pause?.Cancel();
+        Rendering = false;
+        int gen = ++renderGeneration;
+        var edits = e.Edits;
+        var chosen = Style;
+        Error = null;
         Notify();
-        if (await FreshAssets() is not { } a)
+        var a = await AssetsFor(e);
+        if (closed) return;
+        if (a == null || gen != renderGeneration || !edits.Equals(e.Edits))
         {
-            Finishing = false;
-            Error = Text.One("create.error.renderFailed");
-            Notify();
+            assetTask = null;
+            Failed(Text.One("create.error.renderFailed"));
             return;
         }
-        if (EditTarget is { } t) OnSave(t.Id, e.Edits, a);
-        else if (Photo != null && PetsModel.CleanName(Name) is { } n) OnCreate(new NewPet(Photo, e.Edits, a, Style, n, Personality));
+        Assets = a;
+        if (EditTarget is { } t) OnSave(t.Id, edits, a);
+        else if (Photo != null && PetsModel.CleanName(Name) is { } n) OnCreate(new NewPet(Photo, edits, a, chosen, n, Personality));
         else { Finishing = false; Notify(); }
     }
 

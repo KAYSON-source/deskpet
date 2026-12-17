@@ -30,15 +30,43 @@ sealed class StudioEditor(CutoutEditor e, Func<PetAssets, PetAssets>? finish = n
         : ImageKit.Trim(e.Draft.MaskedWith(e.Mask)) is { } whole ? ToBitmap(ImageKit.Sticker(ImageKit.Scaled(whole, 520), 8)) : null;
 
     /// 出素材（抠图、描边、找脸的定位点）在后台做；用的是这一刻的修改，之后再画也不影响
-    public Task<PetAssets?> MakeAssets()
+    public Task<PetAssets?> MakeAssets() => MakeAssetsAsync(default);
+    readonly SemaphoreSlim renderSlot = new(1);
+    public async Task<PetAssets?> MakeAssetsAsync(CancellationToken token)
     {
         var draft = e.Draft;
         var edits = e.Edits;
-        return Task.Run<PetAssets?>(() =>
+        await renderSlot.WaitAsync(token);
+        try
         {
-            var a = PhotoCutter.Render(draft, edits);
-            return finish != null ? finish(a) : a;
-        });
+            return await Task.Run(() =>
+            {
+                var a = PhotoCutter.Render(draft, edits);
+                if (token.IsCancellationRequested)
+                {
+                    // 尚未交给绘制器或存档，没有其他使用者。无独立头图时两个字段共用一张图。
+                    if (!ReferenceEquals(a.Head, a.Body)) a.Head.Dispose();
+                    a.Body.Dispose();
+                    token.ThrowIfCancellationRequested();
+                }
+                return finish != null ? finish(a) : a;
+            }, token);
+        }
+        finally { renderSlot.Release(); }
+    }
+
+    // 每个编辑器只有一个预览循环。后台只读原图与笔刷快照。
+    Pixels? small, sharp;
+    public Task<ImageSource?> PreviewAsync(bool ghost, bool fast, CancellationToken token)
+    {
+        var draft = e.Draft;
+        var mask = (byte[])e.Mask.Clone();
+        return Task.Run<ImageSource?>(() =>
+        {
+            var src = fast ? (small ??= ImageKit.Scaled(draft.Source, 512))
+                           : (sharp ??= ImageKit.Scaled(draft.Source, 1000));
+            return ToBitmap(CutoutEditor.RenderPreview(src, mask, draft.W, draft.H, ghost, token));
+        }, token);
     }
 
     public void BeginStroke(bool erase, double radius, Point p) => e.BeginStroke(erase, radius, p.X, p.Y);

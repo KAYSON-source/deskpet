@@ -106,7 +106,7 @@ App 图标是用代码画的（现在用的是 `Sources/DeskPetApp/AppIconFlat.s
   <img src="docs/design/dango-c/motion.gif" width="100%" alt="Mac 版团子的六套造型。上排是蓝卫衣、西装、校服，下排是橘猫、糯米团子、纸片人。">
 </p>
 
-[静态造型图](docs/design/dango-c/looks.png) · [十二种表情](docs/design/dango-c/faces.png) · [Windows 版移植进度](WINDOWS_PLAN_2.md#dango-c)
+[静态造型图](docs/design/dango-c/looks.png) · [十二种表情](docs/design/dango-c/faces.png) · [Windows 版移植进度](WINDOWS_PLAN_2.md#dango-c) · [设计和验收档案](docs/archive/README.md)
 
 用自己的照片创建桌宠时，也可以从这六种造型中选。下面是照片版的配色规则。
 

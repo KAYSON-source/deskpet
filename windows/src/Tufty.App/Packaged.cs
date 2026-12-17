@@ -1,5 +1,7 @@
 using System.Runtime.InteropServices;
 using Tufty.Core;
+using Tufty.UI;
+using StartupState = Windows.ApplicationModel.StartupTaskState;
 
 namespace Tufty.App;
 
@@ -60,7 +62,16 @@ sealed class StartupTaskLoginItem : ILoginItem
         catch (Exception) { return null; }
     }
 
-    public bool IsOn => Task()?.State is Windows.ApplicationModel.StartupTaskState.Enabled or Windows.ApplicationModel.StartupTaskState.EnabledByPolicy;
+    public LoginState State => Task()?.State switch
+    {
+        StartupState.Enabled => LoginState.On,
+        StartupState.Disabled => LoginState.Off,
+        StartupState.DisabledByUser => LoginState.NeedsApproval,
+        StartupState.DisabledByPolicy => LoginState.PolicyOff,
+        StartupState.EnabledByPolicy => LoginState.PolicyOn,
+        _ => LoginState.Unavailable
+    };
+    public bool IsOn => State is LoginState.On or LoginState.PolicyOn;
 
     public bool Set(bool on)
     {

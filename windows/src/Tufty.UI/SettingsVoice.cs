@@ -218,7 +218,7 @@ public sealed partial class SettingsPage
         }
         b.Click += (_, _) => { if (!selected) m.Send(new SettingsAction.SetVoiceModel(model)); };
         AutomationProperties.SetName(b, Text.One("talk.claude.model.a11y", ("名字", model.Title()), ("说明", model.Blurb()), ("价钱", PerChat(model))));
-        if (selected) AutomationProperties.SetItemStatus(b, "selected");
+        if (selected) AutomationProperties.SetItemStatus(b, Text.One("win.ui.selected"));
         return b;
     }
 

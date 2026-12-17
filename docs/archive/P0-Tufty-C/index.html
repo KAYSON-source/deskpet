@@ -1,0 +1,118 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tufty · 奶油手绘贴纸 · C</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fffaf1;color:#343e51;font:15px/1.55 system-ui,"PingFang SC",sans-serif}main{max-width:1160px;margin:auto;padding:25px 30px}header,nav,.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}b.logo{font:900 31px/1.3 ui-rounded,"Arial Rounded MT Bold",system-ui;color:#426991;letter-spacing:-1px}b.logo i{color:#f19a65}small{font-size:13px;color:#657385}button{font:inherit;font-weight:550;background:#ffffffa8;color:inherit;border:1px solid #dadfe5;border-radius:30px;padding:8px 17px;cursor:pointer}button:hover{border-color:#527aa1}button[aria-pressed=true]{background:#375e88;color:white;border-color:#375e88}button:focus-visible{outline:3px solid coral}h1{font-size:26px;letter-spacing:.04em;margin:25px 0 4px}p{margin:0 0 20px;color:#626b79}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}button.card{border-radius:26px;border:1px solid #33230f08;padding:10px 12px 17px;display:grid;place-items:center;line-height:1.6;color:#353d48}button.card:hover{border-color:#467098}svg{display:block;overflow:visible}.card svg{width:100%;height:clamp(190px,27vh,295px)}.card strong{font-size:17px}.card small{color:#485965;font-weight:450}.stage{display:grid;grid-template-columns:1.25fr 1fr;background:#f2f6fa;border-radius:28px;overflow:hidden}.view{position:relative;min-height:400px;display:grid;place-content:center;background:linear-gradient(135deg,#d1e7fa,#fff7e7);overflow:hidden}.view.dark{background:linear-gradient(135deg,#243144,#495167)}.view .bar{position:absolute;top:15px;left:15px;right:15px}.bar button{font-size:13px;background:#fff;color:#344961;padding:6px 12px}.controls{padding:24px;background:#f3f0ea}.options{display:flex;gap:6px;flex-wrap:wrap}.options button{font-size:14px;padding:6px 13px}h3{font-size:14px;margin:16px 0 7px}h3:first-child{margin:0}.art{width:100%;border-radius:22px}.notes{display:flex;gap:14px;margin:18px 0}.notes div{background:#f6f1e8;border-radius:18px;padding:16px;flex:1}.notes p{margin:6px 0 0;font-size:14px}footer{margin:18px 0;font-size:13px;color:#607080}input{accent-color:#375e88;width:100%}#actor{display:grid;place-items:center}#actor svg{max-width:100%}.facegrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.facegrid .card svg{height:155px}#hint{margin-top:16px;font-size:14px;min-height:48px}section[hidden]{display:none}@media(max-width:800px){main{padding:18px 14px}nav button{padding:7px 12px;font-size:14px}.grid,.facegrid{grid-template-columns:1fr 1fr;gap:9px}.stage{grid-template-columns:1fr}.view{min-height:360px}.notes{flex-direction:column}.card small{font-size:12px}.card svg,.facegrid .card svg{height:145px}h1{font-size:22px}.controls{padding:15px}button.card{padding:7px 4px 12px}header{gap:14px}}
+#lineup{display:grid;grid-template-columns:repeat(3,1fr);background:linear-gradient(130deg,#d7edff,#fff5db);border-radius:28px;gap:12px;margin:20px 0;padding:30px 0}#lineup.dark{background:linear-gradient(130deg,#1d2735,#4b5264)}#lineup svg{width:100%;height:218px}@media(max-width:680px){#lineup{grid-template-columns:repeat(2,1fr)}#lineup svg{height:180px}}#actor svg,#lineup svg{overflow:hidden}#actor svg{width:min(100%,395px)}#actor{width:min(88vw,430px)}.view{min-height:480px}.view .bar{z-index:2}.card svg{filter:drop-shadow(0 3px 2px #5c391821)}.grid svg{transform:scale(1.06)}.view svg,#lineup svg{filter:drop-shadow(0 4px 3px #4d302421)}.facegrid .card{padding-top:6px}.facegrid svg{height:147px}.facegrid{gap:12px}.controls{padding:18px}nav button{padding:7px 13px}h1{margin-top:18px}#lineup{padding:16px 0}.view{background:linear-gradient(145deg,#d6e8fc,#fcf4db)}@media(max-width:680px){.view{min-height:400px}#actor{width:88vw}.facegrid svg{height:120px}nav button{font-size:13px;padding:6px 9px}} </style>
+<main><header><b class="logo">Tufty<i>·</i> <small>小团子　/　C 版试映</small></b><nav></nav></header>
+<section><h1>C　奶油手绘贴纸</h1><p>栗子卷发、杏桃脸颊和一颗黄油星。选一套衣服，试试它的动作与表情。</p><div class="grid"></div></section>
+<section hidden><h1>C　角色插画原稿</h1><p>看发色、高光与衣料层次。切到「六套造型」可比较动态稿保留了哪些细节。</p><img class="art" src="../../design/dango-c/art.png" alt="卫衣、西装、校服、猫猫、团子和纸片人手绘造型"></section>
+<section hidden><h1>表情研究</h1><p>从眼皮、视线到嘴型分别设计。点击表情，在 C 版上预览。</p><div class="facegrid"></div></section>
+<section hidden><h1>动作试映</h1><p>C 版分层矢量原型 · 选择动作时自动配表情，也可以单独替换。拖动时间轴逐帧查看。</p><div class="stage"><div class="view"><div id="actor"></div><div class="bar"><button id="pause">暂停</button><button id="night">深色背景</button></div></div><div class="controls"><h3>造型</h3><div class="options"></div><h3>动作</h3><div class="options"></div><h3>表情</h3><div class="options"></div><h3>桌面比例估算</h3><div class="options"></div><h3 id="clock"></h3><input aria-label="时间轴" type="range" min="0" max="1000" value="0"><div id="hint"></div></div></div>
+<div class="notes"><div><b>衣服跟着动作走</b><p>卫衣口袋上的星星随呼吸起伏，西装领带轻摆，校服迈步更大。</p></div><div><b>每套有自己的节奏</b><p>猫尾落后身体半拍，团子先压低再弹起。纸片人保留整张剪影，靠倾斜和折角表达重量。</p></div></div></section>
+<section hidden><h1>桌面排练</h1><p>六套造型同步演示。按 100% 浏览器缩放查看，桌宠大小为近似值。</p><div class="bar"><div class="options"></div><button id="playall">暂停</button></div><div id="lineup"></div><div class="bar"><button id="swap">深色背景</button><small>上排　卫衣 / 西装 / 运动校服　　下排　猫猫 / 团子 / 纸片人</small></div></section>
+<footer>仅供选稿　·　插画与分层动画分别绘制。尺寸以浏览器 100% 缩放估算，实际效果以未来原生版本为准。</footer></main>
+<script>
+const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)],names=['卫衣','西装','运动校服','猫猫','团子','纸片人'], desc=['雾蓝袋鼠兜 · 黄油星','藏青翻领 · 金星领针','蓝白拼接 · 双条纹','橘纹耳尖 · 奶油尾巴','草莓糯米 · 小短爪','单层剪影 · 翘起纸角'],bg=['#e3f1fc','#e8ecfa','#efebff','#fff0d4','#ffe7e6','#e2f4eb'],faces=['微笑','眯眼笑','好奇','犯困','鼓腮','惊讶','熟睡','眨单眼','期待','委屈','得意','说话'],acts=['呼吸','散步','挥手','进食','坐下','打盹','伸懒腰','开心跳','被拎起','落地','趴下','打滚','探头','说话'],dur=[3.9,1.04,2.4,1.9,3,4.2,3.5,2.1,2.8,1.6,3.6,2.8,3.2,2.6],hints=['肩膀轻抬，翘毛慢半拍回落。一次自然眨眼。','脚掌交替落地，手臂反向摆动。原地展示步态。','抬手后挥两下，眼睛跟着弯起来。','饼干送到嘴边，连续咀嚼，脸颊鼓起。','重心下降，脚向前伸，歪头观察。','眼睛闭合，头慢慢垂下来，保持轻呼吸。','先缩肩，再举手，张嘴打哈欠，慢慢放下。','蓄力下蹲，起跳后收脚，落地缓冲。','离地后手脚垂下，身体围绕头顶轻摆。','加速下落，触地后先蹲低，再轻轻回弹。','前爪伸出，脸贴近地面，眨眨眼。','缩成一团翻一圈，最后重新站稳。此处原地演示。','从桌面右侧慢慢探头，停一会儿再缩回去。','跟随短句节奏开合嘴巴，停顿时轻轻点头。']
+let outfit=0,action=0,face=-1,zoom=0,progress=0,run=!matchMedia('(prefers-reduced-motion: reduce)').matches,page=0
+const sin=Math.sin,PI=Math.PI,clamp=x=>Math.min(1,Math.max(0,x)),smooth=x=>(1-Math.cos(PI*clamp(x)))/2
+const ramps={
+skin:['#fff4dc','#ffe3bf','#ffc895'],hair:['#c26831','#a34823','#783118'],iris:['#351810','#612617','#ae5c28'],
+hood:['#c6d9ff','#91b0ee','#5f7fc1'],night:['#546388','#354562','#202843'],gold:['#fff5a9','#ffcf4a','#ee921e'],
+orange:['#ffda87','#ffb357','#e37828'],berry:['#ffe3e5','#ffadb8','#ee798b'],boot:['#ae603b','#7e3d24','#54271d'],
+paper:['#fff9e6','#e1d0b4','#fffdf4'],rose:['#ffb293','#ff9d80','#ffba9f'],white:['#ffffff','#fffcf6','#ddd7ce']}
+const grad=k=>'url(#tufty-'+k+')'
+document.body.insertAdjacentHTML('afterbegin','<svg style="position:absolute;width:0;height:0"><defs>'+Object.entries(ramps).map(([k,v])=>'<linearGradient id="tufty-'+k+'" x1="25%" y1="0%" x2="55%" y2="100%">'+v.map((c,i)=>'<stop offset="'+i*50+'%" stop-color="'+c+'"/>').join('')+'</linearGradient>').join('')+'</defs></svg>')
+const brown='#592e23',skin=grad('skin'),cream='#fff9e9',gold=grad('gold'),pink=grad('rose'),blue=grad('hood'),navy=grad('night')
+const g=(t,s)=>'<g transform="'+t+'">'+s+'</g>',path=(d,f='none',s=brown,w=2.6)=>'<path d="'+d+'" fill="'+f+'" stroke="'+s+'" stroke-width="'+w+'"/>',e=(x,y,a,b,f,s='none',w=2.5)=>'<ellipse cx="'+x+'" cy="'+y+'" rx="'+a+'" ry="'+b+'" fill="'+f+'" stroke="'+s+'" stroke-width="'+w+'"/>',r=(a,x,y,s)=>g('rotate('+a+' '+x+' '+y+')',s),tr=(x,y,s)=>g('translate('+x+' '+y+')',s),pair=fn=>[-1,1].map(i=>g('scale('+i+' 1)',fn(i))).join('')
+const star=path('M0 -8L3 -3L9 -2L5 2L6 8L0 5L-6 8L-5 2L-9 -2L-3 -3Z',gold,'#905524',1.55)
+function head(f,blink,look,tuft,cat,chew,yawn,say=.6){
+let ears=cat?pair(i=>r(tuft*i,50,-80,path('M32 -92 Q60 -116 64 -103 Q70 -85 60 -61Z',grad('orange'))+path('M45 -90L59 -100L60 -79Z','#ff9576','none'))):''
+let base=pair(()=>e(59,-31,10,12,'#fbc099',brown))+path('M-61 -40Q-61 -87 0 -85Q61 -87 61 -40C68 -9 37 0 0 0S-68 -9 -61 -40',skin)
+let hair=path('M-64 -35Q-73 -58 -54 -71Q-46 -96 -10 -97Q32 -101 49 -75Q72 -64 64 -33Q53 -34 50 -45Q32 -44 24 -64Q21 -53 9 -52C20 -39 -9 -33 -16 -53Q-31 -44 -37 -53Q-42 -41 -56 -41L-64 -35Z',grad('hair'))+
+path('M-64 -39Q-44 -42 -39 -60Q-30 -50 -16 -61Q-8 -46 6 -49L1 -55Q17 -52 24 -70Q34 -52 50 -57Q53 -45 63 -38L63 -35Q53 -37 51 -47Q33 -45 24 -65Q21 -53 9 -52C20 -39 -9 -33 -16 -53Q-31 -44 -37 -53Q-42 -41 -56 -41Z','#61230f63','none')+
+path('M-63 -57Q-60 -65 -52 -69Q-42 -93 -12 -94','none','#ffad57',2.5)+r(-32,-34,-80,e(-34,-80,12,5,'#ffdb95')+e(-35,-81,8.6,3.6,'#fff4d8'))+e(-17,-86,3.7,2.85,'#ffefbd')+r(tuft,4,-96,path('M-2 -95 C-12 -116 20 -123 25 -105 Q9 -112 9 -95',grad('hair'))+path('M0 -104Q4 -114 16 -111','none','#ffae59',2.7)+r(-38,5,-109,e(5,-109,4,1.8,'#ffe2a1')))
+let eyes=pair(i=>{
+let shut=f===6||f===1||f===7&&i===1||yawn>.62
+let eye=shut?path(f===6?'M-6 0 Q0 8 6 0':'M-6 1Q0 -7 6 1','none',brown,3.3):f===3?path('M-7 -2 L6 -1','none',brown,2.6)+e(0,1,4,3.5,brown):e(0,0,6,f===5?9:7.7,grad('iris'),brown,1)+e(-1.6*i,-3,2.65,2.7,'white')+e(1.6*i,3.2,1.35,1.1,'#c77c50')
+if(f===8)eye=e(0,0,8,9,grad('iris'))+g('scale(.65)',star)+e(3,4,1.6,1.5,'white')
+if(f===9)eye=path('M-8 -9q5 0 11 4','none',brown,2.2)+eye+e(3,6,4.4,2.3,'#aad6f4')+e(4,5,1.6,1.6,'white')
+if(f===10)eye=path('M-6 -2Q-2 4 6 -3','none',brown,3.4)+path('M-4 -8l7 -2','none',brown,2)
+return tr(23+i*look,-30,g('scale(1 '+(shut?1:Math.max(.09,1-blink))+')',eye))+e(37,-20,12+chew*2,7+chew,pink)+path('M33 -19l2 -3M39 -19l2 -3','none','#ef6f5a',1.65)+(f===5||f===2&&i===1?path('M17 -43q5 -4 10 -2','none',brown,2):'')})
+let mouth=f===1?path('M-8 -25Q0 -22 8 -25 C7 -11 -7 -11 -8 -25','#ef846a'):f===5||f===2||yawn>.15?e(0,-22,(f===5?5.8:3)+3*yawn,(f===5?7:3)+5*yawn,'#ad5647',brown):f===4?path('M-5 -21q4 -4 10 0','none',brown,2.4)+pair(()=>e(29,-15,5+chew,3,'#ffaf8c')):path('M-7 -25Q-5 -19 0 -24Q5 -19 7 -25','none',brown,2.9)
+if(f===9)mouth=path('M-6 -20q6 -7 12 0','none',brown,2.7)
+if(f===10)mouth=path('M-7 -23q8 6 15 -4','none',brown,2.8)
+if(f===11)mouth=e(0,-22,6,1+6*say,'#a83d37',brown,2.3)+e(0,-22+3.5*say,3.6,2*say,'#ff9784')
+return ears+base+hair+eyes+tr(look*.6,0,mouth)
+}
+function draw(o,a,f,t,id,only=false){
+const cat=o===3,mo=o===4,paper=o===5,suit=o===1,sport=o===2,soft=cat||mo,phase=t*2*PI,b=sin(phase),step=a===1?b:0,env=smooth(t*5)*smooth((1-t)*5),wave=a===2?env:0,sit=a===4?env:0,sleep=a===5?smooth(t*6)*smooth((1-t)*6):0,stretch=a===6?env:0,food=a===3?env:0,chew=food*(.5+.5*sin(phase*4)),jump=a===7?Math.max(0,1-((t-.44)/.235)**2):0,squat=a===7?Math.max(0,1-Math.abs(t-.16)*8,1-Math.abs(t-.71)*9):0
+let held=a===8?env:0,drop=a===9?smooth(t/.16)*Math.max(0,1-(Math.max(0,t-.16)/.27)**2):0,land=a===9?Math.max(0,1-Math.abs(t-.46)*10):0,rest=a===10?env:0,roll=a===11?smooth((t-.12)/.76):0,peek=a===12?1-env:0,say=a===13?env*Math.abs(sin(phase*3.5))*Math.min(1,Math.abs(t-.55)*13):.63
+let automatic=f<0;if(automatic)f=[0,0,wave>.55?7:0,food>.3?4:0,2,sleep>.35?6:3,3,jump>.15?1:0,held>.25?5:0,drop>.1?5:land>.4?1:0,rest>.48?3:0,env>.3?6:0,2,11][a]
+let blink=Math.max(0,1-Math.abs(t-.73)*35)*(a===1?0:1),tilt=(cat?-5:0)+held*5*b+rest*8+(a===13?3*sin(phase*2):0)+wave*-7+sit*9+sleep*15-stretch*5+step*3+2*b,dy=-21*held-29*drop-(a===9?5*Math.max(0,1-((t-.64)/.105)**2):0)+(paper?0:(soft?0:6*sit)-2*stretch)-jump*24-(a===1&&!paper?Math.abs(step)*3:0),breathe=1.6*b,coat=suit?navy:sport?grad('white'):cat?grad('orange'):mo?'#ffb5b7':blue,ink=suit?'#28324a':sport?'#304b78':cat?'#824622':mo?'#a55350':'#365577'
+let legs=pair(i=>{
+let leg=path('M3 32H17V53H3Z',sport?'#427ac0':navy,ink)+ (sport?path('M14 35V49','none',cream,2):'')+e(12,52,11,6.7,sport?cream:grad('boot'),brown)+path('M12 49h4','none',sport?'#5998cb':'#b38976',2.3)
+return r(paper?0:-Math.max(0,step*i)*(sport?46:35)-sit*44-jump*26-12*held*b*i-19*drop-55*rest,9,33,tr(0,paper?0:-Math.max(0,step*i)*5,leg))})
+let body=path('M-25 -5Q-30 1 -22 14L-24 32Q-26 42 -17 42H17Q26 42 24 32L22 14Q30 1 25 -5Z',coat,ink)
+body+=suit?path('M-14 -2L0 32L14 -2',cream,ink,2)+r(step*6+2*b,0,2,path('M-5 0L-2 7L-4 21L0 27L4 21L2 7L5 0','#7cbbec',ink,1.6))+pair(()=>path('M17 0L20 10L14 12L17 16L0 32','#546a90',ink,1.6)+path('M12 31h7','none','#96acc7',2))+e(0,36,2,2,gold)+tr(16,16,g('scale(.5)',star)):sport?path('M-24 -4H24L23 12L0 18L-23 12Z','#427ac0',ink,1.8)+path('M0 0V41M-22 36H22','none',ink,2)+e(0,12,2,3,cream,ink,1.3)+path('M11 24l3 -4m1 4l3 -4','none','#427ac0',2):path('M-25 -5 Q-24 10 0 11 Q24 10 25 -5','#689ed8',ink,2)+path('M-10 22H10L16 34H-16Z','#75a8df',ink,1.6)+pair(()=>path('M9 5V16','none',cream,2.7)+e(9,16,2,2,cream))+tr(0,27,star)
+let tail=cat?r(13*sin(phase-.65),24,43,path('M22 48 Q59 54 51 14Q50 6 43 9Q37 10 40 20Q43 42 23 35Z',coat,ink)+path('M42 24l8 1M40 32l8 3','none','#d77731',4)+e(46,15,4.2,5,cream)):''
+if(cat)body=path('M-19 -7C-29 5 -43 55 0 55S29 5 19 -7Z',coat,ink)+e(0,29,17,21,cream)+pair(()=>e(23,45,12,11,coat,ink)+e(18,51,11,7,cream,ink)+path('M15 55v-3m6 3v-3','none','#c48148',1.5))
+if(mo)body=path('M-32 -8C-73 10 -62 58 0 58S73 10 32 -8Z',grad('berry'),ink)+e(-42,18,5,8,'#ffe7db')+path('M-32 43Q0 59 33 42','none','#f28e9d',4)+tr(0,29,g('scale(.78)',star))
+let arms=pair(i=>{
+let angle=paper?-21:-32*drop+held*15*i*b-38*rest+-(i===1?wave*(113+13*sin(phase*3)):0)-stretch*121-jump*55+(sport?40:24)*step*i-9+food*66+sit*26
+let limb=path('M-7 -1Q0 -11 7 0L8 19H-8Z',coat,ink,2.3)+(sport?path('M2 1v16m4 -16v16','none','#427ac0',2):'')+path('M-7 15H7','none',cat?'#e1792b':ink,2)+e(0,22,7.4,7.4,soft?cream:skin,cat?ink:brown,2.2)
+if(mo) return tr(25+wave*6-food*15,14-10*wave-6*stretch+2*b-13*food,e(0,0,8,7,'#ffdad4',ink))
+return tr(cat?19:22,cat?13:7,r(angle,0,0,limb))})
+let faceArt=head(f,blink,2*step+2*sit+(f===2?3:0),paper?0:6*sin(phase-.5)+step*8,cat,chew,automatic?stretch:0,say)
+let rotated=r(paper?0:tilt,0,-5,tr(0,paper?0:breathe+2*chew+2.5*sleep+42*rest,faceArt))
+let cookie=food>.05?tr(0,22-food*30+chew*2,g('scale('+food+')',e(0,0,13,13,'#eab569',brown)+e(3,5,2.5,2.5,brown)+e(-6,-2,2,2,brown)+e(4,-5,2,2,brown))):''
+let fold=paper?path('M1 59L36 26Q37 57 1 59',grad('paper'),'#978673',1.8)+path('M1 59Q1 27 36 26Z',grad('paper'),'#b3a087',1.5):''
+if(paper&&a===10)rotated=r(12*rest,0,0,faceArt)
+let pose=tail+(soft?'':legs)+body+(a===10?arms+rotated:rotated+arms)+cookie+fold
+if(a===10&&!paper)pose+=pair(()=>tr(27,48,g('scale('+rest+')',e(0,0,10,8,soft?cream:skin,brown))))
+let squash=land*.15+ (a===11?.15*env:0)+(paper?0:mo?.053*b+.12*squat+.08*Math.abs(step)+.06*sit:.06*squat+.042*sleep+(cat?.055*sit:0))
+pose=tr(0,dy-(paper?Math.abs(tilt*.66+step*6)*.23:0),r(paper?tilt*.66+step*6:step*1.5,0,57,tr(0,58,g('scale('+(1+squash*.48)+' '+(1-squash)+')',tr(0,-58,pose)))))
+if(paper&&rest)pose=tr(0,-4*rest,r(-16*rest,0,50,pose))
+if(held)pose=r(held*8*b,0,-112,pose)
+if(a===11){
+ let c=Math.cos(roll*2*PI),sn=Math.abs(Math.sin(roll*2*PI))
+ let headLow=-31*c+Math.hypot(67*sn,53*c),footLow=66*c+Math.hypot(21*sn,9*c)
+ let offset=env*(80-Math.max(headLow,footLow))
+ pose=tr(0,offset,r(360*roll,0,-22,pose))
+}
+if(a===12)pose=tr(96+116*peek,0,r(-13,0,5,pose))
+let shadow=a===12?'':e(0,61,42-jump*15-held*12-drop*12,5-jump*2,'#4f352524')
+let fx=jump>.1||wave>.4?pair(i=>tr(81,-45+8*i+5*b,g('scale(.78)',star))):sleep>.4?tr(69,-56-8*b,e(0,0,6,6,'#ffffff80','#90aac1',1.6)+e(9,-14,3,3,'white','#90aac1',1.3)):''
+return '<svg aria-hidden="true" viewBox="'+(only?'-86 -130 172 144':a===12?'-105 -154 210 230':a===11?'-120 -150 240 240':'-105 -154 210 230')+'"><defs><filter id="s'+id+'" x="-40%" y="-45%" width="180%" height="190%" color-interpolation-filters="sRGB"><feMorphology in="SourceAlpha" operator="dilate" radius="4" result="edge"/><feFlood flood-color="#fffefa"/><feComposite in2="edge" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g stroke-linecap="round" stroke-linejoin="round">'+(only?'':shadow)+'<g filter="url(#s'+id+')">'+(only?faceArt:pose)+'</g>'+(only?'':fx)+'</g></svg>'
+}
+function buttons(node,labels,handler){labels.forEach((label,i)=>{let btn=document.createElement('button');btn.textContent=label;btn.onclick=()=>handler(i);node.append(btn)})}
+function mark(node,i){[...node.children].forEach((el,n)=>el.setAttribute('aria-pressed',n===i))}
+function show(n){page=n;all('section').forEach((el,k)=>el.hidden=n!==k);mark($('nav'),n);if(n===3||n===4)paint();scrollTo(0,0)}
+buttons($('nav'),['六套造型','插画原稿','表情','动作试映','六只同屏'],show)
+function cards(node,list,only){list.forEach((name,i)=>{const btn=document.createElement('button');btn.className='card';btn.style.background=bg[only?i%6:i];btn.innerHTML=draw(only?0:i,only?0:[0,0,1,0,0,0][i],only?i:[0,0,1,0,6,7][i],only?0:[0,0,.25,.9,0,.25][i],only?'f'+i:i,only)+'<strong>'+name+'</strong>'+(only?'':'<small>'+desc[i]+'</small>');btn.onclick=()=>{if(only){face=i;action=0}else{outfit=i;face=-1;action=[2,0,1,4,7,0][i]}progress=.36;show(3)};node.append(btn)})}
+cards($('.grid'),names,false);cards($('.facegrid'),faces,true)
+const opts=all('.options'),slider=$('input')
+buttons(opts[0],names,i=>{outfit=i;paint()});buttons(opts[1],acts,i=>{action=i;face=-1;progress=run?0:.42;paint()});buttons(opts[2],['自动',...faces],i=>{face=i-1;paint()});buttons(opts[3],['放大','70%','100%','150%'],i=>{zoom=i;paint()})
+buttons(opts[4],acts,i=>{action=i;progress=run?0:.42;paint()})
+$('#playall').onclick=()=>{run=!run;paint()}
+$('#swap').onclick=()=>{$('#swap').textContent=$('#lineup').classList.toggle('dark')?'浅色背景':'深色背景'}
+function paint(){
+if(page===4){
+ $('#lineup').innerHTML=names.map((_,i)=>draw(i,action,-1,progress,'line'+i)).join('')
+ $('#playall').textContent=run?'暂停':'播放'
+ mark(opts[4],action)
+ return
+}
+$('#actor').innerHTML=draw(outfit,action,face,progress,'demo')
+$('#actor svg').style.height=[394,152,218,327][zoom]+'px'
+$('#clock').textContent=acts[action]+'　'+(dur[action]*progress).toFixed(2)+' / '+dur[action].toFixed(2)+' 秒'
+slider.value=Math.round(progress*1000)
+$('#hint').textContent=(outfit===5?'纸片版用整体摆动和脸部变化示意，保留一体轮廓。':hints[action])
+$('#pause').textContent=run?'暂停':'播放'
+;[outfit,action,face+1,zoom].forEach((v,i)=>mark(opts[i],v))
+}
+slider.oninput=()=>{run=false;progress=slider.value/1000;paint()}
+$('#pause').onclick=()=>{run=!run;paint()}
+$('#night').onclick=()=>{$('#night').textContent=$('.view').classList.toggle('dark')?'浅色背景':'深色背景'}
+let last=0
+function tick(now){if(now-last>=32){if(run&&(page===3||page===4)){progress=(progress+Math.min(now-last,75)/1000/dur[action])%1;paint()}last=now}requestAnimationFrame(tick)}
+show(0);requestAnimationFrame(tick)
+</script></html>

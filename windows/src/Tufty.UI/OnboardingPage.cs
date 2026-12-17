@@ -153,7 +153,7 @@ public sealed class OnboardingPage
             };
             b.Click += (_, _) => m.Go(k);
             AutomationProperties.SetName(b, Text.One("onboarding.footer.page.a11y", ("页数", $"{i + 1}")));
-            if (on) AutomationProperties.SetItemStatus(b, "selected");
+            if (on) AutomationProperties.SetItemStatus(b, Text.One("win.ui.selected"));
             dots.Children.Add(b);
         }
         var g = new Grid();
