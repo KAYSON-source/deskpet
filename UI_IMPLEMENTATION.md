@@ -2,7 +2,7 @@
 
 **2026-12-17 · P0 交互补充**　Mac 共用 [Feedback.swift](Sources/PetUI/Feedback.swift)，[状态与绘制测试](Tests/PetUITests/FeedbackTests.swift)覆盖浅深色和减少动态效果。Windows 按[鼠标与键盘反馈](WINDOWS_PLAN_2.md#pointer-feedback)复核原生触发器，同时核对[启动与托盘找回](WINDOWS_PLAN_2.md#reopen-313)。两端均保留现有配色、布局和点击区域。
 
-2026-12-16 · 基线 [df8d188](https://github.com/KAYSON-source/deskpet/commit/df8d188) · [总任务书](TUFTY_TASKS.md) · [Windows 执行单](WINDOWS_PLAN_2.md#4-claude-执行单)
+2026-12-16 · 基线 [df8d188](https://github.com/KAYSON-source/deskpet/commit/df8d188) · [总任务书](TUFTY_TASKS.md) · [Windows 执行单](WINDOWS_PLAN_2.md#4-codex-执行单)
 
 **目标**　采用「奶油贴纸 + 轻液态玻璃」。右图为默认视觉，左图为减少透明度、高对比度时的纯色方案。保留五主题、三语和系统浅深色。默认小团子采用 [C 版奶油手绘贴纸](docs/design/dango-c/art.png)，用户照片保持原样。四个快捷入口以定稿顺序为准。
 
@@ -10,8 +10,8 @@
 
 |顺序|负责与范围|交付和验收|
 |---|---|---|
-|1 · V07 / V08|Codex 改 Mac 菜单栏面板，Claude 对照实现 Windows 托盘|暖色纸面、轻玻璃外壳、并排属性、彩色快捷操作、跟班与全局分组、番茄钟和切宠。长文案换行，依次为投喂、聊天、哄睡或叫醒、找到它。换成朋友和收起移至头像菜单。对比实际截图和操作路径。|
-|2 · T04 / V08|Codex 梳理找回与状态反馈，Claude 逐项核对|在桌面、躲边、跟班、已收起、全局隐藏逐一检查。明确操作对象及不可用原因。最后一只不能误收起。|
+|1 · V07 / V08|Codex 改 Mac 菜单栏面板，同步实现 Windows 托盘|暖色纸面、轻玻璃外壳、并排属性、彩色快捷操作、跟班与全局分组、番茄钟和切宠。长文案换行，依次为投喂、聊天、哄睡或叫醒、找到它。换成朋友和收起移至头像菜单。对比实际截图和操作路径。|
+|2 · T04 / V08|Codex 梳理找回与状态反馈，在 Windows 逐项核对|在桌面、躲边、跟班、已收起、全局隐藏逐一检查。明确操作对象及不可用原因。最后一只不能误收起。|
 |3 · V09 / T06|两端宠物屋与创建页|沿用同一套控件。检查全身预览、换造型、装扮、取消、重开，保留原照片和存档兼容。Windows 详情与装扮已在 b7c8b79 合入，剩余创建向导的全身预览、造型和装扮。|
 |4 · V10|两端设置、聊天、分享和新手引导|按使用频率逐页迁移。只给外壳添加材质，输入区、长文和预览保持清晰。验证键盘、深色模式和错误反馈。|
 |5 · 交付|各端独立验证，共同记录差异|每批跑相关测试。五主题 × 中英韩 × 浅深色，抽检复杂壁纸、低饱食、长名字、禁用和多宠。Mac 验签、备份再安装。Windows 检查缩放、多屏和系统透明度设置。|
@@ -35,7 +35,7 @@ Mac 面板宽 352 pt，左右留白 20 pt，圆角 25 pt。四个操作按钮最
 
 - 面板实现 [a5f97aa](https://github.com/KAYSON-source/deskpet/commit/a5f97aa)，合入 Windows T06 后在 567f897 复测 427 项单元测试。签名通用包通过 68 项宠物屋和面板、75 项跟班与恢复、54 项发布和迁移检查。
 - 生成 60 张隔离截图。五主题、三语、浅深色共 30 张纯色基线，雾蓝另测 24 张状态图和 6 张原生材质图。修复低饱食英文断词和跟班提示截断。未在 Intel 实机、旧 macOS 或 Windows 上验证。
-- Windows 样稿分支 `claude/v08-flat-panel` 与正式入口分开。同步时保留各端记录，核对禁用条件和四个操作，Windows 结果以 Claude 的实测为准。
+- Windows 样稿分支 `claude/v08-flat-panel` 与正式入口分开。同步时保留各端记录，核对禁用条件和四个操作，Windows 结果以 Windows 实测为准。
 
 ### Mac 四个窗口与 Windows 对齐要点
 
@@ -48,8 +48,8 @@ Mac 面板宽 352 pt，左右留白 20 pt，圆角 25 pt。四个操作按钮最
 |设置|宽窗侧栏与窄窗固定菜单均跳转到同一组设置，保留滚动、外部跳转和即时保存。Mac 分界为 760 点，Windows 按缩放后的可用宽度确定。|
 |聊天|输入区显示聊天对象头像，提示及设置入口另起一行。保留回车发送、Esc 收起、等待时禁止重复发送及靠屏幕边缘换侧。|
 
-Claude 在 Windows 独立分支按上述行为对齐，保留原生窗口和输入法处理。用隔离数据检查三语、深浅色及不同 DPI，提交对照截图和自测结果。Mac 的检查不代替 Windows 实机验收。
+Codex 在 Windows 独立分支按上述行为对齐，保留原生窗口和输入法处理。用隔离数据检查三语、深浅色及不同 DPI，提交对照截图和自测结果。Mac 的检查不代替 Windows 实机验收。
 
 ### P0-C 默认角色
 
-[Mac 六套造型](docs/design/dango-c/looks.png) 和 [十二种表情](docs/design/dango-c/faces.png) 由原生绘图代码渲染。十四组动作复用舞台时钟，默认角色造型存于 `defaultPetStyle`。照片桌宠沿用原有档案与外观管线。Windows 按 [Claude 执行单](WINDOWS_PLAN_2.md#dango-c) 移植。
+[Mac 六套造型](docs/design/dango-c/looks.png) 和 [十二种表情](docs/design/dango-c/faces.png) 由原生绘图代码渲染。十四组动作复用舞台时钟，默认角色造型存于 `defaultPetStyle`。照片桌宠沿用原有档案与外观管线。Windows 按 [Codex 执行单](WINDOWS_PLAN_2.md#dango-c) 移植。

@@ -733,7 +733,7 @@ import PetVoice
         }
         let m = DPCreateModel(mode: .create, defaultName: PetStore.nextDefaultName(taken: store.listPets().map(\.name)),
                               analyze: { url in try await Self.analyze(url, edits: CutoutEdits()) },
-                              portrait: { a, s in Portrait.render(a, style: s) })
+                              portrait: { a, s in await Portrait.preview(a, style: s) })
         m.onCreate = { [weak self] new in self?.createPet(new) }
         openCreateWindow(m)
         if let photo { m.load(photo) }
@@ -750,7 +750,7 @@ import PetVoice
         let edits = store.loadEdits(id)
         let m = DPCreateModel(mode: .edit(id: id, name: p.name),
                               analyze: { url in try await Self.analyze(url, edits: edits) },
-                              portrait: { a, s in Portrait.render(a, style: s) })
+                              portrait: { a, s in await Portrait.preview(a, style: s) })
         m.style = p.style
         m.onSave = { [weak self] id, edits, assets in self?.saveCutout(id, edits: edits, assets: assets) }
         openCreateWindow(m)
@@ -768,8 +768,14 @@ import PetVoice
 
     /// 在后台读图、找人找脸，回到主线程做成编辑器
     private static func analyze(_ url: URL, edits: CutoutEdits) async throws -> any CutoutEditing {
-        let draft = try await Task.detached(priority: .userInitiated) { try Matting.analyze(url: url) }.value
+        let draft = try await analyzeDraft(url)
+        try Task.checkCancellation()
         return CutoutEditor(draft: draft, edits: edits)
+    }
+
+    private nonisolated static func analyzeDraft(_ url: URL) async throws -> CutoutDraft {
+        try Task.checkCancellation()
+        return try Matting.analyze(url: url)
     }
 
     /// 向导走完：存档、放上桌面

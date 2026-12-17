@@ -79,14 +79,17 @@ package enum Matting {
     /// 第二步：按手动修改（擦掉/补回、头部框）生成素材。没有修改时和以前的自动抠图结果完全一样
     package static func render(_ d: CutoutDraft, edits: CutoutEdits) throws -> PetAssets {
         let mask = edits.strokes.isEmpty ? nil : MaskPainter.replay(edits.strokes, on: d.autoMask, w: d.w, h: d.h)
+        try Task.checkCancellation()
         let masked = d.masked(with: mask)
         let px = mask == nil ? d.maskedPx : ImageKit.pixels(masked)
         guard let bodyBox = ImageKit.alphaBounds(px), let bodyCrop = masked.cropping(to: bodyBox) else {
             throw MattingError.noSubject
         }
 
+        try Task.checkCancellation()
         // 4. 全身（给 B 纸片人用）
         let body = ImageKit.sticker(ImageKit.scaled(bodyCrop, maxSide: 520), outline: 8)
+        try Task.checkCancellation()
         // 5. 头（给 A 大头Q版用）
         let head = headSticker(d, masked: masked, box: edits.headBox) ?? body
         var skin = DefaultPet.skin

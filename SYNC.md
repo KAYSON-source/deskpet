@@ -1,4 +1,6 @@
-# Tufty 双助手同步流程
+# Tufty 双端同步流程
+
+2026-12-17 起，Codex 统一负责 Mac 与 Windows。新任务使用独立的 `codex/<任务>` 分支。旧副本与历史提交保留。按 [Windows 执行单](WINDOWS_PLAN_2.md#4-codex-执行单) 分别记录两端验证结果。
 
 唯一远端是公开仓库 `KAYSON-source/deskpet`。正式目录 `~/Developer/Tufty` 跟随 GitHub 的 main，作为阅读和构建基准。原有 Codex 与 Claude 副本仍保留。无需把某个助手的临时目录当作长期主目录。
 

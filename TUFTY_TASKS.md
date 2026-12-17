@@ -1,12 +1,12 @@
 # Tufty 产品、美术与交互改版任务书
 
-**2026-12-17 · P0 更新**　Mac Build 313 已处理主动打开、登录启动和隐藏提示。本轮补齐自绘控件的悬停与按压反馈。Windows 按[启动与托盘找回](WINDOWS_PLAN_2.md#reopen-313)和[鼠标与键盘反馈](WINDOWS_PLAN_2.md#pointer-feedback)分别验收。之后先实测 T07 连续拖框和切换造型，再推进 T01、T02。
+**2026-12-17 · P0 更新**　Mac Build 313 已处理主动打开、登录启动和隐藏提示。本轮补齐自绘控件的悬停与按压反馈。Windows 按[启动与托盘找回](WINDOWS_PLAN_2.md#reopen-313)和[鼠标与键盘反馈](WINDOWS_PLAN_2.md#pointer-feedback)分别验收。[T07](WINDOWS_PLAN_2.md#t07) 在 Mac 完成后继续推进 Windows 对齐、T01 和 T02。
 
 [双端界面实施计划](UI_IMPLEMENTATION.md)
 
 2026-12-16 · 规划稿 v1 · 基线 [Build 271](https://github.com/KAYSON-source/deskpet/commit/e2781a7c52ed05c8e0f05e76f9fd3b47a40ad5e5) · [返回路线图](ROADMAP.md)
 
-**2026-12-16 双端分工**　Codex 负责 Mac 核心与界面，Claude 负责 Windows。默认角色按 [C 版执行单](WINDOWS_PLAN_2.md#dango-c) 更新，照片角色保持原样。V07 / V08 已定稿为[奶油贴纸 + 轻液态玻璃](docs/design/panel-glass.png)。右图是默认界面，左图是纯色回退。参见[Windows 计划第 4 节 · Claude 执行单](WINDOWS_PLAN_2.md#4-claude-执行单)。Mac 已接入 C 版六套造型、十二种表情与十四组动作，照片宠物原图保持不变。
+**2026-12-17 双端分工**　Codex 统一负责 Mac 和 Windows 的开发、同步及回归验证。默认角色按 [C 版执行单](WINDOWS_PLAN_2.md#dango-c) 更新，照片角色保持原样。V07 / V08 已定稿为[奶油贴纸 + 轻液态玻璃](docs/design/panel-glass.png)。右图是默认界面，左图是纯色回退。参见[Windows 计划第 4 节 · Codex 执行单](WINDOWS_PLAN_2.md#4-codex-执行单)。Mac 已接入 C 版六套造型、十二种表情与十四组动作，照片宠物原图保持不变。
 
 **2026-12-17 Windows P0-C**　C 版默认团子（六套造型、十二种表情、十四组动作、缓动和头像同步）和「全部隐藏后再双击像打不开」的启动规则已在 Windows 实装实测，详见 [WINDOWS_PLAN_2.md P0-C 的 Windows 状态](WINDOWS_PLAN_2.md#dango-c)；启动规则请 Mac 对齐，见 [MAC_GAPS.md](windows/MAC_GAPS.md)。
 
@@ -95,6 +95,9 @@ P0 优先影响首次体验和每天高频操作的工作。P1 在核心流程�
   - 进度（Claude，2026-12-16）：Windows 的造型、表情、手里道具、装扮画法已和 Mac 一致（装扮 `b8417ca`：4 帽 3 镜 3 颈饰，Mac 装扮测试照搬；Windows 单元测试 646 个、App 自测 432 项、Windows CI #114 #115 通过）。还差：界面全身照、换造型和装扮界面、托盘联动、开机启动失败提示、版本号、菜单提示。未做 Windows 实机安装测试
   - 进度（Claude，2026-12-16）：详情页全身照、6 格换造型、装扮三排，右键「造型」「装扮」子菜单已和 Mac 一致（分支 `claude/t06-portraits`）。剩新建向导的造型 / 装扮一步
 - [ ] **T07 异步预览｜中。** 优先当前造型，再生成可见缩略图。拖动时低分辨率，停下后高清，取消过期任务并校验请求版本。减少卡顿和闪回。连续拖框后立即保存，最终预览与重开结果一致，记录延迟与内存峰值。
+  - [x] Mac · 后台笔刷合成、头框轻量裁切、停顿精修、可见造型优先和保存复用。回归覆盖过期结果、关闭、失败重试和重开轮廓。
+  - Mac 性能记录（2026-12-17）· 同机 Release，基线 `d1753d9`，同一张测试照片，交替运行三轮，每轮调用 `setHeadBox` 60 次，调用间等待 16 ms。三轮中位数如下。单轮处理耗时 P95 从 25.98 ms 降到 0.10 ms，松手到当前造型可用从 165 ms 降到 101 ms，此段进程峰值 RSS 从 278 MiB 降到 260 MiB。基线会同时生成六张，新版在头部页只生成一张。结果只代表这张样图和这台 Mac，不包含屏幕呈现延迟。
+  - [ ] [Windows · Codex 移植与验收](WINDOWS_PLAN_2.md#t07)。
 
 ### P1 · 办公、互动和可控性
 

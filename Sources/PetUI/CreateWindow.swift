@@ -50,6 +50,7 @@ import PetCore
 
     package func close() {
         Self.savedSize = window.contentLayoutRect.size
+        model.stopRendering()
         window.delegate = nil
         window.close()
         onClosed?()

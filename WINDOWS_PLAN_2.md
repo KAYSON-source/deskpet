@@ -1,6 +1,6 @@
 # Windows 版计划（补充）
 
-**当前工作从 [第 4 节 · Claude 执行单](#4-claude-执行单) 开始。** 按「奶油贴纸 + 轻液态玻璃」定稿执行，内置角色按 C 版更新，照片桌宠保持原样。下方历史进度请结合最新主线核对。
+**当前工作从 [第 4 节 · Codex 执行单](#4-codex-执行单) 开始。** 按「奶油贴纸 + 轻液态玻璃」定稿执行，内置角色按 C 版更新，照片桌宠保持原样。下方历史进度请结合最新主线核对。
 
 > 2026-12-12 写。原计划 [WINDOWS_PLAN.md](WINDOWS_PLAN.md) 是 12 月 9 日写的，那之后 W0、W1 做完了，Mac 版又做完了多语言（L1–L6）。这份补充说清楚：现在到哪了、计划写完后变了什么、接下来每一步具体怎么做、两边的会话怎么分工。原计划里的技术路线、Mac → Windows 对照表、「和 Mac 不一样的地方」都还有效，这里不重复。
 
@@ -130,15 +130,35 @@ Mac 的界面（`PetUI` 约 7400 行 + App 里的窗口）是最大的一块。�
 
 ---
 
-## 4. Claude 执行单
+<a id="4-claude-执行单"></a>
+
+## 4. Codex 执行单
 
 2026-12-16 · 对照主线 `2b71318`。本节更新了 12 月 12 日的分工和顺序。第 1–3、5–7 节保留当时的技术背景。每次开工先核对最新主线、[T06 进度](TUFTY_TASKS.md) 和 [Windows 差异清单](windows/MAC_GAPS.md)，已完成的部分直接复用。
+
+<a id="t07"></a>
+
+### T07 · 异步高清预览
+
+2026-12-17 起由 Codex 统一维护两端。Mac 已实现，Windows 待移植。原有提交与分支记录保留。桌宠对话所用的模型和用户设置保持不变。
+
+**开发路径**　在 Mac 编辑同一仓库的 WPF 与 C# 代码，用 [Windows 工作流](.github/workflows/windows.yml) 做 .NET 10 Release 编译、单测和姿势图校验。Windows 真机负责鼠标、窗口、DPI、耗电和长时间运行验收。按 [同步流程](SYNC.md) 建独立任务分支，只用合成或授权测试图，禁止把真实照片、个人目录或用户存档上传到 CI。
+
+|顺序|Windows 改动与验收|
+|---|---|
+|1 · 编辑状态|对照 [Mac 向导](Sources/PetUI/CreateModel.swift) 改 [CreateModel](windows/src/Tufty.UI/CreateModel.cs)。每次换图、落笔、撤销、重做、还原、改框和关闭立即让旧任务失效。用版本号与 CancellationToken 双重校验。区分照片、编辑内容和造型请求，切换造型复用当前高清素材。|
+|2 · 拖动预览|[StudioEditor](windows/src/Tufty.App/StudioEditor.cs) 已后台生成素材，Preview 和 HeadPreview 仍同步。编辑器只在 UI 线程提取不可变快照，后台串行处理，笔刷只保留当前帧和最新请求。快速预览长边最多 512 像素，拖框裁现有预览，停 150 ms 或松手恢复清晰图。后台创建的 BitmapSource 返回前 Freeze，按所有权释放 Skia 资源。|
+|3 · 渐进出图|[CreatePage](windows/src/Tufty.UI/CreatePage.cs) 避免同步解码与从布局回调重新出图。[TuftyApp](windows/src/Tufty.App/TuftyApp.cs) 同时检查新建和重修入口的 WizardPortrait 注入。头部页只画当前造型，纸片人需要演示头框时用卫衣。造型页先选中项，逐张填入其余五项。命名页只请求所选项。已有的 Task.Run 批量字典改为单张回传，防止重新构建整页导致焦点丢失。|
+|4 · 保存|点击时捕获编辑快照，复用本次高清素材任务，取消无关缩略图。等待素材期间锁定编辑，失败留在当前步骤并允许重试。禁止写入快速预览、前一版本素材或两次创建。窗口关闭后不再发布结果。|
+|5 · 验收|扩展 [模型测试](windows/tests/Tufty.UI.Tests/CreateModelTests.cs) 和 [页面测试](windows/tests/Tufty.UI.Tests/CreatePageTests.cs)。模拟旧任务最后返回、换同路径照片、连续 20 次改框马上保存、切换造型、关闭、失败重试、无脸照片。重开核对最后的编辑记录、高清尺寸与透明轮廓。真机同图连续拖动 60 次，记录处理 P95、松手到首张高清图和进程峰值内存，复测 100%、150%、200% 缩放。|
+
+实装后将同一提交的测试日志、平台和未测项目写入 [差异清单](windows/MAC_GAPS.md)。现有 Windows CI 只覆盖已提交的 Windows 实现。
 
 <a id="reopen-313"></a>
 
 ### P0 · 主动打开、登录启动与托盘找回
 
-2026-12-17 · Claude 从最新主线按 [SYNC.md](SYNC.md) 建独立任务分支。参照 Mac Build 313 的 [启动分流](Sources/DeskPetApp/AppDelegate.swift)、[面板](Sources/PetUI/MenuPanel.swift) 和 [回归用例](Sources/DeskPetApp/SelfTestRelease.swift)。截至 `e13a149`，Windows 已有启动分流、重复启动转发和找回逻辑。先运行已有测试，按下表补缺。下方 P0-C 作为已实现造型的回归基线。
+2026-12-17 · Codex 从最新主线按 [SYNC.md](SYNC.md) 建独立任务分支。参照 Mac Build 313 的 [启动分流](Sources/DeskPetApp/AppDelegate.swift)、[面板](Sources/PetUI/MenuPanel.swift) 和 [回归用例](Sources/DeskPetApp/SelfTestRelease.swift)。截至 `e13a149`，Windows 已有启动分流、重复启动转发和找回逻辑。先运行已有测试，按下表补缺。下方 P0-C 作为已实现造型的回归基线。
 
 |入口|预期行为与检查位置|
 |---|---|
@@ -152,7 +172,7 @@ Mac 的界面（`PetUI` 约 7400 行 + App 里的窗口）是最大的一块。�
 
 ### P0 · 悬停、按下与键盘焦点
 
-用户反馈鼠标移入后看不出哪些区域可点。Mac 参照 [共用反馈](Sources/PetUI/Feedback.swift) 与 [贴纸面板](Sources/PetUI/StickerPanel.swift)。Claude 先检查 [Components](windows/src/Tufty.UI/Components.cs) 和 [StickerPanelView](windows/src/Tufty.UI/StickerPanelView.cs) 已有的 IsMouseOver、IsPressed 触发器，逐项确认实际模板生效，优先修共用样式。保留系统控件已有反馈，避免双描边。
+用户反馈鼠标移入后看不出哪些区域可点。Mac 参照 [共用反馈](Sources/PetUI/Feedback.swift) 与 [贴纸面板](Sources/PetUI/StickerPanel.swift)。Codex 先检查 [Components](windows/src/Tufty.UI/Components.cs) 和 [StickerPanelView](windows/src/Tufty.UI/StickerPanelView.cs) 已有的 IsMouseOver、IsPressed 触发器，逐项确认实际模板生效，优先修共用样式。保留系统控件已有反馈，避免双描边。
 
 - 移入立即开始着色和描边，约 100 ms 内完成。四个快捷键沿用各自色系，上移 2 DIP，普通按钮最多 1 DIP，分段、开关与输入区保持原位。只对内容做 RenderTransform，固定命中区，装饰层不拦截指针。
 - 按下优先，约 55 ms 加深并缩至 97%。移出、取消、弹窗关闭或失焦时清除残留。键盘焦点用独立清晰的轮廓。选中态始终可辨，禁用项无悬停和按压反馈。
@@ -164,7 +184,7 @@ Mac 的界面（`PetUI` 约 7400 行 + App 里的窗口）是最大的一块。�
 
 ### P0-C · 默认角色执行单
 
-**C 版奶油手绘贴纸已定稿，取代此前暂缓替换团子的安排。** Claude 负责 Windows 实装，Codex 负责 Mac。照片、现有托盘布局、导入导出和行为规则维持兼容。先从最新 `origin/main` 建立独立 `claude/` 任务分支，按 [SYNC.md](SYNC.md) 同步，保留未提交工作。
+**C 版奶油手绘贴纸已定稿，取代此前暂缓替换团子的安排。** Codex 负责两端实装。照片、现有托盘布局、导入导出和行为规则维持兼容。先从最新 `origin/main` 建立独立 `codex/` 任务分支，按 [SYNC.md](SYNC.md) 同步，保留未提交工作。
 
 [高清原画](docs/design/dango-c/art.png) · [Mac 六套造型](docs/design/dango-c/looks.png) · [Mac 十二种表情](docs/design/dango-c/faces.png)
 
@@ -231,13 +251,13 @@ Mac 复核命令为 `TUFTY_TEXT_DIR="$PWD/text" .build/debug/Tufty --snapshot <�
 
 ### 面板与后续界面
 
-Claude 继续负责 Windows 托盘面板、纯色回退和各窗口的实机验收。
+Codex 负责 Windows 托盘面板、纯色回退和各窗口的实机验收。
 
 ![第一版奶油贴纸与轻玻璃对照](docs/design/panel-glass.png)
 
 右图为双端默认视觉，左图为纯色回退。Windows 保留照片桌宠，托盘布局和动作以定稿右图和[校准后的 Mac 实拍](UI_IMPLEMENTATION.md#第一批交接)为准。[早期平面稿](docs/design/windows-flat-panel.png)仅供查阅。请用真实 Windows 浅深色截图评审，注明提交和缩放比例。
 
-|顺序|Claude 要做的事|交付与通过条件|
+|顺序|Windows 端工作|交付与通过条件|
 |---|---|---|
 |① V07、V08、T04 建立基线|读取 [PanelView](windows/src/Tufty.UI/PanelView.cs)、[PanelModel](windows/src/Tufty.UI/PanelModel.cs) 和 [Gallery](windows/src/Tufty.UI/Gallery.cs)。用隔离数据记录改前界面，改后用同一数据导出轻液态玻璃和纯色回退两种效果。|第一轮给出浅色、深色各一张前后对照和一个长英文或韩文窄幅例子。注明入口调整、点击次数和保留的快捷键。验证系统关闭透明效果时的显示。|
 |② 实现托盘|在 [Theme](windows/src/Tufty.UI/Theme.cs) 和 [Components](windows/src/Tufty.UI/Components.cs) 统一间距、色值、焦点与禁用态，再接 PanelView 和 PomodoroCard。|先校验单宠、多宠、最后一只、跟班、收起、全部隐藏、番茄钟暂停。已有操作可从原位置找到或有明确替代入口。|
@@ -255,10 +275,10 @@ Claude 继续负责 Windows 托盘面板、纯色回退和各窗口的实机验�
 
 ### Mac 每次变化后怎样跟进
 
-1. **Codex 交接。** 在对应的 [总任务](TUFTY_TASKS.md) 下写 Mac 基准提交、确认过的截图或状态表、入口与操作结果、三语键、存档或分享格式变化、测试样例。只给方案的项目标记为“待选稿”。Mac 端后续有变动时列出增量。
-2. **Claude 查差异。** 按 [SYNC.md](SYNC.md) 从最新 origin/main 开独立的 `claude/<任务>` 分支。确认上次已对齐的 Mac 提交，比较该提交至当前主线之间的相关文件。先看未合并分支，避免重复工作。按“需要同步、Windows 原生差异、已覆盖、待确认”分类，记录在 [差异清单](windows/MAC_GAPS.md)。尚无已验证基准时先建一条，不能用当天日期代替提交号。
-3. **分别实现。** Codex 维护 Swift、通用三语键和共享规则基准。Claude 维护 WPF、C#、Windows 测试和平台专属文案。共用 text 变更同一批指定一方提交中英韩三份，另一方接入。规则变化先对齐输入和预期，再核对 Windows 结果。共享答案由 Mac 规则生成，禁止为消除失败手改答案或删用例。若两端需同时改才能通过 CI，先在独立分支整合两端提交后再合主线。
-4. **验证并回写。** 先验证任务分支，主线有新提交时先整合并复测。按 SYNC.md 正常推送、合并和回读。Claude 更新 Windows 差异清单、ROADMAP 和对应任务的 Windows 进度，保留 Mac 记录。双方更新同一文档时合并各自条目，禁止整页替换。Git 自动同步只传递提交，Swift 与 C# 的行为对齐由两端开发者实测确认。
+1. **记录基准。** 在对应的 [总任务](TUFTY_TASKS.md) 下写 Mac 基准提交、确认过的截图或状态表、入口与操作结果、三语键、存档或分享格式变化、测试样例。只给方案的项目标记为“待选稿”。Mac 端后续有变动时列出增量。
+2. **Codex 查差异。** 按 [SYNC.md](SYNC.md) 从最新 origin/main 开独立的 `codex/<任务>` 分支。确认上次已对齐的 Mac 提交，比较该提交至当前主线之间的相关文件。先看未合并分支，避免重复工作。按“需要同步、Windows 原生差异、已覆盖、待确认”分类，记录在 [差异清单](windows/MAC_GAPS.md)。尚无已验证基准时先建一条，不能用当天日期代替提交号。
+3. **分别实现。** Codex 维护 Swift、通用三语键和共享规则基准。Codex 维护 WPF、C#、Windows 测试和平台专属文案。共用 text 变更一次提交中英韩三份，两端一起接入。规则变化先对齐输入和预期，再核对 Windows 结果。共享答案由 Mac 规则生成，禁止为消除失败手改答案或删用例。若两端需同时改才能通过 CI，先在独立分支整合两端提交后再合主线。
+4. **验证并回写。** 先验证任务分支，主线有新提交时先整合并复测。按 SYNC.md 正常推送、合并和回读。Codex 更新 Windows 差异清单、ROADMAP 和对应任务的 Windows 进度，保留 Mac 记录。更新同一文档时保留两端条目，禁止整页替换。Git 自动同步只传递提交，Swift 与 C# 的行为对齐在各端分别实测确认。
 
 |Mac 参考位置|Windows 对应位置|双方对齐的内容|
 |---|---|---|
@@ -297,7 +317,7 @@ Claude 继续负责 Windows 托盘面板、纯色回退和各窗口的实机验�
 
 原计划最后那 6 件事，现在的情况：
 
-1. **用哪台 Windows 开发**：已经有一台 Windows 台式机在用（W0 就是在上面测的）。W3 测耗电时需要一台 Windows 笔记本，有的话告诉我
+1. **开发环境已定**　Mac 负责日常开发，GitHub Windows 运行器负责自动检查，实机用于交互验收。参考[当前执行单](#t07)。
 2. **支不支持 Windows 10**：还没定，推荐支持 Windows 10（22H2）和 11
 3. **怎么发**：还没定，推荐只上微软商店
 4. **会议提醒的日历**：还没定，推荐先做「订阅链接 + 经典 Outlook」

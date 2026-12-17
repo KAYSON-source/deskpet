@@ -81,11 +81,25 @@ package struct DPNewPet: @unchecked Sendable {
     @Published package private(set) var assets: PetAssets?
     @Published package private(set) var rendering = false
     @Published package private(set) var portraits: [PetStyle: CGImage] = [:]
-    private var assetsStale = true
+    private var loadTask: Task<Void, Never>?
+    private var thumbnailTask: Task<Void, Never>?
+    private var previewTask: Task<Void, Never>?
+    private var assetTask: Task<PetAssets?, Never>?
+    private var portraitTask: Task<Void, Never>?
+    private var idleTask: Task<Void, Never>?
+    private var draggingHead = false
+    private var quickBrush = false
+    private var previewVersion = 0
+    private var previewDirty = false
     private var renderGeneration = 0
 
     // 造型、名字、性格
-    @Published package var style: PetStyle = .hoodie
+    @Published package var style: PetStyle = .hoodie {
+        didSet { if style != oldValue, step == .outfit { schedulePortraits() } }
+    }
+
+    // 纸片人不使用头框，调框时仍用卫衣展示框选效果。
+    package var headStyle: PetStyle { style == .paper ? .hoodie : style }
     @Published package var name: String
     @Published package var personality: PetPersonality = .easygoing
     @Published package private(set) var finishing = false
@@ -94,7 +108,7 @@ package struct DPNewPet: @unchecked Sendable {
 
     // 交给 App 的
     package var analyze: @MainActor (URL) async throws -> any CutoutEditing
-    package var portrait: (PetAssets, PetStyle) -> CGImage?
+    package var portrait: @MainActor (PetAssets, PetStyle) async -> CGImage?
     package var onCreate: (DPNewPet) -> Void = { _ in }
     package var onSave: (UUID, CutoutEdits, PetAssets) -> Void = { _, _, _ in }
     package var onClose: () -> Void = {}
@@ -107,7 +121,7 @@ package struct DPNewPet: @unchecked Sendable {
 
     package init(mode: Mode = .create, defaultName: String = Tr.s("create.name.default"),
                  analyze: @escaping @MainActor (URL) async throws -> any CutoutEditing,
-                 portrait: @escaping (PetAssets, PetStyle) -> CGImage? = { _, _ in nil }) {
+                 portrait: @escaping @MainActor (PetAssets, PetStyle) async -> CGImage? = { _, _ in nil }) {
         self.mode = mode
         self.steps = mode == .create ? DPCreateStep.allCases : [.touchUp, .head]
         self.step = steps[0]
@@ -158,20 +172,28 @@ package struct DPNewPet: @unchecked Sendable {
     }
 
     package func back() {
-        guard !isFirst, !finishing else { return }
+        guard !isFirst, !finishing, !stroking else { return }
         go(steps[index - 1])
     }
 
     /// 点步骤条直接跳：只能跳回走过的，或者下一步（要满足条件）
     package func jump(to s: DPCreateStep) {
-        guard let i = steps.firstIndex(of: s), !finishing else { return }
+        guard let i = steps.firstIndex(of: s), !finishing, !stroking else { return }
         if i < index { go(s) } else if i == index + 1 { next() }
     }
 
     private func go(_ s: DPCreateStep) {
+        idleTask?.cancel()
+        draggingHead = false
         step = s
-        if s == .head { refreshHead() }
-        if s.rawValue >= DPCreateStep.head.rawValue { renderIfStale() }
+        if s == .touchUp || s == .head { refreshPreview() }
+        if s.rawValue >= DPCreateStep.head.rawValue {
+            renderIfStale()
+        } else {
+            portraitTask?.cancel()
+            portraitTask = nil
+            rendering = assetTask != nil
+        }
     }
 
     // MARK: 照片
@@ -179,25 +201,31 @@ package struct DPNewPet: @unchecked Sendable {
     /// 选好（或拖进来）一张照片：开始抠图，抠好自动进入「修图」
     package func load(_ url: URL) {
         guard !analyzing, !finishing else { return }
+        stopRendering()
+        draggingHead = false
         photo = url
-        thumbnail = Self.thumbnail(url)
+        thumbnail = nil
+        headImage = nil
         error = nil
         analyzing = true
         editor = nil
         preview = nil
-        assets = nil
-        portraits = [:]
-        Task { @MainActor in
+        thumbnailTask = Task { [weak self] in
+            let image = await Self.decodeThumbnail(url)
+            guard !Task.isCancelled else { return }
+            self?.thumbnail = image
+        }
+        loadTask = Task { [weak self, analyze] in
             do {
                 let e = try await analyze(url)
-                guard photo == url else { return }   // 等的时候又换了一张
+                guard let self, !Task.isCancelled else { return }
                 adopt(e)
                 if step == .photo { go(.touchUp) }
             } catch {
-                guard photo == url else { return }
+                guard let self, !Task.isCancelled else { return }
                 self.error = (error as? LocalizedError)?.errorDescription ?? Tr.s("create.error.analyzeFailed")
             }
-            if photo == url { analyzing = false }
+            if !Task.isCancelled { self?.analyzing = false }
         }
     }
 
@@ -205,10 +233,8 @@ package struct DPNewPet: @unchecked Sendable {
         editor = e
         initialEdits = e.edits
         if !isEditing { style = e.hasFace ? .hoodie : .paper }   // 没找到脸的，大头Q版会把整个人当头，纸片人更合适
-        assetsStale = true
         syncEditor()
-        refreshPreview()
-        refreshHead()
+        if step == .touchUp { refreshPreview() }
     }
 
     private func syncEditor() {
@@ -218,28 +244,68 @@ package struct DPNewPet: @unchecked Sendable {
         remaining = e.remainingFraction
     }
 
-    private func refreshPreview() {
-        preview = editor?.preview(ghost: ghost)
+    /// 同一次拖动中的相邻帧可以顺序显示。换笔、换图或切步骤后必须丢弃上一组。
+    private func refreshPreview(quick: Bool = false) {
+        guard let editor else { return }
+        if !quick || !quickBrush { previewVersion += 1 }
+        quickBrush = quick
+        previewDirty = true
+        // 笔刷连续移动时只保留最新请求，避免每个点都复制一份正在修改的蒙版。
+        guard previewTask == nil else { return }
+        previewTask = Task { [weak self] in
+            while let self, !Task.isCancelled {
+                let version = self.previewVersion
+                self.previewDirty = false
+                let fast = self.quickBrush
+                let image = await editor.preview(ghost: self.step == .touchUp && self.ghost, fast: fast)
+                guard !Task.isCancelled else { return }
+                if version == self.previewVersion {
+                    self.preview = image
+                    if self.draggingHead { self.cropDraft() }
+                }
+                if !self.previewDirty {
+                    self.previewTask = nil
+                    return
+                }
+            }
+        }
+    }
+
+    /// 暂停 150 ms 即恢复精细预览，不要求先松开鼠标。
+    private func afterPause(_ refresh: @escaping @MainActor (DPCreateModel) -> Void) {
+        idleTask?.cancel()
+        idleTask = Task { [weak self] in
+            do { try await Task.sleep(for: .milliseconds(150)) } catch { return }
+            guard let self, !Task.isCancelled else { return }
+            refresh(self)
+        }
+    }
+
+    private func brushFrame() {
+        refreshPreview(quick: true)
+        afterPause { $0.refreshPreview() }
     }
 
     // MARK: 修图
 
     /// 鼠标按下（照片上的归一化坐标，原点左上）
     package func strokeBegan(at p: CGPoint) {
-        guard let e = editor else { return }
+        guard !finishing, let e = editor else { return }
+        invalidateAssets()
         stroking = true
         e.beginStroke(erase: erase, radius: brush, at: p)
-        refreshPreview()
+        brushFrame()
     }
 
     package func strokeMoved(to p: CGPoint) {
         guard stroking, let e = editor else { return }
         e.continueStroke(to: p)
-        refreshPreview()
+        brushFrame()
     }
 
     package func strokeEnded() {
         guard stroking, let e = editor else { return }
+        idleTask?.cancel()
         e.endStroke()
         stroking = false
         changed()
@@ -258,7 +324,7 @@ package struct DPNewPet: @unchecked Sendable {
     private func changed() {
         syncEditor()
         refreshPreview()
-        assetsStale = true
+        invalidateAssets()
         headImage = nil
     }
 
@@ -269,19 +335,31 @@ package struct DPNewPet: @unchecked Sendable {
     /// 手动调过框
     package var headBoxIsCustom: Bool { editor?.headBox != nil }
 
-    private var lastHeadPreview = Date.distantPast
+    /// 拖动时只裁现有的小图，不重放笔画、不生成贴纸，松手后用完整素材替换。
+    private func cropDraft() {
+        guard let image = preview, let r = headBox else { headImage = nil; return }
+        let pixels = r.applying(CGAffineTransform(scaleX: CGFloat(image.width), y: CGFloat(image.height)))
+        headImage = image.cropping(to: pixels.integral)
+    }
 
-    /// 拖框。final = 松手了：马上出新的全身照
     package func setHeadBox(_ r: CGRect, final: Bool) {
-        guard let e = editor else { return }
-        e.headBox = Self.clamp(r)
-        objectWillChange.send()
-        assetsStale = true
-        // 拖动中最多每 50 毫秒重新裁一次头，松手时一定裁
-        if final || Date().timeIntervalSince(lastHeadPreview) > 0.05 {
-            refreshHead()
+        guard !finishing, let e = editor else { return }
+        let box = Self.clamp(r)
+        idleTask?.cancel()
+        draggingHead = !final
+        if e.headBox != box {
+            e.headBox = box
+            invalidateAssets()
+            cropDraft()
         }
-        if final { renderIfStale() }
+        if final {
+            renderIfStale()
+        } else {
+            afterPause { model in
+                model.draggingHead = false
+                model.renderIfStale()
+            }
+        }
     }
 
     /// 没找到脸时：要不要单独框出头（不框 = 整个人当头）
@@ -292,17 +370,12 @@ package struct DPNewPet: @unchecked Sendable {
 
     /// 回到自动框（没脸 = 不框）
     package func resetHeadBox() {
-        guard let e = editor, e.headBox != nil else { return }
+        guard !finishing, let e = editor, e.headBox != nil else { return }
         e.headBox = nil
-        objectWillChange.send()
-        assetsStale = true
-        refreshHead()
+        draggingHead = false
+        invalidateAssets()
+        headImage = nil
         renderIfStale()
-    }
-
-    private func refreshHead() {
-        lastHeadPreview = Date()
-        headImage = editor?.headPreview()
     }
 
     /// 框限制在照片里，不能太小
@@ -317,33 +390,74 @@ package struct DPNewPet: @unchecked Sendable {
 
     // MARK: 出图
 
-    private func renderIfStale() {
-        guard assetsStale, let e = editor else { return }
-        assetsStale = false
+    private func invalidateAssets() {
+        idleTask?.cancel()
         renderGeneration += 1
-        let gen = renderGeneration
+        assetTask?.cancel()
+        assetTask = nil
+        portraitTask?.cancel()
+        portraitTask = nil
+        if assets != nil { assets = nil }
+        if !portraits.isEmpty { portraits = [:] }
+        if rendering { rendering = false }
+    }
+
+    package func stopRendering() {
+        quickBrush = false
+        loadTask?.cancel()
+        thumbnailTask?.cancel()
+        previewTask?.cancel()
+        previewTask = nil
+        invalidateAssets()
+    }
+
+    private func renderIfStale() {
+        guard let editor, assetTask == nil else { return }
+        if assets != nil { schedulePortraits(); return }
+        let version = renderGeneration
         rendering = true
-        Task { @MainActor in
-            let a = await e.makeAssets()
-            guard gen == renderGeneration else { return }   // 等的时候又改了，用后面那次的
-            rendering = false
-            assets = a
-            var ps: [PetStyle: CGImage] = [:]
-            if let a {
-                for t in BodyCatalog.all { ps[t.id] = portrait(a, t.id) }
+        assetTask = Task { [weak self] in
+            guard !Task.isCancelled else { return nil }
+            let result = await editor.makeAssets()
+            guard let self, !Task.isCancelled, self.renderGeneration == version else { return nil }
+            self.assetTask = nil
+            self.assets = result
+            self.headImage = result?.head
+            if result == nil {
+                self.rendering = false
+                self.error = Tr.s("create.error.renderFailed")
+            } else {
+                self.error = nil
+                self.schedulePortraits()
             }
-            portraits = ps
+            return result
         }
     }
 
-    /// 等最新的素材出来（完成时用）
-    private func freshAssets() async -> PetAssets? {
-        if !assetsStale, !rendering, let a = assets { return a }
-        assetsStale = true
-        renderIfStale()
-        let gen = renderGeneration
-        while rendering && gen == renderGeneration { try? await Task.sleep(for: .milliseconds(30)) }
-        return assets
+    // 头部和命名页只画一张。造型页按当前选择重排，已经显示的图保留。
+    private func schedulePortraits() {
+        guard let assets else { return }
+        portraitTask?.cancel()
+        let first = step == .head ? headStyle : style
+        var order = [first]
+        if step == .outfit { order += BodyCatalog.all.map(\.id).filter { $0 != first } }
+        let pending = order.filter { portraits[$0] == nil }
+        guard !pending.isEmpty, !finishing, step.rawValue >= DPCreateStep.head.rawValue else {
+            rendering = false
+            return
+        }
+        let version = renderGeneration
+        rendering = true
+        portraitTask = Task { [weak self, portrait] in
+            for id in pending {
+                guard !Task.isCancelled else { return }
+                let image = await portrait(assets, id)
+                guard let self, !Task.isCancelled, version == self.renderGeneration else { return }
+                self.portraits[id] = image
+                await Task.yield()
+            }
+            if !Task.isCancelled { self?.rendering = false }
+        }
     }
 
     // MARK: 完成 / 取消
@@ -351,8 +465,18 @@ package struct DPNewPet: @unchecked Sendable {
     private func finish() {
         guard let e = editor else { return }
         finishing = true
+        idleTask?.cancel()
+        portraitTask?.cancel()
+        let version = renderGeneration
+        let edits = e.edits
+        // 点击时就绑定当前高清任务，避免任务先失败、保存随后又启动一次渲染。
+        if assets == nil { renderIfStale() } else { rendering = false }
+        let pending = assetTask
         Task { @MainActor in
-            guard let a = await freshAssets() else {
+            let result: PetAssets?
+            if let pending { result = await pending.value } else { result = assets }
+            guard version == renderGeneration else { finishing = false; return }
+            guard let a = result, edits == e.edits else {
                 finishing = false
                 error = Tr.s("create.error.renderFailed")
                 return
@@ -360,9 +484,9 @@ package struct DPNewPet: @unchecked Sendable {
             switch mode {
             case .create:
                 guard let photo, let n = DPPetsModel.cleanName(name) else { finishing = false; return }
-                onCreate(DPNewPet(photo: photo, edits: e.edits, assets: a, style: style, name: n, personality: personality))
+                onCreate(DPNewPet(photo: photo, edits: edits, assets: a, style: style, name: n, personality: personality))
             case .edit(let id, _):
-                onSave(id, e.edits, a)
+                onSave(id, edits, a)
             }
         }
     }
@@ -370,6 +494,7 @@ package struct DPNewPet: @unchecked Sendable {
     /// App 保存失败：停在这一步，告诉用户
     package func failed(_ message: String) {
         finishing = false
+        schedulePortraits()
         error = message
     }
 
@@ -380,6 +505,10 @@ package struct DPNewPet: @unchecked Sendable {
     }
 
     // MARK: 工具
+
+    private nonisolated static func decodeThumbnail(_ url: URL) async -> CGImage? {
+        Task.isCancelled ? nil : thumbnail(url)
+    }
 
     nonisolated static func thumbnail(_ url: URL, maxSide: Int = 720) -> CGImage? {
         guard let src = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }

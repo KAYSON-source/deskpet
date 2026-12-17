@@ -131,28 +131,12 @@ package final class CutoutEditor: CutoutEditing {
 
     // MARK: 预览
 
-    private var maskImage: CGImage? {
-        let data = mask.withUnsafeBufferPointer { CFDataCreate(nil, $0.baseAddress, $0.count) }
-        guard let data, let provider = CGDataProvider(data: data) else { return nil }
-        return CGImage(width: draft.w, height: draft.h, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: draft.w,
-                       space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue),
-                       provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
-    }
+    // 每个编辑器一条后台队列。传值捕获当前蒙版，后台不访问正在编辑的 painter。
+    private let worker = CutoutWorker()
 
-    package func preview(ghost: Bool) -> CGImage? {
-        guard let m = maskImage else { return nil }
-        let src = previewSource
-        let rect = CGRect(x: 0, y: 0, width: src.width, height: src.height)
-        return Bitmap.render(src.width, src.height) { c in
-            c.interpolationQuality = .medium
-            if ghost {
-                c.setAlpha(0.28)
-                c.draw(src, in: rect)
-                c.setAlpha(1)
-            }
-            c.clip(to: rect, mask: m)
-            c.draw(src, in: rect)
-        }
+    package func preview(ghost: Bool, fast: Bool) async -> CGImage? {
+        await worker.preview(source: previewSource, mask: mask, width: draft.w, height: draft.h,
+                             ghost: ghost, fast: fast)
     }
 
     /// 按当前蒙版抠出来的人（全尺寸），修改之后第一次用时才算
@@ -172,7 +156,39 @@ package final class CutoutEditor: CutoutEditing {
     }
 
     package func makeAssets() async -> PetAssets? {
-        let d = draft, e = edits
-        return await Task.detached(priority: .userInitiated) { try? Matting.render(d, edits: e) }.value
+        await worker.assets(draft, edits: edits)
+    }
+}
+
+private actor CutoutWorker {
+    func assets(_ draft: CutoutDraft, edits: CutoutEdits) -> PetAssets? {
+        guard !Task.isCancelled else { return nil }
+        return try? Matting.render(draft, edits: edits)
+    }
+
+    func preview(source: CGImage, mask: [UInt8], width: Int, height: Int,
+                 ghost: Bool, fast: Bool) -> CGImage? {
+        guard !Task.isCancelled else { return nil }
+        let data = mask.withUnsafeBufferPointer { CFDataCreate(nil, $0.baseAddress, $0.count) }
+        guard let data, let provider = CGDataProvider(data: data) else { return nil }
+        guard let m = CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 8,
+                              bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(),
+                              bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue),
+                              provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent),
+              !Task.isCancelled else { return nil }
+        let scale = fast ? min(1, 512.0 / Double(max(source.width, source.height))) : 1
+        let w = max(1, Int((Double(source.width) * scale).rounded()))
+        let h = max(1, Int((Double(source.height) * scale).rounded()))
+        let rect = CGRect(x: 0, y: 0, width: w, height: h)
+        return Bitmap.render(w, h) { c in
+            c.interpolationQuality = fast ? .low : .high
+            if ghost {
+                c.setAlpha(0.28)
+                c.draw(source, in: rect)
+                c.setAlpha(1)
+            }
+            c.clip(to: rect, mask: m)
+            c.draw(source, in: rect)
+        }
     }
 }
