@@ -283,7 +283,10 @@ private struct DPPetCard: View {
     }
 
     @ViewBuilder private var primaryButton: some View {
-        if pet.isDefault {
+        if model.concealed {
+            Button { model.perform(.showOnly(pet.id)) } label: { Text(Tr.s("panel.visibility.only")) }
+                .dpButton(.secondary, size: .small)
+        } else if pet.isDefault {
             Button { model.perform(.newPet) } label: { Text(Tr.s("pets.card.replace")) }
                 .dpButton(.secondary, size: .small)
                 .help(Tr.s("pets.card.replace.help"))
@@ -559,7 +562,13 @@ private struct DPPetDetail: View {
     }
 
     @ViewBuilder private var actions: some View {
+        if model.concealed {
+            Button { model.perform(.showOnly(pet.id)) } label: { Text(Tr.s("panel.visibility.only")) }
+                .dpButton(.secondary, size: .small)
+        }
         switch DPMenuModel.body(for: pet, concealed: model.concealed) {
+        case .stored where model.concealed:
+            EmptyView()
         case .stored:
             HStack(spacing: 10) {
                 Button { model.perform(.putOnDesk(pet.id)) } label: { Label(Tr.s("pets.detail.putOnDesk"), systemImage: "arrow.down.to.line") }

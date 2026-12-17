@@ -10,7 +10,8 @@ if args.contains(where: { $0.hasPrefix("--self-test-") || $0 == "--crash-for-tes
 }
 
 // 内置场景的文案断言使用中文。普通运行和语言预览仍遵循用户设置。
-if args.contains(where: { $0.hasPrefix("--self-test-") }) {
+if args.contains(where: { $0.hasPrefix("--self-test-") }),
+   !(args.contains("--self-test-pets") && args.contains("--visibility-only")) {
     setenv("TUFTY_LANG", "zh-Hans", 1)
 }
 

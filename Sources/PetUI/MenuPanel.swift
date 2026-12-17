@@ -13,6 +13,8 @@ package enum DPPetAction: Equatable {
     case recall(UUID)
     case putOnDesk(UUID)
     case putAway(UUID)
+    case showOnly(UUID)
+    case setVisibilityPaused(Bool)
     /// 让这只当鼠标跟班（nil = 不要跟班，原来那只回桌面）
     case setFollower(UUID?)
     /// 换造型（身体模板）
@@ -71,8 +73,15 @@ package enum DPPetAction: Equatable {
     }
 
     /// 填入最新状态。选中的那只还在就继续选它，不在了（被删掉了）就选桌面上的第一只
-    package func update(pets: [DPPetInfo], concealed: Bool) {
-        self.pets = pets
+    package func update(pets: [DPPetInfo], concealed: Bool, keepOrder: Bool = false) {
+        // 收起或放回会改变桌面排序。面板开着时，保留原来的头像位置。
+        if keepOrder {
+            let byID = Dictionary(pets.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            let previous = Set(self.pets.map(\.id))
+            self.pets = self.pets.compactMap { byID[$0.id] } + pets.filter { !previous.contains($0.id) }
+        } else {
+            self.pets = pets
+        }
         self.concealed = concealed
         selectedID = Self.pick(selectedID, in: pets)
     }
@@ -164,38 +173,56 @@ package struct DPMenuPanel: View {
                     StickerStat(stat: .hunger, value: pet.hunger, food: true)
                     StickerStat(stat: .affection, value: pet.affection, food: false)
                 }
-                if pet.status == .stored {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Button { model.perform(.putOnDesk(pet.id)) } label: {
-                            Label(Tr.s("panel.stored.putOnDesk"), systemImage: "arrow.down.to.line").frame(maxWidth: .infinity)
+                if model.concealed || pet.status == .stored {
+                    HStack(spacing: 8) {
+                        if !model.concealed {
+                            visibilityButton(Tr.s("panel.stored.putOnDesk"), "plus", .putOnDesk(pet.id))
+                                .help(Tr.s("panel.stored.hint"))
                         }
-                        .dpButton(.primary)
-                        Text(Tr.s("panel.stored.hint")).font(DP.caption).foregroundStyle(DP.ink2)
+                        visibilityButton(Tr.s("panel.visibility.only"), "person.crop.circle", .showOnly(pet.id))
                     }
                 } else {
-                    StickerActions(pet: pet, concealed: model.concealed, perform: model.perform)
+                    StickerActions(pet: pet, concealed: false, perform: model.perform)
                 }
                 VStack(spacing: 0) {
                     DPDivider().padding(.bottom, 10)
-                    if pet.status != .stored {
+                    if !model.concealed && pet.status != .stored {
                         let following = pet.status == .following
                         StickerChoice(symbol: .pointer, label: Tr.s("panel.sticker.single"),
                                       first: Tr.s("panel.sticker.desk"), second: Tr.s("panel.sticker.follow"),
                                       secondSelected: following) {
                             model.perform(.setFollower(following ? nil : pet.id))
                         }
-                        .disabled(model.concealed)
-                        .opacity(model.concealed ? 0.45 : 1)
                         .help(following ? Tr.s("ui.followRow.on") : model.followerName.map {
                             Tr.s("ui.followRow.other", ["名字": $0])
                         } ?? Tr.s("ui.followRow.off"))
                     }
-                    StickerChoice(symbol: .eye, label: Tr.s("panel.sticker.all"),
-                                  first: Tr.s("ui.showHide.show"), second: Tr.s("ui.showHide.hide"),
-                                  secondSelected: model.concealed) { model.perform(.toggleConcealed) }
-                        .accessibilityLabel(Tr.s("panel.showHide.title"))
-                        .help((model.concealed ? Tr.s("panel.showHide.detail.hidden") : Tr.s("panel.showHide.detail.shown"))
-                              + (model.hideKeys.map { " · " + $0.joined() } ?? ""))
+                    if !model.concealed && DPPetsModel.canPutAway(pet, in: model.pets) {
+                        HStack(spacing: 8) {
+                            visibilityButton(Tr.s("panel.visibility.away"), "eye.slash", .putAway(pet.id))
+                            visibilityButton(Tr.s("panel.visibility.only"), "person.crop.circle", .showOnly(pet.id))
+                        }.padding(.vertical, 4)
+                    }
+                    HStack(spacing: 6) {
+                        Label(Tr.s("panel.visibility.count", ["数量": String(model.concealed ? 0 : model.onDeskCount),
+                                                          "总数": String(model.pets.count)]),
+                              systemImage: model.concealed ? "eye.slash" : "eye")
+                            .font(DP.text(13, .medium)).foregroundStyle(StickerPalette.muted)
+                            .help(model.concealed ? Tr.s("panel.showHide.detail.hidden") : Tr.s("panel.showHide.detail.shown"))
+                        Spacer(minLength: 0)
+                        Button { model.perform(.setVisibilityPaused(!model.concealed)) } label: {
+                            Text(model.concealed
+                                 ? Tr.s("panel.visibility.restore", ["数量": String(model.onDeskCount)])
+                                 : Tr.s("panel.visibility.pause"))
+                                .font(DP.text(13, .semibold)).foregroundStyle(StickerPalette.key)
+                                .padding(.horizontal, 10).frame(minHeight: 32).contentShape(Rectangle())
+                        }
+                        .buttonStyle(DPPressStyle(radius: 9))
+                        .help(Tr.s("panel.visibility.hint") + (model.hideKeys.map { " · " + $0.joined() } ?? ""))
+                        .accessibilityHint(Tr.s("panel.showHide.title"))
+                    }.frame(minHeight: 45)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel(Tr.s("panel.sticker.all"))
                     if let p = model.pomodoro {
                         DPPomodoroCard(info: p) { model.perform(.pomodoro($0)) }
                             .padding(.horizontal, 12).frame(minHeight: 55)
@@ -258,7 +285,9 @@ package struct DPMenuPanel: View {
             if !more.isEmpty {
                 Menu {
                     ForEach(more) { p in
-                        Button(p.name) { model.select(p.id) }
+                        Button { model.select(p.id) } label: {
+                            Label(p.name, systemImage: p.status == .stored || model.concealed ? "eye.slash" : "eye")
+                        }
                     }
                 } label: {
                     Text("+\(more.count)").font(DP.text(12, .semibold)).minimumScaleFactor(0.7)
@@ -282,6 +311,16 @@ package struct DPMenuPanel: View {
         }
     }
 
+    private func visibilityButton(_ title: String, _ icon: String, _ action: DPPetAction) -> some View {
+        Button { model.perform(action) } label: {
+            Label(title, systemImage: icon)
+                .font(DP.text(13, .semibold)).foregroundStyle(StickerPalette.key)
+                .frame(maxWidth: .infinity, minHeight: 36)
+                .background(StickerPalette.soft, in: RoundedRectangle(cornerRadius: 11))
+                .contentShape(Rectangle())
+        }.buttonStyle(DPPressStyle(radius: 11))
+    }
+
     private func avatarButton(_ p: DPPetInfo) -> some View {
         let selected = p.id == model.selectedID
         return Button { model.select(p.id) } label: {
@@ -300,8 +339,13 @@ package struct DPMenuPanel: View {
     @ViewBuilder private func avatarMenu(_ p: DPPetInfo) -> some View {
         Text(p.name)
         Button(Tr.s("panel.menu.detail")) { model.perform(.showPets(p.id)) }
+        if model.concealed || model.onDeskCount > 1 || p.status == .stored {
+            Button(Tr.s("panel.visibility.only")) { model.perform(.showOnly(p.id)) }
+        }
         if p.status == .stored {
-            Button(Tr.s("panel.menu.putOnDesk")) { model.perform(.putOnDesk(p.id)) }
+            if !model.concealed {
+                Button(Tr.s("panel.menu.putOnDesk")) { model.perform(.putOnDesk(p.id)) }
+            }
         } else if p.isDefault {
             Button(Tr.s("panel.action.replace")) { model.perform(.newPet) }
         } else {
