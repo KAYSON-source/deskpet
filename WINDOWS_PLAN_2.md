@@ -138,7 +138,9 @@ Mac 的界面（`PetUI` 约 7400 行 + App 里的窗口）是最大的一块。�
 
 <a id="desktop-selection"></a>
 
-### 多宠物勾选、撤销与分屏召回 · Windows 待实装
+### 多宠物勾选、撤销与分屏召回 · Windows 端 Codex 负责实装
+
+[Mac 界面 a327c78](https://github.com/KAYSON-source/deskpet/commit/a327c786870ad7f0d0b93875c53d2bfa24662097) 新增三语键 `panel.manage.willShow`、`willStore`、`willHide`、`followHint`（均用相同前缀）。先整合最新主线，再按[界面复查步骤](docs/qa/pet-visibility.md#mac-管理面板复查与-windows-对照)验证。区别勾选草稿与当前桌面，清空时保留原组合。Windows 端提交独立分支和实机证据，Mac 端以提交 SHA 审查。
 
 对照 [Mac f156f4f](https://github.com/KAYSON-source/deskpet/commit/f156f4f20678f97b9bcf5af039785ff612c2cf1a)。先核对[单只显示与原组合](docs/qa/pet-visibility.md)，再完成下表。可将[Windows Codex 任务提示词](docs/qa/windows-pet-manager-prompt.txt)直接交给 Windows 端。此次 Mac 没有修改存档格式、启动规则和 Windows 产品代码。
 
