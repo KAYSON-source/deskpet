@@ -298,3 +298,64 @@ import PetCore
     stage.recoverDisplayPositions()
     #expect(lost.feet == returned)
 }
+
+@MainActor @Test func rapidFeedingBoundsWindowsAndProtectsHeldFood() {
+    _ = NSApplication.shared
+    let stage = Stage(bus: EventBus())
+    let pet = stage.add(id: nil, name: "QA", assets: tinyAssets(), style: .hoodie)
+    defer { stage.setConcealed(true); stage.remove(pet) }
+    stage.spawnFood(near: pet)
+    let held = stage.foods[0]
+    held.held = true
+    stage.spawnFood(near: pet)
+    let oldest = stage.foods[1]
+    for _ in 0..<30 { stage.spawnFood(near: pet) }
+    #expect(stage.foodCount == 12)
+    #expect(stage.foods.first === held && held.panel.isVisible)
+    #expect(!oldest.panel.isVisible)
+    stage.setConcealed(true)
+    #expect(stage.foodCount == 0 && !held.panel.isVisible)
+    stage.spawnFood(near: pet)
+    #expect(stage.foodCount == 0)
+}
+
+@MainActor @Test func foodLeavesWithLastPet() {
+    _ = NSApplication.shared
+    let stage = Stage(bus: EventBus())
+    let a = stage.add(id: nil, name: "A", assets: tinyAssets(), style: .hoodie)
+    let b = stage.add(id: UUID(), name: "B", assets: tinyAssets(), style: .cat)
+    defer { stage.setConcealed(true) }
+    stage.spawnFood(near: a)
+    stage.remove(a)
+    #expect(stage.foodCount == 1)
+    stage.remove(b)
+    #expect(stage.foodCount == 0)
+}
+
+@MainActor @Test func lateFeedingCannotCreateAnOrphanWindow() {
+    _ = NSApplication.shared
+    let stage = Stage(bus: EventBus())
+    let old = stage.add(id: nil, name: "A", assets: tinyAssets(), style: .hoodie)
+    stage.remove(old)
+    let new = stage.add(id: nil, name: "B", assets: tinyAssets(), style: .hoodie)
+    defer { stage.remove(new) }
+    stage.spawnFood(near: old)
+    #expect(stage.foodCount == 0)
+    stage.spawnFood(near: new)
+    #expect(stage.foodCount == 1)
+}
+
+@MainActor @Test func stationaryWindowStillFollowsAfterSystemMovesIt() throws {
+    _ = NSApplication.shared
+    let area = try #require(NSScreen.screens.first?.visibleFrame)
+    let stage = Stage(bus: EventBus())
+    let pet = stage.add(id: nil, name: "QA", assets: tinyAssets(), style: .hoodie)
+    defer { stage.remove(pet) }
+    let home = CGPoint(x: area.midX + 0.25, y: area.midY)
+    pet.recoverOnScreen(at: home)
+    let original = pet.windowFrame.origin
+    pet.panel.setFrameOrigin(CGPoint(x: original.x + 60, y: original.y))
+    #expect(abs(pet.windowFrame.minX - original.x) > 30)
+    pet.recoverOnScreen(at: home)
+    #expect(abs(pet.windowFrame.minX - original.x) < 1)
+}
