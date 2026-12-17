@@ -98,6 +98,7 @@ import PetRender
         let nc = NotificationCenter.default, ws = NSWorkspace.shared.notificationCenter
         nc.addObserver(self, selector: #selector(screensDidChange), name: NSApplication.didChangeScreenParametersNotification, object: nil)
         ws.addObserver(self, selector: #selector(willSleep), name: NSWorkspace.willSleepNotification, object: nil)
+        ws.addObserver(self, selector: #selector(screensDidChange), name: NSWorkspace.screensDidWakeNotification, object: nil)
         ws.addObserver(self, selector: #selector(didWake), name: NSWorkspace.didWakeNotification, object: nil)
     }
 
@@ -184,7 +185,7 @@ import PetRender
     /// n 只桌宠在屏幕上排开的位置：以中间为中心，间隔 180，超出屏幕就挤一挤
     nonisolated package static func spread(count n: Int, in area: CGRect) -> [CGFloat] {
         guard n > 0 else { return [] }
-        let usable = area.width - 200
+        let usable = max(0, area.width - 200)
         let gap = n > 1 ? min(180, usable / CGFloat(n - 1)) : 0
         return (0..<n).map { i in area.midX + (CGFloat(i) - CGFloat(n - 1) / 2) * gap }
     }
@@ -192,19 +193,25 @@ import PetRender
     // MARK: 全体操作
 
     package func start() {
-        guard link == nil else { return }
-        makeLink()
-        let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.checkFullscreen() } }
+        guard fullscreenTimer == nil else { return }
+        let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, !self.systemAsleep else { return }
+                // 拔插途中可能短暂无屏，系统未再次通知时也能恢复帧回调。
+                if self.link == nil { self.screensDidChange() }
+                self.checkFullscreen()
+            }
+        }
         t.tolerance = 0.3
         RunLoop.main.add(t, forMode: .common)
         fullscreenTimer = t
+        makeLink(on: NSScreen.screens.first { !$0.visibleFrame.isEmpty })
     }
 
-    /// 每帧回调挂在一块屏幕上；那块屏幕被拔掉，回调就停了，所以屏幕变了要重新挂
-    private func makeLink() {
+    private func makeLink(on screen: NSScreen?) {
         link?.invalidate()
         link = nil
-        guard let scr = NSScreen.main ?? NSScreen.screens.first else { return }
+        guard let scr = screen else { return }
         let l = scr.displayLink(target: self, selector: #selector(step(_:)))
         l.preferredFrameRateRange = Self.frameRange(calm: calm)
         l.add(to: .main, forMode: .common)
@@ -235,13 +242,38 @@ import PetRender
 
     /// 接上 / 拔掉显示器、改分辨率：重新挂每帧回调；跑到已经不存在的屏幕上的桌宠叫回主屏幕
     @objc package func screensDidChange() {
-        if link != nil { makeLink() }
+        guard !systemAsleep else { return }
+        let screens = NSScreen.screens.filter { !$0.visibleFrame.isEmpty }
+        if fullscreenTimer != nil { makeLink(on: screens.first) }
         screenAreas = []
-        let screens = NSScreen.screens.map(\.visibleFrame)
-        let vf = mainArea()
-        for a in actors where !a.isFollowing {
-            a.screensChanged(stillVisible: Self.isVisible(a.windowFrame, on: screens),
-                             home: CGPoint(x: vf.midX, y: vf.maxY - 220))
+        platforms = []
+        lastPlatformPoll = 0
+        skippedDT = 0
+        skipParity = false
+        recoverDisplayPositions(on: screens)
+    }
+
+    /// 屏幕变化与主动重开共用身体可见性规则。首个工作区是系统主屏。
+    package func recoverDisplayPositions(on screens: [NSScreen] = NSScreen.screens) {
+        recoverPositions(in: screens.map(\.visibleFrame), screens: screens)
+    }
+
+    func recoverPositions(in areas: [CGRect], screens: [NSScreen] = []) {
+        guard !systemAsleep, let home = areas.first(where: { !$0.isEmpty }) else { return }
+        var lost: [PetController] = []
+        for a in deskActors {
+            let preferred = a.dockDisplayID.flatMap { id in
+                screens.firstIndex { ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber) == id }
+            }
+            if let index = Self.visibleScreen(for: a.bodyFrame, on: areas, docked: a.mode == .docked, preferred: preferred) {
+                if screens.indices.contains(index) { a.refreshDockScreen(screens[index]) }
+            } else {
+                lost.append(a)
+            }
+        }
+        for (a, x) in zip(lost, Self.spread(count: lost.count, in: home)) {
+            let top = min(home.height / 2, 220 * max(1, a.scale))
+            a.recoverOnScreen(at: CGPoint(x: x, y: home.maxY - top))
         }
     }
 
@@ -258,15 +290,21 @@ import PetRender
         systemAsleep = false
         lastTS = 0
         for a in actors where !a.isConcealed { a.catchUpStats() }
-        link?.isPaused = isConcealed
+        screensDidChange()
     }
 
-    /// 桌宠窗口在这些屏幕上能看到够大一块（躲边时只露半个也算）
-    nonisolated package static func isVisible(_ window: CGRect, on screens: [CGRect]) -> Bool {
-        screens.contains { s in
-            let i = s.intersection(window)
-            return !i.isNull && i.width >= 30 && i.height >= 30
+    /// 只看身体和工作区的交集，透明窗口、气泡不计。主动躲边允许少于 30 点。
+    nonisolated static func visibleScreen(for body: CGRect, on screens: [CGRect], docked: Bool, preferred: Int? = nil) -> Int? {
+        var best: Int?
+        var largest: CGFloat = 0
+        for (index, area) in screens.enumerated() {
+            let hit = area.intersection(body)
+            guard !hit.isEmpty, docked || (hit.width >= 30 && hit.height >= 30) else { continue }
+            if docked && index == preferred { return index }
+            let overlap = hit.width * hit.height
+            if overlap > largest { largest = overlap; best = index }
         }
+        return best
     }
 
     /// 桌面上的（不算当跟班的那只）
@@ -339,7 +377,7 @@ import PetRender
     /// 把食物拖到某只桌宠身上松手 = 亲手喂它
     func foodReleased(_ f: FoodItem) {
         for a in actors.reversed() where a.tryHandFeed(f) { return }
-        let area = screen(containing: f.pos).visibleFrame
+        guard let area = screen(containing: f.pos)?.visibleFrame else { return }
         f.pos.x = min(max(f.pos.x, area.minX + 60), area.maxX - 60)
         f.applyPosition()
     }
@@ -347,6 +385,7 @@ import PetRender
     // MARK: 每帧
 
     @objc private func step(_ l: CADisplayLink) {
+        guard l === link, !systemAsleep, !isConcealed else { return }
         let now = CACurrentMediaTime()
         let dt = lastTS == 0 ? 1.0 / 60 : min(0.05, now - lastTS)
         lastTS = now
@@ -469,7 +508,7 @@ import PetRender
         for f in foods where !f.held && !f.onGround {
             f.vy -= 2400 * fdt
             f.pos.y += f.vy * fdt
-            let g = screen(containing: f.pos).visibleFrame.minY
+            guard let g = screen(containing: f.pos)?.visibleFrame.minY else { continue }
             if f.pos.y <= g {
                 f.pos.y = g
                 if f.vy < -350 { f.vy = -f.vy * 0.3 } else { f.vy = 0; f.onGround = true }
@@ -637,9 +676,9 @@ import PetRender
         return img
     }
 
-    private func mainArea() -> CGRect { (NSScreen.main ?? NSScreen.screens[0]).visibleFrame }
+    private func mainArea() -> CGRect { (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame ?? .zero }
 }
 
-@MainActor func screen(containing p: CGPoint) -> NSScreen {
-    NSScreen.screens.first { $0.frame.insetBy(dx: 0, dy: -1).contains(p) } ?? NSScreen.main ?? NSScreen.screens[0]
+@MainActor func screen(containing p: CGPoint) -> NSScreen? {
+    NSScreen.screens.first { $0.frame.insetBy(dx: 0, dy: -1).contains(p) } ?? NSScreen.main ?? NSScreen.screens.first
 }

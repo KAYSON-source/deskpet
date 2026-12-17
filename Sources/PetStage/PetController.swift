@@ -38,7 +38,11 @@ import PetRender
     /// 鼠标在它附近（要摸头、要拖了）：这时保持满帧率，手感不打折
     private var mouseNear = false
     private var lastOrigin: NSPoint?
-    private weak var dockScreen: NSScreen?
+    // NSScreen 对象可能在布局更新时被替换，另存显示器编号以识别原来的躲边屏。
+    private(set) var dockDisplayID: NSNumber?
+    private weak var dockScreen: NSScreen? {
+        didSet { dockDisplayID = dockScreen?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber }
+    }
     /// 说话时嘴动到什么时候（气泡刚冒出来那一会儿）
     private var talkUntil: Double = -1
     /// 眨眼节奏错开量：几只不会同时眨眼
@@ -202,7 +206,7 @@ import PetRender
     }
     /// 往附近的窗口顶上跳；附近没有跳得上去的就返回 false
     package func jumpUp(_ platforms: [Platform]) -> Bool {
-        guard let t = body.jumpTarget(platforms, area: currentScreen().visibleFrame) else { return false }
+        guard let t = body.jumpTarget(platforms, area: currentArea()) else { return false }
         brain.force(.falling)
         body.jump(to: t)
         return true
@@ -215,18 +219,22 @@ import PetRender
     /// Mac 醒了：补算睡着那段时间
     func catchUpStats() { brain.stats = brain.stats.caughtUp(to: Date()) }
 
-    /// 屏幕布局变了。窗口已经看不见（那块屏幕被拔了）就回到 home；躲边用的屏幕换成窗口现在所在的那块
-    func screensChanged(stillVisible: Bool, home: CGPoint) {
-        if !stillVisible {
-            dockScreen = nil
-            recall(to: home)
-            return
-        }
-        if dockScreen != nil {
-            let f = panel.frame
-            dockScreen = NSScreen.screens.max { a, b in
-                let ia = a.frame.intersection(f), ib = b.frame.intersection(f)
-                return (ia.isNull ? 0 : ia.width * ia.height) < (ib.isNull ? 0 : ib.width * ib.height)
+    func recoverOnScreen(at home: CGPoint) {
+        dockScreen = nil
+        recall(to: home)
+        applyWindowPosition()
+    }
+
+    /// 躲边时脚底可能在屏外。根据仍然露出的身体选择屏幕，避免透明边距抢走归属。
+    func refreshDockScreen(_ screen: NSScreen) {
+        guard isHidden || body.exitingDock || body.snapSide != 0 else { return }
+        dockScreen = screen
+        if isHidden {
+            let side = sideBlocked(screen, body.dockSide) ? dockSideFor(screen) : body.dockSide
+            if mode == .docked {
+                body.dock(side: side, y: body.feet.y, area: screen.visibleFrame)
+            } else {
+                body.prepareDock(side: side)
             }
         }
     }
@@ -342,7 +350,7 @@ import PetRender
         lastSaid = s
         if isFollowing { tagalong?.say(s, duration: duration); return }
         // 气泡只放在屏幕内可见的那部分窗口里（躲边时窗口有一半在屏幕外）
-        let vf = currentScreen().visibleFrame
+        let vf = currentArea()
         let w = winSize.width
         let ox = body.feet.x - w / 2
         let visMin = max(0, vf.minX - ox), visMax = min(w, vf.maxX - ox)
@@ -394,7 +402,7 @@ import PetRender
     func foodDropPoint() -> CGPoint {
         brain.interacted()
         flush()
-        let vf = currentScreen().visibleFrame
+        let vf = currentArea()
         let feet = body.feet
         let side: CGFloat = Bool.random() ? 1 : -1
         var x = feet.x + side * CGFloat.random(in: 120...220)
@@ -414,7 +422,7 @@ import PetRender
         let mouse = NSEvent.mouseLocation
         let over = updateMouse(mouse, dt: dt)
 
-        let vf = currentScreen().visibleFrame
+        let vf = currentArea()
         brain.tick(BrainInput(dt: dt, feetX: body.feet.x,
                               area: vf, foodAvailable: food() != nil,
                               mouseOverPet: over, mouseNearPet: brain.mode == .docked && mouseNearDocked(mouse),
@@ -423,7 +431,7 @@ import PetRender
                               sleepSpot: sleepSpot, racing: racing, waitForBuddy: waitForBuddy))
         flush()
 
-        let area = currentScreen().visibleFrame
+        let area = currentArea()
         let events = body.step(dt: dt, now: now, mode: brain.mode, goal: brain.goal, walkSpeed: brain.walkSpeed,
                                foodX: food()?.pos.x, wantsReveal: brain.wantsReveal,
                                area: area, shape: shape, platforms: platforms)
@@ -448,7 +456,7 @@ import PetRender
     /// 当跟班时的一帧：大脑照常走（饿、念叨、困了），身子在看不见的地方照常走（大脑想去哪儿都走得到，不会卡住），
     /// 不读鼠标（窗口收起来了，不能摸），不画，不挪窗口
     private func followTick(_ dt: Double, now: Double) {
-        let vf = currentScreen().visibleFrame
+        let vf = currentArea()
         // 跟着你就算在陪它玩（不会自己跑去躲边，饿了照样念叨）
         brain.tick(BrainInput(dt: dt, feetX: body.feet.x, area: vf, foodAvailable: false,
                               mouseOverPet: true, mouseNearPet: false, span: nil, jumpTarget: nil,
@@ -484,7 +492,7 @@ import PetRender
             case .hideBubble: if !chatting { view.bubble.hide(); if isFollowing { tagalong?.hush() } }
             case .revealFile(let path): stage?.revealFile(path)
             case .chooseDockSide:
-                let scr = screen(containing: body.feet)
+                guard let scr = screen(containing: body.feet) else { continue }
                 dockScreen = scr
                 body.prepareDock(side: dockSideFor(scr))
             }
@@ -515,7 +523,7 @@ import PetRender
 
     /// 躲边时鼠标是否靠近露在屏幕里的那部分
     private func mouseNearDocked(_ m: CGPoint) -> Bool {
-        let vf = currentScreen().visibleFrame
+        let vf = currentArea()
         let visible = shape.offsetBy(dx: body.feet.x, dy: body.feet.y).intersection(vf.insetBy(dx: -1, dy: -1))
         return !visible.isNull && visible.insetBy(dx: -70, dy: -50).contains(m)
     }
@@ -536,7 +544,7 @@ import PetRender
     func endDrag() {
         guard brain.mode == .dragging else { return }
         let m = NSEvent.mouseLocation
-        let scr = screen(containing: m)
+        guard let scr = screen(containing: m) else { brain.force(.falling); flush(); return }
         let outcome = body.release(mouse: m, now: CACurrentMediaTime(), area: scr.visibleFrame, shape: shape,
                                    blocked: { [unowned self] side in self.sideBlocked(scr, side) })
         if outcome == .dockedAtEdge || outcome == .flung { dockScreen = scr }
@@ -563,14 +571,14 @@ import PetRender
 
     private func nearestFood() -> FoodItem? {
         let x = body.feet.x
-        let area = currentScreen().visibleFrame
+        let area = currentArea()
         return stage?.edibleFoods.filter { area.contains($0.pos) }.min { abs($0.pos.x - x) < abs($1.pos.x - x) }
     }
 
     /// 要去吃的那份：舞台分给它的（还在地上的话），否则最近的
     private func food() -> FoodItem? {
         if isFollowing { return nil }
-        if let f = targetFood, f.onGround, !f.held, currentScreen().visibleFrame.contains(f.pos), stage?.edibleFoods.contains(where: { $0 === f }) == true { return f }
+        if let f = targetFood, f.onGround, !f.held, currentArea().contains(f.pos), stage?.edibleFoods.contains(where: { $0 === f }) == true { return f }
         return nearestFood()
     }
 
@@ -595,7 +603,7 @@ import PetRender
 
     /// 舞台上给几只之间的规则用的样子
     func social(id: Int) -> SocialPet {
-        let area = currentScreen().visibleFrame
+        let area = currentArea()
         let bounds = body.perch.map { ($0.minX + 24)...max($0.minX + 24, $0.maxX - 24) } ?? (area.minX + 60)...(area.maxX - 60)
         let m = brain.mode
         return SocialPet(id: id, x: body.feet.x, y: body.feet.y, width: shape.width, surface: body.standingOn,
@@ -642,10 +650,10 @@ import PetRender
         return NSScreen.screens.contains { $0 != scr && $0.frame.intersects(probe) }
     }
 
-    private func currentScreen() -> NSScreen {
+    private func currentArea() -> CGRect {
         // 躲边、走去躲边、从边上滑出来、被甩向边上时，脚底可能在屏幕外，按那块屏幕算
-        if brain.isHidden || body.exitingDock || body.snapSide != 0, let s = dockScreen { return s }
-        return screen(containing: body.feet)
+        if brain.isHidden || body.exitingDock || body.snapSide != 0, let s = dockScreen { return s.visibleFrame }
+        return screen(containing: body.feet)?.visibleFrame ?? panel.frame
     }
 
 
