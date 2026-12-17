@@ -271,6 +271,7 @@ extension PetRig {
     package var shown: Prop? { held.isHidden && ground.isHidden ? nil : current }
 
     package func update(_ p: Prop?, mode: PetMode, t: Double) {
+        guard p != nil || current != nil else { return }
         CATransaction.begin(); CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
         if p != current { show(p) }

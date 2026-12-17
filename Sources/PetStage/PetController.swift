@@ -156,6 +156,7 @@ import PetRender
         tagalong = nil
         isFollowing = false
         dockScreen = nil
+        stage?.requestMotion()
         body.place(at: p)
         brain.recall()
         flush()
@@ -330,6 +331,7 @@ import PetRender
 
     package func recall(to p: CGPoint) {
         guard !isFollowing else { return }
+        stage?.requestMotion()
         body.place(at: p)
         brain.recall()
         flush()
@@ -417,9 +419,8 @@ import PetRender
     // MARK: - 每帧更新
 
     /// - platforms: 能站的窗口顶边（「在窗口上玩」关掉时为空）
-    func update(_ dt: Double, now: Double, platforms: [Platform] = []) {
+    func update(_ dt: Double, now: Double, platforms: [Platform] = [], pointer mouse: CGPoint = NSEvent.mouseLocation) {
         if isFollowing { followTick(dt, now: now); return }
-        let mouse = NSEvent.mouseLocation
         let over = updateMouse(mouse, dt: dt)
 
         let vf = currentArea()
@@ -531,6 +532,7 @@ import PetRender
     // MARK: - 拖拽 / 扔 / 戳
 
     func beginDrag() {
+        stage?.requestMotion()
         brain.beginDrag()
         body.beginDrag(mouse: NSEvent.mouseLocation, now: CACurrentMediaTime())
     }
@@ -653,7 +655,7 @@ import PetRender
     private func currentArea() -> CGRect {
         // 躲边、走去躲边、从边上滑出来、被甩向边上时，脚底可能在屏幕外，按那块屏幕算
         let docking = brain.isHidden || body.exitingDock || body.snapSide != 0
-        guard let s = (docking ? dockScreen : nil) ?? screen(containing: body.feet) else { return panel.frame }
+        guard let s = (docking ? dockScreen : nil) ?? screen(containing: body.feet, on: stage?.frameScreens ?? NSScreen.screens) else { return panel.frame }
         return stage?.workArea(of: s) ?? s.visibleFrame
     }
 

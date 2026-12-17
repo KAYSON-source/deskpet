@@ -65,7 +65,10 @@ class PetPanel: NSPanel {
     override var isFlipped: Bool { false }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
+    private var lastShadow: (visible: Bool, scale: CGFloat)?
     func updateShadow(visible: Bool, scale: CGFloat) {
+        if let lastShadow, lastShadow.visible == visible && (!visible || lastShadow.scale == scale) { return }
+        lastShadow = (visible, scale)
         CATransaction.begin(); CATransaction.setDisableActions(true)
         groundShadow.opacity = visible ? 1 : 0
         groundShadow.setAffineTransform(CGAffineTransform(scaleX: scale, y: 1))
