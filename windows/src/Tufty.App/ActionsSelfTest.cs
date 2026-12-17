@@ -1109,7 +1109,8 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         foreach (var kv in original.LinkSwitches) app.Settings.LinkSwitches[kv.Key] = kv.Value;
         app.SaveSettings();
         yield return Until(5, () => stage.Pending == 0);
-        foreach (var p in stage.Actors) { Here(p); p.NoteInteraction(); }
+        // 设定可拿道具的姿势。自动趴下、睡眠、打滚都会按设计隐藏道具。
+        foreach (var p in stage.Actors) { Here(p); p.NoteInteraction(); p.Force(PetMode.Sitting, 15); }
         stage.ResetLinkCooldowns();
         m.Send(new SettingsAction.DemoLink("heat"));
         yield return Until(3, () => stage.Actors.Any(p => p.Prop is Prop.Fan));
@@ -1117,8 +1118,18 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         if (!stage.IsConcealed)
         {
             yield return Until(3, () => stage.Actors.Any(p => p.PropShown is Prop.Fan));
-            r.Check("扇子画出来了（拿在手上）", ok);
+            r.Check("扇子画出来了（拿在手上）", ok,
+                string.Join(", ", stage.Actors.Select(p => $"{p.Mode}/{p.Prop}/{p.PropShown}")));
             Shot("道具-扇子", [.. stage.Actors.Where(p => p.Prop is Prop.Fan)]);
+            if (stage.Actors.FirstOrDefault(p => p.PropShown is Prop.Fan) is { } holding)
+            {
+                holding.Force(PetMode.Lying, 15);
+                yield return Until(1, () => holding.PropShown == null);
+                r.Check("趴下时扇子隐藏，联动仍在", ok && holding.Prop is Prop.Fan);
+                holding.Force(PetMode.Sitting, 15);
+                yield return Until(1, () => holding.PropShown is Prop.Fan);
+                r.Check("坐回去重新显示扇子", ok);
+            }
         }
         yield return Until(10, () => stage.Actors.All(p => p.Prop == null));
         m.Send(new SettingsAction.SetQuietInFullscreen(!original.QuietInFullscreen));
