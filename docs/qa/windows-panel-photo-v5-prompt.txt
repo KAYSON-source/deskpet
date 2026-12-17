@@ -1,0 +1,19 @@
+你负责 KAYSON-source/deskpet 的 Windows 端。接续当前任务，补齐托盘面板连续操作和照片裁剪 V5，分别验证、提交并同步 GitHub。不要打断当前正在跑的验收，先核对已有分支、提交和未提交工作，别重复开发。
+
+先读 AGENTS.md、SYNC.md、CLAUDE.md、WINDOWS_PLAN_2.md#panel-photo-v5、windows/MAC_GAPS.md。fetch origin，从最新 origin/main 核对历史，确认已有 Mac 参考提交 9088718（菜单栏）、4752c5c（照片 V5）和 3cb727e（A 六款）。Windows 的 42315ad 已修拔屏、读屏和隔离。检查 17cb481 或其后续等效实现，保留托盘稳定 ID、隐藏重选、撤销和小尺寸召回修复。不要把参考提交直接 cherry-pick 到 Windows。
+每个任务用独立副本及唯一 codex/win-* 分支。若 A 六款已经在开发，把 V5 当作同一照片任务的增量，不要再开第二条并行修改相同文件的分支。只动 windows/ 和独立 docs/qa 报告，不改 Mac、共享协议、默认团子、存档格式或无关文案。所有测试用独立 DESKPET_DATA_DIR、合成照片和假模型，不读写真实数据，不模拟全局键鼠，不用付费 API，不上传个人照片。
+
+一、托盘面板连续操作
+对照 Mac Sources/DeskPetApp/AppDelegate.swift 的 perform、recall 和 SelfTest.swift 的 visibility。查 windows/src/Tufty.App/TuftyApp.cs 的 Perform、RequestFollower，DesktopSelection.cs 的 Recall，以及 WPF 焦点和自动关闭逻辑。先写能在旧版复现的测试，逐项取消不必要的 Panel.Close()，不要全局禁用失焦关闭。
+1. 投喂、哄睡/叫醒、切换宠物、换装、桌面/跟班、隐藏/恢复、勾选管理、撤销、番茄钟、普通/指定屏/鼠标附近召回都留在原面板。保留所选 ID、头像顺序、来源屏和可用的键盘焦点，不靠关闭再显示实现。选屏子菜单选完只收菜单。隐藏时仍能撤销。动作无效时不改状态。
+2. 聊天、设置、详情、新建、修图、删除确认和文件对话框等独立流程仍收起面板。点外部、再次点托盘和 Esc 保留原关闭体验，管理中先取消未提交草稿。不要破坏右键经典菜单、读屏名称、三语、菜单刷新或 5 秒撤销。
+3. 只打开一次面板，选中第二只，连续投喂、改跟班、切回、隐藏、撤销、跨屏及指针召回。每步同时断言业务结果、面板可见、所选宠物和来源屏，检查没有中途关闭重开。再测外部关闭、进入独立窗口、全隐藏换跟班和过期目标。使用应用自测、WPF 内部调用和 UIA，不能把离屏结果当真人操作。
+
+二、A 六款照片裁剪 V5
+对照 docs/qa/photo-stress/README.md、before/、after/、docs/qa/photo-a/README.md 和 docs/qa/windows-photo-a-prompt.txt。十个输入位于 docs/qa/photo-stress/before/input-0.png 到 input-9.png。若 A 尚未完成，先完成卫衣、西装、校服、小猫、照片团子、纸片人基线；B、C 仅为 Mac 离线实验，不做入口。
+1. 以 Mac Sources/PetStudio/Matting.swift、CutoutDraft.swift、Tests/PetStudioTests/MattingTests.swift 为行为参考，检查 Tufty.Studio 的 PhotoCutter、CutoutEditor、ImageKit。人物挨在一起时找最大脸对应的人物，不能只抠头像却让纸片人带上另一个人。先验证现有本机模型能否区分人物；缺可靠分离能力时保留可手修回退并明确报告，禁止按样图坐标写死、硬切半图或调用云端。单人图避免额外多人分割成本。
+2. 自动头框按脸部轮廓越界方向给后脑、马尾留空间。两侧在脸颊高度独立估计连续前景宽度，剔除上翘衣领，保留悬空发梢。手选头框不要被自动收边覆盖，涂抹不能导致无关区域跳变。核对 Skia 像素 Y 轴、裁框偏移和透明通道。
+3. V5 是 Mac 算法标识，Windows 使用自己的版本序列。复用 A 的旧档升级机制，有本地原图且确实过期时重放笔画及头框，后台成功后再替换，刷新头像和舞台缓存。缺原图、未来版本、失败、取消、删除、重复入队和编辑抢先保存不得丢数据或回写过期结果。
+4. 保存同图同倍率 Windows 修复前后各 60 张透明 PNG 和对比页。重点看 8 双人、6 夜景帽子、4 侧脸、7 歪头和 9 定稿对照。验证六款预览、擦除后保存重开及旧档升级，按本平台比较，不能要求 Skia 与 Vision PNG 逐像素相同。复测 T07 正常冷启动、首次高清、拖动 P95、松手完成、立即保存、内存/GDI 和长期释放。
+
+每项执行 Release 构建、全量单测、空档及合成照动作自测、三语 UI 与向导和对应专项检查。保留拔屏、混合 DPI 及主动躲边回归。实际双屏热插拔、系统睡眠、Narrator、签名安装及登录启动未实测就单列。提交本任务文件，推送分支，按 SYNC.md 整合最新主线并复测，检查适用 CI，通过后正常合并并回读。失败保留分支并报告，禁止强推或合并旧验收分支。交回基线、任务分支、产品/报告/main SHA、CI 链接、前后图、数字和未验项，P0 整体放行单独判断。
