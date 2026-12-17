@@ -374,6 +374,7 @@ package struct DPPetActionGrid: View {
     private var monitors: [Any] = []
     private var watch: AnyCancellable?
     package var isShown: Bool { panel.isVisible }
+    package var frame: NSRect { panel.frame }
     /// 自测只截这个窗口用
     package var windowNumber: Int { panel.windowNumber }
     /// 自测用：面板自己画一张（屏幕锁着、显示器睡着也能画）
@@ -421,16 +422,21 @@ package struct DPPetActionGrid: View {
 
     /// 在菜单栏图标下面弹出来
     /// focus = false：只显示，不变成接收键盘的窗口（数据副本测试用）
-    package func show(below button: NSStatusBarButton, focus: Bool = true) {
+    package func show(below button: NSStatusBarButton?, focus: Bool = true) {
+        let bw = button?.window
+        if let button, let bw, bw.isVisible, let screen = bw.screen, screen.frame.intersects(bw.frame) {
+            position(under: bw.convertToScreen(button.convert(button.bounds, to: nil)), on: screen)
+        } else if let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) ?? NSScreen.main {
+            // 菜单栏被系统隐藏、图标被挤出或尚未挂载时，面板仍能独立打开。
+            let area = screen.visibleFrame
+            position(under: NSRect(x: area.midX, y: area.maxY, width: 0, height: 0), on: screen)
+        } else { return }
         if PetStore.offscreenTest {
             panel.alphaValue = 0
             panel.ignoresMouseEvents = true
             panel.orderFrontRegardless()
             return
         }
-        guard let bw = button.window, let screen = bw.screen ?? NSScreen.main else { return }
-        let b = bw.convertToScreen(button.convert(button.bounds, to: nil))
-        position(under: b, on: screen)
         panel.alphaValue = 0
         if focus { panel.makeKeyAndOrderFront(nil) } else { panel.orderFrontRegardless() }
         NSAnimationContext.runAnimationGroup { c in
@@ -472,7 +478,7 @@ package struct DPPetActionGrid: View {
         panel.setFrame(NSRect(x: x - p, y: top + p - size.height, width: size.width, height: size.height), display: true)
     }
 
-    private func startMonitors(statusButton: NSWindow) {
+    private func startMonitors(statusButton: NSWindow?) {
         stopMonitors()
         // 点了别的 App / 桌面：收起
         if let m = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
