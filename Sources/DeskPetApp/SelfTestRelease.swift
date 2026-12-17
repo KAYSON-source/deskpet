@@ -57,7 +57,47 @@ import PetSensors
         if phase == 1 {
             if PetStore.offscreenTest { print("离屏自测跳过系统关于窗口") } else { await about() }
             packs()
+            if PetStore.offscreenTest { reopen() }
         }
+    }
+
+    private func reopen() {
+        section("应用图标、登录项与菜单栏")
+        func event(_ id: AEEventID) -> NSAppleEventDescriptor {
+            NSAppleEventDescriptor(eventClass: AEEventClass(kCoreEventClass), eventID: id,
+                                   targetDescriptor: nil, returnID: AEReturnID(kAutoGenerateReturnID),
+                                   transactionID: AETransactionID(kAnyTransactionID))
+        }
+        let open = event(AEEventID(kAEOpenApplication))
+        check("主动启动：恢复隐藏的桌宠", AppDelegate.restoresHiddenPets(event: open, background: false))
+        check("打开桌宠文件：不弹控制面板", !AppDelegate.restoresHiddenPets(event: event(AEEventID(kAEOpenDocuments)), background: false))
+        for key in [AEKeyword(keyAELaunchedAsLogInItem), AEKeyword(keyAELaunchedAsServiceItem)] {
+            let launch = event(AEEventID(kAEOpenApplication))
+            launch.setParam(NSAppleEventDescriptor(enumCode: key), forKeyword: AEKeyword(keyAEPropData))
+            check("登录或服务启动：保留隐藏", !AppDelegate.restoresHiddenPets(event: launch, background: false))
+            check("启动通知后事件已清空：保留隐藏", !AppDelegate.restoresHiddenPets(event: nil, background: AppDelegate.isBackgroundLaunch(launch)))
+        }
+        check("离屏自测不注册系统图标", app.statusItem == nil)
+        let hidden = app.stage.isConcealed
+        defer {
+            app.panelWindow.close()
+            app.setPetsHidden(hidden)
+        }
+        app.setPetsHidden(true)
+        let icon = app.statusButton?.image?.tiffRepresentation
+        check("隐藏时仍有可点击图标与提示", icon != nil && app.statusButton?.isEnabled == true &&
+              app.statusButton?.toolTip?.contains("隐藏") == true)
+        for visible in [false, true] {
+            _ = app.applicationShouldHandleReopen(NSApp, hasVisibleWindows: visible)
+            check("重复打开：显示并记住状态", !app.stage.isConcealed && !app.store.loadSettings().petsHidden)
+            check("无菜单栏锚点也能显示面板", app.panelWindow.isShown &&
+                  NSScreen.screens.contains { $0.visibleFrame.contains(CGPoint(x: app.panelWindow.frame.midX, y: app.panelWindow.frame.midY)) })
+        }
+        check("显示时恢复爪印", app.statusButton?.image != nil && app.statusButton?.image?.tiffRepresentation != icon)
+        app.stage.setAllDocked(true)
+        check("准备全部躲边", app.stage.allHidden)
+        _ = app.applicationShouldHandleReopen(NSApp, hasVisibleWindows: true)
+        check("重复打开：躲边的宠物也回来", !app.stage.allHidden)
     }
 
     // MARK: App 包

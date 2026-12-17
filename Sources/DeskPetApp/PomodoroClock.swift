@@ -74,7 +74,7 @@ extension AppDelegate {
 
     /// 菜单栏图标旁边显示剩余时间（只在番茄钟开着时）
     func showPomodoroTime() {
-        guard let b = statusItem?.button else { return }
+        guard let b = statusButton else { return }
         let info = pomodoroInfo()
         if let info, info.phase != .idle {
             let text = (info.paused ? "⏸ " : "") + info.clock
