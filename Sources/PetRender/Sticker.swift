@@ -146,13 +146,27 @@ enum Tone {
 
     var isHidden: Bool {
         get { color.isHidden }
-        set { white.isHidden = newValue; color.isHidden = newValue }
+        set {
+            guard color.isHidden != newValue else { return }
+            white.isHidden = newValue
+            color.isHidden = newValue
+        }
     }
 
+    // 两层只在这里定位。保存原始值，避免从 CALayer 读回时的浮点舍入。
+    private var lastPivot: CGPoint?
+    private var lastTransform: CGAffineTransform?
+
     func place(_ pivot: CGPoint, _ t: CGAffineTransform) {
-        for l in [white, color] {
-            l.position = pivot
-            l.setAffineTransform(t)
+        if lastPivot != pivot {
+            white.position = pivot
+            color.position = pivot
+            lastPivot = pivot
+        }
+        if lastTransform != t {
+            white.setAffineTransform(t)
+            color.setAffineTransform(t)
+            lastTransform = t
         }
     }
 }

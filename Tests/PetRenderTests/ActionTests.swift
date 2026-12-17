@@ -124,3 +124,28 @@ func dangoMotionFitsWindow(_ style: PetStyle) {
         }
     }
 }
+
+@MainActor @Test func stickerPlacementKeepsBothLayersInSync() {
+    let part = StickerPart()
+    let image = Bitmap.render(8, 8) { $0.fill(CGRect(x: 0, y: 0, width: 8, height: 8)) }
+    let sprite = ChibiSprite(image: image, rect: CGRect(x: -4, y: -2, width: 8, height: 8))
+    let pair = StickerPair(color: sprite, white: sprite)
+    part.set(pair)
+    let a = CGPoint(x: -3.25, y: 17)
+    let b = CGPoint(x: -3.249, y: 17)
+    let turn = CGAffineTransform(rotationAngle: 0.125)
+    for (point, transform) in [(a, turn), (a, turn), (b, turn), (b, .identity), (a, .identity)] {
+        part.place(point, transform)
+        for layer in [part.white, part.color] {
+            #expect(abs(layer.position.x - point.x) < 0.00001)
+            #expect(abs(layer.affineTransform().a - transform.a) < 0.00001)
+            #expect(abs(layer.affineTransform().b - transform.b) < 0.00001)
+        }
+    }
+    part.isHidden = true
+    part.set(pair)
+    part.place(a, .identity)
+    #expect(part.white.isHidden && part.color.isHidden)
+    part.isHidden = false
+    #expect(!part.white.isHidden && !part.color.isHidden)
+}

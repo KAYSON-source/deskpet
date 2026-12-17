@@ -359,3 +359,54 @@ import PetCore
     pet.recoverOnScreen(at: home)
     #expect(abs(pet.windowFrame.minX - original.x) < 1)
 }
+
+@MainActor @Test func displaySleepDoesNotOverrideConcealmentOrSystemSleep() {
+    _ = NSApplication.shared
+    let stage = Stage(bus: EventBus())
+    let ws = NSWorkspace.shared.notificationCenter
+    func screen(_ asleep: Bool) {
+        ws.post(name: asleep ? NSWorkspace.screensDidSleepNotification : NSWorkspace.screensDidWakeNotification,
+                object: NSWorkspace.shared)
+    }
+    screen(true)
+    #expect(stage.renderingPaused && !stage.systemAsleep)
+    stage.screensDidChange()
+    #expect(stage.renderingPaused)
+    stage.setConcealed(true)
+    screen(false)
+    #expect(stage.renderingPaused && stage.isConcealed)
+    stage.setConcealed(false)
+    #expect(!stage.renderingPaused)
+
+    stage.willSleep()
+    screen(true)
+    stage.didWake()
+    #expect(stage.renderingPaused)
+    screen(false)
+    #expect(!stage.renderingPaused)
+    screen(true)
+    stage.willSleep()
+    screen(false)
+    #expect(stage.renderingPaused)
+    stage.didWake()
+    #expect(!stage.renderingPaused)
+}
+
+@MainActor @Test func calmPetStillRespondsToMotion() throws {
+    _ = NSApplication.shared
+    let stage = Stage(bus: EventBus())
+    let pet = stage.add(id: nil, name: "QA", assets: tinyAssets(), style: .hoodie)
+    defer { stage.remove(pet) }
+    let area = try #require(NSScreen.screens.first?.visibleFrame)
+    let origin = CGPoint(x: area.midX, y: area.minY)
+    pet.recoverOnScreen(at: origin)
+    pet.force(.idle)
+    pet.update(1.0/30, now: 1, pointer: .init(x: area.maxX, y: area.maxY))
+    #expect(pet.isCalm)
+    pet.force(.walking, walkTo: area.maxX - 70)
+    pet.update(1.0/60, now: 1.017, pointer: .init(x: area.maxX, y: area.maxY))
+    #expect(!pet.isCalm && pet.feet.x > origin.x)
+    stage.setConcealed(true)
+    stage.requestMotion()
+    #expect(stage.renderingPaused)
+}

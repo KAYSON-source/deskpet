@@ -52,6 +52,34 @@ import PetRender
     private var missedPresence: PetEvent?
     /// Mac 正在睡眠（合盖、休眠）
     package private(set) var systemAsleep = false
+    private var displaysAsleep = false
+    // 无屏的动作自测需要真实时间推进。只有隔离副本 + 离屏自测 + 显式开关可用。
+    private var useTestClock = false
+    private var testFrameTimer: Timer?
+    var renderingPaused: Bool { isConcealed || systemAsleep || (displaysAsleep && !useTestClock) }
+
+    private func refreshTestClock() {
+        testFrameTimer?.invalidate()
+        testFrameTimer = nil
+        guard useTestClock, !renderingPaused else { return }
+        let timer = Timer(timeInterval: calm ? 1.0 / 30 : 1.0 / 60, repeats: true) { [weak self] timer in
+            guard let self else { timer.invalidate(); return }
+            MainActor.assumeIsolated { self.advanceFrame() }
+        }
+        testFrameTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    // 隐藏、显示器关闭、系统睡眠可重叠。最后一个原因解除后再一起恢复。
+    private func refreshActivity() {
+        lastAreaRead = 0
+        if useTestClock { refreshTestClock() }
+        link?.isPaused = renderingPaused
+        fullscreenTimer?.fireDate = renderingPaused ? .distantFuture : Date(timeIntervalSinceNow: 1)
+        lastTS = 0
+        skippedDT = 0
+        skipParity = false
+    }
 
     // MARK: 电脑联动的状态
     /// 派谁去（冷却、只派一只还是大家）
@@ -98,7 +126,8 @@ import PetRender
         let nc = NotificationCenter.default, ws = NSWorkspace.shared.notificationCenter
         nc.addObserver(self, selector: #selector(screensDidChange), name: NSApplication.didChangeScreenParametersNotification, object: nil)
         ws.addObserver(self, selector: #selector(willSleep), name: NSWorkspace.willSleepNotification, object: nil)
-        ws.addObserver(self, selector: #selector(screensDidChange), name: NSWorkspace.screensDidWakeNotification, object: nil)
+        ws.addObserver(self, selector: #selector(displaysDidSleep), name: NSWorkspace.screensDidSleepNotification, object: nil)
+        ws.addObserver(self, selector: #selector(displaysDidWake), name: NSWorkspace.screensDidWakeNotification, object: nil)
         ws.addObserver(self, selector: #selector(didWake), name: NSWorkspace.didWakeNotification, object: nil)
     }
 
@@ -198,28 +227,31 @@ import PetRender
 
     package func start() {
         guard fullscreenTimer == nil else { return }
+        useTestClock = PetStore.offscreenTest && ProcessInfo.processInfo.environment["TUFTY_TEST_CLOCK"] == "1"
         let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, !self.systemAsleep else { return }
+                guard let self, !self.renderingPaused else { return }
                 // 拔插途中可能短暂无屏，系统未再次通知时也能恢复帧回调。
-                if self.link == nil { self.screensDidChange() }
+                if self.link == nil && !self.useTestClock { self.screensDidChange() }
                 self.checkFullscreen()
             }
         }
         t.tolerance = 0.3
         RunLoop.main.add(t, forMode: .common)
         fullscreenTimer = t
+        refreshActivity()
         makeLink(on: NSScreen.screens.first { !$0.visibleFrame.isEmpty })
     }
 
     private func makeLink(on screen: NSScreen?) {
+        guard !useTestClock else { return }
         link?.invalidate()
         link = nil
         guard let scr = screen else { return }
         let l = scr.displayLink(target: self, selector: #selector(step(_:)))
         l.preferredFrameRateRange = Self.frameRange(calm: calm)
         l.add(to: .main, forMode: .common)
-        l.isPaused = isConcealed || systemAsleep
+        l.isPaused = renderingPaused
         link = l
         lastTS = 0
     }
@@ -238,16 +270,28 @@ import PetRender
         }
         missedPresence = nil
         syncTagalong()
-        link?.isPaused = on || systemAsleep
+        refreshActivity()
+    }
+
+    @objc private func displaysDidSleep() {
+        displaysAsleep = true
+        refreshActivity()
+    }
+
+    @objc private func displaysDidWake() {
+        displaysAsleep = false
+        refreshActivity()
+        screensDidChange()
     }
 
     // MARK: 系统事件
 
     /// 接上 / 拔掉显示器、改分辨率：重新挂每帧回调；跑到已经不存在的屏幕上的桌宠叫回主屏幕
     @objc package func screensDidChange() {
-        guard !systemAsleep else { return }
+        guard !systemAsleep, !displaysAsleep else { return }
         let screens = NSScreen.screens.filter { !$0.visibleFrame.isEmpty }
         if fullscreenTimer != nil { makeLink(on: screens.first) }
+        lastAreaRead = 0
         screenAreas = []
         platforms = []
         lastPlatformPoll = 0
@@ -284,14 +328,14 @@ import PetRender
     @objc package func willSleep() {
         guard !systemAsleep else { return }
         systemAsleep = true
-        link?.isPaused = true
+        refreshActivity()
         for a in actors where !a.isConcealed { a.freezeStats() }
     }
 
     @objc package func didWake() {
         guard systemAsleep else { return }
         systemAsleep = false
-        lastTS = 0
+        refreshActivity()
         for a in actors where !a.isConcealed { a.catchUpStats() }
         screensDidChange()
     }
@@ -341,6 +385,7 @@ import PetRender
     package func spawnFood(near a: PetController? = nil) {
         guard !isConcealed, let a = a ?? deskActors.randomElement() ?? follower,
               actors.contains(where: { $0 === a }) else { return }
+        requestMotion()
         if a.isFollowing { a.feedDirectly(); return }
         let p = a.foodDropPoint()
         let e = ["🍙", "🍰", "🍓", "🍗", "🍩", "🧋", "🍜"].randomElement()!
@@ -403,12 +448,13 @@ import PetRender
 
     // MARK: 每帧
 
-    // visibleFrame 会查询系统工作区。同一帧内每块屏幕只读一次，帧外操作始终读实时值。
+    // 同一帧共享屏幕列表。安静时短暂复用系统工作区，屏幕通知和直接交互立即失效。
+    private var lastAreaRead: CFTimeInterval = 0
+    private(set) var frameScreens: [NSScreen]?
     private var frameAreas: [ObjectIdentifier: CGRect] = [:]
-    private var updatingFrame = false
 
     func workArea(of screen: NSScreen) -> CGRect {
-        guard updatingFrame else { return screen.visibleFrame }
+        guard frameScreens != nil else { return screen.visibleFrame }
         let key = ObjectIdentifier(screen)
         if let area = frameAreas[key] { return area }
         let area = screen.visibleFrame
@@ -417,18 +463,28 @@ import PetRender
     }
 
     @objc private func step(_ l: CADisplayLink) {
-        guard l === link, !systemAsleep, !isConcealed else { return }
+        guard l === link else { return }
+        advanceFrame()
+    }
+
+    private func advanceFrame() {
+        guard !renderingPaused else { return }
         let now = CACurrentMediaTime()
         let dt = lastTS == 0 ? 1.0 / 60 : min(0.05, now - lastTS)
         lastTS = now
-        updatingFrame = true
-        defer {
-            updatingFrame = false
+        // 同一帧统一提交。各骨骼仍自行控制隐式动画，气泡和粒子的显式动画照常运行。
+        CATransaction.begin()
+        if !calm || now - lastAreaRead >= 0.1 || lastAreaRead == 0 {
             frameAreas.removeAll(keepingCapacity: true)
+            lastAreaRead = now
+        }
+        frameScreens = NSScreen.screens
+        defer {
+            frameScreens = nil
+            CATransaction.commit()
         }
         updateFoods(dt)
         pollPlatforms(now)
-        updateSocial(now)
         // 只有跟班在跑、桌面上的都安静着：桌面上的照旧一秒 30 帧（隔一帧更新一次），不被跟班拉到 60
         let tag = tagalong.flatMap { $0.shown ? $0 : nil }      // 藏着的跟班不算、也不更新
         let halfRate = calmBeforeTag && tag?.isCalm == false
@@ -438,7 +494,9 @@ import PetRender
         } else {
             let adt = min(0.1, dt + skippedDT)
             skippedDT = 0
-            for a in actors { a.update(adt, now: now, platforms: platforms) }
+            updateSocial(now)
+            let pointer = NSEvent.mouseLocation
+            for a in actors { a.update(adt, now: now, platforms: platforms, pointer: pointer) }
         }
         if let t = tag {
             // 屏幕的可用区域一秒读一次（Dock 显示 / 隐藏会变；每帧都读不值得）
@@ -479,9 +537,18 @@ import PetRender
     /// 帧率：平时最多 60（120Hz 屏上也不跑 120，桌宠看不出区别、耗电翻倍）；
     /// 全部安静时降到 30。鼠标一靠近、有东西动起来，下一帧就回到 60
     private(set) var calm = false
+
+    // 直接操作立即申请活动帧率，避免等下一次静止帧或跟班的隔帧更新。
+    func requestMotion() {
+        lastAreaRead = 0
+        calmBeforeTag = false
+        setCalm(false)
+    }
+
     private func setCalm(_ on: Bool) {
         guard on != calm else { return }
         calm = on
+        if useTestClock { refreshTestClock() }
         link?.preferredFrameRateRange = Self.frameRange(calm: on)
     }
 
@@ -492,7 +559,13 @@ import PetRender
 
     /// 读窗口位置：平时一秒 4 次；有桌宠站在窗口上时一秒 15 次，拖动窗口时它跟得上
     private func pollPlatforms(_ now: CFTimeInterval) {
-        guard windowPlay, actors.contains(where: { !$0.isFollowing }) else { return }
+        guard windowPlay else { return }
+        // 睡在桌面或已经贴边时不需要查其他应用的窗口。趴在窗口上的仍要跟随。
+        guard actors.contains(where: { !$0.isFollowing && ($0.isPerched || ($0.mode != .sleeping && $0.mode != .docked)) }) else {
+            if !platforms.isEmpty { platforms = [] }
+            lastPlatformPoll = 0
+            return
+        }
         let perched = actors.contains { $0.isPerched }
         guard now - lastPlatformPoll >= (perched ? 1.0 / 15 : 0.25) else { return }
         lastPlatformPoll = now
@@ -525,12 +598,21 @@ import PetRender
         let pets = zip(live, ids).map { $0.social(id: $1) }
 
         let edible = edibleFoods
-        let wants = pets.map { p in ![.sleeping, .dragging, .falling, .excited].contains(p.mode) }
-        let targets = Social.assignFood(pets: zip(pets, wants).map { ($0.x, $1) }, foods: edible.map(\.pos.x))
-        let racing = Social.racing(targets)
+        if edible.isEmpty {
+            for a in live {
+                a.targetFood = nil
+                a.racing = false
+            }
+        } else {
+            let wants = pets.map { p in ![.sleeping, .dragging, .falling, .excited].contains(p.mode) }
+            let targets = Social.assignFood(pets: zip(pets, wants).map { ($0.x, $1) }, foods: edible.map(\.pos.x))
+            let racing = Social.racing(targets)
+            for (k, a) in live.enumerated() {
+                a.targetFood = targets[k].map { edible[$0] }
+                a.racing = racing[k]
+            }
+        }
         for (k, a) in live.enumerated() {
-            a.targetFood = targets[k].map { edible[$0] }
-            a.racing = racing[k]
             a.sleepSpot = live.count > 1 ? Social.sleepSpot(for: pets[k], among: pets) : nil
             a.waitForBuddy = live.count > 1 && Social.waitsForBuddy(pets[k], among: pets)
         }
@@ -725,6 +807,6 @@ import PetRender
     private func mainArea() -> CGRect { (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame ?? .zero }
 }
 
-@MainActor func screen(containing p: CGPoint) -> NSScreen? {
-    NSScreen.screens.first { $0.frame.insetBy(dx: 0, dy: -1).contains(p) } ?? NSScreen.main ?? NSScreen.screens.first
+@MainActor func screen(containing p: CGPoint, on screens: [NSScreen] = NSScreen.screens) -> NSScreen? {
+    screens.first { $0.frame.insetBy(dx: 0, dy: -1).contains(p) } ?? NSScreen.main ?? screens.first
 }
