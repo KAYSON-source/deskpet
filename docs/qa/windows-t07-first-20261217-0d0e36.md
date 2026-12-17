@@ -1,5 +1,7 @@
 # Windows P0-2 · T07 首张高清造型专项诊断
 
+分支 codex/win-t07-first-20261217-0d0e36 · [诊断正文提交 747c5ecfeec53a05cb597909198cc4446001bdaa](https://github.com/KAYSON-source/deskpet/blob/747c5ecfeec53a05cb597909198cc4446001bdaa/docs/qa/windows-t07-first-20261217-0d0e36.md)
+
 2026-12-17 · [报告分支版本](https://github.com/KAYSON-source/deskpet/blob/codex/win-t07-first-20261217-0d0e36/docs/qa/windows-t07-first-20261217-0d0e36.md) · [第一轮](https://github.com/KAYSON-source/deskpet/blob/b41ce1aca9c6b4f95c03c932f8d06ba7a3c42346/docs/qa/windows-p0-20261217-7a8ac8.md) · [Mac 补测](https://github.com/KAYSON-source/deskpet/blob/794f02f62894e5a34c52b168799992da2ea97f36/docs/qa/mac-t07-first-1217a.md)
 
 **结论。第一轮测到的等待真实存在，主要来自首个 SKPaint 触发的 SkiaSharp 默认字体初始化。** 旧版在修图阶段已完成首次初始化，新版纯模型进程首次到头框页才触发初始化。受限账户显著放大了这项一次性开销。原基准没有运行应用启动时的托盘绘制，也没有挂载 WPF 创建页。不能根据 320.873 → 656.376 ms 推断正常应用慢了一倍。
