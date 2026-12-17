@@ -292,8 +292,7 @@ sealed partial class TuftyApp : IDisposable
                 Rename(r.Id, r.Name);
                 break;
             case PetAction.SetFollower sf:
-                Panel.Close();          // 收起面板，看它跑过来 / 掉回桌面
-                SetFollower(sf.Id is Guid fid ? ActorFor(fid) : null);
+                RequestFollower(sf.Id, closePanel: true);
                 break;
             case PetAction.Pomodoro pc:
                 Pomodoro(pc.Command);
@@ -776,18 +775,36 @@ sealed partial class TuftyApp : IDisposable
         return new(0, Text.One("menu.status.follower.title", ("名字", Stage.Follower?.Name ?? Text.One("menu.status.follower.title.none")))) { Sub = sub };
     }
 
-    /// 让某只当鼠标跟班（null = 不要跟班，原来那只掉回桌面）。全部隐藏着的时候先显示出来，不然看不见跟班
+    /// 明确传入 null 才解除跟班。全隐藏时只唤出选中的那只。
+    void RequestFollower(Guid? id, bool closePanel = false)
+    {
+        var actor = id is Guid key ? ActorFor(key) : null;
+        if (id != null && actor == null) return; // 过期的非空目标不是解除跟班
+        if (closePanel) Panel.Close();
+        SetFollower(actor);
+    }
+
     public void SetFollower(PetActor? a)
     {
-        if (a == Stage.Follower) return;
-        if (a != null && Stage.IsConcealed) Choose(new HashSet<Guid> { Identity(a) });
-        Stage.SetFollower(a);
+        if (a != null && !Stage.Actors.Contains(a)) return;
+        if (a != null && Stage.IsConcealed)
+        {
+            // 在解除隐藏之前一次换好名单和跟班，避免中间状态覆盖撤销快照。
+            var id = Identity(a);
+            ChangeDesk(() => ApplyDesk(new(new HashSet<Guid> { id }, id, false)));
+            if (Stage.IsConcealed) return;
+        }
+        else
+        {
+            if (a == Stage.Follower) return;
+            Stage.SetFollower(a);
+            SaveDesk();
+        }
         if (a != null)
         {
             var lines = Text.Lines("app.say.follow.start");
             a.SayImportant(lines[Random.Shared.Next(lines.Length)], 3.5, flavored: true);
         }
-        SaveDesk();
         RefreshUI();
     }
 
@@ -935,7 +952,7 @@ sealed partial class TuftyApp : IDisposable
             if (PetsWin.IsShown && now - lastPetsRefresh >= 1) { lastPetsRefresh = now; RefreshPets(); }
             if (SettingsWin.IsShown && now - lastSettingsRefresh >= 1) { lastSettingsRefresh = now; RefreshSettings(); }
             // 聊天框跟着桌宠走
-            if (ChatWin != null && now - lastChatTick >= 0.1) { lastChatTick = now; ChatTick(); }
+            if (ChatWin != null) ChatTick(now);
             BooksTick(now);
             Frames++;
             if (now - lastSave >= SaveEvery) { lastSave = now; SaveAllStats(); }
@@ -1619,7 +1636,7 @@ sealed partial class TuftyApp : IDisposable
                 break;
             }
             case SettingsAction.SetAutoHide h: SetAutoHide(h.On); break;
-            case SettingsAction.SetTagalong t: SetFollower(t.Id is Guid tid ? ActorFor(tid) : null); break;
+            case SettingsAction.SetTagalong t: RequestFollower(t.Id); break;
             case SettingsAction.SetTagalongSize ts: SetTagalongSize(ts.Size); break;
             case SettingsAction.SetWindowPlay w: if (w.On != Settings.WindowPlay) SetWindowPlay(w.On); break;
             case SettingsAction.SetReminders r:

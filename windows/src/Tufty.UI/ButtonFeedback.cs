@@ -61,6 +61,9 @@ internal sealed class ButtonFeedback(Button button) : Adorner(button)
 
     void Enabled(object sender, DependencyPropertyChangedEventArgs e) => Update(sender, EventArgs.Empty);
 
+    internal static bool CanAnimate(bool enabled, bool clientAnimation, bool highContrast)
+        => enabled && clientAnimation && !highContrast;
+
     internal static (double Scale, double Y) Motion(bool enabled, bool over, bool pressed, bool lift, bool animate)
         => !enabled || !animate ? (1, 0) : pressed ? (0.97, 0) : (1, over && lift ? -2 : 0);
 
@@ -68,7 +71,7 @@ internal sealed class ButtonFeedback(Button button) : Adorner(button)
     {
         bool over = button.IsEnabled && button.IsMouseOver;
         bool down = button.IsEnabled && button.IsPressed;
-        bool animate = SystemParameters.ClientAreaAnimation && !SystemParameters.HighContrast && button.IsEnabled;
+        bool animate = CanAnimate(button.IsEnabled, SystemParameters.ClientAreaAnimation, SystemParameters.HighContrast);
         if (over || down)
         {
             if (layer == null)

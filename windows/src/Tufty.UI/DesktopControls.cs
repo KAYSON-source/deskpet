@@ -118,6 +118,7 @@ public static partial class StickerPanelView
             var box = new CheckBox { Content = body, ToolTip = p.Name, VerticalContentAlignment = VerticalAlignment.Center,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch, Cursor = Cursors.Hand };
             box.Click += (_, _) => { m.Check(p.Id, box.IsChecked == true); Refresh(); };
+            AutomationProperties.SetAutomationId(box, $"Panel.Check.{p.Id:N}");
             checks[p.Id] = box;
             row.Children.Add(box);
             rows.Children.Add(row);

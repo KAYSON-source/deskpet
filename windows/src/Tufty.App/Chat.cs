@@ -19,7 +19,7 @@ sealed partial class TuftyApp
     static Guid ChatKey(PetActor a) => a.PetID ?? DefaultPetID;
     /// 自测：还有几只在回
     public int ChatsInFlight => chatTasks.Count;
-    double lastChatTick;
+    double lastChatIdleCheck;
     /// 自测：假装多久没碰键盘鼠标了
     public double? ChatIdleOverride { get; set; }
     /// 自测：上次发出去的聊天（人设之外的那部分）
@@ -53,15 +53,20 @@ sealed partial class TuftyApp
         ChatNote();
         a.Listen(true);
         w.Show(ChatBody(a), focus: !PetStore.IsTestCopy);
-        lastChatTick = Now;
+        lastChatIdleCheck = Now;
     }
 
     /// 跟着它（被拖走、掉下来）；它被收起、藏起来就关掉；你离开电脑一阵了也收起
-    void ChatTick()
+    void ChatTick(double now)
     {
         if (ChatWin is not { } w) return;
         if (ChatPet is not { } a || a.IsConcealed || !Stage.Actors.Contains(a)) { CloseChat(); return; }
-        if (!w.Model.Waiting && ChatIdleSeconds() > ChatAwayAfter) { CloseChat(); return; }
+        // 只限频系统空闲查询。位置必须与本帧舞台同步，包括下落和跟班。
+        if (now - lastChatIdleCheck >= 0.1)
+        {
+            lastChatIdleCheck = now;
+            if (!w.Model.Waiting && ChatIdleSeconds() > ChatAwayAfter) { CloseChat(); return; }
+        }
         w.Follow(ChatBody(a));
     }
 

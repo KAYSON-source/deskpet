@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -142,9 +143,42 @@ sealed class PanelWindow
         return w;
     }
 
+    ContextMenu? pendingMenu;
+    Guid? renderedPet;
+
+    static ContextMenu? OpenMenu(DependencyObject node)
+    {
+        if (node is FrameworkElement { ContextMenu: { IsOpen: true } menu }) return menu;
+        foreach (var child in LogicalTreeHelper.GetChildren(node).OfType<DependencyObject>())
+            if (OpenMenu(child) is { } open) return open;
+        return null;
+    }
+
+    void MenuClosed(object sender, RoutedEventArgs e)
+    {
+        if (pendingMenu == null) return;
+        pendingMenu.Closed -= MenuClosed;
+        pendingMenu = null;
+        // 让菜单项先完成点击派发。召回已关闭面板时不用再重建。
+        win?.Dispatcher.BeginInvoke(() => { if (IsShown) Rebuild(); });
+    }
+
     void Rebuild()
     {
         if (holder == null) return;
+        // 拆掉放置目标会强制关掉 WPF 菜单。仅在同一只宠物仍可召回时延后重建。
+        if (IsShown && !model.Concealed && model.Draft == null && model.Selected is { } pet
+            && pet.Id == renderedPet && pet.Status is not (PetStatus.Stored or PetStatus.Following)
+            && OpenMenu(holder) is { } menu)
+        {
+            if (pendingMenu == null)
+            {
+                pendingMenu = menu;
+                menu.Closed += MenuClosed;
+            }
+            return;
+        }
+        renderedPet = model.Selected?.Id;
         var panel = StickerPanelView.Build(model, glass ? StickerPanelView.Glass.Tinted : StickerPanelView.Glass.Solid);
         // 阴影单独一层，只留面板外面那一圈（玻璃纸面是半透明的，阴影不能透到面板里面去把它压暗）
         var shade = new Border
@@ -158,7 +192,11 @@ sealed class PanelWindow
             var inside = new RectangleGeometry(new Rect(e.NewSize), StickerPanelView.Radius, StickerPanelView.Radius);
             shade.Clip = new CombinedGeometry(GeometryCombineMode.Exclude, outside, inside);
         };
+        // 只在旧面板仍持有键盘焦点时交接，不从聊天框、菜单或别的应用抢焦点。
+        var target = holder.IsKeyboardFocusWithin && Keyboard.FocusedElement is ButtonBase old
+            ? StickerPanelView.FocusTarget(panel, old) : null;
         holder.Child = new Grid { Children = { shade, panel } };
+        if (target != null && win?.IsActive == true) target.Focus();
     }
 
     Window MakeGlass()

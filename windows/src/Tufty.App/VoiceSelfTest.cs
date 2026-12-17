@@ -150,8 +150,15 @@ sealed partial class ActionsSelfTest
 
         // 跟着它走；拖走了跟过去；离开电脑一阵收起
         a.Recall(new Vec(Main.Visible.MidX - 300 * Px, FloorY + 300 * Px));
-        // 它被叫回来要飞一会儿、落地：等它停稳了再看（中途也一直跟着，每 0.1 秒挪一次）
-        yield return Until(6, () => w != null && OnFloor(a) && Math.Abs((w.Pixels.Top + w.Pixels.Height / 2) - (-a.BodyFrame.MidY)) < 3 * Px);
+        // 每次 AfterFrame 都核对锚点，避免只在落地后才检查而漏掉追帧延迟。
+        int frames = 0, stale = 0;
+        yield return Until(6, () =>
+        {
+            frames++;
+            if (w == null || w.Anchor != a.BodyFrame) stale++;
+            return w != null && OnFloor(a) && Math.Abs((w.Pixels.Top + w.Pixels.Height / 2) - (-a.BodyFrame.MidY)) < 3 * Px;
+        });
+        r.Check("召回过程聊天框使用当帧身体位置", frames > 0 && stale == 0, $"过期 {stale}/{frames}");
         r.Check("它动了：聊天框跟过去", ok, w == null ? "" : $"{w.Pixels} / {a.BodyFrame}");
         app.ChatIdleOverride = 999;
         yield return Until(2, () => app.ChatWin == null);
