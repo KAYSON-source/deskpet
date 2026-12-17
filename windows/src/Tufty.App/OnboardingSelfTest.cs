@@ -113,11 +113,14 @@ sealed class OnboardingSelfTest(TuftyApp app, string outDir, string? photo) : Se
         var cm = cw.Model;
         yield return Until(60, () => !cm.Analyzing);
         r.Check("抠好直接到「修图」", cm.Step == CreateStep.TouchUp, $"{cm.Step} {cm.Error}");
+        // 修图 → 头部 → 造型 → 名字和性格 → 完成（每步都用默认的）
         cm.Next();
         yield return Until(30, () => !cm.Rendering);
-        cm.Next();
-        yield return Sleep(0.2);
-        cm.Next();
+        for (int i = 0; i < cm.Steps.Count && app.CreateWin != null; i++)
+        {
+            cm.Next();
+            yield return Until(5, () => !cm.Rendering);
+        }
         yield return Until(30, () => app.CreateWin == null);
         var pets = app.Store.ListPets();
         r.Check("做好了第一只", pets.Count == 1, $"{pets.Count}");

@@ -54,7 +54,7 @@ public sealed class CreatePage
                 CreateStep.Photo => new PhotoView(m),
                 CreateStep.TouchUp => new TouchUpView(m),
                 CreateStep.Head => new HeadView(m),
-                CreateStep.Outfit => new IdentityView(m),          // 造型那一步等 W2 的全身画法（现在不会走到这里）
+                CreateStep.Outfit => new OutfitView(m),
                 _ => new IdentityView(m),
             };
             body.Child = step.View;
@@ -844,6 +844,123 @@ public sealed class CreatePage
 
     // MARK: 名字和性格
 
+    // MARK: 造型（Mac OutfitStep）
+
+    sealed class OutfitView : IStepView
+    {
+        readonly CreateModel m;
+        readonly Grid grid = new() { MaxWidth = 716, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Top };
+        readonly TextBlock noFace;
+        double stageHeight = 150;
+        public FrameworkElement View { get; }
+
+        public OutfitView(CreateModel m)
+        {
+            this.m = m;
+            for (int i = 0; i < 3; i++) grid.ColumnDefinitions.Add(new ColumnDefinition());
+            for (int i = 0; i < 2; i++) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            noFace = UI.Label(Text.One("create.outfit.noFace"), DP.Callout, DP.Ink2, wrap: true, maxLines: 3);
+            noFace.TextAlignment = TextAlignment.Center;
+            noFace.Margin = new Thickness(0, DP.Space.M, 0, 0);
+            noFace.MaxWidth = 560;
+            noFace.HorizontalAlignment = HorizontalAlignment.Center;
+            // 提示放在最下面，卡片区占剩下的地方（Mac：VStack 里 GeometryReader + 提示）
+            var dock = new DockPanel { Margin = new Thickness(0, DP.Space.S, 0, 0) };
+            DockPanel.SetDock(noFace, Dock.Bottom);
+            dock.Children.Add(noFace);
+            var host = new Grid();
+            host.Children.Add(grid);
+            dock.Children.Add(host);
+            // 两行卡片要放得下：窗口矮的时候全身照跟着变矮（和 Mac 一样，文字那一截大约 94 点）
+            host.SizeChanged += (_, e) =>
+            {
+                double h = Math.Min(168, Math.Max(68, (e.NewSize.Height - DP.Space.M) / 2 - 94));
+                if (Math.Abs(h - stageHeight) > 1) { stageHeight = h; Update(); }
+            };
+            View = dock;
+            Update();
+        }
+
+        public void Update()
+        {
+            grid.Children.Clear();
+            int i = 0;
+            foreach (var (id, _) in BodyCatalog.All)
+            {
+                var card = StyleCard(id, m.Portraits.TryGetValue(id, out var img) ? img : null, m.Rendering, m.Style == id, stageHeight, () => m.Style = id);
+                card.Margin = new Thickness(i % 3 == 0 ? 0 : DP.Space.M / 2, i / 3 == 0 ? 0 : DP.Space.M / 2, i % 3 == 2 ? 0 : DP.Space.M / 2, i / 3 == 1 ? 0 : DP.Space.M / 2);
+                Grid.SetColumn(card, i % 3);
+                Grid.SetRow(card, i / 3);
+                grid.Children.Add(card);
+                i++;
+            }
+            // 没找到脸、也没自己框头：用头的造型会把整个人当成头（纸片人不用头，不提示）
+            noFace.Visibility = !m.HasFace && !m.HeadBoxIsCustom && m.Style != PetStyle.Paper ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+
+    /// 一种造型的选择卡（Mac StyleCard）：这套造型的小景 + 全身照，下面名字和一句话；选中的蓝边 + 右上角打勾
+    static Button StyleCard(PetStyle style, ImageSource? image, bool busy, bool selected, double stageHeight, Action click)
+    {
+        var stage = new Grid { Height = stageHeight, ClipToBounds = true };
+        stage.Clip = new RectangleGeometry(new Rect(0, 0, 4000, stageHeight), DP.Radius.M, DP.Radius.M);
+        stage.SizeChanged += (_, e) => stage.Clip = new RectangleGeometry(new Rect(0, 0, e.NewSize.Width, e.NewSize.Height), DP.Radius.M, DP.Radius.M);
+        stage.Children.Add(Sticker.Scenery(style));
+        stage.Children.Add(new Ellipse
+        {
+            Width = 74, Height = 10, Fill = DP.B(DP.Ink.Opacity(0.10)), VerticalAlignment = VerticalAlignment.Bottom,
+            Margin = new Thickness(0, 0, 0, 9), Effect = new System.Windows.Media.Effects.BlurEffect { Radius = 6 },
+        });
+        if (image != null)
+        {
+            var pic = new Image { Source = image, Stretch = Stretch.Uniform, Margin = new Thickness(8, 8, 8, 12), VerticalAlignment = VerticalAlignment.Bottom };
+            RenderOptions.SetBitmapScalingMode(pic, BitmapScalingMode.HighQuality);
+            stage.Children.Add(pic);
+        }
+        if (busy || image == null) stage.Children.Add(Spinner(18));
+
+        string name = BodyCatalog.Name(style), blurb = BodyCatalog.Blurb(style);
+        var sp = new StackPanel();
+        sp.Children.Add(stage);
+        var title = UI.Label(name, DP.Name, selected ? DP.AccentText : DP.Ink);
+        title.HorizontalAlignment = HorizontalAlignment.Center;
+        title.Margin = new Thickness(0, DP.Space.M, 0, 0);
+        sp.Children.Add(title);
+        var d = UI.Label(blurb, DP.Caption, DP.Ink2, wrap: true, maxLines: 2);
+        d.TextAlignment = TextAlignment.Center;
+        d.HorizontalAlignment = HorizontalAlignment.Center;
+        d.Margin = new Thickness(0, 3, 0, 2);
+        sp.Children.Add(d);
+
+        var g = new Grid();
+        var bd = new Border
+        {
+            Child = sp, Padding = new Thickness(DP.Space.S), CornerRadius = new CornerRadius(DP.Radius.L), Background = DP.B(DP.Surface),
+            BorderBrush = DP.B(selected ? DP.Accent : DP.Hairline), BorderThickness = new Thickness(selected ? 2 : 0.5),
+        };
+        g.Children.Add(bd);
+        if (selected)
+        {
+            var tick = new Grid { Width = 20, Height = 20, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 10, 10, 0) };
+            tick.Children.Add(new Ellipse { Fill = DP.B(DP.Accent) });
+            var ck = UI.Icon("checkmark", 10, DP.OnAccent);
+            ck.HorizontalAlignment = HorizontalAlignment.Center;
+            ck.VerticalAlignment = VerticalAlignment.Center;
+            tick.Children.Add(ck);
+            g.Children.Add(tick);
+        }
+        var b = new Button { Content = g, Template = Plain(), Cursor = Cursors.Hand, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        b.Click += (_, _) => click();
+        if (!selected)
+        {
+            b.MouseEnter += (_, _) => { bd.BorderBrush = DP.B(DP.Ink3.Opacity(0.6)); bd.BorderThickness = new Thickness(1); };
+            b.MouseLeave += (_, _) => { bd.BorderBrush = DP.B(DP.Hairline); bd.BorderThickness = new Thickness(0.5); };
+        }
+        AutomationProperties.SetName(b, name);
+        if (selected) AutomationProperties.SetItemStatus(b, "selected");
+        return b;
+    }
+
     sealed class IdentityView : IStepView
     {
         readonly CreateModel m;
@@ -867,7 +984,9 @@ public sealed class CreatePage
             });
             bubble.Children.Add(new Path { Data = Geometry.Parse("M0,0 L14,0 L7,8 Z"), Fill = DP.B(DP.Raised), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, -0.5, 0, 0) });
             left.Children.Add(bubble);
-            var stage = PortraitStage(m.HeadImage ?? m.Editor?.HeadPreview(), false, 300, out _, m.Style);
+            // 有全身照就给看穿着选好的造型的全身（Mac IdentityStep），还没画好就先看头
+            var full = m.Portraits.TryGetValue(m.Style, out var pic) ? pic : null;
+            var stage = PortraitStage(full ?? m.HeadImage ?? m.Editor?.HeadPreview(), false, 300, out _, m.Style);
             stage.Margin = new Thickness(0, 6, 0, 0);
             left.Children.Add(stage);
 

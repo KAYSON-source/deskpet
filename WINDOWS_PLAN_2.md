@@ -194,6 +194,7 @@ Mac 复核命令为 `TUFTY_TEXT_DIR="$PWD/text" .build/debug/Tufty --snapshot <�
 - 存档：`settings.json` 的 `defaultPetStyle`（和 Mac 同名同值，原样保留认不出的值，显示卫衣）；保存失败会提示并退回，不报成功。照片桌宠不受影响。
 - 头像：托盘、聊天框（新加 34 点头像，宽 320，和 Mac 一样）、宠物屋卡片、详情、造型格子用同一套造型的图；只缓存六张内置头像，换造型时打开着的聊天框和面板一起刷新。
 - 宠物屋、新建、设置页换成奶油纸面；卡片墙按 Mac 新版改成「造型小景 + 全身照」。
+- 新建向导补上「造型」一步（Mac OutfitStep）：六种造型用这张照片的全身照（后台画，不卡界面），没找到脸时提示；选的造型存进新桌宠。
 - 启动规则（全部隐藏后再双击不再像打不开）：见 [MAC_GAPS.md](windows/MAC_GAPS.md) 的「启动规则」一节。
 - 测试：单测 687 个全过（改前 658）；`--render-dango` 六套 × 十四动作 450 帧都在窗口里且和点击区域重叠，四种缩放（100 / 125 / 150 / 200%）出图看过，换状态那一帧头只挪 0.11–0.27 点；`--self-test-actions` 在测试副本上实跑（真窗口，不模拟键鼠）。
 - Windows 原生出图：[六套 × 十四动作](docs/design/dango-c/windows-actions.png) · [十二种表情](docs/design/dango-c/windows-faces.png)（`TuftyProto --render-dango`，100%；125 / 150 / 200% 同一命令另出）。

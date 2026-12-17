@@ -860,6 +860,17 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         r.Check("头部：有头部框、头像预览、素材做好了", m.Step == CreateStep.Head && m.HeadBox != null && m.HeadImage != null && m.Assets != null);
         SavePng(w.Render(), "create-head");
 
+        // 造型（Mac OutfitStep）：六张全身照在后台画好，选橘猫
+        m.Next();
+        yield return Until(30, () => !m.Rendering && m.Portraits.Count == BodyCatalog.All.Length);
+        var shots = BodyCatalog.All.Select(t => m.Portraits.TryGetValue(t.Id, out var i) ? i : null).ToList();
+        r.Check("造型：六种造型都有这张照片的全身照", m.Step == CreateStep.Outfit && shots.All(i => i != null) && shots.Distinct().Count() == shots.Count,
+                string.Join("、", BodyCatalog.All.Where(t => !m.Portraits.TryGetValue(t.Id, out var i) || i == null).Select(t => t.Name)));
+        m.Style = PetStyle.Cat;
+        yield return Sleep(0.2);
+        r.Check("造型：选了橘猫", m.Style == PetStyle.Cat && m.CanAdvance);
+        SavePng(w.Render(), "create-outfit");
+
         // 名字和性格
         m.Next();
         yield return Sleep(0.2);
@@ -878,6 +889,7 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         var na = stage.Actor(made.Id);
         r.Check("存了原图和修图记录、性格、抠图版本", app.Store.SourcePhotoPath(made.Id) != null && app.Store.LoadEdits(made.Id).Strokes.Count == 1
                 && made.Temper == PetPersonality.Clingy && made.Algo == Tufty.Studio.PhotoCutter.Version && made.HasFace);
+        r.Check("存的是选的造型（橘猫），桌面上也是", made.Style == PetStyle.Cat && stage.Actor(made.Id)?.Style == PetStyle.Cat, made.Style.RawValue);
         r.Check("新的那只到桌面上，说一句黏人的示范台词", na != null && na.LastSaid == Text.One("personality.clingy.sample"), na?.LastSaid ?? "");
         r.Check("界面里：能重新修图", app.PetInfos().FirstOrDefault(i => i.Id == made.Id)?.CanEditCutout == true);
         if (na != null) yield return Until(8, () => OnFloor(na));

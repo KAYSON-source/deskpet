@@ -58,7 +58,7 @@ public sealed record NewPet(string Photo, CutoutEdits Edits, PetAssets Assets, P
 
 /// 新建桌宠向导（也用来给已有的桌宠重新修图）的状态（和 Mac 版 DPCreateModel 一样）。
 /// 抠图、出图都交给 App 传进来的东西，这里只管走到哪一步、能不能往下走、界面上显示什么。
-/// Windows 上「造型」这一步要看全身照，全身的画法（W2）做好之前不放（withOutfit = false）
+/// 「造型」这一步（Mac OutfitStep）要看全身照：App 传进来 Portrait 才有这一步（withOutfit）
 public sealed class CreateModel
 {
     /// 给已有的这只重新修图（只有「修图」「头部」两步）；null = 新建
@@ -97,7 +97,14 @@ public sealed class CreateModel
     Task? renderTask;
 
     // 造型、名字、性格
-    public PetStyle Style { get; set; } = PetStyle.Hoodie;
+    PetStyle style = PetStyle.Hoodie;
+    public PetStyle Style { get => style; set { if (style != value) { style = value; Notify(); } } }
+    /// 这张照片穿每种造型的全身照（素材出来后在后台画好；Mac portraits）
+    public IReadOnlyDictionary<PetStyle, ImageSource?> Portraits { get; private set; } = new Dictionary<PetStyle, ImageSource?>();
+    /// 怎么画全身照（App 给；要能在后台线程调用，画好的图要 Freeze）。null = 没有「造型」这一步
+    public Func<PetAssets, PetStyle, ImageSource?>? Portrait { get; init; }
+    /// 出图工具用：直接给好全身照（不走后台出图）
+    public void UsePortraits(IReadOnlyDictionary<PetStyle, ImageSource?> ps) { Portraits = ps; Notify(); }
     public string Name { get; set; }
     public PetPersonality Personality { get; set; } = PetPersonality.Easygoing;
     public bool Finishing { get; private set; }
@@ -205,6 +212,7 @@ public sealed class CreateModel
         Editor = null;
         PreviewImage = null;
         Assets = null;
+        Portraits = new Dictionary<PetStyle, ImageSource?>();
         Notify();
         try
         {
@@ -362,8 +370,17 @@ public sealed class CreateModel
     {
         var a = await e.MakeAssets();
         if (gen != renderGeneration) return;              // 等的时候又改了，用后面那次的
+        Dictionary<PetStyle, ImageSource?> ps = [];
+        if (a != null && Portrait is { } draw)
+        {
+            // 六张全身照在后台画（每张几十毫秒，放在界面线程上会卡一下）
+            try { ps = await Task.Run(() => BodyCatalog.All.ToDictionary(t => t.Id, t => draw(a, t.Id))); }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { Console.Error.WriteLine($"Tufty: 新建向导的全身照没画出来：{ex.Message}"); }
+            if (gen != renderGeneration) return;
+        }
         Rendering = false;
         Assets = a;
+        Portraits = ps;
         Notify();
     }
 

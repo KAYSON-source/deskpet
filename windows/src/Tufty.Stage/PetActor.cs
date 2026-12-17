@@ -67,6 +67,9 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
     internal bool WaitForBuddy;
     /// 最后说的一句话（自测用）
     public string LastSaid { get; private set; } = "";
+    readonly Queue<string> recentSaid = new();
+    /// 最近说的几句（自测用：它自己闲聊一句也不会把要找的那句盖掉）
+    public IReadOnlyCollection<string> RecentSaid => recentSaid;
 
     public PetMode Mode => brain.Mode;
     public double Hunger => brain.Hunger;
@@ -383,6 +386,8 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
     {
         if (flavored) s = PersonaFlavor.Apply(s, Persona, voiceRng);
         LastSaid = s;
+        recentSaid.Enqueue(s);
+        while (recentSaid.Count > 6) recentSaid.Dequeue();
         if (IsFollowing) { tagalong?.Say(s, duration); return; }
         // 气泡只放在屏幕内可见的那部分窗口里（躲边时窗口有一半在屏幕外）
         var vf = CurrentScreen().Visible;
