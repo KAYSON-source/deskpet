@@ -103,6 +103,7 @@ public sealed class CreateModel
     Task<PetAssets?>? assetTask;
     public PetStyle HeadStyle => Style == PetStyle.Paper ? PetStyle.Hoodie : Style;
     public ImageSource? HeadPortrait => Portraits.GetValueOrDefault(HeadStyle) ?? HeadImage;
+    CreateStep? renderingStep;
     Task? renderTask;
 
     // 造型、名字、性格
@@ -180,7 +181,7 @@ public sealed class CreateModel
 
     public void Back()
     {
-        if (IsFirst || Finishing) return;
+        if (closed || IsFirst || Finishing || Stroking) return;
         Go(Steps[Index - 1]);
     }
 
@@ -188,7 +189,7 @@ public sealed class CreateModel
     public void Jump(CreateStep s)
     {
         int i = Steps.ToList().IndexOf(s);
-        if (i < 0 || Finishing) return;
+        if (closed || i < 0 || Finishing || Stroking) return;
         if (i < Index) Go(s); else if (i == Index + 1) Next();
     }
 
@@ -197,7 +198,7 @@ public sealed class CreateModel
         pause?.Cancel();
         Step = s;
         if (s is CreateStep.TouchUp or CreateStep.Head) RefreshPreview();
-        if (s < CreateStep.Head) { renderGeneration++; Rendering = false; }
+        if (Rendering && renderingStep != s) { renderGeneration++; Rendering = false; }
         if (s == CreateStep.Head) RefreshHead();
         if (s >= CreateStep.Head) RenderIfStale();
         Notify();
@@ -325,8 +326,7 @@ public sealed class CreateModel
     /// 鼠标按下（照片上的归一化坐标，原点左上）
     public void StrokeBegan(Point p)
     {
-        if (Editor is not { } e) return;
-        if (Finishing || closed) return;
+        if (!MayEdit || Editor is not { } e) return;
         Invalidate();
         Stroking = true;
         e.BeginStroke(Erase, Brush, p);
@@ -350,9 +350,10 @@ public sealed class CreateModel
         EditsChanged();
     }
 
-    public void Undo() { Editor?.Undo(); EditsChanged(); }
-    public void Redo() { Editor?.Redo(); EditsChanged(); }
-    public void ResetStrokes() { Editor?.ResetStrokes(); EditsChanged(); }
+    bool MayEdit => !closed && !Finishing && !Stroking && Editor != null;
+    public void Undo() { if (MayEdit) { Editor?.Undo(); EditsChanged(); } }
+    public void Redo() { if (MayEdit) { Editor?.Redo(); EditsChanged(); } }
+    public void ResetStrokes() { if (MayEdit) { Editor?.ResetStrokes(); EditsChanged(); } }
 
     /// 笔刷大小：[ 变小，] 变大
     public void NudgeBrush(bool bigger)
@@ -459,6 +460,8 @@ public sealed class CreateModel
     {
         if (closed || Finishing || Editor is not { } e) return;
         if (Assets != null && (Portrait == null || Wanted().All(Portraits.ContainsKey))) return;
+        if (Rendering && renderingStep == Step) return;
+        renderingStep = Step;
         Rendering = true;
         renderTask = Render(AssetsFor(e), ++renderGeneration, work.Token);
     }
@@ -471,7 +474,8 @@ public sealed class CreateModel
         if (a != null && Portrait is { } draw)
         {
             var ps = new Dictionary<PetStyle, ImageSource?>(Portraits);
-            while (Wanted().Where(id => !ps.ContainsKey(id)).Cast<PetStyle?>().FirstOrDefault() is { } id)
+            // 每画完一张重新读取当前选择，用户刚选中的造型排到下一张。
+            while (Wanted().Where(id => !ps.ContainsKey(id)).Select(id => (PetStyle?)id).FirstOrDefault() is { } id)
             {
                 ImageSource? image;
                 try { image = await Task.Run(() => draw(a, id), token); }

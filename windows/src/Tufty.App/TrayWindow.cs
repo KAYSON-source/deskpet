@@ -30,15 +30,9 @@ sealed unsafe class TrayWindow : IDisposable
     /// 资源管理器重启后任务栏会发这个消息：托盘图标要重新放
     readonly uint taskbarCreated = AppNative.RegisterWindowMessageW("TaskbarCreated");
     nint icon;
-    bool added, dimmed;
-    int remainingRetries;
-
-    public void RetryRegistration()
-    {
-        if (added || remainingRetries <= 0) return;
-        remainingRetries--;
-        Register();
-    }
+    bool dimmed;
+    readonly TrayRegistration registration = new();
+    public void RetryRegistration() => registration.Retry(SendTray);
     string tip = "Tufty";
 
     /// 左键点了托盘图标：屏幕上的位置（Windows 坐标）
@@ -84,37 +78,33 @@ sealed unsafe class TrayWindow : IDisposable
     {
         dimmed = dim;
         tip = tooltip;
-        remainingRetries = 3;
-        return Register();
-    }
-
-    bool Register()
-    {
         MakeIcon();
-        var d = Data(AppNative.NIF_ICON | AppNative.NIF_TIP | AppNative.NIF_SHOWTIP | AppNative.NIF_MESSAGE);
-        if (added)
-        {
-            if (AppNative.Shell_NotifyIconW(AppNative.NIM_MODIFY, &d) != 0) return true;
-            Remove();
-        }
-        if (AppNative.Shell_NotifyIconW(AppNative.NIM_ADD, &d) == 0) return false;
-        d.uVersion = AppNative.NOTIFYICON_VERSION_4;
-        added = true;
-        if (AppNative.Shell_NotifyIconW(AppNative.NIM_SETVERSION, &d) == 0)
-        {
-            Remove();
-            return false;
-        }
-        return true;
+        return registration.Show(SendTray);
     }
 
-    public bool IconShown => added;
-    public bool Displays(bool hidden, string tooltip) => added && dimmed == hidden && tip == tooltip;
+    bool SendTray(TrayRegistration.Request request)
+    {
+        uint command = request switch
+        {
+            TrayRegistration.Request.Add => AppNative.NIM_ADD,
+            TrayRegistration.Request.Modify => AppNative.NIM_MODIFY,
+            TrayRegistration.Request.SetVersion => AppNative.NIM_SETVERSION,
+            TrayRegistration.Request.Delete => AppNative.NIM_DELETE,
+            _ => throw new ArgumentOutOfRangeException(nameof(request)),
+        };
+        var d = Data(command == AppNative.NIM_DELETE ? 0 :
+            AppNative.NIF_ICON | AppNative.NIF_TIP | AppNative.NIF_SHOWTIP | AppNative.NIF_MESSAGE);
+        if (command == AppNative.NIM_SETVERSION) d.uVersion = AppNative.NOTIFYICON_VERSION_4;
+        return AppNative.Shell_NotifyIconW(command, &d) != 0;
+    }
+
+    public bool IconShown => registration.Active;
+    public bool Displays(bool hidden, string tooltip) => registration.Active && dimmed == hidden && tip == tooltip;
 
     /// 托盘图标在屏幕上的中心（Windows 坐标）；图标收在「隐藏的图标」里或者拿不到时 null
     public (int X, int Y)? IconCenter()
     {
-        if (!added) return null;
+        if (!registration.Active) return null;
         var id = new NOTIFYICONIDENTIFIER { cbSize = (uint)sizeof(NOTIFYICONIDENTIFIER), hWnd = Hwnd, uID = TrayId };
         RECT r;
         if (AppNative.Shell_NotifyIconGetRect(&id, &r) != 0 || r.Width <= 0 || r.Height <= 0) return null;
@@ -128,14 +118,6 @@ sealed unsafe class TrayWindow : IDisposable
         var d = new NOTIFYICONDATAW { cbSize = (uint)sizeof(NOTIFYICONDATAW), hWnd = Hwnd, uID = TrayId, uFlags = flags, uCallbackMessage = TrayCallback, hIcon = icon };
         AppNative.Put(d.szTip, 128, tip);
         return d;
-    }
-
-    void Remove()
-    {
-        if (!added) return;
-        var d = Data(0);
-        AppNative.Shell_NotifyIconW(AppNative.NIM_DELETE, &d);
-        added = false;
     }
 
     /// 任务栏是浅色的（白底黑字）
@@ -335,8 +317,8 @@ sealed unsafe class TrayWindow : IDisposable
         }
         if (msg == taskbarCreated && taskbarCreated != 0)
         {
-            added = false;                          // 资源管理器重启了：图标没了，重新放
-            Show(dimmed, tip);
+            MakeIcon();
+            registration.Show(SendTray, restarted: true);
             return 0;
         }
         switch (msg)
@@ -368,7 +350,7 @@ sealed unsafe class TrayWindow : IDisposable
             case Native.WM_SETTINGCHANGE:
                 // 工作区变了（任务栏挪了、自动隐藏）、深浅色换了
                 DisplayChanged?.Invoke();
-                if (added) Show(dimmed, tip);
+                if (registration.Active) Show(dimmed, tip);
                 break;
         }
         return Native.DefWindowProcW(h, msg, wp, lp);
@@ -377,7 +359,7 @@ sealed unsafe class TrayWindow : IDisposable
     public void Dispose()
     {
         AppNative.UnregisterHotKey(Hwnd, HotKeyId);
-        Remove();
+        registration.Remove(SendTray);
         if (icon != 0) AppNative.DestroyIcon(icon);
         Native.DestroyWindow(Hwnd);
     }

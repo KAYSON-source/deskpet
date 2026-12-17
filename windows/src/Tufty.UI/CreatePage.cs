@@ -39,12 +39,23 @@ public sealed class CreatePage
     public void Rebuild()
     {
         shownStep = null;
+        footerState = null;
+        root.Background = Sticker.Paper();
         Refresh();
+    }
+
+    (CreateStep, bool, bool, string?, string?)? footerState;
+    void RefreshFooter()
+    {
+        var current = (m.Step, m.Finishing, m.CanAdvance, m.Blocker, m.Error);
+        if (footerState == current) return;
+        footerState = current;
+        footer.Child = Footer();
     }
 
     void Refresh()
     {
-        root.Background = Sticker.Paper();
+        body.IsEnabled = !m.Finishing;
         if (shownStep != m.Step)
         {
             shownStep = m.Step;
@@ -58,10 +69,11 @@ public sealed class CreatePage
                 _ => new IdentityView(m),
             };
             body.Child = step.View;
-            if (step is IdentityView iv) iv.Footer = () => footer.Child = Footer();
+            if (step is IdentityView iv) iv.Footer = RefreshFooter;
         }
         else step?.Update();
-        footer.Child = Footer();
+        RefreshFooter();
+        if (m.ConfirmingCancel == (overlay.Child != null)) return;
         overlay.Child = m.ConfirmingCancel ? ConfirmCard() : null;
         overlay.Background = m.ConfirmingCancel ? DP.B(new DPColor(0x000000, 0x000000, DP.Dark ? 0.45 : 0.25)) : null;
     }
@@ -949,11 +961,11 @@ public sealed class CreatePage
         };
         g.Children.Add(bd);
         var tick = new Grid { Width = 20, Height = 20, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 10, 10, 0) };
-            tick.Children.Add(new Ellipse { Fill = DP.B(DP.Accent) });
-            var ck = UI.Icon("checkmark", 10, DP.OnAccent);
-            ck.HorizontalAlignment = HorizontalAlignment.Center;
-            ck.VerticalAlignment = VerticalAlignment.Center;
-            tick.Children.Add(ck);
+        tick.Children.Add(new Ellipse { Fill = DP.B(DP.Accent) });
+        var ck = UI.Icon("checkmark", 10, DP.OnAccent);
+        ck.HorizontalAlignment = HorizontalAlignment.Center;
+        ck.VerticalAlignment = VerticalAlignment.Center;
+        tick.Children.Add(ck);
         g.Children.Add(tick);
         var b = new Button { Content = g, Template = Plain(), Cursor = Cursors.Hand, HorizontalContentAlignment = HorizontalAlignment.Stretch };
         b.Click += (_, _) => click();

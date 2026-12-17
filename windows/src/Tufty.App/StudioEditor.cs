@@ -42,7 +42,13 @@ sealed class StudioEditor(CutoutEditor e, Func<PetAssets, PetAssets>? finish = n
             return await Task.Run(() =>
             {
                 var a = PhotoCutter.Render(draft, edits);
-                token.ThrowIfCancellationRequested();
+                if (token.IsCancellationRequested)
+                {
+                    // 尚未交给绘制器或存档，没有其他使用者。无独立头图时两个字段共用一张图。
+                    if (!ReferenceEquals(a.Head, a.Body)) a.Head.Dispose();
+                    a.Body.Dispose();
+                    token.ThrowIfCancellationRequested();
+                }
                 return finish != null ? finish(a) : a;
             }, token);
         }
