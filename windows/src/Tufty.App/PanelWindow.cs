@@ -75,6 +75,7 @@ sealed class PanelWindow
     {
         if (win is not { IsVisible: true }) return;
         win.Hide();
+        model.CancelSelection();
         glassWin?.Hide();
         OnClose?.Invoke();
     }
@@ -135,7 +136,7 @@ sealed class PanelWindow
             autoClosedAt = DateTime.UtcNow;
             Close();
         };
-        w.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { Close(); e.Handled = true; } };
+        w.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { if (model.Draft != null) model.CancelSelection(); else Close(); e.Handled = true; } };
         // 内容变了，高度跟着变：底边（贴任务栏那边）不动
         w.SizeChanged += (_, e) => { if (w.IsVisible && e.HeightChanged && lastAnchor is { } a) Place(a.X, a.Y); };
         return w;

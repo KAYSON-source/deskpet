@@ -14,9 +14,13 @@ public sealed unsafe class Win32Desktop : IDesktop
     public IReadOnlyList<ScreenInfo> Screens => screens;
 
     /// 重新读一遍屏幕（接上拔掉显示器、改缩放、任务栏挪了、自动隐藏）。变了返回 true
-    public bool RefreshScreens()
+    public bool RefreshScreens() => RefreshScreens(out _);
+
+    // 枚举失败时舞台仍保留上一帧，但不能再按旧屏幕列表发起召回。
+    public bool RefreshScreens(out bool available)
     {
         var now = global::Tufty.Stage.Screens.Read();
+        available = now.Count > 0;
         if (now.Count > 0 && now.SequenceEqual(screens)) return false;
         if (now.Count > 0) screens = now;
         return true;

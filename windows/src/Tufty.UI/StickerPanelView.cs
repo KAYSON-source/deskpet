@@ -17,7 +17,7 @@ namespace Tufty.UI;
 /// 宽 352、左右留白 20、圆角 25；四个操作依次是投喂、聊天、哄睡 / 叫醒、找到它；收起、换成朋友在头像右键菜单。
 /// 外观两种：Glass.Solid = 不透明纸面（关了透明效果、高对比度、离屏出图）；Glass.Tinted = 半透明纸面，
 /// 底下由窗口的系统亚克力（Acrylic）负责柔化；Glass.Simulated = 出图时拿一张壁纸模糊后模拟玻璃
-public static class StickerPanelView
+public static partial class StickerPanelView
 {
     public enum Glass { Solid, Tinted, Simulated }
 
@@ -35,25 +35,30 @@ public static class StickerPanelView
             if (sp.Children.Count > 0) e.Margin = new Thickness(e.Margin.Left, e.Margin.Top + gap, e.Margin.Right, e.Margin.Bottom);
             sp.Children.Add(e);
         }
-        Add(Header(m, pet), 0);
-        if (pet != null)
+        if (m.Draft != null) Add(Manager(m), 0);
+        else
         {
-            Add(Stats(pet), 18);
-            if (pet.Status == PetStatus.Stored) Add(StoredBlock(m, pet), 18);
-            else Add(Actions(pet, m.Concealed, m.Perform, width - 2 * Inset), 18);
-            var groups = new StackPanel();
-            groups.Children.Add(new Border { Height = 1, Background = DP.B(Pal.Line), SnapsToDevicePixels = true, Margin = new Thickness(0, 0, 0, 10) });
-            if (pet.Status != PetStatus.Stored && m.CanFollow) groups.Children.Add(FollowRow(m, pet));
-            groups.Children.Add(ShowHideRow(m));
-            if (m.Pomodoro is { } pomo)
+            Add(Header(m, pet), 0);
+            if (pet != null)
             {
-                var card = PomodoroBlock(pomo, c => m.Perform(new PetAction.Pomodoro(c)));
-                card.Margin = new Thickness(0, 8, 0, 0);
-                groups.Children.Add(card);
+                Add(Stats(pet), 18);
+                if (pet.Status == PetStatus.Stored) Add(StoredBlock(m, pet), 18);
+                else Add(Actions(pet, m.Concealed, m.Perform, width - 2 * Inset, m.Displays), 18);
+                var groups = new StackPanel();
+                groups.Children.Add(new Border { Height = 1, Background = DP.B(Pal.Line), SnapsToDevicePixels = true, Margin = new Thickness(0, 0, 0, 10) });
+                if (pet.Status != PetStatus.Stored && m.CanFollow) groups.Children.Add(FollowRow(m, pet));
+                if (pet.Status == PetStatus.Following) groups.Children.Add(FollowHint());
+                groups.Children.Add(Visibility(m, pet));
+                if (m.Pomodoro is { } pomo)
+                {
+                    var card = PomodoroBlock(pomo, c => m.Perform(new PetAction.Pomodoro(c)));
+                    card.Margin = new Thickness(0, 8, 0, 0);
+                    groups.Children.Add(card);
+                }
+                Add(groups, 18);
             }
-            Add(groups, 18);
+            Add(Footer(m, width), 18);
         }
-        Add(Footer(m), 18);
         sp.Margin = new Thickness(Inset, 21, Inset, 20);
 
         var shell = new Grid { Width = width };
@@ -214,7 +219,8 @@ public static class StickerPanelView
         return 4 * (widest + 8) + 3 * 7 <= width ? 4 : 2;
     }
 
-    public static FrameworkElement Actions(PetInfo pet, bool concealed, Action<PetAction> perform, double width = Width - 2 * Inset)
+    public static FrameworkElement Actions(PetInfo pet, bool concealed, Action<PetAction> perform, double width = Width - 2 * Inset,
+        Func<IReadOnlyList<(nint Handle, string Name)>>? displays = null)
     {
         bool asleep = pet.Status == PetStatus.Sleeping, following = pet.Status == PetStatus.Following;
         string[] labels = [Text.One("panel.action.feed"), Text.One("panel.sticker.chat"),
@@ -245,8 +251,16 @@ public static class StickerPanelView
         Tile(labels[2], asleep ? Glyph.Kind.Wake : Glyph.Kind.Moon, new(0x70509F, 0xD8BEFF), new(0xEDE7FE, 0x433956), new PetAction.ToggleSleep(pet.Id),
              following, Text.One(following ? "panel.action.sleep.help.following" : asleep ? "panel.action.wake.help" : "panel.action.sleep.help"));
         Tile(labels[3], Glyph.Kind.Pin, new(0x327255, 0xA1E4BF), new(0xE0F4EA, 0x23493E), new PetAction.Recall(pet.Id),
-             following, Text.One(following ? "panel.action.recall.help.following" : "panel.action.recall.help"));
-        return grid;
+             following, Text.One(following ? "panel.action.recall.help.following" : "panel.recall.help"));
+        if (displays == null) return grid;
+        var arrow = RecallMenu((Button)grid.Children[3], pet.Id, perform, displays);
+        var shell = new Grid();
+        for (int i = 0; i < 4 / cols; i++) shell.RowDefinitions.Add(new RowDefinition());
+        Grid.SetRowSpan(grid, shell.RowDefinitions.Count);
+        Grid.SetRow(arrow, shell.RowDefinitions.Count - 1);
+        shell.Children.Add(grid);
+        shell.Children.Add(arrow);
+        return shell;
     }
 
     /// 彩色操作块：圆角 18、最小高 75，一道很淡的白边和小阴影；悬停略深，按下缩一点，用不了淡到 0.45
@@ -306,24 +320,6 @@ public static class StickerPanelView
         row.IsEnabled = !m.Concealed;
         if (m.Concealed) row.Opacity = 0.45;
         row.ToolTip = on ? Text.One("ui.followRow.on") : m.FollowerName is { } f ? Text.One("ui.followRow.other", ("名字", f)) : Text.One("ui.followRow.off");
-        return row;
-    }
-
-    static FrameworkElement ShowHideRow(PanelModel m)
-    {
-        var row = Choice(Glyph.Kind.Eye, Text.One("panel.sticker.all"), Text.One("ui.showHide.show"), Text.One("ui.showHide.hide"), m.Concealed,
-                         () => m.Perform(new PetAction.ToggleConcealed()));
-        AutomationProperties.SetName(row, Text.One("panel.showHide.title"));
-        AutomationProperties.SetItemStatus(row, Text.One(m.Concealed ? "ui.showHide.value.hidden" : "ui.showHide.value.shown"));
-        if (m.HideKeys is { } keys)
-        {
-            string combo = string.Join("+", keys);
-            AutomationProperties.SetAcceleratorKey(row, combo);
-            AutomationProperties.SetHelpText(row, Text.One("ui.showHide.keysLabel", ("按键", combo)));
-        }
-        // 快捷键在提示里（和 Mac 一样）：Ctrl+Alt+P 照常能用
-        row.ToolTip = Text.One(m.Concealed ? "panel.showHide.detail.hidden" : "panel.showHide.detail.shown")
-                      + (m.HideKeys is { } k ? " · " + string.Join("+", k) : "");
         return row;
     }
 
@@ -449,9 +445,9 @@ public static class StickerPanelView
         };
     }
 
-    // MARK: 底部：头像（五只以上三张 + 余量菜单）+ 新建一只
+    // MARK: 底部：头像（五只以上三张 + 管理列表）+ 新建一只
 
-    static FrameworkElement Footer(PanelModel m)
+    static FrameworkElement Footer(PanelModel m, double width)
     {
         var dock = new DockPanel { LastChildFill = true };
         if (m.HasCreate)
@@ -482,18 +478,12 @@ public static class StickerPanelView
             string label = Text.One("panel.sticker.more", ("数量", $"{more.Count}"));
             mb.ToolTip = label;
             AutomationProperties.SetName(mb, label);
-            var menu = new ContextMenu();
-            foreach (var p in more)
-            {
-                var i = new MenuItem { Header = p.Name };
-                var id = p.Id;
-                i.Click += (_, _) => m.Select(id);
-                menu.Items.Add(i);
-            }
-            mb.ContextMenu = menu;
-            mb.Click += (_, _) => { menu.PlacementTarget = mb; menu.Placement = PlacementMode.Top; menu.IsOpen = true; };
+            mb.Click += (_, _) => m.BeginSelection();
             row.Children.Add(mb);
         }
+        row.Margin = new Thickness(3);
+        for (int i = 0; i < row.Children.Count; i++)
+            ((Button)row.Children[i]).Margin = new Thickness(0, 0, i == row.Children.Count - 1 ? 0 : width < 330 ? 5 : 10, 0);
         dock.Children.Add(row);
         return dock;
     }
