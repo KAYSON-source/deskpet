@@ -14,6 +14,7 @@ sealed record TrayItem(int Id, string? Text, bool Checked = false, bool Enabled 
     public IReadOnlyList<TrayItem>? Sub { get; init; }
     public uint? Swatch { get; init; }
     public bool Radio { get; init; }
+    public Guid? FollowerId { get; init; }
 }
 
 /// 一个看不见的窗口：任务栏右下角的托盘图标、全局快捷键，还有系统的通知（睡眠 / 醒来、屏幕变了、任务栏重启了、深浅色换了）都交给它。

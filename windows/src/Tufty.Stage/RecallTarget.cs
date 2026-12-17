@@ -15,8 +15,10 @@ public static class RecallTarget
         var v = target.Visible;
         double scale = target.Scale;
         double dx = Math.Min(v.Width / 2, 90 * scale * petScale);
-        double dy = Math.Min(v.Height / 2, 220 * scale * Math.Max(1, petScale));
-        if (pointer && mouse != null)
+        // 指针失联时仍回到来源屏的安全落点，不把过期坐标夹到角落。
+        bool nearPointer = pointer && mouse != null;
+        double dy = Math.Min(v.Height / 2, 220 * scale * (nearPointer ? petScale : Math.Max(1, petScale)));
+        if (nearPointer)
             return new(Math.Clamp(cursor.X + dx, v.MinX + dx, v.MaxX - dx),
                 Math.Clamp(cursor.Y - 20 * scale, v.MinY + Math.Min(12 * scale, dy), v.MaxY - dy));
         return new(v.MidX, v.MaxY - dy);
