@@ -160,10 +160,14 @@ private struct DPPetsGrid: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: DP.Space.l + 4) {
+            VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 12) {
-                    StickerTitle(symbol: "pawprint", title: Tr.s("pets.grid.title"),
-                                 detail: DPPetsModel.summary(model.pets, concealed: model.concealed))
+                    HStack(spacing: 10) {
+                        Image(systemName: "pawprint.fill").font(.system(size: 20)).rotationEffect(.degrees(-12))
+                            .foregroundStyle(DPColor(0x99531D, 0xFFCE8E)).frame(width: 42, height: 42)
+                            .background(DPColor(0xFFEDCF, 0x503C29), in: Circle()).accessibilityHidden(true)
+                        Text(Tr.s("pets.grid.title")).font(DP.display).foregroundStyle(StickerPalette.ink)
+                    }
                     Spacer()
                     Button { model.perform(.importPack) } label: { Label(Tr.s("pets.grid.import"), systemImage: "tray.and.arrow.down") }
                         .dpButton(.secondary)
@@ -175,24 +179,31 @@ private struct DPPetsGrid: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 200, maximum: 280), spacing: DP.Space.l)],
                           alignment: .leading, spacing: DP.Space.l) {
                     ForEach(model.pets) { p in DPPetCard(model: model, pet: p) }
-                    NewPetCard { model.perform(.newPet) }
+                    if model.pets.count < 3 { NewPetCard { model.perform(.newPet) } }
                 }
             }
             .padding(.horizontal, 28)
-            .padding(.top, 40)       // 标题栏（红绿灯）的位置
+            .padding(.top, 35)       // 标题栏（红绿灯）的位置
             .padding(.bottom, 28)
         }
     }
 
     /// 「全部桌宠 显示 | 隐藏」：一直在这里（隐藏了才冒出个「显示」按钮的话，平时就找不到隐藏在哪）
+    private var visibilityTitle: String {
+        if model.concealed { return Tr.s("pets.showHide.title.hidden") }
+        if !model.pets.isEmpty && DPPetsModel.onDeskCount(model.pets) == model.pets.count {
+            return Tr.s("pets.showHide.title.shown")
+        }
+        return DPPetsModel.summary(model.pets, concealed: false)
+    }
+
     private var showHideBar: some View {
         HStack(spacing: 10) {
             Image(systemName: model.concealed ? "eye.slash" : "eye").font(.system(size: 18)).foregroundStyle(StickerPalette.key).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(model.concealed ? Tr.s("pets.showHide.title.hidden") : Tr.s("pets.showHide.title.shown")).font(DP.headline).foregroundStyle(DP.ink)
-                Text(model.concealed ? Tr.s("pets.showHide.detail.hidden")
-                                     : Tr.s("pets.showHide.detail.shown"))
-                    .font(DP.caption).foregroundStyle(DP.ink3)
+                Text(visibilityTitle).font(DP.headline).foregroundStyle(DP.ink)
+                Text(Tr.s("panel.visibility.hint")).font(DP.caption).foregroundStyle(StickerPalette.muted)
+                    .help(model.concealed ? Tr.s("pets.showHide.detail.hidden") : Tr.s("pets.showHide.detail.shown"))
             }
             Spacer()
             DPShowHideSwitch(concealed: model.concealed, keys: model.hideKeys) { model.perform(.toggleConcealed) }
@@ -239,15 +250,15 @@ private struct DPPetCard: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .saturation(stored ? 0.65 : 1)
-                .opacity(stored ? 0.84 : 1)
+                .saturation(stored ? 0.93 : 1)
+                .opacity(stored ? 0.97 : 1)
                 .shadow(color: .black.opacity(0.08), radius: 3, y: 3)
                 DPChip("Lv \(pet.level)", symbol: "star.fill", tone: .accent)
                     .help(Tr.s("pets.card.level.help", ["等级": pet.bondTitle]))
                     .accessibilityRepresentation { Text(Tr.s("pets.card.level.a11y", ["级数": "\(pet.level)", "等级": pet.bondTitle])) }
                     .padding(8)
             }
-            .frame(height: 116)
+            .frame(height: 126)
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             .task(id: DPCardPreviewKey(pet)) {
                 await Task.yield()
@@ -257,12 +268,21 @@ private struct DPPetCard: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(pet.name).font(DP.name).foregroundStyle(StickerPalette.ink).lineLimit(1).help(pet.name)
-                    if pet.status != .onDesk { DPStatusChip(pet.status).fixedSize() }
+                    Spacer(minLength: 0)
+                    DPStatusChip(pet.status).fixedSize()
                 }
                 Text(pet.moodLine).font(DP.callout).foregroundStyle(StickerPalette.muted).lineLimit(1)
             }
-            DPStatBar(.hunger, value: pet.hunger, compact: true)
-            DPStatBar(.affection, value: pet.affection, compact: true)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 14) {
+                    StickerStat(stat: .hunger, value: pet.hunger, food: true)
+                    StickerStat(stat: .affection, value: pet.affection, food: false)
+                }
+                VStack(spacing: 6) {
+                    DPStatBar(.hunger, value: pet.hunger, compact: true)
+                    DPStatBar(.affection, value: pet.affection, compact: true)
+                }
+            }
             HStack(spacing: 6) {
                 primaryButton
                 Spacer(minLength: 0)
@@ -273,10 +293,10 @@ private struct DPPetCard: View {
             }
             .padding(.top, 2)
         }
-        .padding(DP.Space.m + 2)
+        .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(DP.surface, in: shape)
-        .overlay { shape.strokeBorder(DP.hairline.color(scheme), lineWidth: 0.5) }
+        .overlay { shape.strokeBorder(pet.status.isOnDesk ? StickerPalette.key.opacity(0.42) : DP.hairline.opacity(0.6), lineWidth: pet.status.isOnDesk ? 1.2 : 0.7) }
         .dpShadow(1)
         .contentShape(shape)
         .dpFeedback(radius: DP.Radius.l, lift: 1)
@@ -323,7 +343,7 @@ private struct NewPetCard: View {
                 Text(Tr.s("pets.newCard.title")).font(DP.headline).foregroundStyle(DP.ink)
                 Text(Tr.s("pets.newCard.detail")).font(DP.caption).foregroundStyle(DP.ink3)
             }
-            .frame(maxWidth: .infinity, minHeight: 301)
+            .frame(maxWidth: .infinity, minHeight: 284)
             .background(DP.ink.color(scheme).opacity(0.025), in: shape)
             .overlay {
                 shape.strokeBorder(DP.ink3.color(scheme).opacity(0.45),
@@ -401,8 +421,12 @@ private struct DPPetDetail: View {
                     .frame(width: 236)
 
                     VStack(alignment: .leading, spacing: DP.Space.l + 2) {
-                        identity
-                        bond
+                        VStack(alignment: .leading, spacing: 15) {
+                            identity
+                            bond
+                        }
+                        .padding(18)
+                        .dpGlass(cornerRadius: 22, sticker: true)
                         actions
                         record
                         if !pet.isDefault {
@@ -551,11 +575,10 @@ private struct DPPetDetail: View {
                 if let d = pet.dayCount() { DPChip(Tr.s("pets.detail.dayCount", ["天数": "\(d)"]), symbol: "calendar") }
                 if !pet.isDefault { PersonalityMenu(model: model, pet: pet) }
             }
-            VStack(alignment: .leading, spacing: 10) {
-                DPStatBar(.hunger, value: pet.hunger)
-                DPStatBar(.affection, value: pet.affection)
+            HStack(spacing: 24) {
+                StickerStat(stat: .hunger, value: pet.hunger, food: true)
+                StickerStat(stat: .affection, value: pet.affection, food: false)
             }
-            .frame(maxWidth: 360)
             Text(bondHint).font(DP.caption).foregroundStyle(DP.ink3)
         }
     }
@@ -583,10 +606,13 @@ private struct DPPetDetail: View {
             // 和菜单栏面板同一组按钮；全部隐藏时灰掉，旁边就是「显示 | 隐藏」
             VStack(alignment: .leading, spacing: 10) {
                 DPPetActionGrid(pet: pet, pets: model.pets, disabled: model.concealed, perform: model.perform)
-                    .frame(maxWidth: 360)
+                    .frame(maxWidth: .infinity)
+                if pet.status == .following && !model.concealed {
+                    Text(Tr.s("panel.manage.followHint")).font(DP.caption).foregroundStyle(StickerPalette.muted)
+                }
                 DPFollowRow(pet: pet, follower: model.pets.first { $0.status == .following }?.name,
                             disabled: model.concealed, perform: model.perform)
-                    .frame(maxWidth: 360)
+                    .frame(maxWidth: .infinity)
                 if model.concealed {
                     HStack(spacing: 10) {
                         Text(Tr.s("pets.detail.concealedHint")).font(DP.caption).foregroundStyle(DP.ink3)
@@ -609,7 +635,7 @@ private struct DPPetDetail: View {
             .padding(.vertical, DP.Space.m)
             .background(DP.surface, in: RoundedRectangle(cornerRadius: DP.Radius.m, style: .continuous))
             .overlay { RoundedRectangle(cornerRadius: DP.Radius.m, style: .continuous).strokeBorder(DP.hairline, lineWidth: 0.5) }
-            .frame(maxWidth: 420)
+            .frame(maxWidth: .infinity)
         }
     }
 

@@ -105,8 +105,8 @@ private struct StepPill: View {
                 Text(title).font(DP.text(12, state == .current ? .semibold : .medium))
                     .foregroundStyle(state == .current ? StickerPalette.key : StickerPalette.muted)
             }
-            .padding(.vertical, 3)
-            .padding(.horizontal, 4)
+            .padding(.vertical, 6)
+            .padding(.horizontal, 6)
             .background(Capsule().fill(state == .current ? DP.accentSoft : DP.ink.opacity(0)))
             .contentShape(Capsule())
         }
@@ -128,8 +128,8 @@ private struct CreateFooter: View {
                 .dpButton(.ghost)
                 .disabled(model.finishing)
             Spacer(minLength: DP.Space.m)
-            let problem = model.blocker ?? (model.step == .photo ? nil : model.error)
-            Label(problem ?? model.step.hint, systemImage: problem == nil ? "lightbulb" : "exclamationmark.circle")
+            let problem = model.step == .photo ? nil : (model.blocker ?? model.error)
+            Label(problem ?? model.step.hint, systemImage: problem != nil ? "exclamationmark.circle" : model.step == .photo ? "lock" : "lightbulb")
                 .font(DP.caption)
                 .foregroundStyle(problem == nil ? DP.ink2 : DP.brick)
                 .lineLimit(2)
@@ -190,8 +190,8 @@ private struct PhotoStep: View {
     private var dropZone: some View {
         let shape = RoundedRectangle(cornerRadius: DP.Radius.l, style: .continuous)
         return ZStack {
-            shape.fill(targeted ? DP.accentSoft.color(scheme) : DP.surface.color(scheme))
-            shape.strokeBorder(targeted ? DP.accent.color(scheme) : DP.ink3.color(scheme).opacity(0.5),
+            shape.fill(targeted ? DP.accentSoft.color(scheme) : DP.surface.color(scheme).opacity(0.83))
+            shape.strokeBorder(targeted ? DP.accent.color(scheme) : StickerPalette.key.color(scheme).opacity(0.45),
                                style: StrokeStyle(lineWidth: targeted ? 2 : 1.2, dash: [7, 5]))
             if let thumb = model.thumbnail {
                 chosen(thumb)
@@ -207,12 +207,22 @@ private struct PhotoStep: View {
 
     private var empty: some View {
         VStack(spacing: DP.Space.m) {
-            Image(systemName: "photo.on.rectangle.angled")
-                .font(.system(size: 36, weight: .medium))
-                .frame(width: 82, height: 82)
-                .background(StickerPalette.soft, in: RoundedRectangle(cornerRadius: 26))
-                .foregroundStyle(DP.accentText)
-            Text(Tr.s("create.photo.drop.title")).font(DP.headline).foregroundStyle(DP.ink)
+            ZStack {
+                RoundedRectangle(cornerRadius: 20).fill(DPColor(0xFFDF9F, 0x64432C))
+                    .frame(width: 90, height: 96).rotationEffect(.degrees(-14)).offset(x: -13)
+                Image(systemName: "photo.fill")
+                    .font(.system(size: 46, weight: .medium)).foregroundStyle(StickerPalette.key)
+                    .frame(width: 94, height: 96)
+                    .background(StickerPalette.soft, in: RoundedRectangle(cornerRadius: 20))
+                    .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(.white.opacity(0.88), lineWidth: 4) }
+                    .rotationEffect(.degrees(8)).offset(x: 8)
+                Image(systemName: "pawprint.fill").font(.system(size: 19))
+                    .foregroundStyle(DPColor(0x99531D, 0xFFCE8E)).frame(width: 40, height: 40)
+                    .background(DPColor(0xFFEDCF, 0x503C29), in: Circle())
+                    .overlay { Circle().strokeBorder(.white, lineWidth: 2) }
+                    .rotationEffect(.degrees(12)).offset(x: 48, y: 34)
+            }.padding(.bottom, 15).accessibilityHidden(true)
+            Text(Tr.s("create.photo.drop.title")).font(DP.titleFont(19, .bold)).foregroundStyle(DP.ink)
             Text(Tr.s("create.photo.drop.formats")).font(DP.callout).foregroundStyle(DP.ink3)
             Button(Tr.s("create.photo.choose")) { model.pickPhoto() }
                 .dpButton(.primary, size: .large)
@@ -262,6 +272,7 @@ private struct PhotoStep: View {
                 Tip(symbol: "face.smiling", text: Tr.s("create.photo.tips.clear"))
                 Tip(symbol: "figure.stand", text: Tr.s("create.photo.tips.body"))
                 Tip(symbol: "person.2", text: Tr.s("create.photo.tips.group"))
+                Divider()
                 Tip(symbol: "lock.fill", text: Tr.s("create.photo.tips.local"))
             }
         }
@@ -299,7 +310,11 @@ private struct Tip: View {
     let text: String
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: symbol).font(.system(size: 12, weight: .semibold)).foregroundStyle(DP.accentText).frame(width: 18)
+            Image(systemName: symbol).font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(symbol == "lock.fill" ? DPColor(0x307158, 0x9AE4BF) : StickerPalette.key)
+                .frame(width: 28, height: 28)
+                .background(symbol == "lock.fill" ? DPColor(0xDFF3EA, 0x21463F) : StickerPalette.soft, in: Circle())
+                .accessibilityHidden(true)
             Text(text).font(DP.callout).foregroundStyle(DP.ink2).fixedSize(horizontal: false, vertical: true)
         }
     }

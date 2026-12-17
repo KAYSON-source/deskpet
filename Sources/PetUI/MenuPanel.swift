@@ -436,13 +436,13 @@ package struct DPPetActionGrid: View {
         let following = pet.status == .following
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
             DPActionTile(Tr.s("panel.action.feed"), symbol: "fork.knife", tint: DP.amber) { perform(.feed(pet.id)) }
-            DPActionTile(sleeping ? Tr.s("panel.action.wake") : Tr.s("panel.action.sleep"), symbol: sleeping ? "sun.max.fill" : "moon.fill", tint: DP.ink2) {
+            DPActionTile(sleeping ? Tr.s("panel.action.wake") : Tr.s("panel.action.sleep"), symbol: sleeping ? "sun.max.fill" : "moon.fill", tint: DPColor(0x70509F, 0xD8BEFF)) {
                 perform(.toggleSleep(pet.id))
             }
             .disabled(following)
             .opacity(following && !disabled ? 0.45 : 1)
             .help(following ? Tr.s("panel.action.sleep.help.following") : sleeping ? Tr.s("panel.action.wake.help") : Tr.s("panel.action.sleep.help"))
-            DPActionTile(Tr.s("panel.action.recall"), symbol: "arrow.down.to.line", tint: DP.accentText) { perform(.recall(pet.id)) }
+            DPActionTile(Tr.s("panel.action.recall"), symbol: "mappin.and.ellipse", tint: DPColor(0x327255, 0xA1E4BF)) { perform(.recall(pet.id)) }
                 .disabled(following)
                 .opacity(following && !disabled ? 0.45 : 1)
                 .help(following ? Tr.s("panel.action.recall.help.following") : Tr.s("panel.action.recall.help"))

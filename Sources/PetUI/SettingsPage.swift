@@ -25,10 +25,15 @@ package struct DPSettingsPage: View {
         ForEach(DPSettingsSection.allCases, id: \.self) { section in
             let (title, symbol) = destination(section)
             Button { model.scrollTarget = section } label: {
-                Label(title, systemImage: symbol)
-                    .font(DP.headline).foregroundStyle(StickerPalette.ink)
+                HStack(spacing: 10) {
+                    Image(systemName: symbol).font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(StickerPalette.key).frame(width: 32, height: 32)
+                        .background(StickerPalette.soft, in: RoundedRectangle(cornerRadius: 11))
+                        .accessibilityHidden(true)
+                    Text(title).font(DP.headline).foregroundStyle(StickerPalette.ink)
+                }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.vertical, 9).contentShape(Rectangle())
+                    .padding(.vertical, 4).contentShape(Rectangle())
             }
         }
     }
@@ -39,7 +44,7 @@ package struct DPSettingsPage: View {
             HStack(alignment: .top, spacing: 0) {
                 if wide {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Tufty").font(DP.display).foregroundStyle(StickerPalette.key)
+                        Label("Tufty", systemImage: "pawprint.fill").font(DP.display).foregroundStyle(StickerPalette.key)
                         Divider().padding(.vertical, 6)
                         shortcuts.buttonStyle(DPPressStyle(radius: 8, lift: 0))
                     }
@@ -193,7 +198,10 @@ private struct ThemeTile: View {
                                 Circle().fill([t.amber, t.rose, t.sage][i].color(scheme)).frame(width: 6, height: 6)
                             }
                         }
-                        Capsule().fill(t.accent.color(scheme)).frame(width: 34, height: 9)
+                        HStack(spacing: 5) {
+                            Image(systemName: "pawprint.fill").font(.system(size: 11))
+                            Capsule().frame(width: 28, height: 6)
+                        }.foregroundStyle(t.accent.color(scheme)).accessibilityHidden(true)
                     }
                     .padding(8)
                     .frame(maxWidth: .infinity, alignment: .leading)

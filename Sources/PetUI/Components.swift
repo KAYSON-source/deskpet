@@ -514,7 +514,7 @@ package struct DPActionTile: View {
             .frame(height: 38)
             .background {
                 RoundedRectangle(cornerRadius: DP.Radius.m, style: .continuous)
-                    .fill(DP.raised.color(scheme).opacity(scheme == .dark ? 0.55 : 0.7))
+                    .fill(tint.color(scheme).opacity(scheme == .dark ? 0.17 : 0.11))
             }
             .overlay {
                 RoundedRectangle(cornerRadius: DP.Radius.m, style: .continuous)
