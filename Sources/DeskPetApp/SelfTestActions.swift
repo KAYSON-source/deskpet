@@ -855,7 +855,7 @@ import PetStage
         for p in [a, b] { here(p); p.noteInteraction(); p.force(.idle, duration: 5) }
         check("番茄钟默认开着、能开关", app.settings.isOn(.pomodoro) && app.linkInfos().first { $0.id == "pomodoro" }?.ready == true)
         app.settings.pomodoro = Pomodoro(lengths: .init(focus: 5, shortBreak: 3, longBreak: 3))
-        check("没开始：菜单栏只有图标", app.statusItem.button?.title.isEmpty == true)
+        check("没开始：菜单栏只有图标", app.statusButton?.title.isEmpty == true)
         check("面板上有番茄钟一块", app.panelModel.pomodoro?.phase == .idle || app.pomodoroInfo()?.phase == .idle)
 
         await panelShot("p01-面板-番茄钟没开始")
@@ -866,7 +866,7 @@ import PetStage
         let both = await waitUntil(3) { [a, b].allSatisfy { $0.activity == .reading } }
         check("两只都拿起书（一只比一只晚一点）", both)
         await wait(1200)
-        let title = app.statusItem.button?.title ?? ""
+        let title = app.statusButton?.title ?? ""
         check("菜单栏显示剩余时间", title.contains("0:0"), "「\(title)」")
         let menu = app.pomodoroMenuItem()
         check("右键菜单里有番茄钟：暂停 / 跳过 / 结束", menu?.title.hasPrefix("番茄钟：专注中") == true
@@ -882,7 +882,7 @@ import PetStage
         check("暂停：放下书、不再安静", down && stage.quiet.reason != .focus)
         await wait(1500)
         check("暂停时不走", abs(app.settings.pomodoro.remaining(now: Date()) - left) < 0.01 && app.pomodoroTimer == nil)
-        check("菜单栏显示暂停", app.statusItem.button?.title.contains("⏸") == true)
+        check("菜单栏显示暂停", app.statusButton?.title.contains("⏸") == true)
         await panelShot("p03-面板-番茄钟暂停")
         app.panelWindow.close()
         app.pomodoro(.resume)
@@ -917,7 +917,7 @@ import PetStage
         app.pomodoro(.stop)
         let stopped = await waitUntil(3) { [a, b].allSatisfy { $0.activity == nil } }
         check("结束：停下、放下书、菜单栏只剩图标", app.settings.pomodoro.phase == .idle && app.pomodoroTimer == nil
-              && stopped && app.statusItem.button?.title.isEmpty == true)
+              && stopped && app.statusButton?.title.isEmpty == true)
         check("结束后不再安静", stage.quiet.reason != .focus)
 
         // 在设置里关掉番茄钟：正在走的停下，菜单里也没有了

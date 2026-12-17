@@ -8,7 +8,48 @@ import PetRender
 import PetVoice
 
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    var statusItem: NSStatusItem!
+    var statusItem: NSStatusItem?
+    // 隔离自测用普通按钮，避免更改 macOS 按应用记住的菜单栏可见性。
+    private lazy var testButton = NSButton()
+    var statusButton: NSButton? { PetStore.offscreenTest ? testButton : statusItem?.button }
+    private var backgroundLaunch = false
+
+    static func isBackgroundLaunch(_ event: NSAppleEventDescriptor?) -> Bool {
+        guard let event else { return false }
+        let source = event.paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?.enumCodeValue
+        return [AEKeyword(keyAELaunchedAsLogInItem), AEKeyword(keyAELaunchedAsServiceItem)].contains {
+            source == $0 || event.paramDescriptor(forKeyword: $0) != nil
+        }
+    }
+
+    static func restoresHiddenPets(event: NSAppleEventDescriptor?, background: Bool) -> Bool {
+        !background && !isBackgroundLaunch(event)
+            && (event == nil || event?.eventID == AEEventID(kAEOpenApplication))
+    }
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        backgroundLaunch = Self.isBackgroundLaunch(NSAppleEventManager.shared().currentAppleEvent)
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        guard launched, !Self.isBackgroundLaunch(event) else { return false }
+        restoreFromAppIcon()
+        return false
+    }
+
+    func restoreFromAppIcon() {
+        if let item = statusItem, !item.isVisible { item.isVisible = true }
+        if stage.isConcealed { setPetsHidden(false) }
+        if stage.allHidden { stage.setAllDocked(false) }
+        let screens = NSScreen.screens.map(\.visibleFrame)
+        if stage.deskActors.contains(where: { !Stage.isVisible($0.windowFrame, on: screens) }) {
+            stage.screensDidChange()
+        }
+        updateStatusIcon()
+        showPanel()
+    }
+
     /// 番茄钟每秒走一下（没在走时是 nil）
     var pomodoroTimer: Timer?
     /// 右键菜单栏图标弹出的完整菜单（老样子，什么都能找到）
@@ -120,7 +161,11 @@ import PetVoice
             self?.tallyDirty = true
         }
         stage.faceMaker = { FaceRig.frames(for: $0) }
-        if settings.petsHidden { stage.setConcealed(true) }   // 上次是隐藏着退出的：继续藏着
+        // 开机、文件导入和隔离测试沿用上次的状态。主动打开隐藏中的应用时，在初始化完成后恢复。
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        let restoreHidden = settings.petsHidden && !isTestCopy
+            && Self.restoresHiddenPets(event: event, background: backgroundLaunch)
+        if settings.petsHidden { stage.setConcealed(true) }
 
         // 上次在桌面上的那几只；一只都没有就放第一只；还没上传过照片就放默认团子
         let pets = store.listPets()
@@ -138,14 +183,17 @@ import PetVoice
         if settings.tagalongOn, let a = stage.actor(id: settings.tagalongID) { stage.setFollower(a) }
         saveDesk()
 
-        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        if PetStore.offscreenTest { statusItem.isVisible = false }
-        statusItem.button?.image = Self.statusImage()
+        if !PetStore.offscreenTest {
+            let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+            statusItem = item
+            if !isTestCopy && !item.isVisible { item.isVisible = true }
+        }
+        updateStatusIcon()
         classicMenu.delegate = self
         classicMenu.autoenablesItems = false     // 做不了的项自己灰掉（不让它消失），见 menuNeedsUpdate
-        statusItem.button?.target = self
-        statusItem.button?.action = #selector(statusClicked)
-        statusItem.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        statusItem?.button?.target = self
+        statusItem?.button?.action = #selector(statusClicked)
+        statusItem?.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         panelModel = DPMenuModel(hideKeys: nil) { [weak self] in self?.perform($0) }
         panelWindow = DPMenuPanelWindow(model: panelModel)
         panelWindow.onClose = { [weak self] in self?.panelRefresh?.invalidate(); self?.panelRefresh = nil }
@@ -358,6 +406,8 @@ import PetVoice
             pendingOpen = nil
             NSApp.activate()
             openPack(u)
+        } else if restoreHidden && !firstRun {
+            restoreFromAppIcon()
         }
     }
 
@@ -1036,20 +1086,22 @@ import PetVoice
     }
 
     /// 菜单栏图标：系统的爪印符号，做成模板图，深色 / 浅色菜单栏都由系统上色（🐾 表情是深色的，深色菜单栏上看不清）
-    static func statusImage() -> NSImage? {
-        let img = NSImage(systemSymbolName: "pawprint.fill", accessibilityDescription: "Tufty")?
+    static func statusImage(hidden: Bool) -> NSImage? {
+        let img = NSImage(systemSymbolName: hidden ? "eye.slash.fill" : "pawprint.fill", accessibilityDescription: "Tufty")?
             .withSymbolConfiguration(.init(pointSize: 14, weight: .semibold))
         img?.isTemplate = true
         return img
     }
 
-    /// 隐藏时菜单栏图标变淡，提示「桌宠在这里，点开能叫出来」
+    /// 隐藏时换成清晰的闭眼标记，仍可点击。
     func updateStatusIcon() {
-        guard let b = statusItem?.button else { return }
-        b.appearsDisabled = stage.isConcealed
+        guard let b = statusButton else { return }
+        b.image = Self.statusImage(hidden: stage.isConcealed)
+        b.imagePosition = b.title.isEmpty ? .imageOnly : .imageLeading
         let k = hideKey?.spec.display
         b.toolTip = stage.isConcealed ? k.map { Tr.s("menu.status.tooltip.hidden.key", ["快捷键": $0]) } ?? Tr.s("menu.status.tooltip.hidden")
                                       : k.map { Tr.s("menu.status.tooltip.key", ["快捷键": $0]) } ?? "Tufty"
+        b.setAccessibilityLabel(stage.isConcealed ? "Tufty · " + Tr.s("menu.info.mood.hidden") : "Tufty")
     }
 
     @objc private func toggleAutoHide() { setAutoHide(!stage.autoHide) }
@@ -1223,21 +1275,20 @@ import PetVoice
         let e = NSApp.currentEvent
         if e?.type == .rightMouseUp || e?.modifierFlags.contains(.control) == true {
             panelWindow.close()
-            statusItem.menu = classicMenu      // 临时挂上菜单再点一下，菜单关掉后拿下来（不然左键也会弹菜单）
-            statusItem.button?.performClick(nil)
+            statusItem?.menu = classicMenu      // 临时挂上菜单再点一下，菜单关掉后拿下来（不然左键也会弹菜单）
+            statusItem?.button?.performClick(nil)
             return
         }
         if panelWindow.isShown { panelWindow.close() } else if !panelWindow.justAutoClosed { showPanel() }
     }
 
     func menuDidClose(_ menu: NSMenu) {
-        if menu === classicMenu { statusItem.menu = nil }
+        if menu === classicMenu { statusItem?.menu = nil }
     }
 
     func showPanel() {
-        guard let b = statusItem.button else { return }
         refreshPanel()
-        panelWindow.show(below: b, focus: !isTestCopy)
+        panelWindow.show(below: statusItem?.button, focus: !isTestCopy)
         // 开着的时候每半秒刷新一次（属性条、睡没睡、躲没躲）
         panelRefresh?.invalidate()
         let t = Timer(timeInterval: 0.5, repeats: true) { _ in MainActor.assumeIsolated { self.refreshPanel() } }
