@@ -121,3 +121,44 @@ private func pet(_ name: String, _ s: DPPetStatus, id: UUID = UUID()) -> DPPetIn
     m.update(pets: [d, b, c], concealed: false)
     #expect(m.visiblePets.map(\.id) == [d.id, b.id, c.id])
 }
+
+@MainActor @Test func draftSurvivesStatusUpdatesButCancelsOnMembershipChange() {
+    let a = pet("A", .onDesk), b = pet("B", .stored)
+    var actions: [DPPetAction] = []
+    let m = DPMenuModel { actions.append($0) }
+    m.update(pets: [a, b], concealed: false)
+    m.manage()
+    #expect(m.draft == [a.id])
+    m.mark(b.id, visible: true)
+    m.mark(UUID(), visible: true)
+    m.update(pets: [pet("A", .sleeping, id: a.id), b], concealed: false)
+    #expect(m.draft == [a.id, b.id] && actions.isEmpty)
+    m.applyDraft()
+    m.applyDraft()
+    #expect(actions == [.applyDesk([a.id, b.id])])
+    m.manage()
+    m.update(pets: [a], concealed: false)
+    #expect(m.draft == nil)
+    m.update(pets: [pet("A", .hidden, id: a.id)], concealed: true)
+    m.manage()
+    #expect(m.draft == [])
+    m.update(pets: [a], concealed: false)
+    #expect(m.draft == nil)
+}
+
+@Test func recallUsesSourceThenPointerAndHandlesUnpluggedScreens() {
+    let left = CGRect(x: -1400, y: -150, width: 1400, height: 900)
+    let right = CGRect(x: 0, y: 0, width: 1440, height: 900)
+    let displays = [(id: UInt32(1), frame: right, work: right.insetBy(dx: 12, dy: 35)),
+                    (id: UInt32(2), frame: left, work: left.insetBy(dx: 10, dy: 40))]
+    let mouse = CGPoint(x: 1438, y: 895)
+    func landing(_ target: RecallTarget, _ source: UInt32?) -> CGPoint? {
+        target.point(in: displays, source: source, pointer: mouse, scale: 1)
+    }
+    #expect(landing(.current, 2) == CGPoint(x: -700, y: 490))
+    #expect(landing(.display(1), 2) == CGPoint(x: 720, y: 645))
+    #expect(landing(.display(999), 2) == landing(.current, 2))
+    #expect(landing(.current, 999) == landing(.current, 1))
+    #expect(landing(.pointer, 2) == CGPoint(x: 1338, y: 645))
+    #expect(RecallTarget.current.point(in: [], source: nil, pointer: mouse, scale: 1) == nil)
+}

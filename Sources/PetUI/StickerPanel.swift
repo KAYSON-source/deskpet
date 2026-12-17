@@ -163,7 +163,22 @@ struct StickerActions: View {
                 .help(following ? Tr.s("panel.action.sleep.help.following") : asleep ? Tr.s("panel.action.wake.help") : Tr.s("panel.action.sleep.help"))
             tile(labels[3], .pin, DPColor(0x327255, 0xA1E4BF),
                  DPColor(0xE0F4EA, 0x23493E), .recall(pet.id), disabled: following)
-                .help(following ? Tr.s("panel.action.recall.help.following") : Tr.s("panel.action.recall.help"))
+                .contextMenu {
+                    if !following { RecallOptions { perform(.recallAt(pet.id, $0)) } }
+                }
+                .overlay(alignment: .topTrailing) {
+                    if !following {
+                        Menu {
+                            RecallOptions { perform(.recallAt(pet.id, $0)) }
+                        } label: {
+                            Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold))
+                                .frame(width: 22, height: 22).contentShape(Rectangle())
+                        }.menuStyle(.borderlessButton).menuIndicator(.hidden)
+                         .frame(width: 22, height: 22).padding(3)
+                         .accessibilityLabel(Tr.s("panel.recall.help"))
+                    }
+                }
+                .help(following ? Tr.s("panel.action.recall.help.following") : Tr.s("panel.recall.help"))
         }
         .disabled(concealed)
         .opacity(concealed ? 0.45 : 1)

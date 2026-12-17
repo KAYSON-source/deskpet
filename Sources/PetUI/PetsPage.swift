@@ -21,6 +21,7 @@ import PetCore
     @Published package var importing: DPImportDraft?
     /// 窗口底部的提示
     @Published package var notice: DPNotice?
+    @Published package var canUndoDesk = false
     /// 「发送…」用的文件：App 把桌宠包写到临时文件夹（id, 留言, 带不带人设）
     package var packFile: (UUID, String, Bool) -> URL? = { _, _, _ in nil }
 
@@ -130,6 +131,9 @@ package struct DPPetsPage: View {
             }
         }
         .overlay(alignment: .bottom) {
+            if model.canUndoDesk && model.share == nil && model.importing == nil && model.notice == nil {
+                DeskUndoBar { model.perform(.undoDesk) }.frame(maxWidth: 320).padding(14)
+            }
             if let n = model.notice { DPNoticeBar(model: model, notice: n).id(n.id).transition(.move(edge: .bottom).combined(with: .opacity)) }
         }
         .animation(.easeOut(duration: 0.18), value: model.share)

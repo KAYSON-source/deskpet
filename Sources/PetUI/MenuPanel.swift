@@ -11,6 +11,9 @@ package enum DPPetAction: Equatable {
     case chat(UUID)
     case toggleSleep(UUID)
     case recall(UUID)
+    case recallAt(UUID, RecallTarget)
+    case applyDesk(Set<UUID>)
+    case undoDesk
     case putOnDesk(UUID)
     case putAway(UUID)
     case showOnly(UUID)
@@ -60,6 +63,28 @@ package enum DPPetAction: Equatable {
     @Published package private(set) var pets: [DPPetInfo] = []
     @Published package private(set) var concealed = false
     @Published package private(set) var selectedID: UUID?
+    @Published package var draft: Set<UUID>?
+    @Published package var canUndoDesk = false
+
+    var visibleIDs: Set<UUID> {
+        concealed ? [] : Set(pets.filter { $0.status != .stored }.map(\.id))
+    }
+
+    package func manage() {
+        draft = visibleIDs
+    }
+
+    package func mark(_ id: UUID, visible: Bool) {
+        guard pets.contains(where: { $0.id == id }) else { return }
+        if visible { draft?.insert(id) } else { draft?.remove(id) }
+    }
+
+    package func applyDraft() {
+        guard let ids = draft else { return }
+        draft = nil
+        perform(.applyDesk(ids))
+    }
+
     /// 番茄钟（联动里关掉了就是 nil，面板上不显示）
     @Published package var pomodoro: DPPomodoroInfo?
     /// 隐藏的快捷键（注册失败就是 nil，面板上不显示）
@@ -74,6 +99,10 @@ package enum DPPetAction: Equatable {
 
     /// 填入最新状态。选中的那只还在就继续选它，不在了（被删掉了）就选桌面上的第一只
     package func update(pets: [DPPetInfo], concealed: Bool, keepOrder: Bool = false) {
+        if draft != nil && (self.concealed != concealed || Set(self.pets.map(\.id)) != Set(pets.map(\.id))
+            || Set(self.pets.filter { $0.status != .stored }.map(\.id)) != Set(pets.filter { $0.status != .stored }.map(\.id))) {
+            draft = nil
+        }
         // 收起或放回会改变桌面排序。面板开着时，保留原来的头像位置。
         if keepOrder {
             let byID = Dictionary(pets.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -163,8 +192,32 @@ package struct DPMenuPanel: View {
     package init(model: DPMenuModel) { self.model = model }
 
     package var body: some View {
+        VStack(spacing: 10) {
+            if let draft = model.draft {
+                DeskManager(model: model, checked: draft)
+            } else {
+                overview
+                if model.canUndoDesk {
+                    DeskUndoBar { model.perform(.undoDesk) }
+                }
+            }
+        }
+        .padding(.horizontal, Self.inset)
+        .padding(.top, 21).padding(.bottom, 20)
+        .frame(width: Self.width)
+        .foregroundStyle(StickerPalette.ink)
+        .dpGlass(cornerRadius: 25, sticker: true)
+        .overlay {
+            RoundedRectangle(cornerRadius: 25, style: .continuous)
+                .strokeBorder(.linearGradient(colors: [.white.opacity(0.8), .white.opacity(0.25)],
+                                              startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private var overview: some View {
         let pet = model.selected
-        VStack(alignment: .leading, spacing: 18) {
+        return VStack(alignment: .leading, spacing: 18) {
             header(pet)
             if let pet {
                 let low = DPStat.hunger.low.map { pet.hunger < $0 } ?? false
@@ -204,11 +257,17 @@ package struct DPMenuPanel: View {
                         }.padding(.vertical, 4)
                     }
                     HStack(spacing: 6) {
-                        Label(Tr.s("panel.visibility.count", ["数量": String(model.concealed ? 0 : model.onDeskCount),
-                                                          "总数": String(model.pets.count)]),
-                              systemImage: model.concealed ? "eye.slash" : "eye")
-                            .font(DP.text(13, .medium)).foregroundStyle(StickerPalette.muted)
-                            .help(model.concealed ? Tr.s("panel.showHide.detail.hidden") : Tr.s("panel.showHide.detail.shown"))
+                        Button { model.manage() } label: {
+                            HStack(spacing: 5) {
+                                Label(Tr.s("panel.visibility.count", ["数量": String(model.concealed ? 0 : model.onDeskCount),
+                                                                     "总数": String(model.pets.count)]),
+                                      systemImage: "checklist")
+                                Image(systemName: "chevron.right").font(.system(size: 10))
+                            }.font(DP.text(13, .semibold)).foregroundStyle(StickerPalette.key)
+                             .frame(minHeight: 32).contentShape(Rectangle())
+                        }.buttonStyle(DPPressStyle(radius: 9))
+                        .accessibilityHint(Tr.s("panel.manage.title"))
+                        .help(Tr.s("panel.manage.title") + " · " + (model.concealed ? Tr.s("panel.showHide.detail.hidden") : Tr.s("panel.showHide.detail.shown")))
                         Spacer(minLength: 0)
                         Button { model.perform(.setVisibilityPaused(!model.concealed)) } label: {
                             Text(model.concealed
@@ -232,17 +291,6 @@ package struct DPMenuPanel: View {
                 }
             }
             footer
-        }
-        .padding(.horizontal, Self.inset)
-        .padding(.top, 21).padding(.bottom, 20)
-        .frame(width: Self.width)
-        .foregroundStyle(StickerPalette.ink)
-        .dpGlass(cornerRadius: 25, sticker: true)
-        .overlay {
-            RoundedRectangle(cornerRadius: 25, style: .continuous)
-                .strokeBorder(.linearGradient(colors: [.white.opacity(0.8), .white.opacity(0.25)],
-                                              startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
-                .allowsHitTesting(false)
         }
     }
 
@@ -283,17 +331,10 @@ package struct DPMenuPanel: View {
             ForEach(model.visiblePets) { p in avatarButton(p) }
             let more = model.morePets
             if !more.isEmpty {
-                Menu {
-                    ForEach(more) { p in
-                        Button { model.select(p.id) } label: {
-                            Label(p.name, systemImage: p.status == .stored || model.concealed ? "eye.slash" : "eye")
-                        }
-                    }
-                } label: {
+                Button { model.manage() } label: {
                     Text("+\(more.count)").font(DP.text(12, .semibold)).minimumScaleFactor(0.7)
                         .frame(width: 34, height: 34)
-                }
-                .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: 34, height: 34)
+                }.buttonStyle(.plain)
                 .background(StickerPalette.avatar, in: Circle())
                 .dpFeedback(radius: 100)
                 .accessibilityLabel(Tr.s("panel.sticker.more", ["数量": "\(more.count)"]))
@@ -354,6 +395,11 @@ package struct DPMenuPanel: View {
         }
         if p.status != .stored {
             Divider()
+            if !model.concealed && p.status != .following {
+                Menu(Tr.s("panel.sticker.find")) {
+                    RecallOptions { model.perform(.recallAt(p.id, $0)) }
+                }
+            }
             DPStyleMenu(current: p.style) { model.perform(.setStyle(p.id, $0)) }
         }
         if !p.isDefault {
@@ -420,6 +466,7 @@ package struct DPPetActionGrid: View {
     private var watch: AnyCancellable?
     package var isShown: Bool { panel.isVisible }
     package var frame: NSRect { panel.frame }
+    package var displayID: CGDirectDisplayID? { panel.screen?.tuftyDisplayID }
     /// 自测只截这个窗口用
     package var windowNumber: Int { panel.windowNumber }
     /// 自测用：面板自己画一张（屏幕锁着、显示器睡着也能画）
@@ -459,7 +506,9 @@ package struct DPPetActionGrid: View {
             .dpThemedRoot())
         host.sizingOptions = [.intrinsicContentSize]   // 只要它报自己多大；窗口大小由这里自己摆
         panel.contentView = host
-        panel.onEscape = { [weak self] in self?.close() }
+        panel.onEscape = { [weak self, weak model] in
+            if model?.draft != nil { model?.draft = nil } else { self?.close() }
+        }
         // 内容变了（换了一只、藏起来了）面板高度跟着变
         watch = model.objectWillChange.sink { [weak self] _ in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.fitHeight() } }
