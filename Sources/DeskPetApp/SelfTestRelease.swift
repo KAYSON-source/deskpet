@@ -98,6 +98,17 @@ import PetSensors
         check("准备全部躲边", app.stage.allHidden)
         _ = app.applicationShouldHandleReopen(NSApp, hasVisibleWindows: true)
         check("重复打开：躲边的宠物也回来", !app.stage.allHidden)
+
+        // 屏外召回会进入下落态，落地前不能躲边，因此放在躲边检查之后。
+        let areas = NSScreen.screens.map(\.visibleFrame).filter { !$0.isEmpty }
+        if let actor = app.stage.deskActors.first, let edge = areas.min(by: { $0.minX < $1.minX }) {
+            // 身体已经移出最左屏，即使窗口还有透明边或尚未跟上，也应立即召回。
+            let outside = edge.minX - actor.bodyFrame.maxX + actor.feet.x - 1
+            actor.recall(to: CGPoint(x: outside, y: edge.midY))
+            check("准备屏外宠物", !areas.contains { $0.intersects(actor.bodyFrame) })
+            _ = app.applicationShouldHandleReopen(NSApp, hasVisibleWindows: true)
+            check("主动重开按身体找回屏外宠物", areas.contains { $0.contains(actor.feet) })
+        }
     }
 
     // MARK: App 包
