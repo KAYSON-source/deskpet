@@ -1,4 +1,4 @@
-# Windows 版和 Mac 版还差什么（2026-12-15 对照）
+# Windows 版和 Mac 版还差什么（2026-12-15 对照，2026-12-17 复查）
 
 怎么对的：
 - 三种语言共 1098 句共用文字，逐句查 Windows 代码有没有用到。Mac 用了、Windows 没用的，一句句看是缺功能还是 Mac 专有。
@@ -64,6 +64,12 @@ Windows 已按 Mac 的画法（DangoArt / DangoSprites / DangoRig）一行一行
 8. **抠图算法升级后自动重抠**（Mac 的 rematch）：Windows 现在只有一版抠图算法，暂时用不上。以后升级算法时要一起做。
 9. **菜单项上的小提示**（比如灰掉的「收起」说明为什么灰、「当鼠标跟班」的说明）：Windows 系统菜单本身不支持鼠标悬停提示，要换成别的写法（比如写在菜单项文字里），或者就不做了。
 
+10. **设置页的左侧导航**（Mac `bda06c7`）：Mac 窗口够宽时左边有一条玻璃导航（外观、行为、电脑联动、会说话、快捷键、通用，点了滚到那一块），上面是贴纸风标题；窄窗口时标题右边一个目录按钮。Windows 设置页只换了奶油纸底。
+11. **详情页大全身照的底**（Mac PetsPage `StickerScenery`）：Mac 详情页的全身照后面是这套造型的小景，Windows 还是原来的暖色渐变。
+12. **几处给读屏软件的说明**：「显示 / 隐藏」「桌面 / 跟班」开关读出当前状态、快捷键读出按键（`ui.showHide.value.*`、`ui.followSwitch.value.*`、`ui.showHide.keysLabel`）；新建向导名字框的灰色提示字（`create.identity.name.placeholder`）。
+
+2026-12-17 复查方法：拉最新 main，看 12-14 以后 Mac 的每个提交；再把 1136 句共用文字逐句查 Windows 有没有用（按造型名、步骤名拼出来的算用了）。Mac 用了、Windows 没用的除了上面几项，都是 Mac 专有（下一节）。
+
 ## Mac 专有，Windows 不用做
 
 - 顶部菜单栏的「编辑 / 窗口」菜单：Windows 程序没有这种菜单；
@@ -71,7 +77,8 @@ Windows 已按 Mac 的画法（DangoArt / DangoSprites / DangoRig）一行一行
 - 系统权限弹窗（日历、桌面、文稿、下载文件夹）：Windows 上不需要权限；
 - 「登录项」要在系统设置里批准：Windows 用自己的启动方式（见第 6 项）；
 - 旧名字 DeskPet 搬家（「我搬家啦! 现在 App 叫 Tufty~」）：Windows 版没有旧版本；
-- 安装盘（DMG）、网站文字。
+- 安装盘（DMG）、网站文字；
+- 「拷贝 / 粘贴」这类菜单栏编辑菜单、窗口菜单，按钮上的悬停提示用的 macOS 菜单 toolTip（Windows 见第 9 项）。
 
 ## 推荐的顺序
 
