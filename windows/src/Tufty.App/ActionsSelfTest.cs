@@ -750,9 +750,11 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
                 stage.Actors.Select(actor => actor.PetID).OfType<Guid>()));
         m.Perform(new PetAction.ShowOnly(one.Id));
         r.Check("只显示目标并保存", !stage.IsConcealed && stage.Actors.Count == 1 && app.Store.LoadSettings().ActivePetIDs.SequenceEqual([one.Id]));
-        yield return Sleep(5.2);
+        // 不能把本帧前面多次同步读写的时间算进五秒。
+        var expiryStart = System.Diagnostics.Stopwatch.StartNew();
+        yield return Until(10, () => expiryStart.Elapsed.TotalSeconds >= 5.2);
         m.Perform(new PetAction.UndoDesk());
-        r.Check("五秒后不得恢复", !m.CanUndo && !stage.IsConcealed && stage.Actors.Count == 1);
+        r.Check("五秒后不得恢复", ok && !m.CanUndo && !stage.IsConcealed && stage.Actors.Count == 1, $"实际等待 {expiryStart.Elapsed.TotalSeconds:F3} 秒");
         m.Perform(new PetAction.PutOnDesk(third.Id));
         m.Perform(new PetAction.PutAway(third.Id));
         m.Perform(new PetAction.UndoDesk());
@@ -1108,6 +1110,11 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
             r.Check("详情页画出来了（全身照、6 格造型、装扮）", app.PetsWin.Render() is { PixelWidth: > 1000 });
 
             // 收起来以后：全身照照样戴眼镜（后台补找眼睛，找到了换一张）
+            // 隐藏中新建只唤出这一只。先验证最后一只保护，再放上陪测角色。
+            app.PetsModel.Perform(new PetAction.PutAway(did));
+            r.Check("最后一只不得收起", stage.Actors.Count == 1 && stage.Actor(did) != null);
+            var companion = Make("收起陪测", SKColors.Teal);
+            app.PutOnDesk(companion);
             app.PetsModel.Perform(new PetAction.PutAway(did));
             r.Check("收起来了", stage.Actor(did) == null);
             var storedBefore = app.PortraitOf(did, PetStyle.Hoodie);
@@ -1121,6 +1128,7 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
             r.Check("收起来的也能换回原来的造型、摘掉装扮", app.Store.Profile(did) is { } back && back.Style == originalStyle && back.Outfit == null);
             app.PetsModel.Perform(new PetAction.PutOnDesk(did));
             yield return Until(5, () => stage.Actor(did) != null);
+            app.DeletePet(companion.Id, ask: false);
             app.PetsWin.Close();
         }
 
