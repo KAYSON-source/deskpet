@@ -78,6 +78,37 @@ public class RecallTests
         }
     }
 
+    [Theory]
+    [InlineData(96, .7)]
+    [InlineData(144, 1)]
+    [InlineData(192, 1.5)]
+    public void RecallAllowsRoomForPaperPartyHat(int dpi, double scale)
+    {
+        var target = left with { Dpi = dpi };
+        var desk = new FakeDesktop(main, target);
+        using var stage = new Stage(new Tufty.Core.EventBus(), desk) { PetScale = scale };
+        using var surface = SkiaSharp.SKSurface.Create(new SkiaSharp.SKImageInfo(140, 200));
+        surface.Canvas.Clear(SkiaSharp.SKColors.Transparent);
+        using var paint = new SkiaSharp.SKPaint { Color = SkiaSharp.SKColors.Teal };
+        surface.Canvas.DrawRect(40, 5, 60, 75, paint);
+        surface.Canvas.DrawRect(10, 80, 120, 115, paint);
+        using var image = surface.Snapshot();
+        var a = stage.Add(Guid.NewGuid(), "A", image, Tufty.Core.PetStyle.Paper, body: image);
+        a.SetOutfit(new Tufty.Core.Outfit(Tufty.Core.HatKind.Party));
+        a.Recall(RecallTarget.Resolve(desk.Screens, 0, 1, new(-1000, -1), true, scale)!.Value);
+        a.Hush();
+        desk.Run(stage, 1.0 / 60);
+        using var frame = desk.Created.Single(w => w.Handle == a.WindowHandle).Snapshot()!;
+        using var pixels = SkiaSharp.SKBitmap.FromImage(frame);
+        int outside = Math.Clamp((int)a.WindowFrame.MaxY, 0, pixels.Height);
+        var span = pixels.GetPixelSpan();
+        for (int i = 3; i < outside * pixels.RowBytes; i += 4)
+            if (span[i] > 8) Assert.Fail($"party hat clipped at {dpi} dpi, scale {scale}");
+        desk.Run(stage, 4, () => Math.Abs(a.Feet.Y - target.Floor) <= 1);
+        Assert.InRange(Math.Abs(a.Feet.Y - target.Floor), 0, 1);
+        Assert.Equal(target.Handle, Screens.At(desk.Screens, a.Feet).Handle);
+    }
+
     [Fact]
     public void PriorityAndDisconnect()
     {

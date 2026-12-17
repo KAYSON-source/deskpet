@@ -39,6 +39,20 @@ public sealed class PaperLook : IPetLook
     /// 纸片人没有手：扇子贴在脸旁边（左肩上面）（Mac PaperRig.propSpot）
     public PropSpot SpotFor(PropKind k) => k == PropKind.Fan ? new(-w * 0.4, h * 0.52, 0.3) : PropSpots.Default(this, k);
 
+    // 落下时纸片人会纵向拉伸并左右转 0.1 弧度。派对帽的锥顶和绒球
+    // 离帽檐约一个帽宽，另留描边和投影。按当前照片的帽檐计算，不改变取景。
+    public double FallingHeight()
+    {
+        double top = h;
+        if (Outfit.Hat is { } kind)
+        {
+            var brim = AccessoryFit.Fit(image, anchors, kind, .95).Hat;
+            double scale = w / image.Width;
+            top = Math.Max(top, (image.Height - brim.Y + brim.Width) * scale + 8);
+        }
+        return top * 1.05 + w * .5 * Math.Sin(.1) + 2;
+    }
+
     public void Draw(SKCanvas c, SKPoint feet, double unit, in RigState s)
     {
         double t = s.T;
@@ -120,7 +134,7 @@ public sealed class PaperLook : IPetLook
         sy *= s.Squash;
         sx *= 2 - s.Squash;
 
-        // 整张照片换表情；大图先高质量缩到「屏幕大小 × 2」，每帧再画就便宜了
+        // 整张照片换表情；照片至少三倍逻辑尺寸，每帧再画就便宜了
         int face = sprites.HasFace ? Expression.Index(s) : 0;
         FaceShown = sprites.HasFace ? face : null;
         var sprite = sprites.Get(face, (int)Math.Ceiling(w * Math.Max(3, unit * 2)), (int)Math.Ceiling(h * Math.Max(3, unit * 2)));
