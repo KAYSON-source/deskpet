@@ -88,6 +88,7 @@ struct StickerStat: View {
             }.frame(height: 6)
         }
         .accessibilityElement(children: .ignore)
+        .foregroundStyle(StickerPalette.ink)
         .accessibilityLabel(stat.name + " " + String(Int(v.rounded())) + (low ? " " + (stat.lowText ?? "") : ""))
     }
 }

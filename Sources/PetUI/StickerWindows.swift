@@ -41,8 +41,14 @@ struct StickerScenery: View {
             let w = geo.size.width, h = geo.size.height
             ZStack(alignment: .topLeading) {
                 LinearGradient(colors: [color, DP.surface.color(scheme)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                Image(systemName: "sparkle").font(.system(size: h * 0.12))
+                    .foregroundStyle(.white.opacity(0.87)).offset(x: w * 0.14, y: h * 0.24)
+                Circle().fill(.white.opacity(0.84)).frame(width: 4, height: 4)
+                    .offset(x: w * 0.22, y: h * 0.19)
                 Circle().fill(.white.opacity(scheme == .dark ? 0.06 : 0.45))
                     .frame(width: h * 0.68, height: h * 0.68).offset(x: w * 0.68, y: -h * 0.24)
+                Ellipse().fill(.white.opacity(scheme == .dark ? 0.05 : 0.54))
+                    .frame(width: w * 1.1, height: h * 0.65).offset(x: w * 0.18, y: h * 0.67)
                 Ellipse().fill(color.opacity(0.65)).frame(width: w * 1.4, height: h * 0.58)
                     .offset(x: -w * 0.31, y: h * 0.76)
             }.frame(width: w, height: h, alignment: .topLeading).clipped()

@@ -496,31 +496,29 @@ package struct DPActionTile: View {
         self.action = action
     }
 
+    private var tileColor: DPColor {
+        switch symbol {
+        case "fork.knife": DPColor(0xFFEDCF, 0x503C29)
+        case "moon.fill", "sun.max.fill": DPColor(0xEDE7FE, 0x433956)
+        case "mappin.and.ellipse": DPColor(0xE0F4EA, 0x23493E)
+        default: StickerPalette.soft
+        }
+    }
+
     package var body: some View {
         Button(action: action) {
-            HStack(spacing: 8) {
+            VStack(spacing: 8) {
                 Image(systemName: symbol).accessibilityHidden(true)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(tint)
-                    .frame(width: 24, height: 24)
-                    .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                Text(title).font(DP.text(12, .medium)).foregroundStyle(DP.ink)
-                    .lineLimit(1).layoutPriority(1)
-                Spacer(minLength: 0)
-                // 方块里地方小：快捷键用一行淡淡的小字，不用键帽
-                if let keys { Text(keys.joined()).font(DP.text(10, .medium)).foregroundStyle(DP.ink3).lineLimit(1) }
+                    .font(.system(size: 21, weight: .medium))
+                Text(title).font(DP.text(13, .semibold))
+                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                if let keys { Text(keys.joined()).font(DP.caption) }
             }
-            .padding(.horizontal, 8)
-            .frame(height: 38)
-            .background {
-                RoundedRectangle(cornerRadius: DP.Radius.m, style: .continuous)
-                    .fill(DP.raised.color(scheme).opacity(scheme == .dark ? 0.55 : 0.7))
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: DP.Radius.m, style: .continuous)
-                    .strokeBorder(DP.hairline, lineWidth: 0.5)
-            }
-            .contentShape(RoundedRectangle(cornerRadius: DP.Radius.m, style: .continuous))
+            .foregroundStyle(tint)
+            .padding(.horizontal, 4)
+            .frame(maxWidth: .infinity, minHeight: 82)
+            .background(tileColor, in: RoundedRectangle(cornerRadius: 18))
+            .contentShape(RoundedRectangle(cornerRadius: 18))
         }
         .buttonStyle(DPPressStyle())
     }

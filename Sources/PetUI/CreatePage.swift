@@ -105,13 +105,13 @@ private struct StepPill: View {
                 Text(title).font(DP.text(12, state == .current ? .semibold : .medium))
                     .foregroundStyle(state == .current ? StickerPalette.key : StickerPalette.muted)
             }
-            .padding(.vertical, 3)
-            .padding(.horizontal, 4)
+            .padding(.vertical, 6)
+            .padding(.horizontal, 6)
             .background(Capsule().fill(state == .current ? DP.accentSoft : DP.ink.opacity(0)))
             .contentShape(Capsule())
         }
         .buttonStyle(DPPressStyle(radius: 100))
-        .allowsHitTesting(state == .done)   // 只能点回走过的步骤（不用 disabled：那样会变淡）
+        .disabled(state != .done)
         .accessibilityLabel(Tr.s("create.stepBar.a11y", ["步数": "\(number)", "步骤": title]))
         .accessibilityAddTraits(state == .current ? .isSelected : [])
     }
@@ -128,8 +128,8 @@ private struct CreateFooter: View {
                 .dpButton(.ghost)
                 .disabled(model.finishing)
             Spacer(minLength: DP.Space.m)
-            let problem = model.blocker ?? (model.step == .photo ? nil : model.error)
-            Label(problem ?? model.step.hint, systemImage: problem == nil ? "lightbulb" : "exclamationmark.circle")
+            let problem = model.step == .photo ? nil : (model.blocker ?? model.error)
+            Label(problem ?? model.step.hint, systemImage: problem != nil ? "exclamationmark.circle" : model.step == .photo ? "lock" : "lightbulb")
                 .font(DP.caption)
                 .foregroundStyle(problem == nil ? DP.ink2 : DP.brick)
                 .lineLimit(2)
@@ -190,8 +190,8 @@ private struct PhotoStep: View {
     private var dropZone: some View {
         let shape = RoundedRectangle(cornerRadius: DP.Radius.l, style: .continuous)
         return ZStack {
-            shape.fill(targeted ? DP.accentSoft.color(scheme) : DP.surface.color(scheme))
-            shape.strokeBorder(targeted ? DP.accent.color(scheme) : DP.ink3.color(scheme).opacity(0.5),
+            shape.fill(targeted ? DP.accentSoft.color(scheme) : DP.surface.color(scheme).opacity(0.83))
+            shape.strokeBorder(targeted ? DP.accent.color(scheme) : StickerPalette.key.color(scheme).opacity(0.45),
                                style: StrokeStyle(lineWidth: targeted ? 2 : 1.2, dash: [7, 5]))
             if let thumb = model.thumbnail {
                 chosen(thumb)
@@ -207,12 +207,22 @@ private struct PhotoStep: View {
 
     private var empty: some View {
         VStack(spacing: DP.Space.m) {
-            Image(systemName: "photo.on.rectangle.angled")
-                .font(.system(size: 36, weight: .medium))
-                .frame(width: 82, height: 82)
-                .background(StickerPalette.soft, in: RoundedRectangle(cornerRadius: 26))
-                .foregroundStyle(DP.accentText)
-            Text(Tr.s("create.photo.drop.title")).font(DP.headline).foregroundStyle(DP.ink)
+            ZStack {
+                RoundedRectangle(cornerRadius: 20).fill(DPColor(0xFFDF9F, 0x64432C))
+                    .frame(width: 90, height: 96).rotationEffect(.degrees(-14)).offset(x: -13)
+                Image(systemName: "photo.fill")
+                    .font(.system(size: 46, weight: .medium)).foregroundStyle(StickerPalette.key)
+                    .frame(width: 94, height: 96)
+                    .background(StickerPalette.soft, in: RoundedRectangle(cornerRadius: 20))
+                    .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(.white.opacity(0.88), lineWidth: 4) }
+                    .rotationEffect(.degrees(8)).offset(x: 8)
+                Image(systemName: "pawprint.fill").font(.system(size: 19))
+                    .foregroundStyle(DPColor(0x99531D, 0xFFCE8E)).frame(width: 40, height: 40)
+                    .background(DPColor(0xFFEDCF, 0x503C29), in: Circle())
+                    .overlay { Circle().strokeBorder(.white, lineWidth: 2) }
+                    .rotationEffect(.degrees(12)).offset(x: 48, y: 34)
+            }.padding(.bottom, 15).accessibilityHidden(true)
+            Text(Tr.s("create.photo.drop.title")).font(DP.titleFont(19, .bold)).foregroundStyle(DP.ink)
             Text(Tr.s("create.photo.drop.formats")).font(DP.callout).foregroundStyle(DP.ink3)
             Button(Tr.s("create.photo.choose")) { model.pickPhoto() }
                 .dpButton(.primary, size: .large)
@@ -262,6 +272,7 @@ private struct PhotoStep: View {
                 Tip(symbol: "face.smiling", text: Tr.s("create.photo.tips.clear"))
                 Tip(symbol: "figure.stand", text: Tr.s("create.photo.tips.body"))
                 Tip(symbol: "person.2", text: Tr.s("create.photo.tips.group"))
+                Divider()
                 Tip(symbol: "lock.fill", text: Tr.s("create.photo.tips.local"))
             }
         }
@@ -299,9 +310,30 @@ private struct Tip: View {
     let text: String
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: symbol).font(.system(size: 12, weight: .semibold)).foregroundStyle(DP.accentText).frame(width: 18)
+            Image(systemName: symbol).font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(symbol == "lock.fill" ? DPColor(0x307158, 0x9AE4BF) : StickerPalette.key)
+                .frame(width: 28, height: 28)
+                .background(symbol == "lock.fill" ? DPColor(0xDFF3EA, 0x21463F) : StickerPalette.soft, in: Circle())
+                .accessibilityHidden(true)
             Text(text).font(DP.callout).foregroundStyle(DP.ink2).fixedSize(horizontal: false, vertical: true)
         }
+    }
+}
+
+/// 操作区单独滚动，缩小窗口或说明换行时，左边的画布和底部的下一步保持可见。
+private struct WizardInspector<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: DP.Radius.l, style: .continuous)
+        ScrollView {
+            VStack(alignment: .leading, spacing: DP.Space.l) { content() }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(18)
+        }
+        .background(DP.surface.opacity(0.82), in: shape)
+        .clipShape(shape)
+        .overlay { shape.strokeBorder(DP.hairline, lineWidth: 0.5).allowsHitTesting(false) }
     }
 }
 
@@ -313,7 +345,7 @@ private struct TouchUpStep: View {
     var body: some View {
         HStack(alignment: .top, spacing: DP.Space.xl) {
             BrushCanvas(model: model)
-            tools.frame(width: 220)
+            WizardInspector { tools }.frame(width: 262)
         }
     }
 
@@ -527,7 +559,7 @@ private struct HeadStep: View {
     var body: some View {
         HStack(alignment: .top, spacing: DP.Space.xl) {
             HeadCanvas(model: model)
-            side.frame(width: 236)
+            WizardInspector { side }.frame(width: 272)
         }
     }
 
@@ -547,7 +579,7 @@ private struct HeadStep: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(Tr.s("create.head.preview")).font(DP.caption).foregroundStyle(DP.ink3)
                 PortraitStage(style: model.headStyle, image: model.portraits[model.headStyle] ?? model.headImage,
-                              busy: model.rendering && model.headImage == nil, height: 250)
+                              busy: model.rendering && model.headImage == nil, height: 214)
             }
             if model.hasFace && model.headBoxIsCustom {
                 Button { model.resetHeadBox() } label: { Label(Tr.s("create.head.resetBox"), systemImage: "arrow.counterclockwise") }
@@ -692,36 +724,36 @@ private struct OutfitStep: View {
     @ObservedObject var model: DPCreateModel
 
     var body: some View {
-        VStack(spacing: DP.Space.l) {
-            GeometryReader { geo in
-                // 两行卡片要放得下：窗口矮的时候全身照跟着变矮（文字那一截大约 84pt）
-                let rows = CGFloat((BodyCatalog.all.count + 2) / 3)
-                let stage = min(168, max(68, (geo.size.height - DP.Space.m * (rows - 1)) / rows - 94))
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: DP.Space.m), count: 3), spacing: DP.Space.m) {
+        HStack(spacing: DP.Space.xl) {
+            GeometryReader { proxy in
+                PortraitStage(style: model.style, image: model.portraits[model.style],
+                              busy: model.rendering && model.portraits[model.style] == nil,
+                              height: proxy.size.height)
+            }
+            WizardInspector {
+                Text(model.style.template.name).font(DP.name).foregroundStyle(DP.ink)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
                     ForEach(BodyCatalog.all) { t in
-                        StyleCard(style: t.id, title: t.name, detail: t.blurb, stageHeight: stage,
-                                  image: model.portraits[t.id], busy: model.rendering && model.portraits[t.id] == nil, selected: model.style == t.id) {
+                        StyleCard(title: t.name, detail: t.blurb, image: model.portraits[t.id],
+                                  busy: model.rendering && model.portraits[t.id] == nil, selected: model.style == t.id) {
                             model.style = t.id
                         }
                     }
                 }
-                .frame(maxWidth: 716)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                Text(model.style.template.blurb).font(DP.callout).foregroundStyle(DP.ink2)
+                if !model.hasFace && !model.headBoxIsCustom && model.style.template.usesHead {
+                    Label(Tr.s("create.outfit.noFace"), systemImage: "info.circle")
+                        .font(DP.callout).foregroundStyle(DP.ink3)
+                }
             }
-            if !model.hasFace && !model.headBoxIsCustom && model.style.template.usesHead {
-                Label(Tr.s("create.outfit.noFace"), systemImage: "info.circle")
-                    .font(DP.callout).foregroundStyle(DP.ink3)
-            }
+            .frame(width: 400)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
 private struct StyleCard: View {
-    let style: PetStyle
     let title: String
     let detail: String
-    var stageHeight: CGFloat = 168
     let image: CGImage?
     let busy: Bool
     let selected: Bool
@@ -731,14 +763,17 @@ private struct StyleCard: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: DP.Radius.l, style: .continuous)
         Button(action: action) {
-            VStack(spacing: DP.Space.m) {
-                PortraitStage(style: style, image: image, busy: busy, height: stageHeight)
-                VStack(spacing: 3) {
-                    Text(title).font(DP.name).foregroundStyle(selected ? DP.accentText : DP.ink)
-                    Text(detail).font(DP.caption).foregroundStyle(DP.ink2).multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 6) {
+                ZStack {
+                    if let image {
+                        Image(decorative: image, scale: 3).resizable().interpolation(.high).scaledToFit()
+                    } else if busy {
+                        ProgressView().controlSize(.small)
+                    }
                 }
-                .padding(.bottom, 2)
+                .frame(maxWidth: .infinity).frame(height: 80)
+                Text(title).font(DP.headline).foregroundStyle(selected ? DP.accentText : DP.ink)
+                    .lineLimit(2).minimumScaleFactor(0.85)
             }
             .padding(DP.Space.s)
             .background(DP.surface, in: shape)
@@ -758,6 +793,7 @@ private struct StyleCard: View {
         }
         .buttonStyle(DPPressStyle())
         .accessibilityLabel(title)
+        .help(detail).accessibilityHint(detail)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
@@ -774,13 +810,13 @@ private struct IdentityStep: View {
                 SpeechBubble(text: model.personality.sample)
                     .id(model.personality)
                     .transition(.scale(scale: 0.9).combined(with: .opacity))
-                PortraitStage(style: model.style, image: model.portraits[model.style], busy: model.rendering, height: 300)
+                PortraitStage(style: model.style, image: model.portraits[model.style], busy: model.rendering, height: 270)
                     .padding(.top, 6)
             }
-            .frame(width: 250)
+            .frame(maxWidth: .infinity)
             .animation(.spring(response: 0.3, dampingFraction: 0.8), value: model.personality)
 
-            VStack(alignment: .leading, spacing: DP.Space.l) {
+            WizardInspector {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(Tr.s("create.identity.name")).font(DP.caption).foregroundStyle(DP.ink3)
                     TextField(Tr.s("create.identity.name.placeholder"), text: $model.name)
@@ -810,8 +846,7 @@ private struct IdentityStep: View {
                     }
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, 40)   // 和左边气泡下面的舞台差不多齐
+            .frame(width: 406)
         }
         .frame(maxWidth: 860, maxHeight: .infinity, alignment: .top)
         .padding(.top, DP.Space.s)

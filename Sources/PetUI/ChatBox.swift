@@ -43,7 +43,9 @@ package struct DPChatBox: View {
     package var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                DPAvatar(model.head, size: 34).accessibilityHidden(true)
+                DPAvatar(model.head, size: 36)
+                    .overlay { Circle().strokeBorder(.white.opacity(0.85), lineWidth: 1.5) }
+                    .accessibilityHidden(true)
                 TextField("", text: $model.text, prompt: Text(Tr.s("talk.chatBox.placeholder", ["名字": model.petName])).foregroundStyle(DP.ink2))
                     .textFieldStyle(.plain)
                     .font(DP.body)
@@ -70,7 +72,12 @@ package struct DPChatBox: View {
             .padding(.leading, 8)
             .padding(.trailing, 10)
             .frame(height: 50)
-            .background(StickerPalette.soft, in: RoundedRectangle(cornerRadius: 17))
+            .background(StickerPalette.soft.opacity(0.55), in: RoundedRectangle(cornerRadius: 20))
+            .overlay {
+                RoundedRectangle(cornerRadius: 20)
+                    .strokeBorder(StickerPalette.key.opacity(focused ? 0.65 : 0.18), lineWidth: focused ? 1.5 : 1)
+                    .allowsHitTesting(false)
+            }
             if let note = model.note {
                 HStack(spacing: 6) {
                     Text(note).font(DP.caption).foregroundStyle(DP.ink2)

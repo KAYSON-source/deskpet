@@ -70,7 +70,7 @@ import PetUI
         guard let dir = shotsDir, app.settingsWindow.isShown else { return }
         let w = app.settingsWindow.nsWindow, old = w.frame
         w.setContentSize(NSSize(width: w.contentLayoutRect.width, height: height))
-        model.scrollTarget = section
+        model.select(section)
         await wait(900)
         shotIndex += 1
         if let v = w.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
@@ -83,7 +83,7 @@ import PetUI
 
     private func shot(_ name: String, at section: DPSettingsSection? = nil) async {
         guard let dir = shotsDir, app.settingsWindow.isShown else { return }
-        if let section { model.scrollTarget = section }
+        if let section { model.select(section) }
         await wait(600)
         shotIndex += 1
         let p = Process()

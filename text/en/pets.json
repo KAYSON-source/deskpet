@@ -70,7 +70,7 @@
   "pets.detail.bond.next": "{点数} more {点数|point|points} to Lv {级数} “{等级}” · head pats and snacks both count",
   "pets.detail.putOnDesk": "Put on Desktop",
   "pets.detail.putOnDesk.hint": "It’ll drop in from the top of the screen",
-  "pets.detail.concealedHint": "All pets are hidden. Switch back to “Show” to feed them or tuck them in",
+  "pets.detail.concealedHint": "Show your pet on the desktop before feeding it or putting it to bed.",
   "pets.detail.defaultFooter": "Make a pet from a friend’s photo and Dango will make room for your new pal.",
   "pets.detail.delete": "Delete “{名字}”…",
   "pets.detail.delete.help": "The photo and its files go to the Trash, so you can get them back",

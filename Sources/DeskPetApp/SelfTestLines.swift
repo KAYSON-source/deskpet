@@ -58,7 +58,7 @@ import PetVoice
         guard let dir = shotsDir, app.settingsWindow.isShown else { return }
         let w = app.settingsWindow.nsWindow, old = w.frame
         w.setContentSize(NSSize(width: w.contentLayoutRect.width, height: height))
-        app.settingsModel.scrollTarget = .voice
+        app.settingsModel.select(.voice)
         await wait(900)
         shotIndex += 1
         if let v = w.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {

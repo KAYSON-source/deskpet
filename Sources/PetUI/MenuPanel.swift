@@ -12,6 +12,7 @@ package enum DPPetAction: Equatable {
     case toggleSleep(UUID)
     case recall(UUID)
     case recallAt(UUID, RecallTarget)
+    case detailRecall(UUID, RecallTarget)
     case applyDesk(Set<UUID>)
     case undoDesk
     case putOnDesk(UUID)
@@ -432,17 +433,40 @@ package struct DPPetActionGrid: View {
     }
 
     package var body: some View {
+        ViewThatFits(in: .horizontal) {
+            grid(columns: 4).frame(minWidth: 356)
+            grid(columns: 2)
+        }
+    }
+
+    private func grid(columns: Int) -> some View {
         let sleeping = pet.status == .sleeping
         let following = pet.status == .following
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-            DPActionTile(Tr.s("panel.action.feed"), symbol: "fork.knife", tint: DP.amber) { perform(.feed(pet.id)) }
-            DPActionTile(sleeping ? Tr.s("panel.action.wake") : Tr.s("panel.action.sleep"), symbol: sleeping ? "sun.max.fill" : "moon.fill", tint: DP.ink2) {
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: columns), spacing: 8) {
+            DPActionTile(Tr.s("panel.action.feed"), symbol: "fork.knife", tint: DPColor(0x99531D, 0xFFCE8E)) { perform(.feed(pet.id)) }
+            DPActionTile(sleeping ? Tr.s("panel.action.wake") : Tr.s("panel.action.sleep"), symbol: sleeping ? "sun.max.fill" : "moon.fill", tint: DPColor(0x70509F, 0xD8BEFF)) {
                 perform(.toggleSleep(pet.id))
             }
             .disabled(following)
             .opacity(following && !disabled ? 0.45 : 1)
             .help(following ? Tr.s("panel.action.sleep.help.following") : sleeping ? Tr.s("panel.action.wake.help") : Tr.s("panel.action.sleep.help"))
-            DPActionTile(Tr.s("panel.action.recall"), symbol: "arrow.down.to.line", tint: DP.accentText) { perform(.recall(pet.id)) }
+            DPActionTile(Tr.s("panel.action.recall"), symbol: "mappin.and.ellipse", tint: DPColor(0x327255, 0xA1E4BF)) { perform(.detailRecall(pet.id, .current)) }
+                .contextMenu {
+                    if !following && !disabled { RecallOptions { perform(.detailRecall(pet.id, $0)) } }
+                }
+                .overlay(alignment: .topTrailing) {
+                    if !following && !disabled {
+                        Menu {
+                            RecallOptions { perform(.detailRecall(pet.id, $0)) }
+                        } label: {
+                            Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold))
+                                .frame(width: 24, height: 24).contentShape(Rectangle())
+                        }
+                        .menuStyle(.borderlessButton).menuIndicator(.hidden)
+                        .frame(width: 24, height: 24).padding(3)
+                        .accessibilityLabel(Tr.s("panel.recall.help"))
+                    }
+                }
                 .disabled(following)
                 .opacity(following && !disabled ? 0.45 : 1)
                 .help(following ? Tr.s("panel.action.recall.help.following") : Tr.s("panel.action.recall.help"))
@@ -451,7 +475,7 @@ package struct DPPetActionGrid: View {
                     .help(Tr.s("panel.action.replace.help"))
             } else {
                 let can = DPPetsModel.canPutAway(pet, in: pets)
-                DPActionTile(Tr.s("panel.action.putAway"), symbol: "archivebox", tint: DP.ink2) { perform(.putAway(pet.id)) }
+                DPActionTile(Tr.s("panel.action.putAway"), symbol: "archivebox", tint: StickerPalette.key) { perform(.putAway(pet.id)) }
                     .disabled(!can)
                     .opacity(can || disabled ? 1 : 0.45)
                     .help(can ? Tr.s("panel.action.putAway.help") : Tr.s("panel.action.putAway.lastOne"))

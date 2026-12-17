@@ -25,7 +25,7 @@ struct DPPersonaEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(Tr.s("pets.persona.title")).font(DP.caption).foregroundStyle(DP.ink3)
+            Text(Tr.s("pets.persona.title")).font(DP.headline).foregroundStyle(StickerPalette.ink)
             VStack(alignment: .leading, spacing: 14) {
                 row(Tr.s("pets.persona.nickname")) {
                     TextField("", text: $draft.nickname, prompt: Text(Tr.s("pets.persona.nickname.placeholder")))
@@ -34,7 +34,7 @@ struct DPPersonaEditor: View {
                         .onSubmit(commit)
                         .onChange(of: draft.nickname) { _, v in clip(&draft.nickname, v, PetPersona.maxNickname) }
                         .modifier(FieldBox(focused: focus == .nickname))
-                        .frame(maxWidth: 220)
+                        .frame(maxWidth: .infinity)
                 }
                 row(Tr.s("pets.persona.catchphrases")) { phrases }
                 row(Tr.s("pets.persona.style")) {
@@ -111,7 +111,7 @@ struct DPPersonaEditor: View {
                     .focused($focus, equals: .phrase)
                     .onSubmit(addPhrase)
                     .onChange(of: newPhrase) { _, v in clip(&newPhrase, v, PetPersona.maxCatchphrase) }
-                    .frame(width: 150, height: 24)
+                    .frame(width: 196, height: 24)
                     .padding(.horizontal, 8)
                     .background(DP.raised, in: Capsule())
                     .overlay { Capsule().strokeBorder(focus == .phrase ? DP.accent : DP.hairline, lineWidth: focus == .phrase ? 1.5 : 0.5) }
