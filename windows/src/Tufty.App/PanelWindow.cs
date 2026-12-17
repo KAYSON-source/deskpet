@@ -54,6 +54,12 @@ sealed class PanelWindow
     /// focus = false：只显示、不抢焦点（数据副本上的自测用；也就不会因为「点了别处」自己收起）
     public void Show(int x, int y, bool focus = true)
     {
+        if (win?.IsVisible == true)
+        {
+            Place(x, y);
+            if (focus) win.Activate();
+            return;
+        }
         win ??= Make();
         glass = !ForceSolid && GlassAllowed();
         Rebuild();

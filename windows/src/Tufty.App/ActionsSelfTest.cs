@@ -408,6 +408,15 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         r.Check("「不用时自动躲到侧边」换了、存进设置", stage.AutoHide != auto && app.Store.LoadSettings().AutoHide != auto);
         app.Run(TuftyApp.Cmd.AutoHide);
         stage.AutoHide = false;
+        var reaction = app.TrayMenu().Single(x => x.Text == Text.One("settings.links.title")).Sub!;
+        int toggleId = TuftyApp.LinkBase + (int)PetLink.Pomodoro;
+        bool wasEnabled = app.IsEnabled(PetLink.Pomodoro);
+        r.Check("托盘联动菜单反映当前状态", reaction.Any(x => x.Id == toggleId && x.Checked == wasEnabled && x.Enabled));
+        app.Run((TuftyApp.Cmd)toggleId);
+        r.Check("托盘切换联动后保存且与设置一致", app.IsEnabled(PetLink.Pomodoro) != wasEnabled
+            && app.Store.LoadSettings().LinkSwitches[Text.KeyOf(PetLink.Pomodoro)] != wasEnabled
+            && app.SettingsStateNow().Links.Single(x => x.Id == Text.KeyOf(PetLink.Pomodoro)).IsOn != wasEnabled);
+        app.Run((TuftyApp.Cmd)toggleId);
         bool login = app.Login.IsOn;
         app.Run(TuftyApp.Cmd.Login);
         r.Check("开机启动：打开（测试副本只记在内存里，不碰你电脑上的）", app.Login.IsOn != login && app.Login is MemoryLoginItem);

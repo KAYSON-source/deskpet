@@ -655,13 +655,13 @@ public sealed partial class SettingsPage
     FrameworkElement General()
     {
         var st = m.State;
-        string loginDetail = Text.One(st.Login == LoginState.On ? "settings.general.login.on" : "settings.general.login.off");
+        string loginDetail = st.Login.Detail();
         var reveal = UI.Button(Text.One("settings.general.data.reveal"), ButtonKind.Secondary, ButtonSize.Small, () => m.Send(new SettingsAction.RevealData()));
         var quit = UI.Button(Text.One("settings.general.quit"), ButtonKind.Ghost, ButtonSize.Small, () => m.Send(new SettingsAction.Quit()));
         return Section(Text.One("settings.general.title"), null,
             LanguageRow(),
             Div(),
-            ToggleRow(Text.One("settings.general.login.title"), loginDetail, "power", st.Login == LoginState.On,
+            ToggleRow(Text.One("settings.general.login.title"), loginDetail, "power", st.Login.Enabled(),
                 on => m.Send(new SettingsAction.SetLoginItem(on)), DP.Sage),
             Div(),
             UI.SettingRow(Text.One("settings.general.data.title"), Text.One("settings.general.data.detail", ("路径", st.DataPath)), "folder.fill", reveal, DP.Ink2),

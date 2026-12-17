@@ -31,6 +31,14 @@ sealed unsafe class TrayWindow : IDisposable
     readonly uint taskbarCreated = AppNative.RegisterWindowMessageW("TaskbarCreated");
     nint icon;
     bool added, dimmed;
+    int remainingRetries;
+
+    public void RetryRegistration()
+    {
+        if (added || remainingRetries <= 0) return;
+        remainingRetries--;
+        Register();
+    }
     string tip = "Tufty";
 
     /// 左键点了托盘图标：屏幕上的位置（Windows 坐标）
@@ -76,17 +84,32 @@ sealed unsafe class TrayWindow : IDisposable
     {
         dimmed = dim;
         tip = tooltip;
+        remainingRetries = 3;
+        return Register();
+    }
+
+    bool Register()
+    {
         MakeIcon();
         var d = Data(AppNative.NIF_ICON | AppNative.NIF_TIP | AppNative.NIF_SHOWTIP | AppNative.NIF_MESSAGE);
-        if (added) return AppNative.Shell_NotifyIconW(AppNative.NIM_MODIFY, &d) != 0;
+        if (added)
+        {
+            if (AppNative.Shell_NotifyIconW(AppNative.NIM_MODIFY, &d) != 0) return true;
+            Remove();
+        }
         if (AppNative.Shell_NotifyIconW(AppNative.NIM_ADD, &d) == 0) return false;
         d.uVersion = AppNative.NOTIFYICON_VERSION_4;
-        AppNative.Shell_NotifyIconW(AppNative.NIM_SETVERSION, &d);
         added = true;
+        if (AppNative.Shell_NotifyIconW(AppNative.NIM_SETVERSION, &d) == 0)
+        {
+            Remove();
+            return false;
+        }
         return true;
     }
 
     public bool IconShown => added;
+    public bool Displays(bool hidden, string tooltip) => added && dimmed == hidden && tip == tooltip;
 
     /// 托盘图标在屏幕上的中心（Windows 坐标）；图标收在「隐藏的图标」里或者拿不到时 null
     public (int X, int Y)? IconCenter()
@@ -124,6 +147,16 @@ sealed unsafe class TrayWindow : IDisposable
     {
         using var s = SKSurface.Create(new SKImageInfo(px, px, SKColorType.Bgra8888, SKAlphaType.Premul));
         Paw.Draw(s.Canvas, px, light ? new SKColor(0x1A, 0x1A, 0x1A) : SKColors.White, dim ? 0.42f : 1f);
+        if (dim)
+        {
+            using var pen = new SKPaint { IsAntialias = true, StrokeCap = SKStrokeCap.Round,
+                StrokeWidth = px * 0.22f, BlendMode = SKBlendMode.Clear };
+            s.Canvas.DrawLine(px * 0.12f, px * 0.13f, px * 0.88f, px * 0.87f, pen);
+            pen.BlendMode = SKBlendMode.SrcOver;
+            pen.StrokeWidth = Math.Max(1.5f, px * 0.105f);
+            pen.Color = light ? SKColors.Black : SKColors.White;
+            s.Canvas.DrawLine(px * 0.12f, px * 0.13f, px * 0.88f, px * 0.87f, pen);
+        }
         return s.Snapshot();
     }
 
