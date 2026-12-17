@@ -1,0 +1,148 @@
+<!doctype html><html lang="zh-Hans"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tufty · Windows 与 Mac 对齐计划</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f7fa;color:#233951;font:16px/1.8 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}main{max-width:1080px;margin:36px auto 90px;padding:38px 54px;background:white;border:1px solid #e2eaf2;border-radius:26px}header{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:#536b89}header b{font-size:22px;color:#315889}nav{display:flex;flex-wrap:wrap;gap:8px 24px}h1,h2,h3{line-height:1.35;color:#172c43}h1{font-size:34px;margin-bottom:12px}h1+p{font-size:14px;color:#556b80}h1+p+p{background:#fff3db;border-radius:15px;padding:16px 21px}h2{margin:44px 0 14px;font-size:25px;border-top:1px solid #dce6ef;padding-top:24px}h3{margin:34px 0 12px;font-size:20px;color:#27568a}a{color:#215e9e;text-underline-offset:4px;text-decoration-thickness:1px}li{padding:4px}ul,ol{padding-left:24px}code{word-break:break-word;font-size:.92em;color:#24506c;background:#edf4f8;border-radius:5px;padding:1px 4px}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;min-width:730px;font-size:15px}th,td{text-align:left;padding:12px;vertical-align:top;border-bottom:1px solid #dee7ed}th{background:#dfedf9;color:#223f62}td:first-child{color:#25568c;white-space:nowrap;font-weight:600}td:nth-child(2):not(:last-child){width:20%}td:nth-child(3){width:38%}tr:nth-child(even){background:#f6f9fc}@media(max-width:740px){main{margin:0;padding:20px 16px;border:none;border-radius:0}h1{font-size:26px}nav{gap:6px 14px}table,tbody,tr,td{display:block;min-width:0}thead{display:none}table td:nth-child(n){width:auto!important;padding:5px 12px;border:0;white-space:normal}tr{border:1px solid #e1e8ee;padding:10px 0;margin-bottom:10px;border-radius:14px}td:nth-child(2):not(:last-child){font-weight:600}td:nth-child(4){color:#28705a}}@media print{body{background:white}main{border:none;margin:0;padding:0}table{min-width:0}tr,h2,h3{break-inside:avoid}h2,h3{break-after:avoid}}
+</style><main><header><b>Tufty</b><nav><a href="#现在两端差在哪里">现在两端差在哪里</a><a href="#如何分批实施">如何分批实施</a><a href="#验收和交付">验收和交付</a></nav></header><h1 id="tufty--windows-与-mac-对齐计划">Tufty · Windows 与 Mac 对齐计划</h1>
+<p>2026-12-17　｜　负责人 Codex　｜　对照主线 <a href="https://github.com/KAYSON-source/deskpet/commit/d88ee48">d88ee48</a>　｜　<a href="https://github.com/KAYSON-source/deskpet/blob/d88ee48/WINDOWS_PLAN_2.md#4-codex-执行单">Windows 执行单</a> · <a href="https://github.com/KAYSON-source/deskpet/blob/d88ee48/windows/MAC_GAPS.md">历史差异表</a> · <a href="https://github.com/KAYSON-source/deskpet/blob/d88ee48/TUFTY_TASKS.md">产品任务书</a></p>
+<p><strong>先解决用户找不到应用、开关没有生效却不知道原因的问题，再把 Mac 的照片预览体验带到 Windows。</strong> 暂停扩展新造型，保留「奶油贴纸 + 轻液态玻璃」和已有照片桌宠。当前文档只安排后续开发，所有待办以测试通过和实机证据销项。</p>
+<h2 id="现在两端差在哪里">现在两端差在哪里</h2>
+<p><a href="https://github.com/KAYSON-source/deskpet/compare/e13a149...d88ee48">交接基线到本次主线的变化</a> 中，Windows 目录只改了差异说明。Mac 增加了统一交互反馈和 T07 异步预览。下面按用户影响重新排列原表第 5–12 项，另列两项新增差异和一项启动恢复风险。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>批次</th>
+<th>场景与来源</th>
+<th>当前差异</th>
+<th>改完后用户能感受到什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P0-1</td>
+<td>托盘与找回 · 启动规则</td>
+<td>Mac 隐藏时换成划线眼睛。Windows 淡化爪印并写提示，更新失败后可能保留错误状态。面板已打开时重复启动不会重新定位。</td>
+<td>能看清是隐藏还是退出，任务栏重启或拔屏后仍能叫出面板。</td>
+</tr>
+<tr>
+<td>P0-1</td>
+<td>开机启动 · 原 6</td>
+<td>Mac 能提示需要系统批准。Windows 已支持普通安装和 MSIX，菜单和设置调用后都忽略设置返回值。</td>
+<td>被用户禁用、系统策略限制或操作失败时，显示真实状态和对应处理办法。</td>
+</tr>
+<tr>
+<td>P0-2</td>
+<td>照片预览 · 新增 T07</td>
+<td>Windows 已后台生成六张造型，但要等整批完成才显示。拖框、笔刷和部分图片解码仍同步执行，保存可能重复出图。</td>
+<td>拖动跟手，先看到选中造型，立即保存也能保留最后一次修改。</td>
+</tr>
+<tr>
+<td>P0-3</td>
+<td>操作反馈 · 新增</td>
+<td>Windows 已有部分悬停、按压和焦点样式，覆盖范围与减弱动画行为尚未统一。</td>
+<td>看得出哪里能点，按下与选中容易区分，禁用项不会误导。</td>
+</tr>
+<tr>
+<td>P0-3</td>
+<td>读屏与命名 · 原 12</td>
+<td>部分分段控件已写状态，另有硬编码的 <code>selected</code>。快捷键主要靠提示，名字框有名称但缺示例。</td>
+<td>中英韩均能读出当前状态和快捷键，空名字框能看到填写提示。</td>
+</tr>
+<tr>
+<td>P1-1</td>
+<td>电脑联动 · 原 5</td>
+<td>Mac 菜单可直接开关各项。Windows 有设置入口及底层逻辑，托盘菜单缺这层入口。</td>
+<td>可从托盘直接暂停某一项联动，不必关闭所有提醒。</td>
+</tr>
+<tr>
+<td>P1-1</td>
+<td>禁用原因 · 原 9</td>
+<td>Windows 原生右键菜单和 WPF 面板能力不同。部分按钮已有帮助，菜单里仍难判断为什么不能操作。</td>
+<td>例如最后一只不能收起时，能看见原因和「隐藏全部」入口。</td>
+</tr>
+<tr>
+<td>P1-1</td>
+<td>版本识别 · 原 7</td>
+<td>Mac 展示版本、内部构建号或开发版。Windows 关于页只取程序集前三段。</td>
+<td>反馈问题时能准确指出安装的是哪个构建。</td>
+</tr>
+<tr>
+<td>P1-2</td>
+<td>设置导航 · 原 10</td>
+<td>Mac 宽窗有侧栏，窄窗有目录。Windows 以滚动浏览为主，已有跳转到语音设置的逻辑。</td>
+<td>外观、行为、联动、聊天、快捷键、通用都可直接定位。</td>
+</tr>
+<tr>
+<td>P1-2</td>
+<td>详情背景 · 原 11</td>
+<td>Windows 卡片墙和造型页已有小景，宠物详情仍是暖色渐变。</td>
+<td>点进详情后延续当前造型的背景，切换造型同步变化。</td>
+</tr>
+<tr>
+<td>P2</td>
+<td>抠图升级 · 原 8</td>
+<td>Mac 有旧素材重算机制。Windows 目前是首版算法，尚未建立迁移流程。</td>
+<td>未来升级能保留手工笔画和头框，失败仍可用原来的宠物。</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="已经有的能力">已经有的能力</h3>
+<ul>
+<li><strong>默认团子</strong>　两端均有六套造型、十二种表情、十四组动作。Windows 已接入原生分层绘制、缓动、头像和造型存档。照片角色继续用独立的素材。参见 <a href="https://github.com/KAYSON-source/deskpet/blob/d88ee48/WINDOWS_PLAN_2.md#dango-c">P0-C 验收记录</a> 和 <a href="https://github.com/KAYSON-source/deskpet/blob/d88ee48/docs/design/dango-c/windows-actions.png">Windows 动作图</a>。</li>
+<li><strong>宠物管理</strong>　新建时选造型、建好后换造型和装扮、人设编辑、贴纸面板、右键分享都已具备。新建时只选造型，装扮在详情里选，两端一致。</li>
+<li><strong>启动分流</strong>　<a href="https://github.com/KAYSON-source/deskpet/blob/d88ee48/windows/src/Tufty.Core/Launch.cs">LaunchRules</a> 已区分主动打开、登录和导入。<a href="https://github.com/KAYSON-source/deskpet/blob/d88ee48/windows/src/Tufty.App/ActionsSelfTestDango.cs">现有自测</a> 覆盖部分重复启动与找回行为。保留首次引导、单实例和部分宠物躲边时的个人状态。</li>
+<li><strong>保留平台差异</strong>　Windows 使用托盘、系统启动任务和原生菜单。番茄钟剩余时间可放在托盘提示里。Apple 本机模型、macOS 权限页和 DMG 不列入 Windows 缺陷。</li>
+</ul>
+<h2 id="如何分批实施">如何分批实施</h2>
+<h3 id="p0-1--先让启动和找回可靠">P0-1 · 先让启动和找回可靠</h3>
+<ol type="1">
+<li>在 <a href="https://github.com/KAYSON-source/deskpet/blob/d88ee48/windows/src/Tufty.App/TrayWindow.cs">TrayWindow.cs</a> 和 <a href="https://github.com/KAYSON-source/deskpet/blob/d88ee48/windows/src/Tufty.App/TuftyApp.cs">TuftyApp.cs</a> 先注入通知图标更新失败。现有 <code>NIM_MODIFY</code> 失败时未清除 <code>added</code>，调用方在成功前就缓存了 <code>lastTrayTip</code>。同样的提示可能被跳过。这是源码风险，尚未认定为实际丢图标的唯一原因。</li>
+<li>只在成功后缓存。失败时复核注册、有限重试，复用已有 <code>TaskbarCreated</code> 逻辑。隐藏图标加斜线，保留提示。面板已显示但被遮挡或移出可用区域时重新定位，尊重用户的系统托盘折叠设置。</li>
+<li>在 <a href="https://github.com/KAYSON-source/deskpet/blob/d88ee48/windows/src/Tufty.App/Packaged.cs">Packaged.cs</a>、<a href="https://github.com/KAYSON-source/deskpet/blob/d88ee48/windows/src/Tufty.App/LoginItem.cs">LoginItem.cs</a> 和 <a href="https://github.com/KAYSON-source/deskpet/blob/d88ee48/windows/src/Tufty.UI/SettingsPage.cs">设置页</a> 共用启动结果。请求后回读系统状态，两处入口同步更新。可自行处理时给出系统设置路径，策略锁定时解释限制。</li>
+<li><strong>通过条件</strong>　冷启动和重复启动分别测正常、全隐藏、全躲边、部分躲边。重复打开只保留一个实例、一个托盘图标。登录保留隐藏，导入只走文件流程。模拟更新失败、系统拒绝与恢复，再在独立 Windows 环境验证真实登录、Explorer 重启、折叠托盘、混合 DPI 和拔屏。</li>
+</ol>
+<h3 id="p0-2--把高清预览和保存拆开">P0-2 · 把高清预览和保存拆开</h3>
+<ol type="1">
+<li>沿用 <a href="https://github.com/KAYSON-source/deskpet/blob/d88ee48/windows/src/Tufty.App/StudioEditor.cs">StudioEditor</a> 的素材快照，调整 <a href="https://github.com/KAYSON-source/deskpet/blob/d88ee48/windows/src/Tufty.UI/CreateModel.cs">CreateModel</a> 与 <a href="https://github.com/KAYSON-source/deskpet/blob/d88ee48/windows/src/Tufty.UI/CreatePage.cs">CreatePage</a>。合并连续笔刷请求，快速预览长边最多 512 像素，拖框裁已有小图。停顿 150 毫秒或松手后精修，同一头框复用已完成或在途的结果。</li>
+<li>新建和重修都接入全身照。现在新建注入了 <code>WizardPortrait</code>，重修入口只传造型，头框页主要显示头图。先出当前所需的一张，进入造型页再逐张补齐。已选纸片人时可用卫衣演示头框，保存仍保留纸片人。</li>
+<li>按照片、编辑版本和造型识别任务，关闭、换图、撤销后拒收过期结果。保存时锁定本次编辑和高清任务，取消无关缩略图。失败允许重试，禁止回写旧图。详见 <a href="https://github.com/KAYSON-source/deskpet/blob/d88ee48/WINDOWS_PLAN_2.md#t07">T07 技术执行单</a>。</li>
+<li><strong>通过条件</strong>　同一路径换图、无脸图、100 次笔刷移动、连续改框 20 次立即保存、失败重试和关闭都进入自动回归。重开时核对编辑记录、高清尺寸和透明轮廓。Windows 同机新旧版交替三轮，每轮拖框 60 次，记录 P95、首张高清图和峰值内存。建议以处理 P95 低于 16.7 ms 为初始目标，不直接套用 Mac 的测量值。</li>
+</ol>
+<h3 id="p0-3--操作反馈与读屏一起验收">P0-3 · 操作反馈与读屏一起验收</h3>
+<ul>
+<li>对照 <a href="https://github.com/KAYSON-source/deskpet/blob/d88ee48/Sources/PetUI/Feedback.swift">Mac 反馈样式</a>，复用 <a href="https://github.com/KAYSON-source/deskpet/blob/d88ee48/windows/src/Tufty.UI/Components.cs">WPF 组件</a> 和 <a href="https://github.com/KAYSON-source/deskpet/blob/d88ee48/windows/src/Tufty.UI/StickerPanelView.cs">贴纸面板</a> 已有触发器。先查四个快捷按钮、头像、分段和番茄钟，再查创建、详情、设置、分享与聊天。</li>
+<li>移入立即着色，约 100 ms 完成。快捷按钮最多上移 2 DIP，按下约 55 ms 缩到 97%。固定命中区，拖出取消、禁用、窗口关闭不残留。关闭系统动画时保留静态描边和焦点。</li>
+<li><strong>通过条件</strong>　用 UI Automation 读取状态，检查焦点、名称、选择和快捷键。中英韩分别核对，使用 Narrator 复核实际朗读。名字框的示例提示不能替代可访问名称。高对比度下选中与焦点仍可区分。</li>
+</ul>
+<h3 id="p1--缩短操作路径再统一外观">P1 · 缩短操作路径，再统一外观</h3>
+<ul>
+<li><strong>P1-1</strong>　托盘子菜单复用 <code>SetLink</code>，与设置页双向同步。测试重启后状态、不可用项说明和取消操作。关于页区分开发版、普通安装与 MSIX，核对安装信息和诊断报告使用同一版本来源。</li>
+<li><strong>P1-2</strong>　<a href="https://github.com/KAYSON-source/deskpet/blob/d88ee48/windows/src/Tufty.UI/SettingsPage.cs">设置页</a> 复用现有滚动定位，窄窗改用目录按钮。切换宽窄时不丢输入和滚动位置。<a href="https://github.com/KAYSON-source/deskpet/blob/d88ee48/windows/src/Tufty.UI/PetsPage.cs">详情页</a> 复用 <code>Sticker.Scenery</code>，六套造型、照片宠物和收起状态分别检查。验收浅深色、长文案及 100%、125%、150%、200% 缩放。</li>
+</ul>
+<h3 id="p2--算法升级时再启用迁移">P2 · 算法升级时再启用迁移</h3>
+<p><a href="https://github.com/KAYSON-source/deskpet/blob/d88ee48/Sources/PetStudio/Matting.swift">Mac 抠图</a> 的版本 3 与 <a href="https://github.com/KAYSON-source/deskpet/blob/d88ee48/windows/src/Tufty.Studio/PhotoCutter.cs">Windows 抠图</a> 的版本 1 分属不同实现，不能按数字直接比较质量或触发覆盖。先准备旧档测试样本。下次 Windows 算法升级时，仅在本机有原图、来源可识别且满足迁移规则时重算。先验证新素材再替换，保留回退路径。无原图、导入包、手工编辑冲突和中途退出都要保持旧档可用。</p>
+<h2 id="验收和交付">验收和交付</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>证据</th>
+<th>本次确认范围</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/KAYSON-source/deskpet/actions/runs/50019515430">主线 Windows CI</a></td>
+<td>Release 编译、姿势渲染通过。单测共 689 项，Core 317、Stage 204、UI 129、Studio 39，失败和跳过均为 0。P0-C 的 687 是早期记录。</td>
+</tr>
+<tr>
+<td><a href="https://github.com/KAYSON-source/deskpet/actions/runs/50019515429">主线共享规则</a></td>
+<td>Mac 生成的中英韩共享答案与仓库一致。不能据此判断 Windows 实际画面与输入体验。</td>
+</tr>
+<tr>
+<td>交接记录</td>
+<td>Windows 动作自测 487 项通过来自交接说明。本次仅核对代码和已有 CI，未在 Windows 真机复跑。P0-C 记录的 450 帧属于渲染检查，单独计数。</td>
+</tr>
+</tbody>
+</table></div>
+<p>每批按 <a href="https://github.com/KAYSON-source/deskpet/blob/d88ee48/SYNC.md">同步流程</a> 建独立分支。用 Mac 编写两端代码，GitHub Windows 运行器构建和回归，Windows 独立测试环境做实机验收。运行开发版前指定 <code>DESKPET_DATA_DIR</code> 指向测试副本。用 <code>--self-test-actions</code> 和授权样图覆盖创建流程，不模拟键鼠、不抢焦点、不读取真实档案、不调用付费模型。真实登录、策略和托盘场景仅在专用测试账户或虚拟机内操作。</p>
+<p><strong>发布前还要复核</strong>　真实双屏热插拔、高对比度、睡眠唤醒后长时间运行、MSIX 的系统启动任务与真实登录。P0-C 曾记录单只行走时单核占用从 5.87% 升到 9.18%，应在同机复测 1 只和多只、走动、休眠和全隐藏时的 CPU、内存和句柄趋势。若持续增长，先定位资源释放与重绘问题。</p>
+<p><strong>下一阶段</strong>　完成上述 P0 后，先复核两端创建时的素材和存档一致性，再推进合照选主角 T01、快速创建 T02。每批留下提交、测试范围、实测截图和未测项。没有实机证据的项目继续标为待验证。</p>
+</main></html>
