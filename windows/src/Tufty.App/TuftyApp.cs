@@ -90,7 +90,7 @@ sealed partial class TuftyApp : IDisposable
         Tray.RightClicked = (x, y) => { Panel.Close(); ShowTrayMenu(x, y); };
         Tray.HotKeyPressed = TogglePetsHidden;
         Tray.OpenFile = path => { if (Tufty.UI.ShareRules.IsPackFile(path)) OpenPackFromOutside(path); };
-        Tray.ShowRequested = ShowFromOutside;
+        Tray.ShowRequested = () => ShowFromOutside();
         Tray.WillSleep = () => { SaveAllStats(); Stage.WillSleep(); };
         Tray.DidWake = () => { Stage.DidWake(); screensDirty = true; };
         Tray.DisplayChanged = () => screensDirty = true;
@@ -869,7 +869,12 @@ sealed partial class TuftyApp : IDisposable
     {
         lastSave = lastScreenCheck = loop.Now;
         // 自己双击打开的，上次全藏起来了：先叫出来（没有主窗口，不然像是打不开）。开机启动的照旧藏着
-        if (LaunchRules.RevealAtLaunch(Launch, Settings.PetsHidden)) SetPetsHidden(false, say: false);
+        // 第一次打开时有新手介绍，只叫出来不弹面板；以后的和 Mac restoreFromAppIcon 一样：叫出来再弹面板
+        if (LaunchRules.RevealAtLaunch(Launch, Settings.PetsHidden))
+        {
+            if (Settings.Onboarded) ShowFromOutside(launch: true);
+            else SetPetsHidden(false, say: false);
+        }
         Greet();
         CheckDiagnosticsAtLaunch();
         loop.Run(now =>
@@ -1381,10 +1386,12 @@ sealed partial class TuftyApp : IDisposable
     }
 
     /// 已经开着又双击了一次 Tufty：藏着的全叫出来，再打开托盘面板，让人看到它在（不再开第二个）
-    public void ShowFromOutside()
+    public void ShowFromOutside(bool launch = false)
     {
-        ShowRequests++;
-        SetPetsHidden(false);
+        if (!launch) ShowRequests++;
+        SetPetsHidden(false, say: !launch);
+        // 全都躲在屏幕边上也算「看不见」：一起出来（Mac restoreFromAppIcon 的 setAllDocked(false)）
+        if (Stage.AllHidden) Stage.SetAllDocked(false);
         var at = Tray.IconCenter();
         if (at == null)
         {

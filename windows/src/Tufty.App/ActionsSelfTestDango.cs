@@ -160,7 +160,29 @@ sealed partial class ActionsSelfTest
         }
         else app.SetPetsHidden(false);
 
-        // ④ 另开两份临时数据（各自只开一个）：上次全藏着。自己双击 → 叫出来；开机启动 → 还藏着
+        // ④ 没藏，但全都躲在屏幕边上（也几乎看不见）：又双击一次，一起出来（和 Mac restoreFromAppIcon 一样）
+        app.Panel.Close();
+        // 刚叫出来的会从上面掉下来；掉着的不听「躲到边上」，先等都落地
+        yield return Until(8, () => stage.DeskActors.All(p => p.Mode is not (PetMode.Falling or PetMode.Dragging)));
+        // 走到屏幕边上再躲：宽屏上从中间走过去要二十来秒。路上被打断（比如你的鼠标碰到它）会停下，没在躲的就再叫一次
+        double walk = stage.DeskActors.Max(p => Math.Min(p.Feet.X - Main.Visible.MinX, Main.Visible.MaxX - p.Feet.X));
+        double until = app.Now + 15 + walk / (35 * Px);
+        while (app.Now < until && !stage.DeskActors.All(p => p.Mode == PetMode.Docked))
+        {
+            stage.SetAllDocked(true);
+            yield return Sleep(2);
+        }
+        bool docked = stage.AllHidden;
+        asked = app.ShowRequests;
+        var again = Start(exe, app.Store.Root);
+        yield return Until(10, () => again.HasExited && app.ShowRequests > asked);
+        yield return Sleep(0.5);
+        r.Check("全躲在边上时又双击：一起出来，面板打开", docked && !stage.AllHidden && app.Panel.IsShown, docked ? "" : "没能全躲到边上：" + string.Join(" ", stage.DeskActors.Select(p => p.Mode)));
+        Finish(again);
+        app.Panel.Close();
+        stage.SetAllDocked(false);       // 不管成没成，都出来（后面的检查要看得见它们）
+
+        // ⑤ 另开两份临时数据（各自只开一个）：上次全藏着。自己双击 → 叫出来；开机启动 → 还藏着
         foreach (var (name, args, wantShown) in new[] { ("双击", Array.Empty<string>(), true), ("开机启动", new[] { LaunchRules.AutostartFlag }, false) })
         {
             string dir = Path.Combine(outDir, $"launch-{(wantShown ? "normal" : "login")}");
