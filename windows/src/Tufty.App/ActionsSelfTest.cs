@@ -627,7 +627,7 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         app.ShowPanel(ax, ay, focus: false);
         yield return Sleep(0.8);
         bool allowed = PanelWindow.GlassAllowed();
-        r.Check(allowed ? "系统开着透明效果：用轻玻璃，玻璃垫在面板正下方" : "系统关了透明效果 / 高对比度：用纯色",
+        r.Check(allowed ? "系统开着透明效果：用轻玻璃，玻璃垫在面板正下方" : "当前会话不支持玻璃：使用纯色",
                 app.Panel.UsingGlass == allowed && (!allowed || Native.GetWindow(app.Panel.Hwnd, 2 /* 下一个 */) == app.Panel.GlassHwnd));
         var shotGlass = ScreenShot.Capture(app.Panel.PanelPixels);
         SavePng(shotGlass, "panel-glass-screen");
@@ -647,6 +647,8 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
             r.Check("玻璃：透出后面柔化过的壁纸（和纯色不一样、颜色有起伏）",
                     gRow.Spread > sRow.Spread + 2 && Math.Abs(gRow.Mean.R - sRow.Mean.R) + Math.Abs(gRow.Mean.G - sRow.Mean.G) + Math.Abs(gRow.Mean.B - sRow.Mean.B) > 12,
                     $"玻璃起伏 {gRow.Spread:0.0} 平均 {gRow.Mean} / 纯色 {sRow.Spread:0.0} {sRow.Mean}");
+        else
+            r.Check("系统回退：与强制纯色相同", gRow.Spread < 3 && gRow.Mean == sRow.Mean);
         app.Panel.ForceSolid = false;
         app.Panel.Close();
         wall.Close();
@@ -1159,7 +1161,12 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         w.Page.ScrollToBottom();
         SavePng(w.Render(), "settings-language");
         m.Send(new SettingsAction.SetLanguage(original.Language));
-        r.Check("换回来：不用重开", Saved().Language == original.Language && !m.State.LanguageNeedsRelaunch);
+        // 自测强制中文，但 CI 的系统语言可能是英文。验证显式切回当前语言，再恢复原来的跟随系统选项。
+        bool expected = Text.Resolve(original.Language, m.State.SystemLanguage) != Text.Language;
+        r.Check("还原语言设置：重开提示符合系统语言", Saved().Language == original.Language && m.State.LanguageNeedsRelaunch == expected);
+        m.Send(new SettingsAction.SetLanguage(Text.Language));
+        r.Check("换回正在使用的语言：不用重开", Saved().Language == Text.Language && !m.State.LanguageNeedsRelaunch);
+        m.Send(new SettingsAction.SetLanguage(original.Language));
         var now = (System.Text.Json.Nodes.JsonObject)Saved().ToJson();
         var was = (System.Text.Json.Nodes.JsonObject)original.ToJson();
         var diff = now.Select(kv => kv.Key).Union(was.Select(kv => kv.Key))
@@ -1650,6 +1657,9 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         ptr.Down = false;
         yield return Until(4, () => t.Motion.Pose == TagPose.Sit);
 
+        // 仅切换测试角色的动画偏好，不改系统设置。两种偏好都要通过。
+        var previousMotion = t.ReduceMotionOverride;
+        t.ReduceMotionOverride = false;
         // 按鼠标：单击蹦、双击转圈、右键歪头
         ptr.Clicks.Add(PointerClick.Single);
         yield return Until(1, () => t.Motion.Action == TagAction.Hop && t.Motion.Lift > t.Motion.Size.Y * 0.15);
@@ -1666,6 +1676,17 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         r.Check("右键：歪头看", ok);
         TagShot("跟班-歪头", t, ptr.Last);
         yield return Until(1.5, () => t.Motion.Action == null);
+
+        t.ReduceMotionOverride = true;
+        ptr.Clicks.Add(PointerClick.Single);
+        yield return Until(1, () => t.Motion.Action == TagAction.Hop && t.Motion.ActionProgress > 0.2);
+        r.Check("减弱动画：单击有回应但不离地", ok && t.Motion.Lift == 0);
+        yield return Until(1, () => t.Motion.Action == null);
+        ptr.Clicks.Add(PointerClick.Double);
+        yield return Until(1, () => t.Motion.Action == TagAction.Tilt && t.Motion.ActionProgress > 0.2);
+        r.Check("减弱动画：双击歪头代替转圈", ok && t.Motion.Lift == 0);
+        yield return Until(1.5, () => t.Motion.Action == null);
+        t.ReduceMotionOverride = previousMotion;
 
         // 快速来回晃指针：晕了（冒星星）
         var mid = ptr.Last;

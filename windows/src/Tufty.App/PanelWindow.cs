@@ -82,7 +82,13 @@ sealed class PanelWindow
     /// 系统允许半透明：没开高对比度、「透明效果」开着（设置 → 个性化 → 颜色）
     public static bool GlassAllowed()
     {
-        if (SystemParameters.HighContrast) return false;
+        // 远程会话或纯软件渲染环境里，亚克力调用可能成功，实际却只画出一块纯色。
+        if (SystemParameters.HighContrast || SystemParameters.IsRemoteSession || RenderCapability.Tier == 0) return false;
+        try
+        {
+            if (!new Windows.UI.ViewManagement.UISettings().AdvancedEffectsEnabled) return false;
+        }
+        catch (Exception e) when (e is COMException or TypeLoadException or PlatformNotSupportedException) { return false; }
         try
         {
             using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
