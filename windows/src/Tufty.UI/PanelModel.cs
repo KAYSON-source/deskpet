@@ -180,7 +180,9 @@ public sealed partial class PanelModel
         // 保留已有头像顺序，新成员追加到尾部。
         if (filled)
         {
-            var order = Pets.Select((p, i) => (p.Id, i)).ToDictionary(x => x.Id, x => x.i);
+            // 空档动作测试会临时放两只共用默认 ID 的团子，排序时取首次出现的位置。
+            var order = new Dictionary<Guid, int>();
+            foreach (var pet in Pets) order.TryAdd(pet.Id, order.Count);
             pets = pets.OrderBy(p => order.GetValueOrDefault(p.Id, int.MaxValue)).ToArray();
         }
         if (initial != null && !initial.Matches(pets, concealed)) ResetDraft();

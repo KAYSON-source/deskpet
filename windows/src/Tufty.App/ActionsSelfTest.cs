@@ -670,7 +670,7 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         r.Check("再点一次爪印：收起", !app.Panel.IsShown);
 
         // 测试夹具会同时放入默认角色和照片。与真实新建一样，先让默认角色让位。
-        if (stage.Actor(null) is { } placeholder) stage.Remove(placeholder);
+        foreach (var placeholder in stage.Actors.Where(p => p.PetID == null).ToArray()) stage.Remove(placeholder);
         var original = stage.Actors.Select(x => x.PetID ?? TuftyApp.DefaultPetID).ToHashSet();
         var third = Make("面板二号", SKColors.Teal);
         m.Perform(new PetAction.PutOnDesk(two.Id));

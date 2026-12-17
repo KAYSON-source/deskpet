@@ -28,6 +28,18 @@ public class DesktopSelectionTests
     }
 
     [Fact]
+    public void TwoTemporaryDefaultsMayShareAnIdDuringActionTests()
+    {
+        var d = Pet(PetStatus.OnDesk) with { IsDefault = true };
+        var second = d with { Name = "二号" };
+        var m = new PanelModel();
+        m.Update([d, second], false);
+        m.Update([d, second with { Hunger = 22 }], false);
+        Assert.Equal(2, m.Pets.Count);
+        Assert.Equal(22, m.Pets[1].Hunger);
+    }
+
+    [Fact]
     public void InvalidateOnExternalChanges()
     {
         var a = Pet(PetStatus.OnDesk);
