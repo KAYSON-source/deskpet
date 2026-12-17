@@ -149,3 +149,24 @@ func dangoMotionFitsWindow(_ style: PetStyle) {
     part.isHidden = false
     #expect(!part.white.isHidden && !part.color.isHidden)
 }
+
+@MainActor @Test func transparentCatGroundsVisibleEarsAfterHatRemoval() throws {
+    let head = Bitmap.render(128, 128) {
+        $0.setFillColor(.black)
+        $0.fillEllipse(in: CGRect(x: 9, y: 9, width: 110, height: 110))
+    }
+    let cat = RigFactory.make(.cat, PetAssets(head: head, body: head, shirt: PetDefaults.shirt,
+                                               skin: PetDefaults.skin, hasFace: true))
+    let ears = try #require(cat.root.sublayers?.first { $0.name == "photo.cat.ears" })
+    cat.setOutfit(Outfit(hat: .party))
+    #expect(ears.isHidden)
+    cat.setOutfit(Outfit())
+    #expect(!ears.isHidden)
+    var low = CGFloat.infinity
+    for i in 0...180 {
+        let state = RigState(mode: .rolling, t: 0.2, modeTime: 1, facing: 1,
+                             walkPhase: Double(i) * 0.2, squash: 1, swing: 0)
+        low = min(low, inkBox(cat, state).minY - K.feetY)
+    }
+    #expect(low > -12)
+}

@@ -113,10 +113,11 @@ package struct Figure {
     }
 
     /// 绕中心转 angle，再上下挪一挪让最低点刚好贴地。angle = 0 时就是原样
-    package func grounded(_ angle: CGFloat) -> CGAffineTransform {
+    package func grounded(_ angle: CGFloat, extra: [CGPoint] = []) -> CGAffineTransform {
         guard angle != 0 else { return .identity }
         let turn = CGAffineTransform(rotationAngle: angle).translatedBy(x: 0, y: -center)
-        let low = points.map { $0.applying(turn).y }.min() ?? -center
+        var low = points.reduce(CGFloat.infinity) { min($0, $1.applying(turn).y) }
+        for point in extra { low = min(low, point.applying(turn).y) }
         return CGAffineTransform(translationX: 0, y: -low).rotated(by: angle).translatedBy(x: 0, y: -center)
     }
 }
@@ -124,6 +125,8 @@ package struct Figure {
 /// 桌宠的"骨骼"：每副骨架（`BodySkeleton`）一个实现。坐标原点 = 脚底中心，y 向上
 @MainActor package protocol PetRig: AnyObject {
     var root: CALayer { get }
+    /// 需要额外预留的下落高度，单位为未缩放的点。
+    var fallingHeight: CGFloat? { get }
     /// 身体可点击区域（相对脚底）
     var hitRect: CGRect { get }
     /// 头部区域（相对脚底），用来判断"摸头"
@@ -142,6 +145,7 @@ package struct Figure {
 
 extension PetRig {
     package var faceShown: Int? { nil }
+    package var fallingHeight: CGFloat? { nil }
 }
 
 @MainActor package enum RigFactory {

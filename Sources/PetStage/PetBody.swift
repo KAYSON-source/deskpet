@@ -218,6 +218,7 @@ package final class PetBody {
     /// 直接放到某个位置（启动、召回）；清掉躲边和飞行状态
     package func place(at p: CGPoint) {
         previousFloor = nil
+        squash = 1; squashV = 0
         feet = p
         standingOn = nil; perch = nil
         vel = .zero

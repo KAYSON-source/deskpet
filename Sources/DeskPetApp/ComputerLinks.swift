@@ -16,8 +16,8 @@ extension AppDelegate {
         let args = CommandLine.arguments
         let scripted = isTestCopy && (args.contains("--self-test-chat") || args.contains("--self-test-follow")
                                      || args.contains("--self-test-lines"))
-        // 跟班自测自行注入开会、散会事件，避免真实会议打断脚本。
-        let scriptedMeeting = isTestCopy && args.contains("--self-test-follow")
+        // 两种跟班脚本都隔离真实会议信号。开会和散会由 follow 用例主动注入。
+        let scriptedMeeting = isTestCopy && (args.contains("--self-test-follow") || args.contains("--self-test-tagalong"))
         for l in linkHub.ready where settings.isOn(l) {
             if scriptedMeeting && l == .apps { continue }
             if scripted && (l == .screenshot || l == .copy) { continue }

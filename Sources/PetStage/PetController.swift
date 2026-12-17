@@ -86,7 +86,20 @@ import PetRender
     }
     /// 桌宠大小（1 = 标准）。窗口只放大不缩小：小一点时气泡照样有地方放
     package private(set) var scale: CGFloat = 1
-    private var winSize: CGSize { CGSize(width: K.winW * max(1, scale), height: K.winH * max(1, scale)) }
+    private var winSize: CGSize {
+        let k = max(1, scale)
+        let top = (rig.fallingHeight ?? 0) * scale + K.feetY
+        return CGSize(width: K.winW * k, height: max(K.winH * k, ceil(top)))
+    }
+
+    private func fitWindow() {
+        let size = winSize
+        guard view.frame.size != size else { return }
+        panel.setContentSize(size)
+        view.frame = CGRect(origin: .zero, size: size)
+        view.layoutPet(scale: scale)
+        applyWindowPosition()
+    }
 
     package var personality: PetPersonality {
         get { brain.personality }
@@ -128,6 +141,7 @@ import PetRender
             self.assets.face = face
             self.assets.bodyFace = bodyFace
             self.rig.setAssets(self.assets)
+            self.fitWindow()
             if self.isFollowing { self.tagalong?.setLook(assets: self.assets, style: self.style, outfit: self.outfit) }
         }
     }
@@ -156,10 +170,7 @@ import PetRender
         tagalong = nil
         isFollowing = false
         dockScreen = nil
-        stage?.requestMotion()
-        body.place(at: p)
-        brain.recall()
-        flush()
+        recall(to: p)
         applyWindowPosition()
         if !isConcealed { panel.orderFrontRegardless() }
     }
@@ -248,7 +259,7 @@ import PetRender
     package func setAssets(_ a: PetAssets) {
         let rebuild = assets.isDango != a.isDango
         assets = a
-        if rebuild { rebuildRig(style) } else { rig.setAssets(a) }
+        if rebuild { rebuildRig(style) } else { rig.setAssets(a); fitWindow() }
         makeFace()
         if isFollowing { tagalong?.setLook(assets: assets, style: style, outfit: outfit) }
     }
@@ -256,6 +267,7 @@ import PetRender
     package func setOutfit(_ o: Outfit) {
         outfit = o
         rig.setOutfit(o)
+        fitWindow()
         if isFollowing { tagalong?.setLook(assets: assets, style: style, outfit: outfit) }
     }
 
@@ -273,6 +285,7 @@ import PetRender
         view.rigHost.addSublayer(rig.root)
         props.attach(to: rig, host: view.rigHost)
         style = s
+        fitWindow()
     }
 
     /// 设置页拖「桌宠大小」：马上变，脚底位置不动
@@ -332,7 +345,11 @@ import PetRender
     package func recall(to p: CGPoint) {
         guard !isFollowing else { return }
         stage?.requestMotion()
-        body.place(at: p)
+        var target = p
+        if let height = rig.fallingHeight, let area = screen(containing: p)?.visibleFrame {
+            target.y = max(area.minY, min(p.y, area.maxY - height * scale))
+        }
+        body.place(at: target)
         brain.recall()
         flush()
     }
