@@ -12,6 +12,7 @@ using Tufty.Stage.Prototype;
 //   TuftyProto --self-test-perch   [--out <文件夹>]
 //   TuftyProto --self-test-screens [--out <文件夹>]
 //   TuftyProto --render-poses <文件夹>   各种姿势 × 缩放出图（只画团子自己，不截屏）
+//   TuftyProto --render-dango <文件夹>   C 版内置团子：十二种表情、六套造型 × 十四组动作 × 四种缩放，检查出界和姿势跳变
 //   TuftyProto --matting-lab <照片或照片文件夹> <输出文件夹> [<模型文件夹>]
 //       抠图对比：几种模型 / 做法并排出图（模型文件夹默认是 文档\Tufty-models）。照片只在本机处理
 //   TuftyProto --ui-sample <输出文件夹> [<头像 png>]
@@ -19,6 +20,7 @@ using Tufty.Stage.Prototype;
 //   TuftyProto --ui-panel <输出文件夹> [<头像 png>]
 //       托盘面板：6 种情况 × 3 种语言 × 5 种风格 × 浅色 / 深色出图
 //   TuftyProto --ui-pets <输出文件夹> [<头像 png>] [<情况,情况…>]
+//   TuftyProto --ui-chat <输出文件夹> [<头像 png>|none] [<语言,…>] [<风格,…>]
 //   TuftyProto --ui-onboarding <输出文件夹> [<页,…>] [<语言,…>] [<风格,…>]
 //   TuftyProto --ui-settings <输出文件夹> [<情况,…>] [<语言,…>] [<风格,…>]
 //   TuftyProto --ui-create <输出文件夹> <照片> [<情况,…>] [<语言,…>] [<风格,…>]（模型在 文档\Tufty-models）
@@ -55,6 +57,8 @@ switch (opts.Command)
     case "--render-props": return SelfTests.RenderProps(opts.Rest.FirstOrDefault() ?? opts.Out, opts.Rest.Skip(1).FirstOrDefault());
     case "--render-outfits": return SelfTests.RenderOutfits(opts.Rest.FirstOrDefault() ?? opts.Out, opts.Rest.Skip(1).FirstOrDefault());
     case "--render-poses": return SelfTests.RenderPoses(opts.Rest.FirstOrDefault() ?? opts.Out);
+    case "--render-dango": return DangoSheet.Render(opts.Rest.FirstOrDefault() ?? opts.Out);
+    case "--bench-dango": return DangoSheet.Bench();
     case "--bench-draw": return SelfTests.BenchDraw();
     case "--ui-sample" when args.Length >= 2:
         foreach (var f in Tufty.UI.Gallery.Sample(args[1], args.Length >= 3 ? args[2] : null)) Console.WriteLine($"  → {f}");
@@ -75,17 +79,28 @@ switch (opts.Command)
     {
         // 托盘面板扁平样稿评审图：--ui-panel-flat <dir> [头像.png] [语言,..|all] [风格,..|all]
         string[]? Pick(int i) => args.Length > i && args[i] != "all" ? args[i].Split(',') : null;
-        using var dangoHead = Tufty.Stage.PetLooks.DefaultHead();
+        var dangoHead = Tufty.Stage.PetLooks.DefaultAvatar(Tufty.Core.PetStyle.Hoodie);     // 缓存的，不释放
         using var data = dangoHead.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
         var bmp = new System.Windows.Media.Imaging.BitmapImage();
         bmp.BeginInit(); bmp.StreamSource = new MemoryStream(data.ToArray()); bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad; bmp.EndInit(); bmp.Freeze();
         foreach (var f in Tufty.UI.Gallery.StickerPanel(args[1], args.Length >= 3 && args[2] != "none" ? args[2] : null, bmp, Pick(3), Pick(4))) Console.WriteLine($"  → {f}");
         return 0;
     }
+    case "--ui-chat" when args.Length >= 2:
+    {
+        string[]? Pick(int i) => args.Length > i && args[i] != "all" ? args[i].Split(',') : null;
+        // 托盘、聊天框里用的是这套造型的半身头像（缓存在 DangoHeads 里，不要释放）
+        var av = Tufty.Stage.PetLooks.DefaultAvatar(Tufty.Core.PetStyle.Hoodie);
+        using var avData = av.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+        var dango = new System.Windows.Media.Imaging.BitmapImage();
+        dango.BeginInit(); dango.StreamSource = new MemoryStream(avData.ToArray()); dango.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad; dango.EndInit(); dango.Freeze();
+        foreach (var f in Tufty.UI.Gallery.Chat(args[1], args.Length >= 3 && args[2] != "none" ? args[2] : null, dango, Pick(3), Pick(4))) Console.WriteLine($"  → {f}");
+        return 0;
+    }
     case "--ui-onboarding" when args.Length >= 2:
     {
         string[]? Pick(int i) => args.Length > i && args[i] != "all" ? args[i].Split(',') : null;
-        using var mascotLook = Tufty.Stage.PetLooks.Make(Tufty.Core.PetStyle.Hoodie, null, Tufty.Core.PetDefaults.Shirt, Tufty.Core.PetDefaults.Skin);
+        using var mascotLook = Tufty.Stage.PetLooks.Make(Tufty.Core.PetStyle.Hoodie, null, Tufty.Core.PetDefaults.Shirt, Tufty.Core.PetDefaults.Skin, dango: true);
         using var still = Tufty.Stage.Portrait.Render(mascotLook, 2)!;
         using var data = still.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
         var bmp = new System.Windows.Media.Imaging.BitmapImage();

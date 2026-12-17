@@ -15,9 +15,12 @@ public sealed class ChatModel
 {
     string petName = "", text = "";
     bool waiting;
+    ImageSource? head;
     string? note, noteAction;
 
     public string PetName { get => petName; set { petName = value; Notify(); } }
+    /// 在和谁聊：它的头像（内置团子换了造型，开着的输入框也跟着换）
+    public ImageSource? Head { get => head; set { if (!ReferenceEquals(head, value)) { head = value; Notify(); } } }
     /// 框里正在打的字（界面改它不重搭，只有 App 改的时候才通知）
     public string Text { get => text; set { if (text != value) { text = value; Notify(); } } }
     internal void Typed(string t) => text = t;
@@ -49,7 +52,8 @@ public sealed class ChatModel
 /// 输入框本身（窗口在 App 里：贴着桌宠，不出现在任务栏）
 public sealed class ChatBox
 {
-    public const double Width = 270;
+    /// 和 Mac 一样宽（英文、韩文的提示放得下）
+    public const double Width = 320;
     readonly ChatModel m;
     readonly Border root = new();
     TextBox? input;
@@ -77,7 +81,18 @@ public sealed class ChatBox
     {
         bool hadFocus = input?.IsKeyboardFocusWithin == true;
         var sp = new StackPanel();
-        var row = new DockPanel { Height = 38, Margin = new Thickness(12, 0, 7, 0) };
+        // 输入那一行：左边是聊天对象的头像，整行一块浅色圆角底（Mac StickerPalette.soft）
+        var row = new DockPanel { Height = 50 };
+        var rowBack = new Border
+        {
+            Background = DP.B(StickerPanelView.Pal.Soft), CornerRadius = new CornerRadius(17),
+            Padding = new Thickness(8, 0, 10, 0), Child = row,
+        };
+        var av = UI.Avatar(m.Head, 34);
+        av.VerticalAlignment = VerticalAlignment.Center;
+        av.Margin = new Thickness(0, 0, 8, 0);
+        DockPanel.SetDock(av, Dock.Left);
+        row.Children.Add(av);
         FrameworkElement right;
         if (m.Waiting)
         {
@@ -89,9 +104,9 @@ public sealed class ChatBox
             bool can = m.CanSend;
             var circle = new Border
             {
-                Width = 24, Height = 24, CornerRadius = new CornerRadius(12),
-                Background = DP.B(can ? DP.Accent : DP.Ink3.Opacity(0.35)),
-                Child = UI.Icon("paperplane.fill", 11, DP.OnAccent),
+                Width = 27, Height = 27, CornerRadius = new CornerRadius(13.5),
+                Background = DP.B(can ? StickerPanelView.Pal.Key : DP.Ink3.Opacity(0.35)),
+                Child = UI.Icon("paperplane.fill", 12, StickerPanelView.Pal.OnKey),
             };
             var send = new Button { Content = circle, Template = PlainTemplate(), Cursor = Cursors.Hand, IsEnabled = can, Focusable = false };
             send.ToolTip = Text.One("talk.chatBox.sendHelp");
@@ -111,7 +126,8 @@ public sealed class ChatBox
             VerticalContentAlignment = VerticalAlignment.Center,
         };
         AutomationProperties.SetName(box, Text.One("talk.chatBox.fieldLabel", ("名字", m.PetName)));
-        var placeholder = UI.Label(Text.One("talk.chatBox.placeholder", ("名字", m.PetName)), Fonts.Body(13.5), DP.Ink3);
+        var placeholder = UI.Label(Text.One("talk.chatBox.placeholder", ("名字", m.PetName)), Fonts.Body(13.5), DP.Ink2);
+        placeholder.TextTrimming = TextTrimming.CharacterEllipsis;
         placeholder.IsHitTestVisible = false;
         placeholder.Margin = new Thickness(2, 0, 0, 0);
         placeholder.VerticalAlignment = VerticalAlignment.Center;
@@ -132,12 +148,12 @@ public sealed class ChatBox
         g.Children.Add(box);
         g.Children.Add(placeholder);
         row.Children.Add(g);
-        sp.Children.Add(row);
+        sp.Children.Add(rowBack);
         input = box;
 
         if (m.Note is { } note)
         {
-            var dock = new DockPanel { Margin = new Thickness(12, 0, 8, 8) };
+            var dock = new DockPanel { Margin = new Thickness(10, 6, 6, 3) };
             if (m.NoteAction is { } a)
             {
                 var b = UI.Button(a, ButtonKind.Ghost, ButtonSize.Small, () => m.OnNoteAction());
@@ -151,9 +167,9 @@ public sealed class ChatBox
             sp.Children.Add(dock);
         }
 
-        root.Child = UI.GlassPanel(sp, 0);
+        root.Child = UI.GlassPanel(sp, 5);
         root.Width = Width;
-        if (root.Child is Border glass) glass.CornerRadius = new CornerRadius(DP.Radius.L);
+        if (root.Child is Border glass) glass.CornerRadius = new CornerRadius(22);
         if (hadFocus) box.Loaded += (_, _) => FocusInput();
     }
 

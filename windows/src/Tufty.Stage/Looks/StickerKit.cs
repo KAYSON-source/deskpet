@@ -193,11 +193,17 @@ public sealed class StickerParts : IDisposable
     /// 一张部件图：image 按「点 × 缩放 × 2」画，rect 是它在部件坐标里（点、y 朝上）占的范围
     sealed record Sprite(SKImage Image, SKRect Rect);
 
-    /// 一个部件：几条路径（白底按它们往外加粗）+ 上色的画法（部件自己的坐标，原点 = 支点）
-    public sealed record Part(SKPath[] Paths, Action<SKCanvas> Paint);
+    /// 一个部件：几条路径（白底按它们往外加粗）+ 上色的画法（部件自己的坐标，原点 = 支点）。
+    /// Variants > 1：同一个轮廓有几种画法（内置团子的十二种表情），白底和投影共用，彩色图用到哪种才画哪种
+    public sealed record Part(SKPath[] Paths, Action<SKCanvas, int> PaintVariant, int Variants = 1, float Pad = StickerArt.Line)
+    {
+        public Part(SKPath[] paths, Action<SKCanvas> paint) : this(paths, (c, _) => paint(c)) { }
+    }
 
     readonly Part[] parts;
-    readonly Sprite?[] whites, colors, shades;
+    readonly Sprite?[] whites, shades;
+    readonly Sprite?[][] colors;
+    readonly int[] drawOrder;
     double spriteUnit = -1;
     const float Supersample = 2;
     static readonly SKSamplingOptions Sampling = new(SKFilterMode.Linear, SKMipmapMode.None);
@@ -213,14 +219,19 @@ public sealed class StickerParts : IDisposable
     public StickerParts(params Part[] parts)
     {
         this.parts = parts;
-        whites = new Sprite?[parts.Length]; colors = new Sprite?[parts.Length]; shades = new Sprite?[parts.Length];
+        whites = new Sprite?[parts.Length]; shades = new Sprite?[parts.Length];
+        colors = [.. parts.Select(p => new Sprite?[Math.Max(1, p.Variants)])];
+        drawOrder = new int[parts.Length];
     }
 
     public int Count => parts.Length;
     public SKRect Bounds(int i) => StickerArt.Bounds(parts[i].Paths);
 
-    /// 画一帧：root = 脚底坐标（点、y 朝上）→ 画布的变换；place[i] = 部件 i 摆在哪（部件坐标 → 脚底坐标）
-    public void Draw(SKCanvas c, SKMatrix root, SKMatrix[] place, bool[] shown, double unit)
+    /// 画一帧：root = 脚底坐标（点、y 朝上）→ 画布的变换；place[i] = 部件 i 摆在哪（部件坐标 → 脚底坐标）。
+    /// variant[i] = 部件 i 用第几种画法；z[i] 小的彩色图先画（Mac zPosition，相同时按原顺序）；
+    /// after(i, 部件 i 的变换)：画完部件 i 的彩色图以后接着画（戴在头上的装扮）
+    public void Draw(SKCanvas c, SKMatrix root, SKMatrix[] place, bool[] shown, double unit,
+                     int[]? variant = null, int[]? z = null, Action<int, SKMatrix>? after = null)
     {
         Ensure(unit);
         float u = (float)unit;
@@ -247,9 +258,41 @@ public sealed class StickerParts : IDisposable
         for (int i = 0; i < parts.Length; i++)
             if (shown[i]) Blit(c, root.PreConcat(place[i]), whites[i]!);
         // ③ 上色的本体
-        for (int i = 0; i < parts.Length; i++)
-            if (shown[i]) Blit(c, root.PreConcat(place[i]), colors[i]!);
+        for (int i = 0; i < parts.Length; i++) drawOrder[i] = i;
+        if (z != null)
+        {
+            // 插入排序：稳定，部件只有十来个
+            for (int i = 1; i < drawOrder.Length; i++)
+                for (int j = i; j > 0 && z[drawOrder[j]] < z[drawOrder[j - 1]]; j--)
+                    (drawOrder[j], drawOrder[j - 1]) = (drawOrder[j - 1], drawOrder[j]);
+        }
+        foreach (int i in drawOrder)
+        {
+            if (!shown[i]) continue;
+            var m = root.PreConcat(place[i]);
+            Blit(c, m, Color(i, variant == null ? 0 : variant[i]));
+            if (after != null)
+            {
+                c.ResetMatrix();
+                after(i, m);
+            }
+        }
         c.Restore();
+    }
+
+    Sprite Color(int i, int v)
+    {
+        var set = colors[i];
+        v = Math.Clamp(v, 0, set.Length - 1);
+        if (set[v] is { } done) return done;
+        var p = parts[i];
+        float k = (float)spriteUnit * Supersample;
+        return set[v] = Make(p.Paths, p.Pad, k, c =>
+        {
+            c.Save();
+            p.PaintVariant(c, v);
+            c.Restore();
+        });
     }
 
     void Blit(SKCanvas c, SKMatrix m, Sprite sp)
@@ -269,12 +312,6 @@ public sealed class StickerParts : IDisposable
         {
             var p = parts[i];
             whites[i] = Make(p.Paths, StickerArt.Outline, k, c => { foreach (var path in p.Paths) c.DrawPath(path, whitePaint); });
-            colors[i] = Make(p.Paths, StickerArt.Line, k, c =>
-            {
-                c.Save();
-                p.Paint(c);
-                c.Restore();
-            });
             // 投影：白底的形状涂黑、模糊 0.7 点（Mac 投影半径 1.4 ≈ 高斯 σ 0.7）
             shades[i] = Make(p.Paths, StickerArt.Outline + 2.5f, k, c =>
             {
@@ -307,8 +344,9 @@ public sealed class StickerParts : IDisposable
     {
         for (int i = 0; i < parts.Length; i++)
         {
-            whites[i]?.Image.Dispose(); colors[i]?.Image.Dispose(); shades[i]?.Image.Dispose();
-            whites[i] = colors[i] = shades[i] = null;
+            whites[i]?.Image.Dispose(); shades[i]?.Image.Dispose();
+            whites[i] = shades[i] = null;
+            for (int v = 0; v < colors[i].Length; v++) { colors[i][v]?.Image.Dispose(); colors[i][v] = null; }
         }
     }
 
@@ -444,14 +482,19 @@ public static class PetLooks
     /// 默认团子（没有照片）用的颜色
     public static readonly Rgb DefaultShirt = PetDefaults.Shirt, DefaultSkin = PetDefaults.Skin;
 
-    /// body = 抠好的全身（纸片人用）；没有就用头
-    /// face = 头的表情图，bodyFace = 全身照的表情图（纸片人用）
-    /// 默认团子画出来的头（棕色蘑菇头），面板头像用
+    /// 默认团子画出来的头（C 版笑脸，带白色贴纸边）：App 图标、找不到造型时用
     public static SKImage DefaultHead() => MochiPainter.DefaultHead();
 
-    public static IPetLook Make(PetStyle style, SKImage? head, Rgb shirt, Rgb skin, SKImage? body = null, FaceFrames? face = null, FaceFrames? bodyFace = null)
+    /// 内置团子穿某套造型时的头像（托盘、聊天、详情、新建、引导统一用这一张；六套各缓存一张）
+    public static SKImage DefaultAvatar(PetStyle style) => DangoHeads.Avatar(style);
+
+    /// 做一个样子（Mac RigFactory.make）。dango = 内置团子（Mac PetAssets.isDango）：由调用的人明确告诉，
+    /// 不按「有没有照片」「找没找到脸」去猜。照片桌宠：body = 抠好的全身（纸片人用），没有就用头；
+    /// face = 头的表情图，bodyFace = 全身照的表情图（纸片人用）
+    public static IPetLook Make(PetStyle style, SKImage? head, Rgb shirt, Rgb skin, SKImage? body = null, FaceFrames? face = null, FaceFrames? bodyFace = null, bool dango = false)
     {
         var s = BodyCatalog.Known(style);
+        if (dango) return new DangoLook(s);
         if (s == PetStyle.Hoodie || s == PetStyle.Suit || s == PetStyle.Uniform) return ChibiLook.Make(head, s, shirt, skin, face);
         if (s == PetStyle.Cat) return CatLook.Make(head, face);
         if (s == PetStyle.Paper) return body != null ? new PaperLook(body, bodyFace) : new PaperLook(head, face);

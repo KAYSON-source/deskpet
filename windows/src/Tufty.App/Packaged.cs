@@ -35,6 +35,17 @@ static partial class Packaged
         }
         return PetStore.DefaultRoot();
     }
+
+    /// 装成 App 包时，这次是不是系统的开机启动任务拉起来的（直接运行时看命令行里的 --autostart）
+    public static bool LaunchedAtStartup()
+    {
+        if (!IsPackaged) return false;
+        try
+        {
+            return Windows.ApplicationModel.AppInstance.GetActivatedEventArgs()?.Kind == Windows.ApplicationModel.Activation.ActivationKind.StartupTask;
+        }
+        catch (Exception) { return false; }
+    }
 }
 
 /// 装成 App 包以后的开机自动启动：用系统的「启动任务」（AppxManifest.xml 里的 TuftyStartup），

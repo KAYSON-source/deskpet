@@ -24,6 +24,10 @@ sealed partial class TuftyApp : IDisposable
     public readonly TrayWindow Tray;
     /// 启动时就带着一个桌宠包（双击 .tufty 打开的）：启动好了再打开
     public string? PendingPack;
+    /// 这次是怎么打开的（Program 设）。默认按开机启动算：沿用上次的隐藏状态（自测、别的入口不受影响）
+    public LaunchKind Launch = LaunchKind.Login;
+    /// 自测：开着时有几次「又双击了一次」叫它露面
+    public int ShowRequests { get; private set; }
     /// 开机自动启动（测试副本只记在内存里）
     public readonly ILoginItem Login = PetStore.IsTestCopy ? new MemoryLoginItem() : Packaged.IsPackaged ? new StartupTaskLoginItem() : new RunKeyLoginItem();
     /// 隐藏 / 显示全部的快捷键现在用的是哪个（没开、注册不上、测试副本时是 null）
@@ -86,11 +90,14 @@ sealed partial class TuftyApp : IDisposable
         Tray.RightClicked = (x, y) => { Panel.Close(); ShowTrayMenu(x, y); };
         Tray.HotKeyPressed = TogglePetsHidden;
         Tray.OpenFile = path => { if (Tufty.UI.ShareRules.IsPackFile(path)) OpenPackFromOutside(path); };
+        Tray.ShowRequested = () => ShowFromOutside();
         Tray.WillSleep = () => { SaveAllStats(); Stage.WillSleep(); };
         Tray.DidWake = () => { Stage.DidWake(); screensDirty = true; };
         Tray.DisplayChanged = () => screensDirty = true;
         ApplyHotKey();
         UpdateTrayIcon();
+        // 旧版本开的开机启动换成带 --autostart 的写法（开关状态不变；测试副本用的是内存里的，不碰真的）
+        (Login as RunKeyLoginItem)?.Upgrade();
     }
 
     public double Now => loop.Now;
@@ -206,13 +213,18 @@ sealed partial class TuftyApp : IDisposable
         return PanelModel.Position(f, s.Primary, a.Mode == PetMode.Walking);
     }
 
-    /// 默认团子的头像（画出来的，和桌面上同一个团子）
-    System.Windows.Media.ImageSource? defaultHead;
+    /// 默认团子的头像（画出来的，和桌面上同一个团子）：每套造型一张，最多六张，换回来不重画。照片桌宠的头像不放这里
+    readonly Dictionary<string, System.Windows.Media.ImageSource?> defaultHeads = [];
 
     /// 头像：缩到面板用得到的大小再给界面（读一次就记住）
     System.Windows.Media.ImageSource? HeadOf(Guid? id, SKImage? head, PetProfile? p = null)
     {
-        if (id is not Guid g) return defaultHead ??= PanelHeads.Small(Tufty.Stage.PetLooks.DefaultHead(), 132);
+        if (id is not Guid g)
+        {
+            var style = BodyCatalog.Known(Settings.DefaultPetStyle);
+            if (!defaultHeads.TryGetValue(style.RawValue, out var dh)) defaultHeads[style.RawValue] = dh = PanelHeads.Small(PetLooks.DefaultAvatar(style), 132);
+            return dh;
+        }
         if (heads.TryGetValue(g, out var cached)) return cached;
         head ??= p != null ? Store.LoadAssets(p)?.Head : null;
         var img = head == null ? null : PanelHeads.Small(head, 132);
@@ -339,11 +351,27 @@ sealed partial class TuftyApp : IDisposable
         }
     }
 
-    /// 换造型：存档，桌面上的马上换（默认团子不存，只换桌面上的；和 Mac setStyle 一样）
+    /// 换造型：存档，桌面上的马上换（和 Mac setStyle 一样）。默认团子的造型存在设置里（Mac defaultPetStyle），
+    /// 不写照片档案、不占宠物 ID；存不上就提示、不换（不能报成功）
     public void SetStyle(Guid id, PetStyle style)
     {
         style = BodyCatalog.Known(style);
-        if (id != DefaultPetID)
+        if (id == DefaultPetID)
+        {
+            if (Settings.DefaultPetStyle != style)
+            {
+                var old = Settings.DefaultPetStyle;
+                Settings.DefaultPetStyle = style;
+                try { Store.SaveSettings(Settings); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    Settings.DefaultPetStyle = old;
+                    Alert(Text.One("app.alert.outfit_failed"), e.Message);
+                    return;
+                }
+            }
+        }
+        else
         {
             if (Store.Profile(id) is not { } p) return;
             if (p.Style != style)
@@ -354,6 +382,9 @@ sealed partial class TuftyApp : IDisposable
             }
         }
         ActorFor(id)?.SetStyle(style);
+        // 开着的聊天框、面板、我的桌宠里的头像跟着换（Mac setStyle 里刷新 chatWindow.model.head）
+        if (id == DefaultPetID && ChatPet is { PetID: null } cp && ChatWin != null) ChatWin.Model.Head = HeadOf(null, cp.Head);
+        RefreshUI();
     }
 
     /// 换装扮：存档，桌面上的马上戴上；戴上新东西说一句（和 Mac setOutfit 一样）
@@ -519,7 +550,8 @@ sealed partial class TuftyApp : IDisposable
         finally { FacesPending--; }
     }
 
-    void PutDefault() => Stage.Add(null, Text.One("app.default_pet.name"), null, PetStyle.Hoodie);
+    /// 放默认团子：穿上次选的造型（存坏了、认不出的按卫衣）
+    internal void PutDefault() => Stage.Add(null, Text.One("app.default_pet.name"), null, BodyCatalog.Known(Settings.DefaultPetStyle));
 
     PetActor Put(PetProfile p, bool dropIn = false)
     {
@@ -580,16 +612,22 @@ sealed partial class TuftyApp : IDisposable
 
     public void TogglePetsHidden() => SetPetsHidden(!Stage.IsConcealed);
 
-    /// 隐藏全部：桌面上一只都不露，只剩托盘图标（变淡）；记进设置，下次启动也藏着
-    public void SetPetsHidden(bool on)
+    /// 隐藏全部：桌面上一只都不露，只剩托盘图标（变淡）；记进设置，开机启动时也藏着。
+    /// 叫出来时先看一眼屏幕：藏着的时候拔掉的副屏、改过的分辨率，桌宠不能留在看不见的地方。say = 叫出来后说一句
+    public void SetPetsHidden(bool on, bool say = true)
     {
         if (on == Stage.IsConcealed) return;
         if (on) SaveAllStats();
         Stage.SetConcealed(on);
         Settings.PetsHidden = on;
         SaveSettings();
+        if (!on)
+        {
+            Desk.RefreshScreens();
+            Stage.ScreensChanged();
+        }
         UpdateTrayIcon();
-        if (!on && Stage.Actors.Count > 0)
+        if (!on && say && Stage.Actors.Count > 0)
         {
             var lines = Text.Lines("app.say.revealed");
             Stage.Actors[Random.Shared.Next(Stage.Actors.Count)].Say(lines[Random.Shared.Next(lines.Length)]);
@@ -830,6 +868,13 @@ sealed partial class TuftyApp : IDisposable
     public void Run()
     {
         lastSave = lastScreenCheck = loop.Now;
+        // 自己双击打开的，上次全藏起来了：先叫出来（没有主窗口，不然像是打不开）。开机启动的照旧藏着
+        // 第一次打开时有新手介绍，只叫出来不弹面板；以后的和 Mac restoreFromAppIcon 一样：叫出来再弹面板
+        if (LaunchRules.RevealAtLaunch(Launch, Settings.PetsHidden))
+        {
+            if (Settings.Onboarded) ShowFromOutside(launch: true);
+            else SetPetsHidden(false, say: false);
+        }
         Greet();
         CheckDiagnosticsAtLaunch();
         loop.Run(now =>
@@ -1340,6 +1385,23 @@ sealed partial class TuftyApp : IDisposable
         else if (firstRun) ShowOnboarding();
     }
 
+    /// 已经开着又双击了一次 Tufty：藏着的全叫出来，再打开托盘面板，让人看到它在（不再开第二个）
+    public void ShowFromOutside(bool launch = false)
+    {
+        if (!launch) ShowRequests++;
+        SetPetsHidden(false, say: !launch);
+        // 全都躲在屏幕边上也算「看不见」：一起出来（Mac restoreFromAppIcon 的 setAllDocked(false)）
+        if (Stage.AllHidden) Stage.SetAllDocked(false);
+        var at = Tray.IconCenter();
+        if (at == null)
+        {
+            // 图标收在「隐藏的图标」里：面板放在主屏右下角
+            var work = PanelWindow.PrimaryWork();
+            at = (work.Right - 120, work.Bottom + 10);
+        }
+        if (!Panel.IsShown) ShowPanel(at.Value.X, at.Value.Y, focus: !PetStore.IsTestCopy);
+    }
+
     /// 别处来的桌宠包（双击 .tufty、又开了一个 Tufty）：打开「我的桌宠」拿到前面，弹确认卡片
     public void OpenPackFromOutside(string path)
     {
@@ -1398,7 +1460,7 @@ sealed partial class TuftyApp : IDisposable
     /// 默认团子穿卫衣站着的全身照（介绍第一页的插图，和 Mac 一样）
     static System.Windows.Media.ImageSource MascotImage()
     {
-        using var look = PetLooks.Make(PetStyle.Hoodie, null, PetDefaults.Shirt, PetDefaults.Skin);
+        using var look = PetLooks.Make(PetStyle.Hoodie, null, PetDefaults.Shirt, PetDefaults.Skin, dango: true);
         using var still = Portrait.Render(look, 2)!;
         using var data = still.Encode(SKEncodedImageFormat.Png, 100);
         var bmp = new System.Windows.Media.Imaging.BitmapImage();

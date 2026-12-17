@@ -42,8 +42,13 @@ sealed unsafe class TrayWindow : IDisposable
     /// 又开了一个 Tufty 来打开桌宠包（双击 .tufty）：它把文件路径交过来
     public Action<string>? OpenFile;
 
+    /// 又双击了一次 Tufty（已经在跑）：叫这个露面
+    public Action? ShowRequested;
+
     /// 交文件路径时 WM_COPYDATA 里的暗号（别的程序发来的不认）
     public const nint CopyDataTag = 0x54554654;   // "TUFT"
+    /// 「露个面」的暗号
+    public const nint ShowTag = 0x54554653;       // "TUFS"
 
     /// 这份数据的 Tufty 的托盘窗口叫什么（不同的测试副本各是各的）
     public static string TitleFor(string dataRoot) =>
@@ -82,6 +87,16 @@ sealed unsafe class TrayWindow : IDisposable
     }
 
     public bool IconShown => added;
+
+    /// 托盘图标在屏幕上的中心（Windows 坐标）；图标收在「隐藏的图标」里或者拿不到时 null
+    public (int X, int Y)? IconCenter()
+    {
+        if (!added) return null;
+        var id = new NOTIFYICONIDENTIFIER { cbSize = (uint)sizeof(NOTIFYICONIDENTIFIER), hWnd = Hwnd, uID = TrayId };
+        RECT r;
+        if (AppNative.Shell_NotifyIconGetRect(&id, &r) != 0 || r.Width <= 0 || r.Height <= 0) return null;
+        return ((r.Left + r.Right) / 2, (r.Top + r.Bottom) / 2);
+    }
     public bool Dimmed => dimmed;
     public string Tooltip => tip;
 
@@ -296,6 +311,11 @@ sealed unsafe class TrayWindow : IDisposable
             case AppNative.WM_COPYDATA:
             {
                 var cd = (AppNative.COPYDATASTRUCT*)lp;
+                if (cd != null && cd->dwData == ShowTag)
+                {
+                    System.Windows.Threading.Dispatcher.CurrentDispatcher.BeginInvoke(() => ShowRequested?.Invoke());
+                    return 1;
+                }
                 if (cd == null || cd->dwData != CopyDataTag || cd->cbData <= 0 || cd->cbData > 4096 * 2) return 0;
                 var path = new string((char*)cd->lpData, 0, cd->cbData / 2);
                 // 收到了先回话，过一会儿再打开（这时候对方还在等着，不在这里弹窗）

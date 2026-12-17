@@ -380,21 +380,19 @@ public static class UI
 
     // MARK: 头像
 
-    /// 桌宠头像：照片里抠出的头，放在一个暖色圆底上；右下角一个状态小圆点
+    /// 桌宠头像：照片里抠出的头（内置团子是这套造型的半身像），放在贴纸风的淡色圆底上；右下角一个状态小圆点（和 Mac DPAvatar 一样）
     public static FrameworkElement Avatar(ImageSource? image, double size = 44, PetStatus? status = null)
     {
         var g = new Grid { Width = size, Height = size };
         var circle = new Border
         {
             CornerRadius = new CornerRadius(size / 2),
-            Background = new LinearGradientBrush(DP.C(DP.Accent.Opacity(0.16)), DP.C(DP.Amber.Opacity(0.10)), 45),
-            BorderBrush = DP.B(DP.Hairline),
-            BorderThickness = new Thickness(0.5),
+            Background = DP.B(StickerPanelView.Pal.Avatar),
             ClipToBounds = true,
         };
         if (image != null)
         {
-            var img = new Image { Source = image, Stretch = Stretch.Uniform, Margin = new Thickness(size * 0.07), RenderTransform = new TranslateTransform(0, size * 0.03) };
+            var img = new Image { Source = image, Stretch = Stretch.Uniform, Margin = new Thickness(size * 0.025), RenderTransform = new TranslateTransform(0, size * 0.03) };
             RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
             circle.Child = img;
             circle.Clip = new EllipseGeometry(new Point(size / 2, size / 2), size / 2, size / 2);

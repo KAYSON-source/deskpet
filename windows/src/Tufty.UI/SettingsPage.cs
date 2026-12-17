@@ -56,7 +56,7 @@ public sealed partial class SettingsPage
     /// 换风格：整页重搭
     public void Rebuild()
     {
-        root.Background = DP.B(DP.Canvas);
+        root.Background = Sticker.Paper();
         var sp = new StackPanel { MaxWidth = 620, Margin = new Thickness(28, 20, 28, 32) };
         void Add(UIElement e, double gap = DP.Space.XL)
         {

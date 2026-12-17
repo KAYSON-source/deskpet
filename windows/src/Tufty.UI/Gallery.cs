@@ -89,6 +89,10 @@ public static class Gallery
         return all;
     }
 
+    /// 聊天输入框：几种情况一张
+    public static List<string> Chat(string outDir, string? avatarPng, ImageSource? dango, string[]? languages = null, string[]? themes = null) =>
+        RenderAll(outDir, "chat", _ => ChatSheet.Build(avatarPng is { } p && File.Exists(p) ? Load(p) : null, dango), ChatSheet.Width, languages, themes);
+
     /// 新手介绍：每页一组
     public static List<string> Onboarding(string outDir, System.Windows.Media.ImageSource? mascot, string[]? cases = null, string[]? languages = null, string[]? themes = null)
     {

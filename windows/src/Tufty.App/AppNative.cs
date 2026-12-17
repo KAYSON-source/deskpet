@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Tufty.Stage.Interop;
 
 namespace Tufty.App;
 
@@ -18,6 +19,16 @@ unsafe struct NOTIFYICONDATAW
     public uint dwInfoFlags;
     public Guid guidItem;
     public nint hBalloonIcon;
+}
+
+/// 托盘图标是哪一个（找它在屏幕上的位置用）
+[StructLayout(LayoutKind.Sequential)]
+struct NOTIFYICONIDENTIFIER
+{
+    public uint cbSize;
+    public nint hWnd;
+    public uint uID;
+    public Guid guidItem;
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -65,15 +76,22 @@ static unsafe class AppNative
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(nint h, out uint pid);
     [DllImport("user32.dll")] public static extern int AllowSetForegroundWindow(uint pid);
 
+    [DllImport("shell32.dll")] public static extern int Shell_NotifyIconGetRect(NOTIFYICONIDENTIFIER* id, RECT* rect);
+
     /// 把桌宠包的路径交给已经在跑的那个 Tufty（同一份数据的）。交到了返回 true
-    public static bool ForwardOpen(string dataRoot, string path)
+    public static bool ForwardOpen(string dataRoot, string path) => Forward(dataRoot, TrayWindow.CopyDataTag, path);
+
+    /// 又双击了一次：叫已经在跑的那个露面（叫出桌宠、打开托盘面板）。交到了返回 true
+    public static bool ForwardShow(string dataRoot) => Forward(dataRoot, TrayWindow.ShowTag, "show");
+
+    static bool Forward(string dataRoot, nint tag, string text)
     {
         nint h = FindWindowW("TuftyTray", TrayWindow.TitleFor(dataRoot));
         if (h == 0) return false;
-        if (GetWindowThreadProcessId(h, out uint pid) != 0) AllowSetForegroundWindow(pid);    // 让它能把「我的桌宠」拿到前面
-        fixed (char* p = path)
+        if (GetWindowThreadProcessId(h, out uint pid) != 0) AllowSetForegroundWindow(pid);    // 让它能把窗口拿到前面
+        fixed (char* p = text)
         {
-            var cd = new COPYDATASTRUCT { dwData = TrayWindow.CopyDataTag, cbData = path.Length * 2, lpData = (nint)p };
+            var cd = new COPYDATASTRUCT { dwData = tag, cbData = text.Length * 2, lpData = (nint)p };
             return SendMessageTimeoutW(h, WM_COPYDATA, 0, &cd, 0x0002 /* SMTO_ABORTIFHUNG */, 5000, out nint r) != 0 && r == 1;
         }
     }
