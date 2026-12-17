@@ -334,7 +334,8 @@ public static class BodyCatalog
     /// 认得的造型原样；认不出的（以后的新造型）按卫衣
     public static PetStyle Known(PetStyle s) => All.Any(t => t.Id == s) ? s : PetStyle.Hoodie;
 
-    public static string Name(PetStyle s) => All.First(t => t.Id == Known(s)).Name;
+    /// 名字（按现在的语言现查；All 里的名字是程序启动时那种语言的）
+    public static string Name(PetStyle s) => Text.One($"body.{Keys.First(t => t.Id == Known(s)).Key}");
 
     /// 一句话介绍（新建向导里显示）
     public static string Blurb(PetStyle s) => Text.One($"body.{Keys.First(t => t.Id == Known(s)).Key}.blurb");

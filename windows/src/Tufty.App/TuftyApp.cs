@@ -1073,7 +1073,10 @@ sealed partial class TuftyApp : IDisposable
             return;
         }
         var m = new CreateModel(path => Analyze(path, new CutoutEdits()),
-                                defaultName: PetStore.NextDefaultName(Store.ListPets().Select(p => p.Name).ToList()));
+                                defaultName: PetStore.NextDefaultName(Store.ListPets().Select(p => p.Name).ToList()), withOutfit: true)
+        {
+            Portrait = WizardPortrait,
+        };
         m.OnCreate = CreatePet;
         OpenCreate(m);
         if (photo != null) m.Load(photo);

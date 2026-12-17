@@ -6,7 +6,7 @@ using Tufty.UI;
 
 namespace Tufty.UI.Tests;
 
-/// Mac Tests/PetUITests/CreateModelTests.swift 的移植（5 个同名）。造型那一步 Windows 先不放（全身画法在 W2）
+/// Mac Tests/PetUITests/CreateModelTests.swift 的移植（5 个同名）；「造型」一步是 App 给了全身照画法才有（withOutfit）
 public class CreateModelTests
 {
     public CreateModelTests() => Text.Use("zh-Hans");
@@ -76,6 +76,53 @@ public class CreateModelTests
     {
         var m = new CreateModel(_ => Task.FromResult<ICutoutEditing>(new FakeEditor()), withOutfit: true);
         Assert.Equal(Enum.GetValues<CreateStep>(), m.Steps);
+    }
+
+    /// 「造型」一步（Mac OutfitStep）：素材出来后六种造型的全身照都画好；选的造型交给 App 存
+    [Fact]
+    public async Task OutfitStepDrawsSixPortraitsAndKeepsChoice()
+    {
+        var drawn = new List<PetStyle>();
+        var m = new CreateModel(_ => Task.FromResult<ICutoutEditing>(new FakeEditor()), withOutfit: true)
+        {
+            Portrait = (a, st) =>
+            {
+                lock (drawn) drawn.Add(st);
+                var b = System.Windows.Media.Imaging.BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgra32, null, new byte[4], 4);
+                b.Freeze();
+                return b;
+            },
+        };
+        NewPet? created = null;
+        m.OnCreate = p => created = p;
+        m.Load(@"C:\x.jpg");
+        await m.Pending;
+        m.Next();                                          // 头部：开始出素材和全身照
+        await m.Pending;
+        Assert.Equal(BodyCatalog.All.Select(t => t.Id), drawn);
+        m.Next();
+        Assert.True(m.Step == CreateStep.Outfit && m.CanAdvance && m.Portraits.Count == 6 && m.Portraits.Values.All(i => i != null));
+        int changed = 0;
+        m.Changed += () => changed++;
+        m.Style = PetStyle.Cat;
+        Assert.True(changed == 1 && m.Style == PetStyle.Cat);
+        m.Next();
+        Assert.True(m.Step == CreateStep.Identity && m.IsLast);
+        m.Next();
+        await m.Pending;
+        Assert.Equal(PetStyle.Cat, created?.Style);
+    }
+
+    /// 没给画法（出图工具、旧调用）：一样能走完，只是没有全身照
+    [Fact]
+    public async Task OutfitStepWithoutPainterStillWorks()
+    {
+        var m = new CreateModel(_ => Task.FromResult<ICutoutEditing>(new FakeEditor()), withOutfit: true);
+        m.Load(@"C:\x.jpg");
+        await m.Pending;
+        m.Next(); await m.Pending;
+        m.Next();
+        Assert.True(m.Step == CreateStep.Outfit && m.CanAdvance && m.Portraits.Count == 0);
     }
 
     [Fact]

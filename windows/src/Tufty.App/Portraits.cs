@@ -122,6 +122,15 @@ sealed partial class TuftyApp
         finally { storedFacesMaking.Remove(id); FacesPending--; }
     }
 
+    /// 新建向导「造型」一步：刚抠好的这张照片穿某种造型的全身照（Mac CreateModel portrait）。在后台线程调用：
+    /// 每次新建一个画法，画完就释放；图 Freeze 了才交回界面
+    internal static ImageSource? WizardPortrait(PetAssets a, PetStyle style)
+    {
+        using var look = PetLooks.Make(BodyCatalog.Known(style), a.Head, a.Shirt, a.Skin, a.Body, a.Face, a.BodyFace);
+        using var still = Portrait.Render(look, 3);
+        return still == null ? null : ToBitmap(still);
+    }
+
     static BitmapSource ToBitmap(SKImage img)
     {
         using var bmp = new SKBitmap(new SKImageInfo(img.Width, img.Height, SKColorType.Bgra8888, SKAlphaType.Premul));
