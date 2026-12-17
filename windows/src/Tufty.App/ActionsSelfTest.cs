@@ -97,7 +97,13 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         bool originalPlay = app.Settings.WindowPlay;
         if (!originalPlay) app.SetWindowPlay(true);
         stage.AutoHide = false;
-        foreach (var p in stage.Actors.Skip(1)) { p.Recall(new Vec(Main.Visible.MaxX - 150 * Px, FloorY + 100 * Px)); }
+        // 单宠落地和跳窗时，其他桌宠不能随机游走到落点触发问候，或抢先跳到同一扇窗口。
+        // 下一节 Together 会重新布置两只桌宠并独立验证相遇、抢食和挨着睡。
+        foreach (var p in stage.Actors.Skip(1))
+        {
+            p.Recall(new Vec(Main.Visible.MinX + 90 * Px, FloorY));
+            p.Force(PetMode.Idle, 120);
+        }
 
         foreach (var x in TaskbarGround(a)) yield return x;
         // 你正全屏玩游戏、看视频：主屏被盖住，测试窗口在下面（桌宠本来就不该站到被盖住的窗口上）。不把测试窗口弹到你的游戏上面，这几节跳过
@@ -221,6 +227,10 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
 
         r.Section("走出边掉下来");
         Here(a); a.Force(PetMode.Walking, 30, FakeFrame.MaxX + 120 * px);
+        var startX = a.Feet.X;
+        yield return Until(10, () => a.PerchWindow == null && a.Mode == PetMode.Falling);
+        r.Check("离开窗口右侧进入下落", ok && a.Feet.X > startX && a.Feet.X >= FakeFrame.MaxX,
+            $"start={startX} feet={a.Feet} mode={a.Mode} window={FakeFrame}");
         yield return Until(15, () => a.PerchWindow == null && a.Mode != PetMode.Walking && a.Mode != PetMode.Falling);
         r.Check("走过头掉到地上，往前划了一道弧", ok && OnFloor(a) && a.Feet.X > FakeFrame.MaxX + 10 * px, $"feet={a.Feet} mode={a.Mode} 窗口 {FakeFrame}");
 
