@@ -38,7 +38,7 @@ sealed partial class TuftyApp
         if (ChatPet == a && ChatWin is { IsShown: true }) return;
         CloseChat();
         if (a.IsConcealed || !Stage.Actors.Contains(a)) return;
-        var m = new ChatModel { PetName = a.Name, Waiting = chatTasks.ContainsKey(ChatKey(a)) };
+        var m = new ChatModel { PetName = a.Name, Head = HeadOf(a.PetID, a.Head), Waiting = chatTasks.ContainsKey(ChatKey(a)) };
         m.OnSend = t => SendChat(t, a);
         m.OnClose = CloseChat;
         m.OnNoteAction = () =>

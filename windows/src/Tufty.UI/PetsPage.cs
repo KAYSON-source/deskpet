@@ -61,7 +61,7 @@ public sealed class PetsPage
         if (typing && opened != null) persona!.Update(opened);
         if (!editing && !typing)              // 改完名 StopEditing 会再搭一次
         {
-            root.Background = DP.B(DP.Canvas);
+            root.Background = Sticker.Paper();
             var body = m.Opened is { } p ? Detail(p) : Wall();
             root.Child = UI.Scroll(body);
         }
@@ -133,11 +133,9 @@ public sealed class PetsPage
         }
         DockPanel.SetDock(right, Dock.Right);
         head.Children.Add(right);
-        var titles = new StackPanel();
-        titles.Children.Add(UI.Label(Text.One("pets.grid.title"), DP.Display, DP.Ink));
-        var sum = UI.Label(PetsModel.Summary(m.Pets, m.Concealed), DP.Callout, DP.Ink2);
-        sum.Margin = new Thickness(0, 4, 0, 0);
-        titles.Children.Add(sum);
+        // 贴纸风标题（Mac StickerTitle）：爪印方块 + 标题 + 几只
+        var titles = Sticker.Title("pawprint", Text.One("pets.grid.title"), PetsModel.Summary(m.Pets, m.Concealed));
+        right.VerticalAlignment = VerticalAlignment.Center;
         head.Children.Add(titles);
         sp.Children.Add(head);
 
@@ -161,7 +159,7 @@ public sealed class PetsPage
         sw.Margin = new Thickness(10, 0, 0, 0);
         DockPanel.SetDock(sw, Dock.Right);
         dock.Children.Add(sw);
-        var ic = UI.Icon(m.Concealed ? "eye.slash.fill" : "eye.fill", 14, DP.Ink2);
+        var ic = UI.Icon(m.Concealed ? "eye.slash" : "eye", 18, StickerPanelView.Pal.Key);
         ic.Margin = new Thickness(0, 0, 10, 0);
         ic.VerticalAlignment = VerticalAlignment.Center;
         DockPanel.SetDock(ic, Dock.Left);
@@ -172,32 +170,44 @@ public sealed class PetsPage
         d.Margin = new Thickness(0, 2, 0, 0);
         t.Children.Add(d);
         dock.Children.Add(t);
-        return new Border
-        {
-            Child = dock,
-            Padding = new Thickness(DP.Space.M),
-            CornerRadius = new CornerRadius(DP.Radius.M),
-            Background = DP.B(DP.Ink.Opacity(m.Concealed ? 0.07 : 0.035)),
-        };
+        // 浮在纸面上的一条贴纸玻璃（Mac .dpGlass(cornerRadius: 18, sticker: true)）
+        var glass = UI.GlassPanel(dock, DP.Space.M, translucent: true);
+        glass.CornerRadius = new CornerRadius(18);
+        return glass;
     }
 
-    /// 卡片墙里的一张：头像、等级、名字、心情、两条属性；点卡片进详情
+    /// 卡片墙里的一张（Mac DPPetCard）：这套造型的小景 + 全身照、等级、名字、心情、两条属性；点卡片进详情。
+    /// 全身照由 App 缓存：饱食、心情变了不重画，换图、造型、装扮才换
     FrameworkElement Card(PetInfo p)
     {
         bool stored = p.Status == PetStatus.Stored;
         var sp = new StackPanel();
-        var top = new DockPanel();
+        var style = new PetStyle(p.Style);
+        var stage = new Grid { Height = 116, ClipToBounds = true };
+        stage.Clip = new RectangleGeometry(new Rect(0, 0, 4000, 116), 14, 14);
+        stage.SizeChanged += (_, e) => stage.Clip = new RectangleGeometry(new Rect(0, 0, e.NewSize.Width, e.NewSize.Height), 14, 14);
+        stage.Children.Add(Sticker.Scenery(style));
+        FrameworkElement pic;
+        if (m.Portrait(p.Id, style) is { } full)
+        {
+            var img = new Image { Source = stored ? Sticker.Faded(full) : full, Stretch = Stretch.Uniform, Margin = new Thickness(0, 8, 0, 8) };
+            RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+            img.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 6, ShadowDepth = 3, Direction = 270, Opacity = 0.08, Color = Colors.Black };
+            pic = img;
+        }
+        else pic = UI.Avatar(stored ? Gray(p.Head) : p.Head, 66, p.Status);
+        if (stored) pic.Opacity = 0.84;
+        pic.HorizontalAlignment = HorizontalAlignment.Center;
+        pic.VerticalAlignment = VerticalAlignment.Center;
+        stage.Children.Add(pic);
         var lv = UI.Chip($"Lv {p.Level}", "star.fill", ChipTone.Accent);
+        lv.HorizontalAlignment = HorizontalAlignment.Right;
         lv.VerticalAlignment = VerticalAlignment.Top;
+        lv.Margin = new Thickness(8);
         lv.ToolTip = Text.One("pets.card.level.help", ("等级", p.BondTitle));
         AutomationProperties.SetName(lv, Text.One("pets.card.level.a11y", ("级数", $"{p.Level}"), ("等级", p.BondTitle)));
-        DockPanel.SetDock(lv, Dock.Right);
-        top.Children.Add(lv);
-        var av = UI.Avatar(stored ? Gray(p.Head) : p.Head, 52, p.Status);
-        if (stored) av.Opacity = 0.75;
-        av.HorizontalAlignment = HorizontalAlignment.Left;
-        top.Children.Add(av);
-        sp.Children.Add(top);
+        stage.Children.Add(lv);
+        sp.Children.Add(stage);
 
         var nameRow = new DockPanel { Margin = new Thickness(0, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
         if (p.Status != PetStatus.OnDesk)
@@ -207,9 +217,13 @@ public sealed class PetsPage
             DockPanel.SetDock(chip, Dock.Right);
             nameRow.Children.Add(chip);
         }
-        nameRow.Children.Add(UI.Label(p.Name, DP.Name, DP.Ink));
+        var nameLabel = UI.Label(p.Name, DP.Name, StickerPanelView.Pal.Ink);
+        nameLabel.TextTrimming = TextTrimming.CharacterEllipsis;
+        nameLabel.ToolTip = p.Name;
+        nameRow.Children.Add(nameLabel);
         sp.Children.Add(nameRow);
-        var mood = UI.Label(p.MoodLine, DP.Callout, DP.Ink3);
+        var mood = UI.Label(p.MoodLine, DP.Callout, StickerPanelView.Pal.Muted);
+        mood.TextTrimming = TextTrimming.CharacterEllipsis;
         mood.Margin = new Thickness(0, 2, 0, 0);
         sp.Children.Add(mood);
         var h = UI.StatBar(Stat.Hunger, p.Hunger, compact: true);

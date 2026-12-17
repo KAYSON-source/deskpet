@@ -44,7 +44,7 @@ public sealed class CreatePage
 
     void Refresh()
     {
-        root.Background = DP.B(DP.Canvas);
+        root.Background = Sticker.Paper();
         if (shownStep != m.Step)
         {
             shownStep = m.Step;
@@ -810,7 +810,7 @@ public sealed class CreatePage
             pt.Margin = new Thickness(0, DP.Space.L, 0, 8);
             side.Children.Add(pt);
             // 全身照在 W2 画法做好后换上；现在给看裁出来的头
-            var stage = PortraitStage(m.HeadImage, m.Rendering && m.HeadImage == null, 250, out previewImage);
+            var stage = PortraitStage(m.HeadImage, m.Rendering && m.HeadImage == null, 250, out previewImage, m.Style);
             side.Children.Add(stage);
             if (m.HasFace && m.HeadBoxIsCustom)
             {
@@ -822,16 +822,14 @@ public sealed class CreatePage
         }
     }
 
-    /// 小舞台（和详情页一样：上面纸面，下面一点暖色 + 地上的影子）
-    static FrameworkElement PortraitStage(ImageSource? image, bool busy, double height, out Image? img)
+    /// 小舞台（Mac PortraitStage）：这套造型的小景（高对比度时是纯纸面）+ 地上的影子
+    static FrameworkElement PortraitStage(ImageSource? image, bool busy, double height, out Image? img, PetStyle? style = null)
     {
         var g = new Grid { Height = height };
         g.Children.Add(new Border { CornerRadius = new CornerRadius(DP.Radius.L), Background = DP.B(DP.Surface), BorderBrush = DP.B(DP.Hairline), BorderThickness = new Thickness(0.5) });
-        g.Children.Add(new Border
-        {
-            CornerRadius = new CornerRadius(DP.Radius.L),
-            Background = new LinearGradientBrush(DP.C(DP.Amber.Opacity(0)), DP.C(DP.Amber.Opacity(DP.Dark ? 0.10 : 0.12)), 90),
-        });
+        var scenery = Sticker.Scenery(style ?? PetStyle.Hoodie);
+        g.Children.Add(scenery);
+        g.SizeChanged += (_, e) => scenery.Clip = new RectangleGeometry(new Rect(0.5, 0.5, Math.Max(0, e.NewSize.Width - 1), Math.Max(0, e.NewSize.Height - 1)), DP.Radius.L, DP.Radius.L);
         g.Children.Add(new Ellipse
         {
             Width = 110, Height = 13, Fill = DP.B(DP.Ink.Opacity(0.10)), VerticalAlignment = VerticalAlignment.Bottom,
@@ -869,7 +867,7 @@ public sealed class CreatePage
             });
             bubble.Children.Add(new Path { Data = Geometry.Parse("M0,0 L14,0 L7,8 Z"), Fill = DP.B(DP.Raised), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, -0.5, 0, 0) });
             left.Children.Add(bubble);
-            var stage = PortraitStage(m.HeadImage ?? m.Editor?.HeadPreview(), false, 300, out _);
+            var stage = PortraitStage(m.HeadImage ?? m.Editor?.HeadPreview(), false, 300, out _, m.Style);
             stage.Margin = new Thickness(0, 6, 0, 0);
             left.Children.Add(stage);
 

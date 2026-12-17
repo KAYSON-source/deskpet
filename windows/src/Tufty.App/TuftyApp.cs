@@ -213,8 +213,8 @@ sealed partial class TuftyApp : IDisposable
         return PanelModel.Position(f, s.Primary, a.Mode == PetMode.Walking);
     }
 
-    /// 默认团子的头像（画出来的，和桌面上同一个团子）
-    (PetStyle Style, System.Windows.Media.ImageSource? Image)? defaultHead;
+    /// 默认团子的头像（画出来的，和桌面上同一个团子）：每套造型一张，最多六张，换回来不重画。照片桌宠的头像不放这里
+    readonly Dictionary<string, System.Windows.Media.ImageSource?> defaultHeads = [];
 
     /// 头像：缩到面板用得到的大小再给界面（读一次就记住）
     System.Windows.Media.ImageSource? HeadOf(Guid? id, SKImage? head, PetProfile? p = null)
@@ -222,8 +222,8 @@ sealed partial class TuftyApp : IDisposable
         if (id is not Guid g)
         {
             var style = BodyCatalog.Known(Settings.DefaultPetStyle);
-            if (defaultHead is not { } dh || dh.Style != style) defaultHead = dh = (style, PanelHeads.Small(PetLooks.DefaultAvatar(style), 132));
-            return dh.Image;
+            if (!defaultHeads.TryGetValue(style.RawValue, out var dh)) defaultHeads[style.RawValue] = dh = PanelHeads.Small(PetLooks.DefaultAvatar(style), 132);
+            return dh;
         }
         if (heads.TryGetValue(g, out var cached)) return cached;
         head ??= p != null ? Store.LoadAssets(p)?.Head : null;
@@ -370,7 +370,6 @@ sealed partial class TuftyApp : IDisposable
                     return;
                 }
             }
-            defaultHead = null;          // 头像跟着造型换
         }
         else
         {
@@ -383,6 +382,9 @@ sealed partial class TuftyApp : IDisposable
             }
         }
         ActorFor(id)?.SetStyle(style);
+        // 开着的聊天框、面板、我的桌宠里的头像跟着换（Mac setStyle 里刷新 chatWindow.model.head）
+        if (id == DefaultPetID && ChatPet is { PetID: null } cp && ChatWin != null) ChatWin.Model.Head = HeadOf(null, cp.Head);
+        RefreshUI();
     }
 
     /// 换装扮：存档，桌面上的马上戴上；戴上新东西说一句（和 Mac setOutfit 一样）
@@ -549,7 +551,7 @@ sealed partial class TuftyApp : IDisposable
     }
 
     /// 放默认团子：穿上次选的造型（存坏了、认不出的按卫衣）
-    void PutDefault() => Stage.Add(null, Text.One("app.default_pet.name"), null, BodyCatalog.Known(Settings.DefaultPetStyle));
+    internal void PutDefault() => Stage.Add(null, Text.One("app.default_pet.name"), null, BodyCatalog.Known(Settings.DefaultPetStyle));
 
     PetActor Put(PetProfile p, bool dropIn = false)
     {

@@ -24,6 +24,9 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
 
     protected override void Prepare()
     {
+        // 启动时默认团子穿的是哪套、设置里存的是哪套（上一次自测最后换成了别的，这次开出来应该还是它）
+        launchStyle = stage.Actor(null)?.Style;
+        savedStyle = app.Settings.DefaultPetStyle;
         // 这份自测不看新手介绍（另有 --self-test-onboarding）：先记成看过了，免得空副本上它自己弹出来
         app.Settings.Onboarded = true;
         app.SaveSettings();
@@ -120,6 +123,8 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         foreach (var x in CalendarSection()) yield return x;
         foreach (var x in ShareSection()) yield return x;
         foreach (var x in TagalongSection()) yield return x;
+        foreach (var x in DangoSection()) yield return x;
+        foreach (var x in LaunchSection()) yield return x;
         foreach (var x in VoiceSection()) yield return x;
         foreach (var x in DiagnosticsSection()) yield return x;
         foreach (var x in AuditSection()) yield return x;

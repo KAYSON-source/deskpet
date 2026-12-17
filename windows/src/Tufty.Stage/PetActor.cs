@@ -28,6 +28,10 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
     public FaceFrames? BodyFace => bodyFace;
     /// 有表情图时上一帧画的是第几张（自测看）
     public int? FaceShown => look.FaceShown;
+    /// 是内置团子（C 版画出来的）；照片桌宠是 false
+    public bool IsDango => look is DangoLook;
+    /// 内置团子上一帧是哪种表情（自测看）；照片桌宠 null
+    public DangoFace? DangoFaceShown => (look as DangoLook)?.Face;
     SKImage? headImage;
     readonly PetBrain brain = new();
     readonly PetBody body = new();

@@ -668,7 +668,7 @@ static class SelfTests
             if (cache.TryGetValue((p.Id, style.RawValue), out var hit)) return hit;
             bool photo = !p.IsDefault && head != null;
             using var look = PetLooks.Make(style, photo ? head : null, Tufty.Core.PetDefaults.Shirt, Tufty.Core.PetDefaults.Skin,
-                                           photo ? body : null, photo ? face : null, photo ? bodyFace : null);
+                                           photo ? body : null, photo ? face : null, photo ? bodyFace : null, dango: !photo);
             look.Outfit = p.Outfit;
             using var still = Portrait.Render(look, 3);
             System.Windows.Media.ImageSource? img = null;

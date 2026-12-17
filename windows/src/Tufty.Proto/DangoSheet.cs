@@ -190,6 +190,37 @@ static class DangoSheet
         return ok;
     }
 
+    /// 每帧画一只要多久（走路，换造型的都量）：和旧的默认团子、照片卫衣比
+    public static int Bench()
+    {
+        foreach (double unit in new[] { 1.0, 1.5 })
+        {
+            int w = (int)Math.Ceiling(PetActor.WinW * unit), h = (int)Math.Ceiling(PetActor.WinH * unit);
+            using var s = SKSurface.Create(new SKImageInfo(w, h, SKColorType.Bgra8888, SKAlphaType.Premul));
+            var feet = new SKPoint(w / 2f, h - (float)(PetActor.FeetY * unit));
+            void Time(string name, IPetLook look)
+            {
+                var st = new RigState { Mode = PetMode.Walking, Squash = 1, Facing = 1, ModeTime = 5 };
+                for (int i = 0; i < 60; i++) { s.Canvas.Clear(SKColors.Transparent); look.Draw(s.Canvas, feet, unit, st); }
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                const int n = 1500;
+                for (int i = 0; i < n; i++)
+                {
+                    st.WalkPhase = i * 0.06; st.T = i / 60.0; st.ModeTime = 5 + i / 60.0;
+                    s.Canvas.Clear(SKColors.Transparent);
+                    look.Draw(s.Canvas, feet, unit, st);
+                    s.Flush();
+                }
+                Console.WriteLine($"缩放 {unit * 100:0}%  {name}：每帧 {sw.Elapsed.TotalMilliseconds / n:0.000} ms");
+            }
+            using (var old = new MochiPainter()) Time("旧默认团子（一张身体图 + 头）", old);
+            using (var chibi = PetLooks.Make(PetStyle.Hoodie, PetLooks.DefaultHead(), PetDefaults.Shirt, PetDefaults.Skin)) Time("照片卫衣（对照）", chibi);
+            foreach (var style in Styles)
+                using (var d = new DangoLook(style)) Time($"C 版团子 {style.RawValue}", d);
+        }
+        return 0;
+    }
+
     static void Save(SKSurface s, string path)
     {
         using var img = s.Snapshot();
