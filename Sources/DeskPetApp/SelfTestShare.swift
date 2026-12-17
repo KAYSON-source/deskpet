@@ -196,7 +196,7 @@ import PetUI
         if let d = model.importing { app.perform(.confirmImport(d.id, consented: true)) }
         await wait(600)
         let mei = store.listPets().first { $0.name == "小美" }
-        check("导入后桌宠都出来了", !app.stage.isConcealed && mei.map { app.stage.actor(id: $0.id) != nil } == true)
+        check("全隐藏时只放出导入的宠物", !app.stage.isConcealed && app.stage.actors.count == 1 && mei.map { app.stage.actor(id: $0.id) != nil } == true)
         check("一共多了两只", store.listPets().count == before + 2)
         try? FileManager.default.removeItem(at: dir)
     }

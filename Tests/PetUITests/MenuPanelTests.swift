@@ -105,3 +105,19 @@ private func pet(_ name: String, _ s: DPPetStatus, id: UUID = UUID()) -> DPPetIn
     #expect(DPMenuModel.position(fraction: 0.5, primary: true, walking: false) == "在主屏中间")
     #expect(DPMenuModel.position(fraction: 0.15, primary: false, walking: false) == "在副屏左侧")
 }
+
+@MainActor @Test func panelPreservesAvatarPositionsWhileOpen() {
+    let a = pet("A", .onDesk), b = pet("B", .onDesk), c = pet("C", .stored)
+    let m = DPMenuModel()
+    m.update(pets: [a, b, c], concealed: false)
+    let away = pet("A", .stored, id: a.id)
+    m.update(pets: [b, away, c], concealed: false, keepOrder: true)
+    #expect(m.visiblePets.map(\.id) == [a.id, b.id, c.id])
+    #expect(m.selected?.status == .stored && m.onDeskCount == 1)
+    let d = pet("D", .onDesk)
+    m.update(pets: [d, b, c], concealed: false, keepOrder: true)
+    #expect(m.visiblePets.map(\.id) == [b.id, c.id, d.id])
+    #expect(m.selectedID == d.id)
+    m.update(pets: [d, b, c], concealed: false)
+    #expect(m.visiblePets.map(\.id) == [d.id, b.id, c.id])
+}

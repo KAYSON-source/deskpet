@@ -96,6 +96,53 @@ import PetUI
     private func info(_ id: UUID) -> DPPetInfo? { model.pets.first { $0.id == id } }
     private func savedDesk() -> [UUID] { app.store.loadSettings().activePetIDs }
 
+    // --self-test-pets --visibility-only：只发业务动作，无需键盘和鼠标事件。
+    private func visibility(_ first: UUID, _ second: UUID) async {
+        func desk(_ ids: Set<UUID>) -> Bool {
+            Set(savedDesk()) == ids && Set(app.stage.actors.compactMap(\.petID)) == ids
+                && app.stage.actors.count == ids.count
+        }
+        app.showPanel()
+        guard let panel = app.panelModel else { check("面板可用", false); return }
+        panel.perform(.showOnly(first))
+        panel.perform(.putOnDesk(second))
+        panel.select(second)
+        check("放出另一只后面板保持打开", app.panelWindow.isShown && desk([first, second]))
+        if shotsDir != nil { await panelShot("两只同屏"); app.showPanel() }
+        panel.perform(.putAway(second))
+        check("只收起选中的一只，保留选中项", desk([first]) && panel.selected?.status == .stored && panel.selectedID == second)
+        let food = app.stage.foodCount
+        panel.perform(.feed(second))
+        check("收起后过期的投喂请求不会随机喂给另一只", app.stage.foodCount == food && app.panelWindow.isShown)
+        if shotsDir != nil { await panelShot("单独收起"); app.showPanel() }
+        panel.perform(.setVisibilityPaused(true))
+        panel.perform(.setVisibilityPaused(true))
+        check("连续隐藏不反转，不改变组合", panel.concealed && desk([first]))
+        panel.perform(.setVisibilityPaused(false))
+        check("恢复时不带出已收起的宠物", !panel.concealed && desk([first]))
+        panel.perform(.putOnDesk(second))
+        panel.perform(.setVisibilityPaused(true))
+        if shotsDir != nil { await panelShot("暂时全隐藏"); app.showPanel() }
+        panel.perform(.showOnly(UUID()))
+        check("已失效的目标不影响原有组合", panel.concealed && desk([first, second]))
+        panel.perform(.showOnly(second))
+        check("全隐藏后只显示指定的一只", !panel.concealed && desk([second]))
+        panel.perform(.setVisibilityPaused(true))
+        panel.perform(.putOnDesk(first))
+        check("全隐藏时放出收起的宠物不唤醒其他宠物", !panel.concealed && desk([first]))
+        panel.perform(.putOnDesk(second))
+        panel.perform(.setFollower(second))
+        app.perform(.showOnly(first))
+        check("只留一只时清除被收起的跟班", desk([first]) && app.stage.follower == nil && !app.store.loadSettings().tagalongOn)
+        app.perform(.putOnDesk(second))
+        app.perform(.setVisibilityPaused(true))
+        app.perform(.setVisibilityPaused(false))
+        check("临时全隐藏后原组合完整恢复", desk([first, second]) && !app.stage.isConcealed)
+        app.perform(.showOnly(first))
+        check("单只状态仍可恢复", desk([first]) && app.store.profile(second) != nil)
+        app.panelWindow.close()
+    }
+
     // MARK: 测试步骤
 
     private func run() async {
@@ -107,6 +154,11 @@ import PetUI
             return
         }
         print("桌面上的：\(deskPet.name)　收起来的：\(stored.name)")
+
+        if CommandLine.arguments.contains("--visibility-only") {
+            await visibility(deskPet.id, stored.id)
+            return
+        }
 
         section("打开")
         app.perform(.showPets(nil))

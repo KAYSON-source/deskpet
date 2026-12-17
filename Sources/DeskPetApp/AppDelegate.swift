@@ -465,7 +465,7 @@ import PetVoice
     /// 让某只当鼠标跟班（nil = 不要跟班，原来那只掉回桌面）。全部隐藏着的时候先显示出来，不然看不见跟班
     func setFollower(_ a: PetController?) {
         guard a !== stage.follower else { return }
-        if a != nil { setPetsHidden(false) }
+        if stage.isConcealed, let a { keepOnlyOnDesk(a) }
         stage.setFollower(a)
         a?.sayImportant(Tr.list("app.say.follow.start").randomElement()!, duration: 3.5, flavored: true)
         saveDesk()
@@ -657,6 +657,9 @@ import PetVoice
         if a.petID != nil {
             m.addItem(.separator())
             mine(Tr.s("menu.pet.share"), #selector(shareItem(_:)))
+            if stage.actors.count > 1 {
+                mine(Tr.s("panel.visibility.only"), #selector(keepOnly(_:)))
+            }
             let away = mine(Tr.s("menu.pet.put_away"), #selector(putAway(_:)))
             away.isEnabled = stage.actors.count > 1
             if !away.isEnabled { away.toolTip = Tr.s("menu.common.keep_one") }
@@ -789,23 +792,25 @@ import PetVoice
             return
         }
         createWindow?.close()
-        setPetsHidden(false)   // 要看新来的那只，先全部叫出来
-        if let tuanzi = stage.actor(id: nil) { stage.remove(tuanzi) }   // 有了真的就不要默认团子了
-        let new = put(p, dropIn: true)
-        saveDesk()
+        let new = welcome(p)
         new.celebrate()
         new.say(n.personality == .easygoing ? Tr.s("app.say.created") : n.personality.sample, duration: 3.5)
         if petsWindow.isShown { petsModel.open(p.id) }
         refreshUI()
     }
 
+    /// 全隐藏期间新建或导入，只让新成员出现。
+    private func welcome(_ p: PetProfile) -> PetController {
+        if let tuanzi = stage.actor(id: nil) { stage.remove(tuanzi) }
+        let new = put(p, dropIn: true)
+        if stage.isConcealed { keepOnlyOnDesk(new) } else { saveDesk() }
+        return new
+    }
+
     /// 导入的那只到桌面上：和新建的一样，团子让位、从屏幕上方掉下来、打个招呼
     @discardableResult
     func welcomeImported(_ p: PetProfile) -> PetController {
-        setPetsHidden(false)
-        if let tuanzi = stage.actor(id: nil) { stage.remove(tuanzi) }
-        let new = put(p, dropIn: true)
-        saveDesk()
+        let new = welcome(p)
         new.celebrate()
         new.say(Tr.s("app.say.imported", ["名字": p.name]), duration: 4)
         return new
@@ -909,13 +914,38 @@ import PetVoice
         saveDesk()
     }
 
+    /// 先确认目标，再收起其他成员。全隐藏时最后才解除遮蔽，避免其他宠物闪现。
+    private func showOnly(_ id: UUID) {
+        let target: PetController
+        if let current = actor(for: id) {
+            target = current
+        } else if let profile = store.profile(id) {
+            target = put(profile, dropIn: true)
+            _ = rematchIfOutdated(profile)
+        } else { return }
+        keepOnlyOnDesk(target)
+    }
+
+    private func keepOnlyOnDesk(_ target: PetController) {
+        guard stage.actors.contains(where: { $0 === target }) else { return }
+        for other in stage.actors where other !== target { takeOff(other) }
+        saveDesk()
+        setPetsHidden(false)
+        refreshUI()
+    }
+
     /// 把一只收起来的放到桌面上（从屏幕上方掉下来）
     func putOnDesk(_ p: PetProfile) {
         guard stage.actor(id: p.id) == nil else { return }
-        setPetsHidden(false)
+        if stage.isConcealed { showOnly(p.id); return }
         let a = put(p, dropIn: true)
         if !rematchIfOutdated(p) { a.say(Tr.s("app.say.put_on_desk", ["名字": p.name])) }
         saveDesk()
+    }
+
+    @objc private func keepOnly(_ sender: NSMenuItem) {
+        guard let a = actor(sender), let id = a.petID, stage.actor(id: id) === a else { return }
+        showOnly(id)
     }
 
     @objc private func putAway(_ sender: NSMenuItem) {
@@ -1311,16 +1341,17 @@ import PetVoice
             pets[i].panelLocation = DPMenuModel.position(fraction: (a.feet.x - screen.frame.minX) / screen.frame.width,
                                                      primary: screen == screens.first, walking: a.mode == .walking)
         }
-        panelModel.update(pets: pets, concealed: stage.isConcealed)
+        panelModel.update(pets: pets, concealed: stage.isConcealed, keepOrder: panelWindow.isShown)
         panelModel.pomodoro = pomodoroInfo()
     }
 
-    /// 面板上点了什么。会让人去看桌面的（投喂、叫回来、放上桌面……）做完就收起面板；哄睡、换造型这类留着看结果
+    /// 面板上点了什么。会让人去看桌面的（投喂、叫回来……）做完就收起面板；哄睡、换造型这类留着看结果
     func perform(_ action: DPPetAction) {
         switch action {
         case .feed(let id):
+            guard let target = actor(for: id), !target.isConcealed else { return }
             panelWindow.close()
-            stage.spawnFood(near: actor(for: id))
+            stage.spawnFood(near: target)
         case .chat(let id):
             guard let a = actor(for: id), !a.isConcealed else { return }
             panelWindow.close()
@@ -1331,8 +1362,11 @@ import PetVoice
             panelWindow.close()
             let vf = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
             actor(for: id)?.recall(to: CGPoint(x: vf.midX, y: vf.maxY - 220))
+        case .setVisibilityPaused(let paused):
+            setPetsHidden(paused)
+        case .showOnly(let id):
+            showOnly(id)
         case .putOnDesk(let id):
-            panelWindow.close()
             if let p = store.profile(id) { putOnDesk(p) }
         case .putAway(let id):
             if let a = actor(for: id), stage.actors.count > 1 { takeOff(a); saveDesk() }
