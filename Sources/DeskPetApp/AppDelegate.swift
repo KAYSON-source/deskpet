@@ -196,7 +196,11 @@ import PetVoice
         statusItem?.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         panelModel = DPMenuModel(hideKeys: nil) { [weak self] in self?.perform($0) }
         panelWindow = DPMenuPanelWindow(model: panelModel)
-        panelWindow.onClose = { [weak self] in self?.panelRefresh?.invalidate(); self?.panelRefresh = nil }
+        panelWindow.onClose = { [weak self] in
+            self?.panelRefresh?.invalidate()
+            self?.panelRefresh = nil
+            self?.panelModel.draft = nil
+        }
         petsModel = DPPetsModel(hideKeys: panelModel.hideKeys, perform: { [weak self] in self?.perform($0) },
                                 portrait: { [weak self] id, style in self?.portrait(id, style: style) })
         petsModel.packFile = { [weak self] id, note, persona in self?.packFile(id, note: note, persona: persona) }
@@ -454,7 +458,65 @@ import PetVoice
         stage.add(id: nil, name: Tr.s("app.default_pet.name"), assets: DefaultPet.make(), style: settings.defaultPetStyle.template.id)
     }
 
+    private struct DeskState: Equatable {
+        let members: Set<UUID>
+        let follower: UUID?
+        let hidden: Bool
+    }
+
+    private var currentDesk: DeskState {
+        DeskState(members: Set(stage.actors.map { $0.petID ?? Self.defaultPetID }),
+                  follower: stage.follower.map { $0.petID ?? Self.defaultPetID }, hidden: stage.isConcealed)
+    }
+    private var previousDesk: DeskState?
+    private var undoDeadline = ContinuousClock.now
+    private var expiry: Task<Void, Never>?
+
+    private func clearDeskUndo() {
+        expiry?.cancel()
+        expiry = nil
+        previousDesk = nil
+        if panelModel?.canUndoDesk == true { panelModel.canUndoDesk = false }
+        if petsModel?.canUndoDesk == true { petsModel.canUndoDesk = false }
+    }
+
+    private func changeDesk(_ edit: () -> Void) {
+        let before = currentDesk
+        edit()
+        guard currentDesk != before else { return }
+        clearDeskUndo()
+        previousDesk = before
+        undoDeadline = .now + .seconds(5)
+        panelModel.canUndoDesk = true
+        petsModel.canUndoDesk = true
+        expiry = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(5)) } catch { return }
+            self?.clearDeskUndo()
+        }
+    }
+
+    /// 先核对所有档案。相同成员保留原窗口和动作，隐藏组合恢复时不闪出其他宠物。
+    private func applyDesk(_ state: DeskState) {
+        let old = currentDesk
+        guard !state.members.isEmpty, old != state else { return }
+        let missing = state.members.subtracting(old.members)
+        let profiles = store.listPets().filter { missing.contains($0.id) }
+        guard profiles.count == missing.count else { return }
+        if state.hidden { setPetsHidden(true) }
+        for profile in profiles {
+            put(profile, dropIn: true)
+            _ = rematchIfOutdated(profile)
+        }
+        for a in stage.actors where !state.members.contains(a.petID ?? Self.defaultPetID) {
+            takeOff(a)
+        }
+        stage.setFollower(state.follower.flatMap { actor(for: $0) })
+        saveDesk()
+        setPetsHidden(state.hidden)
+    }
+
     private func saveDesk() {
+        clearDeskUndo()
         settings.activePetIDs = stage.actors.compactMap(\.petID)
         // 跟班的那只被收起、删掉、团子让位了：跟班也就没了
         settings.tagalongOn = stage.follower != nil
@@ -904,14 +966,7 @@ import PetVoice
 
     @objc private func toggleOnDesk(_ sender: NSMenuItem) {
         guard let id = sender.representedObject as? UUID, let p = store.profile(id) else { return }
-        if let a = stage.actor(id: id) {
-            guard stage.actors.count > 1 else { return }
-            takeOff(a)
-        } else {
-            putOnDesk(p)
-            return
-        }
-        saveDesk()
+        perform(stage.actor(id: id) == nil ? .putOnDesk(p.id) : .putAway(id))
     }
 
     /// 先确认目标，再收起其他成员。全隐藏时最后才解除遮蔽，避免其他宠物闪现。
@@ -945,13 +1000,12 @@ import PetVoice
 
     @objc private func keepOnly(_ sender: NSMenuItem) {
         guard let a = actor(sender), let id = a.petID, stage.actor(id: id) === a else { return }
-        showOnly(id)
+        perform(.showOnly(id))
     }
 
     @objc private func putAway(_ sender: NSMenuItem) {
         guard let a = actor(sender), stage.actors.count > 1 else { return }
-        takeOff(a)
-        saveDesk()
+        perform(.putAway(a.petID ?? Self.defaultPetID))
     }
 
     @objc private func shareItem(_ sender: NSMenuItem) {
@@ -1071,9 +1125,18 @@ import PetVoice
     @objc private func followItem(_ sender: NSMenuItem) { setFollower(actor(sender)) }
     @objc private func toggleSleep(_ sender: NSMenuItem) { actor(sender)?.toggleSleep() }
     @objc private func toggleHide(_ sender: NSMenuItem) { actor(sender)?.toggleHide() }
+    private func recall(_ a: PetController?, at target: RecallTarget, source: CGDirectDisplayID?) {
+        guard let a, !a.isFollowing, !a.isConcealed else { return }
+        let screens = NSScreen.screens.compactMap { screen in
+            screen.tuftyDisplayID.map { (id: $0, frame: screen.frame, work: screen.visibleFrame) }
+        }
+        guard let point = target.point(in: screens, source: source, pointer: NSEvent.mouseLocation, scale: a.scale) else { return }
+        panelWindow.close()
+        a.recall(to: point)
+    }
+
     @objc private func recallOne(_ sender: NSMenuItem) {
-        let vf = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
-        actor(sender)?.recall(to: CGPoint(x: vf.midX, y: vf.maxY - 220))
+        recall(actor(sender), at: .current, source: nil)
     }
 
     // MARK: 全体的操作
@@ -1109,6 +1172,7 @@ import PetVoice
 
     func setPetsHidden(_ on: Bool) {
         guard on != stage.isConcealed else { return }
+        clearDeskUndo()
         if on { saveAllStats() }
         stage.setConcealed(on)
         settings.petsHidden = on
@@ -1359,17 +1423,32 @@ import PetVoice
         case .toggleSleep(let id):
             actor(for: id)?.toggleSleep()
         case .recall(let id):
-            panelWindow.close()
-            let vf = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
-            actor(for: id)?.recall(to: CGPoint(x: vf.midX, y: vf.maxY - 220))
+            let display = panelWindow.isShown ? panelWindow.displayID : petsWindow.nsWindow.screen?.tuftyDisplayID
+            recall(actor(for: id), at: .current, source: display)
+        case .recallAt(let id, let target):
+            recall(actor(for: id), at: target, source: panelWindow.displayID)
+        case .applyDesk(let ids):
+            changeDesk {
+                if ids.isEmpty { setPetsHidden(true) }
+                else {
+                    let follower = currentDesk.follower.flatMap { ids.contains($0) ? $0 : nil }
+                    applyDesk(DeskState(members: ids, follower: follower, hidden: false))
+                }
+            }
+        case .undoDesk:
+            guard let previousDesk, ContinuousClock.now < undoDeadline else { clearDeskUndo(); return }
+            clearDeskUndo()
+            applyDesk(previousDesk)
         case .setVisibilityPaused(let paused):
-            setPetsHidden(paused)
+            changeDesk { setPetsHidden(paused) }
         case .showOnly(let id):
-            showOnly(id)
+            changeDesk { showOnly(id) }
         case .putOnDesk(let id):
-            if let p = store.profile(id) { putOnDesk(p) }
+            if let p = store.profile(id) { changeDesk { putOnDesk(p) } }
         case .putAway(let id):
-            if let a = actor(for: id), stage.actors.count > 1 { takeOff(a); saveDesk() }
+            if let a = actor(for: id), stage.actors.count > 1 {
+                changeDesk { takeOff(a); saveDesk() }
+            }
         case .setFollower(let id):
             panelWindow.close()          // 收起面板，看它跑过来 / 掉回桌面
             setFollower(id.flatMap { actor(for: $0) })
@@ -1385,7 +1464,7 @@ import PetVoice
             deletePet(id)
         case .toggleConcealed:
             panelWindow.close()
-            togglePetsHidden()
+            changeDesk { togglePetsHidden() }
         case .pomodoro(let c):
             pomodoro(c)
         case .newPet:

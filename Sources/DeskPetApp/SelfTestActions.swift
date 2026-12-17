@@ -62,8 +62,12 @@ import PetStage
 
     private var stage: Stage { app.stage }
     /// 地面高度（Dock 栏大小会变，每次现查）
-    private var floorY: CGFloat { (NSScreen.main ?? NSScreen.screens[0]).visibleFrame.minY }
-    private func onFloor(_ a: PetController) -> Bool { abs(a.feet.y - floorY) < 1 }
+    // 测试过程中焦点可能切换到另一块屏幕，落地高度必须取脚下那块屏幕。
+    private func onFloor(_ a: PetController) -> Bool {
+        NSScreen.screens.contains { screen in
+            screen.frame.insetBy(dx: 0, dy: -1).contains(a.feet) && abs(a.feet.y - screen.visibleFrame.minY) < 1
+        }
+    }
 
     /// 桌宠窗口和假窗口各截一张（只截这两个窗口，不截屏幕上别的东西），按它们在屏幕上的位置拼在一起
     private func shot(_ name: String, _ a: PetController) async {

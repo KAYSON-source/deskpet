@@ -140,6 +140,58 @@ import PetUI
         check("临时全隐藏后原组合完整恢复", desk([first, second]) && !app.stage.isConcealed)
         app.perform(.showOnly(first))
         check("单只状态仍可恢复", desk([first]) && app.store.profile(second) != nil)
+        panel.perform(.undoDesk)
+        check("撤销后恢复原组合", desk([first, second]) && !panel.canUndoDesk)
+        app.perform(.setFollower(second))
+        app.showPanel()
+        panel.manage()
+        panel.mark(second, visible: false)
+        check("仅勾选不影响当前桌面", desk([first, second]))
+        if shotsDir != nil {
+            await panelShot("勾选管理")
+            app.showPanel()
+            panel.manage()
+            panel.mark(second, visible: false)
+        }
+        panel.applyDraft()
+        check("批量应用不保留已收起的跟班", desk([first]) && app.stage.follower == nil)
+        if shotsDir != nil { await panelShot("撤销提示"); app.showPanel() }
+        panel.perform(.undoDesk)
+        check("撤销还原跟班和存档", desk([first, second]) && app.stage.follower?.petID == second
+              && app.store.loadSettings().tagalongID == second)
+        panel.perform(.applyDesk([]))
+        check("空选暂时隐藏，保留原组合", desk([first, second]) && app.stage.isConcealed)
+        panel.perform(.applyDesk([first]))
+        panel.perform(.undoDesk)
+        check("撤销回到全隐藏，跟班仍在", desk([first, second]) && app.stage.isConcealed && app.stage.follower?.petID == second)
+        app.setPetsHidden(false)
+        panel.perform(.applyDesk([first, UUID()]))
+        check("成员无效时整体拒绝", desk([first, second]))
+        panel.perform(.applyDesk([first]))
+        panel.perform(.applyDesk([second]))
+        panel.perform(.undoDesk)
+        check("只撤销最近一次，不能反复撤销", desk([first]) && !panel.canUndoDesk)
+        panel.manage()
+        panel.mark(second, visible: true)
+        app.panelWindow.close()
+        check("关闭取消未应用的勾选", panel.draft == nil && desk([first]))
+        panel.perform(.applyDesk([second]))
+        await wait(5300)
+        panel.perform(.undoDesk)
+        check("超过五秒不可撤销", !panel.canUndoDesk && desk([second]))
+        app.showPanel()
+        let screens = NSScreen.screens
+        for (i, screen) in screens.enumerated() {
+            guard let id = screen.tuftyDisplayID else { continue }
+            app.perform(.recallAt(second, .display(id)))
+            check("指定屏幕 \(i+1) 的工作区", app.actor(for: second).map { screen.visibleFrame.contains($0.feet) } == true)
+        }
+        app.showPanel()
+        let source = app.panelWindow.displayID
+        app.perform(.recall(second))
+        check("普通召回以面板所在屏幕为准", screens.first(where: { $0.tuftyDisplayID == source }).map {
+            $0.visibleFrame.contains(app.actor(for: second)?.feet ?? .zero)
+        } == true)
         app.panelWindow.close()
     }
 
