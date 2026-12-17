@@ -1,0 +1,12 @@
+你接手 Tufty Windows 版这一轮交互开发。仓库 KAYSON-source/deskpet，Windows 原生 PowerShell、.NET 10、WPF、SkiaSharp。Mac 已完成核心功能，参考提交 f156f4f20678f97b9bcf5af039785ff612c2cf1a。此次只做 Windows 的功能对齐及验证，美术改版另排。
+
+先读根目录 AGENTS.md、SYNC.md、CLAUDE.md、WINDOWS_PARITY.md、WINDOWS_PLAN_2.md 第 4 节「多宠物勾选、撤销与分屏召回」及 docs/qa/pet-visibility.md。核实 git status -sb、origin 和最新 origin/main 已包含参考提交。保留旧副本、未提交更改、首轮验收 b41ce1a 和 T07 诊断 891f911 两条分支。单独克隆并从最新 origin/main 创建未被使用的 codex/win-pet-manager-日期-短码 分支。不要改 Mac 源码、共享存档格式或 T07 渲染链路。复用 text 下 panel.visibility、panel.manage 和 panel.recall 三语文案。
+
+先检查单只收起、放回、只显示这只和暂时隐藏的现状，补齐前置差异。按计划书逐项做完以下三项，每项先加测试再验证。
+1. 点桌面数量或 +N 进入可滚动勾选列表。全选、清空、完成、取消、Esc。勾选草稿与实际组合分离，头像位置稳定，保留单只切换入口。全不选保留原组合并临时隐藏，取消不生效。新建、导入或单独放回时不唤醒其他已隐藏成员。失效的投喂不转给其他宠物。
+2. 对桌面组合变化提供 5 秒单步撤销，连同原跟班和隐藏状态一起恢复。过期、重复操作、成员已删除、组合被改动时不使用过时快照。不得复活已删除成员。
+3. 普通召回到面板或详情窗口所在屏幕。下拉和右键可指定其他显示器、鼠标附近。核对负坐标、缩放、任务栏和屏幕断开回退。沿用原跟班和全隐藏保护。
+
+只在独立 DESKPET_DATA_DIR 测试副本验证。不得接触真实存档、模拟键鼠或改变系统显示设置，不占用用户主屏。参考 .github/workflows/windows*.yml 执行 Release 零警告编译、完整单测、动作自测和三语明暗渲染。按计划书验证 A/B/C 组合、跟班、撤销时限、重启、单屏、混合 DPI 和分屏目标。没有条件实测的逐项标记，不以 CI 代替真人验收。
+
+只提交任务文件和脱敏报告，不上传照片、存档、原始日志或凭据。按 SYNC.md 在推送前再次 fetch，对最新主线整合和复测。普通推送独立分支并回读 GitHub 与适用 CI，不强推、不覆盖他人修改。Windows P0 未放行时保留任务分支，不合并 main。回传分支、基线、提交 SHA、报告链接、实测数字、未测项与给 Mac 的交接信息。

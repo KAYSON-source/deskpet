@@ -329,6 +329,10 @@ import PetUI
         check("收起：从桌面上拿走了", app.stage.actor(id: stored.id) == nil)
         check("收起：记住了", !savedDesk().contains(stored.id))
         check("收起：界面显示收起来了", info(stored.id)?.status == .stored)
+        check("详情页和面板同步提供撤销", model.canUndoDesk && app.panelModel.canUndoDesk)
+        model.perform(.undoDesk)
+        check("详情页撤销重新放回，两个入口同步关闭", savedDesk().contains(stored.id) && !model.canUndoDesk && !app.panelModel.canUndoDesk)
+        model.perform(.putAway(stored.id))
 
         let onDesk = app.stage.actors.compactMap(\.petID)
         if onDesk.count == 1, let last = onDesk.first {
@@ -403,14 +407,10 @@ import PetUI
         app.perform(.showPets(stored.id))
         await wait()
         let w = app.petsWindow.nsWindow
-        if let esc = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
-                                      windowNumber: w.windowNumber, context: nil, characters: "\u{1b}",
-                                      charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53) {
-            // 直接交给这个窗口，不经过系统（不会打到别的 App）。顺序和系统一样：先当快捷键，没人要再当普通按键
-            if !w.performKeyEquivalent(with: esc) { w.sendEvent(esc) }
-        }
+        // 直接调用取消命令，不合成按键或向系统投递事件。
+        w.cancelOperation(nil)
         await wait(500)
-        check("Esc：从详情回到卡片墙", model.openID == nil, "openID = \(String(describing: model.openID))")
+        check("取消命令：从详情回到卡片墙", model.openID == nil, "openID = \(String(describing: model.openID))")
         check("主菜单里有「编辑」（输入框里 ⌘C ⌘V ⌘A 要靠它）",
               ["cut:", "copy:", "paste:", "selectAll:", "undo:"].allSatisfy { sel in menuItem { $0.action == Selector(sel) } != nil })
         if let close = menuItem({ $0.keyEquivalent == "w" && $0.keyEquivalentModifierMask == .command }), let action = close.action {
@@ -434,7 +434,10 @@ import PetUI
         let doomed = profiles.first { $0.id != stored.id && $0.id != deskPet.id } ?? stored
         app.perform(.showPets(doomed.id))
         await wait()
+        app.perform(.showOnly(doomed.id))
         app.deletePet(doomed.id, ask: false)
+        check("删除后旧组合不可撤销", !model.canUndoDesk && !app.panelModel.canUndoDesk)
+        model.perform(.undoDesk)
         await wait()
         check("删掉后存档没有了", app.store.profile(doomed.id) == nil)
         check("界面上也没有了", info(doomed.id) == nil)
