@@ -1,0 +1,14 @@
+你负责 KAYSON-source/deskpet 的 Windows 端。本轮只改 windows/ 和你的独立验收报告。Mac 产品提交 212524712a1d72d99761098dd8fe0da6f6b6cf1c，先读 AGENTS.md、SYNC.md、WINDOWS_PLAN_2.md 的「混合方案」和 docs/qa/pet-visibility.md。按最新 origin/main 建独立副本与唯一 codex/win-hybrid-* 分支，记录基线。不得修改 Mac、共享数据、三语原文或存档协议。需要新共享键时先列出缺口。
+
+1. Windows 多宠物产品 1d4a262、报告 b2b15c7 和交互复测 2821117 已在主线 2d1c9e135c87ff960ea02a3c60be2306006c680b。请从包含 Mac 产品提交的最新主线继续，先核对 git merge-base --is-ancestor 1d4a262 HEAD 。不要重复 cherry-pick，也不要合并历史验收、T07 或设计分支。读 docs/qa/windows-p0-interaction-20261217-fe28f7.md，保留原验收记录。遇到并行更新先整合再复测，不强推。
+
+2. 优先补失败用例再改。复现资料 https://github.com/KAYSON-source/deskpet/blob/641b1e14f6231a1e66530e1080bc1b2614a62ef0/docs/design/round2/windows-review.md
+- RecallTarget 只修指针像素归属。原生 Windows RECT 左上闭右下开，Y 反转后 MinY < y <= MaxY。别改全局物理 Contains。跑 boundary.cs.txt 的 24 例，并加左右屏、负坐标、指定屏掉线、空屏、任务栏及混合 DPI。当前屏取实际发起窗口，托盘和详情分别验。
+- A、B 在桌面，B 跟班，C 已收起。全隐藏后从托盘切 A，只有 A 可见并跟随。5 秒内撤销应一次恢复 A+B、全隐藏和 B 跟班，恢复显示不能带出 C。普通可见时换跟班使旧撤销失效。过期非空 ID 无副作用，显式空值才解除。测试 4.99 秒、5 秒、延迟派发和删除目标。
+- 1/3 不写成全部显示。全隐藏时卡片、右键、托盘、详情都不能暗示加入原组合。详情并列只显示这只和恢复之前 N 只。提交前草稿不改桌面，取消无副作用。
+
+- 复测面板 Tab 到哄睡、Space 后变叫醒时的焦点。仅在原控件持有键盘焦点时按宠物 ID 与动作身份恢复，不能抢走用户已移到别处的焦点。菜单展开数秒失效另开复现用例，区分刷新和主动关闭，记录时序，不记录用户输入。检查应用组合后宠物大半出界是否属于主动躲边，区分真实离屏与正常躲边。
+
+3. 单独提交 WPF 视觉对齐，按计划书验收表执行。参考 Mac 提交的 Sources/PetUI 和设计稿 https://github.com/KAYSON-source/deskpet/tree/641b1e14f6231a1e66530e1080bc1b2614a62ef0/docs/design/round2 。保留 C 版、奶油贴纸和轻液态玻璃，原生高对比度与纯色回退。不要扩展功能或调整 T07 生成顺序。
+
+4. 每套用独立 DESKPET_DATA_DIR 测试副本。不碰真实数据，不模拟全局键鼠，不使用付费接口。跑 Release、完整单测、空档和合成人像动作、三语深浅色小窗、界面渲染、T07 快速保存重开。记录真实通过数和失败，真人操作、Narrator、物理双屏、睡眠、安装与登录未做就写待验。不得上传个人照片、存档或日志。提交前检查差异，拉取最新主线并按需复测。推送任务分支，回读远端及 Windows、Windows UI 和适用的共享检查，报告基线、产品 SHA、报告 SHA、CI 链接与未验项，交给 Mac 端审查。P0 仍待验，保留独立分支。
