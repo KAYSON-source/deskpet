@@ -57,3 +57,26 @@ private func tempFile(_ name: String) -> URL {
     #expect(!a.hasFace)                                    // 画出来的小人没有真的脸
     #expect(a.shirt.b > a.shirt.r)                         // 衣服是蓝的
 }
+
+/// 已分割的短发垂到下巴两边。中央仍须沿下颌裁去脖子。
+@Test func bobPreservesSideLocksAndCutsNeck() throws {
+    let image = Bitmap.render(240, 240) { c in
+        c.setFillColor(CGColor(gray: 0.22, alpha: 1))
+        c.fill(CGRect(x: 26, y: 77, width: 188, height: 147))
+        c.setFillColor(CGColor(red: 0.8, green: 0.42, blue: 0.25, alpha: 1))
+        c.fill(CGRect(x: 107, y: 0, width: 26, height: 100))
+    }
+    let points = [CGPoint(x: 65, y: 145), CGPoint(x: 85, y: 86), CGPoint(x: 120, y: 68),
+                  CGPoint(x: 155, y: 86), CGPoint(x: 175, y: 145)]
+    for contour in [points, Array(points.reversed())] {
+        let face = CutoutDraft.Face(box: CGRect(x: 0.25, y: 0.28, width: 0.5, height: 0.5), contour: contour)
+        let draft = CutoutDraft(source: image, masked: image, face: face)
+        let head = try #require(Matting.headSticker(draft, masked: image, box: nil))
+        let p = ImageKit.pixels(head)
+        for x in [32, p.w - 32] {
+            let i = ((p.h - 34) * p.w + x) * 4
+            #expect(p.data[i + 3] > 240 && p.data[i] < 100)
+        }
+        #expect(head.height < 197)
+    }
+}

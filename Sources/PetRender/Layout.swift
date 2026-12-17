@@ -70,9 +70,14 @@ package struct Figure {
 
     /// - head: 头图和它摆在哪（用图里不透明的部分当轮廓）；nil = 没有头（纸片人）
     /// - body: 身子的范围（脚底在 y = 0）
-    package init(head: (image: CGImage, rect: CGRect)?, body: CGRect) {
-        var pts = [CGPoint(x: body.minX, y: 0), CGPoint(x: body.maxX, y: 0),
+    /// - feetHalfWidth: 收腿翻滚时只有鞋底接地，不能把袖子最宽处当成鞋底。
+    package init(head: (image: CGImage, rect: CGRect)?, body: CGRect, feetHalfWidth: CGFloat? = nil) {
+        var pts = [CGPoint(x: feetHalfWidth.map { -$0 } ?? body.minX, y: 0),
+                   CGPoint(x: feetHalfWidth ?? body.maxX, y: 0),
                    CGPoint(x: body.minX, y: body.maxY), CGPoint(x: body.maxX, y: body.maxY)]
+        if feetHalfWidth != nil {
+            pts += [CGPoint(x: body.minX, y: body.midY), CGPoint(x: body.maxX, y: body.midY)]
+        }
         if let h = head { pts += Self.outline(of: h.image, in: h.rect) }
         points = pts
         let ys = pts.map(\.y)

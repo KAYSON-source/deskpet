@@ -22,6 +22,7 @@ struct StickerPair {
 /// 所有身体（Q版人、猫、团子）都用它，所以描边粗细、线稿粗细、投影处处一致
 enum StickerArt {
     static let scale: CGFloat = 2
+    static let photoScale: CGFloat = 3
     static let outline: CGFloat = 3.2        // 白色描边宽度
     static let line: CGFloat = 1.3           // 内部线稿宽度
 
@@ -31,12 +32,12 @@ enum StickerArt {
     static let shadowRadius: CGFloat = 1.4
 
     /// 一个部件：彩色本体画在 paths 周围，白色底是 paths 往外加粗 outline
-    static func pair(_ paths: [CGPath], _ draw: (CGContext) -> Void) -> StickerPair {
-        StickerPair(color: sprite(around: paths, pad: line, draw), white: white(paths))
+    static func pair(_ paths: [CGPath], scale: CGFloat = StickerArt.scale, _ draw: (CGContext) -> Void) -> StickerPair {
+        StickerPair(color: sprite(around: paths, pad: line, scale: scale, draw), white: white(paths, scale: scale))
     }
 
     /// 把若干路径周围（外扩 pad）画成一张图
-    static func sprite(around paths: [CGPath], pad: CGFloat, _ draw: (CGContext) -> Void) -> ChibiSprite {
+    static func sprite(around paths: [CGPath], pad: CGFloat, scale: CGFloat = StickerArt.scale, _ draw: (CGContext) -> Void) -> ChibiSprite {
         let box = paths.reduce(CGRect.null) { $0.union($1.boundingBox) }.insetBy(dx: -(pad + 1), dy: -(pad + 1)).integral
         let img = Bitmap.render(Int(box.width * scale), Int(box.height * scale)) { c in
             c.scaleBy(x: scale, y: scale)
@@ -49,8 +50,8 @@ enum StickerArt {
     }
 
     /// 白色贴纸底：轮廓往外加粗 outline
-    static func white(_ paths: [CGPath]) -> ChibiSprite {
-        sprite(around: paths, pad: outline) { c in
+    static func white(_ paths: [CGPath], scale: CGFloat = StickerArt.scale) -> ChibiSprite {
+        sprite(around: paths, pad: outline, scale: scale) { c in
             c.setFillColor(.white)
             c.setStrokeColor(.white)
             c.setLineWidth(outline * 2)
@@ -137,6 +138,7 @@ enum Tone {
 
     /// 图层的锚点 = 部件的支点（图片坐标原点），这样旋转 / 伸缩都绕着胯、肩、下摆
     private static func apply(_ s: ChibiSprite, to l: CALayer) {
+        l.contentsScale = CGFloat(s.image.width) / s.rect.width
         l.contents = s.image
         l.bounds = CGRect(origin: .zero, size: s.rect.size)
         l.anchorPoint = CGPoint(x: -s.rect.minX / s.rect.width, y: -s.rect.minY / s.rect.height)

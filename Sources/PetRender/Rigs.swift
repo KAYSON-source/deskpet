@@ -32,9 +32,14 @@ import PetCore
     }
 
     func setAssets(_ a: PetAssets) {
-        headL.set(a.head, face: a.face)
-        figure = Figure(head: (a.head, headL.rect(neckY: neckY)), body: ChibiBodyPainter.inkBounds(ChibiPose()).insetBy(dx: 5, dy: 5))
-        let pal = ChibiPalette(outfit: template.outfit, main: template.main.resolve(shirt: a.shirt),
+        headL.set(a.head, face: a.face, maxW: 98, maxH: 96)
+        figure = Figure(head: (a.head, headL.rect(neckY: neckY)), body: ChibiBodyPainter.inkBounds(ChibiPose()).insetBy(dx: 5, dy: 5), feetHalfWidth: 17)
+        let base = template.main.resolve(shirt: a.shirt)
+        // 低饱和度的照片（白 T 恤、灰色背景）用雾蓝作为卫衣底色。
+        let spread = max(base.r, base.g, base.b) - min(base.r, base.g, base.b)
+        let main = template.outfit == .hoodie && spread < 0.13
+            ? Tone.mix(base, RGB(r: 0.57, g: 0.71, b: 0.87), 0.84) : base
+        let pal = ChibiPalette(outfit: template.outfit, main: main,
                                accent: template.accent.resolve(shirt: a.shirt), skin: a.skin)
         let sp = ChibiBodyPainter(pal).sprites()
         torso.set(StickerPair(color: sp.torso, white: sp.torsoWhite))
