@@ -1,0 +1,55 @@
+name: Windows UI
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/windows-ui.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    runs-on: windows-latest
+    timeout-minutes: 18
+    defaults:
+      run:
+        working-directory: windows
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: 编译并建立独立测试存档
+        run: |
+          $data = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP "tufty-test-data")
+          "DESKPET_DATA_DIR=$($data.FullName)" >> $env:GITHUB_ENV
+          dotnet build Tufty.slnx -c Release -warnaserror
+      - name: 用示例数据绘制三语界面
+        run: |
+          $proto = "src/Tufty.Proto/bin/Release/net10.0-windows10.0.19041.0/win-x64/TuftyProto.exe"
+          $dir = Join-Path $env:RUNNER_TEMP "gallery"
+          & $proto --ui-settings "$dir/settings" default all mist
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & $proto --ui-panel-flat "$dir/panel" none all mist
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & $proto --ui-pets "$dir/pets" none detail,stored all mist
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ((Get-ChildItem $dir -Filter *.png -Recurse).Count -lt 30) { throw "Incomplete gallery" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-gallery
+          path: ${{ runner.temp }}/gallery
+          if-no-files-found: error
+          retention-days: 7
+      - name: 独立存档动作自测（不传入个人照片）
+        run: |
+          $exe = "src/Tufty.App/bin/Release/net10.0-windows10.0.19041.0/win-x64/Tufty.exe"
+          $dir = Join-Path $env:RUNNER_TEMP "actions"
+          $app = Start-Process $exe -ArgumentList "--self-test-actions --out `"$dir`"" -PassThru -Wait
+          $report = Get-Content "$dir/report.txt"
+          $report | Where-Object { $_ -match '^(✗|全部通过|没过|✓ 托盘)' }
+          exit $app.ExitCode
