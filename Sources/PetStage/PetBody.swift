@@ -24,6 +24,7 @@ package final class PetBody {
 
     // 站在别的窗口顶边上
     package private(set) var standingOn: Int?         // 窗口号；nil = 站在屏幕底（或在空中）
+    private var previousFloor: CGFloat?
     private var standWindowX: CGFloat = 0
     /// 脚下这段窗口顶边（站在地上时 nil）
     package private(set) var perch: Platform?
@@ -52,6 +53,13 @@ package final class PetBody {
         let fdt = CGFloat(dt)
         let floor = vf.minY
         var ground = floor
+        // Dock 高度微调时，原本站在地面的宠物跟随地面。真正走下窗口、跨屏大落差仍自由落体。
+        if let old = previousFloor, standingOn == nil, !exitingDock,
+           mode != .falling && mode != .dragging && mode != .docked,
+           feet.y == old, abs(old - floor) <= 8 {
+            feet.y = floor
+        }
+        previousFloor = floor
 
         // 站在窗口上：窗口挪了就跟着挪；窗口没了 / 走出了顶边 → 脚下悬空，掉下去
         perch = nil
@@ -209,6 +217,7 @@ package final class PetBody {
 
     /// 直接放到某个位置（启动、召回）；清掉躲边和飞行状态
     package func place(at p: CGPoint) {
+        previousFloor = nil
         feet = p
         standingOn = nil; perch = nil
         vel = .zero

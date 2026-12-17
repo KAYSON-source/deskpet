@@ -27,13 +27,16 @@ package struct RigState {
     /// 正在说话（气泡刚冒出来那一会儿）：嘴一张一合
     package var talking: Bool = false
     /// 眨眼节奏的错开量：几只桌宠不会同时眨眼
+    package var hungry = false
+    package var awaitingFood = false
     package var blinkSeed: Double = 0
     /// 手里拿着什么（骨骼摆出拿着的姿势：举牌、扇扇子、捧着、敲键盘）。拿不住的姿势下是 nil
     package var holding: PropKind? = nil
 
     package init(mode: PetMode, t: Double, modeTime: Double, facing: CGFloat, walkPhase: Double,
                  squash: CGFloat, swing: CGFloat, reveal: CGFloat = 0, perched: Bool = false, variant: Int = 0,
-                 talking: Bool = false, blinkSeed: Double = 0, holding: PropKind? = nil) {
+                 talking: Bool = false, blinkSeed: Double = 0, holding: PropKind? = nil, hungry: Bool = false, awaitingFood: Bool = false) {
+        self.hungry = hungry; self.awaitingFood = awaitingFood
         self.mode = mode; self.t = t; self.modeTime = modeTime; self.facing = facing
         self.walkPhase = walkPhase; self.squash = squash; self.swing = swing; self.reveal = reveal
         self.perched = perched; self.variant = variant; self.talking = talking; self.blinkSeed = blinkSeed
@@ -139,6 +142,7 @@ extension PetRig {
 @MainActor package enum RigFactory {
     package static func make(_ style: PetStyle, _ assets: PetAssets) -> PetRig {
         let t = style.template
+        if assets.isDango { return DangoRig(t.id) }
         switch t.skeleton {
         case .biped: return ChibiRig(assets: assets, template: t)
         case .cat: return CatRig(assets: assets, template: t)

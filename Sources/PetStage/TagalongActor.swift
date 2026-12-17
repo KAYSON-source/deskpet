@@ -223,6 +223,7 @@ final class TagalongPanel: PetPanel {
     package func show() {
         guard !shown else { return }
         shown = true
+        if PetStore.offscreenTest { panel.alphaValue = 0; panel.ignoresMouseEvents = true }
         panel.orderFrontRegardless()
     }
 

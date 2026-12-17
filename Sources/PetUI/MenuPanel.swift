@@ -422,6 +422,12 @@ package struct DPPetActionGrid: View {
     /// 在菜单栏图标下面弹出来
     /// focus = false：只显示，不变成接收键盘的窗口（数据副本测试用）
     package func show(below button: NSStatusBarButton, focus: Bool = true) {
+        if PetStore.offscreenTest {
+            panel.alphaValue = 0
+            panel.ignoresMouseEvents = true
+            panel.orderFrontRegardless()
+            return
+        }
         guard let bw = button.window, let screen = bw.screen ?? NSScreen.main else { return }
         let b = bw.convertToScreen(button.convert(button.bounds, to: nil))
         position(under: b, on: screen)

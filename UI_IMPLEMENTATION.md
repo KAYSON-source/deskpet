@@ -2,7 +2,7 @@
 
 2026-12-16 · 基线 [df8d188](https://github.com/KAYSON-source/deskpet/commit/df8d188) · [总任务书](TUFTY_TASKS.md) · [Windows 执行单](WINDOWS_PLAN_2.md#4-claude-执行单)
 
-**目标**　采用「奶油贴纸 + 轻液态玻璃」。右图为默认视觉，左图为减少透明度、高对比度时的纯色方案。保留五主题、三语和系统浅深色。Mac 默认小团子采用栗色卷发和腮红，用户照片保持原样。四个快捷入口以定稿顺序为准。
+**目标**　采用「奶油贴纸 + 轻液态玻璃」。右图为默认视觉，左图为减少透明度、高对比度时的纯色方案。保留五主题、三语和系统浅深色。默认小团子采用 [C 版奶油手绘贴纸](docs/design/dango-c/art.png)，用户照片保持原样。四个快捷入口以定稿顺序为准。
 
 ![默认效果与回退](docs/design/panel-glass.png)
 
@@ -47,3 +47,7 @@ Mac 面板宽 352 pt，左右留白 20 pt，圆角 25 pt。四个操作按钮最
 |聊天|输入区显示聊天对象头像，提示及设置入口另起一行。保留回车发送、Esc 收起、等待时禁止重复发送及靠屏幕边缘换侧。|
 
 Claude 在 Windows 独立分支按上述行为对齐，保留原生窗口和输入法处理。用隔离数据检查三语、深浅色及不同 DPI，提交对照截图和自测结果。Mac 的检查不代替 Windows 实机验收。
+
+### P0-C 默认角色
+
+[Mac 六套造型](docs/design/dango-c/looks.png) 和 [十二种表情](docs/design/dango-c/faces.png) 由原生绘图代码渲染。十四组动作复用舞台时钟，默认角色造型存于 `defaultPetStyle`。照片桌宠沿用原有档案与外观管线。Windows 按 [Claude 执行单](WINDOWS_PLAN_2.md#dango-c) 移植。

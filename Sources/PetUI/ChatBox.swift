@@ -153,6 +153,12 @@ package struct DPChatBox: View {
     package func show(near body: CGRect, focus: Bool = true) {
         anchor = body
         place(force: true)
+        if PetStore.offscreenTest {
+            panel.alphaValue = 0
+            panel.ignoresMouseEvents = true
+            panel.orderFrontRegardless()
+            return
+        }
         panel.alphaValue = 0
         if focus {
             panel.makeKeyAndOrderFront(nil)

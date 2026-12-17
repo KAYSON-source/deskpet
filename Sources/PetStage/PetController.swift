@@ -103,6 +103,7 @@ import PetRender
         rig = RigFactory.make(style, assets)
         super.init()
         if scripted { panel.ignoresMouseEvents = true }
+        if PetStore.offscreenTest { panel.alphaValue = 0 }
         panel.contentView = view
         view.controller = self
         view.rigHost.addSublayer(rig.root)
@@ -236,8 +237,9 @@ import PetRender
     // MARK: - 公开操作（菜单调用）
 
     package func setAssets(_ a: PetAssets) {
+        let rebuild = assets.isDango != a.isDango
         assets = a
-        rig.setAssets(a)
+        if rebuild { rebuildRig(style) } else { rig.setAssets(a) }
         makeFace()
         if isFollowing { tagalong?.setLook(assets: assets, style: style, outfit: outfit) }
     }
@@ -250,14 +252,18 @@ import PetRender
 
     package func setStyle(_ s: PetStyle) {
         guard s != style else { return }
+        rebuildRig(s)
+        body.impulse(-3)
+        if isFollowing { tagalong?.setLook(assets: assets, style: style, outfit: outfit) }
+    }
+
+    private func rebuildRig(_ s: PetStyle) {
         rig.root.removeFromSuperlayer()
         rig = RigFactory.make(s, assets)
         rig.setOutfit(outfit)
         view.rigHost.addSublayer(rig.root)
         props.attach(to: rig, host: view.rigHost)
         style = s
-        body.impulse(-3)
-        if isFollowing { tagalong?.setLook(assets: assets, style: style, outfit: outfit) }
     }
 
     /// 设置页拖「桌宠大小」：马上变，脚底位置不动
@@ -431,7 +437,8 @@ import PetRender
         rig.update(RigState(mode: brain.mode, t: brain.t, modeTime: brain.modeTime, facing: body.facing,
                             walkPhase: body.walkPhase, squash: body.squash, swing: body.swing, reveal: body.reveal,
                             perched: body.perch != nil, variant: brain.variant,
-                            talking: brain.t < talkUntil, blinkSeed: blinkSeed, holding: holding))
+                            talking: brain.t < talkUntil, blinkSeed: blinkSeed, holding: holding,
+                            hungry: brain.hunger < 25, awaitingFood: brain.mode == .walking && brain.goal == .food))
         props.update(prop, mode: brain.mode, t: brain.t)
         view.updateShadow(visible: body.onSurface(area: area), scale: 2 - body.squash)
         view.bubble.tick(brain.t)

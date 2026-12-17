@@ -1,6 +1,6 @@
 # Windows 版计划（补充）
 
-**当前工作从 [第 4 节 · Claude 执行单](#4-claude-执行单) 开始。** 按「奶油贴纸 + 轻液态玻璃」定稿执行，保留现有桌宠。下方历史进度请结合最新主线核对。
+**当前工作从 [第 4 节 · Claude 执行单](#4-claude-执行单) 开始。** 按「奶油贴纸 + 轻液态玻璃」定稿执行，内置角色按 C 版更新，照片桌宠保持原样。下方历史进度请结合最新主线核对。
 
 > 2026-12-12 写。原计划 [WINDOWS_PLAN.md](WINDOWS_PLAN.md) 是 12 月 9 日写的，那之后 W0、W1 做完了，Mac 版又做完了多语言（L1–L6）。这份补充说清楚：现在到哪了、计划写完后变了什么、接下来每一步具体怎么做、两边的会话怎么分工。原计划里的技术路线、Mac → Windows 对照表、「和 Mac 不一样的地方」都还有效，这里不重复。
 
@@ -134,13 +134,64 @@ Mac 的界面（`PetUI` 约 7400 行 + App 里的窗口）是最大的一块。�
 
 2026-12-16 · 对照主线 `2b71318`。本节更新了 12 月 12 日的分工和顺序。第 1–3、5–7 节保留当时的技术背景。每次开工先核对最新主线、[T06 进度](TUFTY_TASKS.md) 和 [Windows 差异清单](windows/MAC_GAPS.md)，已完成的部分直接复用。
 
-### 第一轮先交什么
+<a id="dango-c"></a>
 
-**Claude 负责 Windows。保留当前团子、六种造型、表情、道具与装扮。用现有 WPF 组件实现已选定的托盘面板，验证默认效果与纯色回退。** Codex 负责 Mac 核心、Mac UI 和两端共有的交互约定。此前 Mac 的三套角色提案尚未定稿，Windows 不提前替换角色。
+### P0-C · 默认角色执行单
+
+**C 版奶油手绘贴纸已定稿，取代此前暂缓替换团子的安排。** Claude 负责 Windows 实装，Codex 负责 Mac。照片、现有托盘布局、导入导出和行为规则维持兼容。先从最新 `origin/main` 建立独立 `claude/` 任务分支，按 [SYNC.md](SYNC.md) 同步，保留未提交工作。
+
+[高清原画](docs/design/dango-c/art.png) · [Mac 六套造型](docs/design/dango-c/looks.png) · [Mac 十二种表情](docs/design/dango-c/faces.png)
+
+![Mac 原生图层渲染的默认角色](docs/design/dango-c/looks.png)
+
+#### 1. 先接对角色身份和存档
+
+- [TuftyApp.cs](windows/src/Tufty.App/TuftyApp.cs) 的 `PutDefault` 和 `SetStyle` 与 [Portraits.cs](windows/src/Tufty.App/Portraits.cs) 一起改。桌面默认角色的 `PetID` 为空，界面使用现有 `DefaultPetID`。向 [PetLooks.Make](windows/src/Tufty.Stage/Looks/StickerKit.cs) 明确传入默认角色身份，覆盖桌面、跟班、详情、六个缩略图和首次引导。不要依据人脸检测结果或图像为空来判断。保留用户抠图、纸片人原图和照片的九帧表情。
+- 在 [Settings.cs](windows/src/Tufty.Core/Settings.cs) 增加可选 `defaultPetStyle`，读取、写回及重启恢复同时覆盖。沿用 `chibi / suit / uniform / cat / mochi / paper`。缺失、损坏或未识别时显示卫衣。默认角色不写入照片档案、不占用真实宠物 ID。用户选择照片后沿用原来的让位规则。验证从旧版本升级和切换六套造型后冷启动。
+- 检查托盘头像 `PetLooks.DefaultHead()`、聊天头像与首次引导是否仍引用旧画稿。只更新默认角色的缓存，不清理用户目录。保存失败不能报成功。
+
+#### 2. 按图层移植到 SkiaSharp
+
+对应 [头部原画](Sources/PetCore/DangoArt.swift)、[服装部件](Sources/PetRender/DangoSprites.swift)、[骨骼和表情选择](Sources/PetRender/DangoRig.swift)。在 [Looks](windows/src/Tufty.Stage/Looks) 增加内置角色实现，复用现有 `IPetLook` 和贴纸白边。以脚底为原点，头部以颏点为原点。Mac 的 Y 轴向上，转 Skia 时统一翻转一次并校正旋转方向。按当前 DPI 缓存图层，切换 DPI 和销毁时释放旧资源。每帧更新关节、眼嘴与变换，不逐帧解码原画。
+
+|存档值|最小识别特征|动作重点|
+|---|---|---|
+|chibi|雾蓝卫衣、双帽绳、黄油星口袋和棕鞋|挥手不能遮眼，饼干到嘴边|
+|suit|藏青翻领、蓝领带、金星胸针|袖子不得遮住胸针，坐下脚底贴地|
+|uniform|蓝白双条纹、拉链和蓝鞋|交替提膝，步幅大于卫衣|
+|cat|橘纹耳尖、奶油腹、四爪和卷尾|耳朵随头倾斜，尾巴延迟摆动|
+|mochi|粉色渐变、两颗高光、星星和短爪|行走弹跳、落地压缩，爪子随身体走|
+|paper|整张卫衣剪影、右下奶油折角|整张倾斜，五官可变，照片纸片人仍用全身原图|
+
+#### 3. 表情与动作验收
+
+[表情图](docs/design/dango-c/faces.png) 从左到右、从上到下依次为微笑、眯眼笑、好奇、犯困、鼓腮、惊讶、熟睡、眨单眼、期待、委屈、得意、说话。先处理睡眠、翻滚、下落、被拎、伸懒腰、进食；其余状态叠加说话和错峰眨眼。饱食低于 25 时委屈，走向食物优先期待。被拎满 0.85 秒转委屈。开心的前 0.44 秒眨单眼，随后笑，超过 1.32 秒转得意。用同一组时间点对照 [Mac 用例](Tests/PetRenderTests/DangoTests.swift)。
+
+|试映动作|接入事件和检查点|
+|---|---|
+|呼吸、散步、坐下、打盹|idle、walking、sitting、sleeping。复用步相与窗口边缘坐姿，区分地面坐和悬腿。|
+|挥手、开心跳|happy 的前段挥手，0.61–1.24 秒起跳回落。探头时可向内挥手。|
+|进食、伸懒腰、趴下、打滚|eating、stretching、lying、rolling。检查饼干、双臂、下巴高度和整圈贴地。|
+|被拎起、落地、探头、说话|dragging 跟随摆幅，falling 接舞台落地回弹，docked 使用屏幕边缘显露量，talking 跟随气泡口型。不要增加独立物理时钟。|
+
+Mac 复核命令为 `TUFTY_TEXT_DIR="$PWD/text" .build/debug/Tufty --snapshot <空目录>`。省略照片参数，检查 `faces.png` 的十二格、`sheet.png` 的六行以及 `actions.png`。Windows 对照测试保留顺序和状态名。
+
+#### 4. 提交前回填
+
+1. 用独立存档跑全部 Windows 单测、共享题、首次启动、动作与跟班自测。真实空闲事件与脚本模拟的离开事件分开。测试禁用真实输入注入、付费模型和用户照片。
+2. 六套 × 十四动作逐项截图。核对 100%、125%、150%、200% DPI，浅深背景，小跟班与最大尺寸，跨屏、命中区域、睡眠、道具和装扮。至少一组无脸照片与一组有人脸的测试样本回归。对比改前后空闲 CPU 和内存。
+3. 在本节回填 Windows 提交、原生截图、测试计数、CI 链接、未测系统和剩余差异。通过后按同步约定合入最新主线。此处 Mac 参考图不代表 Windows 已完成。
+
+**Windows 状态**　待 Claude 实装并实测。
+
+
+### 面板与后续界面
+
+Claude 继续负责 Windows 托盘面板、纯色回退和各窗口的实机验收。
 
 ![第一版奶油贴纸与轻玻璃对照](docs/design/panel-glass.png)
 
-右图为双端默认视觉，左图为纯色回退。Windows 保留现有桌宠，托盘布局和动作以定稿右图和[校准后的 Mac 实拍](UI_IMPLEMENTATION.md#第一批交接)为准。[早期平面稿](docs/design/windows-flat-panel.png)仅供查阅。请用真实 Windows 浅深色截图评审，注明提交和缩放比例。
+右图为双端默认视觉，左图为纯色回退。Windows 保留照片桌宠，托盘布局和动作以定稿右图和[校准后的 Mac 实拍](UI_IMPLEMENTATION.md#第一批交接)为准。[早期平面稿](docs/design/windows-flat-panel.png)仅供查阅。请用真实 Windows 浅深色截图评审，注明提交和缩放比例。
 
 |顺序|Claude 要做的事|交付与通过条件|
 |---|---|---|

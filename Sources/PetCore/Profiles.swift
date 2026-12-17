@@ -81,6 +81,7 @@ package struct AppSettings: Codable, Equatable {
     package var tagalongOn = false
     /// 哪一只当跟班；nil = 默认的团子（还没做桌宠时）
     package var tagalongID: UUID?
+    package var defaultPetStyle: PetStyle = .hoodie
     /// 跟班多大
     package var tagalongSize = TagalongSize.medium
     /// 7.5：看过的最新一次崩溃（之后又崩了，下次打开时桌宠提一句「可以导出诊断报告」）
@@ -109,7 +110,7 @@ package struct AppSettings: Codable, Equatable {
         case autoHide, activePetIDs, disabledSensors, petsHidden, themeID
         case petScale, reminders, hideHotKey, hideHotKeyOn, onboarded, windowPlay, linkSwitches, quietInFullscreen, pomodoro, calendarLead, calendarsOff
         case voice, voiceSpend, today
-        case tagalongOn, tagalongID, tagalongSize
+        case tagalongOn, tagalongID, tagalongSize, defaultPetStyle
         case seenCrashAt, seenCrashSeconds
         case language
         case activePetID    // 旧版（只能放一只）的字段，只读不写
@@ -146,6 +147,7 @@ package struct AppSettings: Codable, Equatable {
         today = (try? c.decodeIfPresent(DayTally.self, forKey: .today)) ?? DayTally()
         tagalongOn = (try? c.decodeIfPresent(Bool.self, forKey: .tagalongOn)) ?? false
         tagalongID = (try? c.decodeIfPresent(UUID.self, forKey: .tagalongID)) ?? nil
+        defaultPetStyle = (try? c.decode(PetStyle.self, forKey: .defaultPetStyle)) ?? .hoodie
         tagalongSize = (try? c.decodeIfPresent(TagalongSize.self, forKey: .tagalongSize)) ?? .medium
         seenCrashAt = (try? c.decode(Double.self, forKey: .seenCrashSeconds)).map(Date.init(timeIntervalSince1970:))
             ?? (try? c.decode(Date.self, forKey: .seenCrashAt))
@@ -175,6 +177,7 @@ package struct AppSettings: Codable, Equatable {
         try c.encode(today, forKey: .today)
         try c.encode(tagalongOn, forKey: .tagalongOn)
         try c.encodeIfPresent(tagalongID, forKey: .tagalongID)
+        try c.encode(defaultPetStyle, forKey: .defaultPetStyle)
         try c.encode(tagalongSize, forKey: .tagalongSize)
         try c.encodeIfPresent(seenCrashAt, forKey: .seenCrashAt)
         try c.encodeIfPresent(seenCrashAt?.timeIntervalSince1970, forKey: .seenCrashSeconds)
