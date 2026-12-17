@@ -181,7 +181,8 @@ public class StageTagalongTests
     {
         var (stage, desk, ptr) = Make();
         var a = stage.Add(null, "一号", null, PetStyle.Hoodie);
-        desk.Run(stage, 4);
+        // 帧率断言从固定的跟班起点开始，避免桌面随机散步改变追赶距离。
+        a.Recall(new Vec(600, 500));
         stage.SetFollower(a);
         desk.Run(stage, 4);
         Assert.True(stage.Tagalong!.IsCalm);

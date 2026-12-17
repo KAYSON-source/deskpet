@@ -7,7 +7,9 @@ public static class RecallTarget
     {
         var available = screens.Where(s => s.Visible.Width > 0 && s.Visible.Height > 0).ToArray();
         ScreenInfo? Find(nint h) => h == 0 ? null : available.FirstOrDefault(s => s.Handle == h);
-        var mouse = available.FirstOrDefault(s => s.Frame.Contains(cursor));
+        // Windows RECT 左上闭、右下开。转换到 Y 向上的舞台后，上边仍属于这块屏幕。
+        var mouse = available.FirstOrDefault(s => cursor.X >= s.Frame.MinX && cursor.X < s.Frame.MaxX
+            && cursor.Y > s.Frame.MinY && cursor.Y <= s.Frame.MaxY);
         var target = (pointer ? mouse : Find(requested)) ?? Find(source) ?? mouse ?? available.FirstOrDefault();
         if (target == null) return null;
         var v = target.Visible;

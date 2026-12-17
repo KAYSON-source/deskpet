@@ -21,7 +21,10 @@ sealed partial class TuftyApp
 
     sealed record UndoEntry(DeskState Before, DeskState After, long Start);
     UndoEntry? undo;
-    readonly DispatcherTimer expiry = new() { Interval = TimeSpan.FromSeconds(5) };
+    static readonly TimeSpan UndoDuration = TimeSpan.FromSeconds(5);
+    readonly DispatcherTimer expiry = new() { Interval = UndoDuration };
+    // Dispatcher 忙时计时器可能晚到，实际点击仍按单调时钟判定。
+    internal static bool WithinUndoWindow(TimeSpan elapsed) => elapsed >= TimeSpan.Zero && elapsed < UndoDuration;
 
     void ClearUndo()
     {
@@ -49,7 +52,7 @@ sealed partial class TuftyApp
     {
         var saved = undo;
         ClearUndo();
-        if (saved != null && Stopwatch.GetElapsedTime(saved.Start) < TimeSpan.FromSeconds(5)
+        if (saved != null && WithinUndoWindow(Stopwatch.GetElapsedTime(saved.Start))
             && saved.After.Matches(CurrentDesk))
             ApplyDesk(saved.Before);
     }

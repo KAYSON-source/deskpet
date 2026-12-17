@@ -257,7 +257,7 @@ public static partial class StickerPanelView
             t.Margin = new Thickness(2, 7, 2, 0);
             v.Children.Add(t);
             var b = TileButton(v, title, fill);
-            AutomationProperties.SetAutomationId(b, $"Panel.{action.GetType().Name}");
+            AutomationProperties.SetAutomationId(b, $"Panel.{action.GetType().Name}.{pet.Id:N}");
             b.Margin = new Thickness(3.5);
             b.IsEnabled = !disabled && !concealed;
             string? why = concealed ? Text.One("panel.action.concealed.help") : help;

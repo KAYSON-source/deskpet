@@ -82,6 +82,7 @@ public class StickerPanelTests
                 var sleeping = View(PetStatus.Sleeping);
                 var following = View(PetStatus.Following);
                 Assert.Equal(4, awake.Count);
+                Assert.Null(StickerPanelView.FocusTarget(StickerPanelView.Build(M([P("A")])), awake[2]));
                 for (int i = 0; i < awake.Count; i++)
                 {
                     var next = Tiles(sleeping)[i];

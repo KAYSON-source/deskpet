@@ -707,6 +707,21 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         m.Perform(new PetAction.Recall(one.Id));
         r.Check("隐藏状态禁止召回", stage.IsConcealed && stage.Actors.All(p => p.IsConcealed));
         r.Check("空选及重复暂停保留名单", stage.IsConcealed && app.Store.LoadSettings().ActivePetIDs.Contains(two.Id));
+        r.Check("撤销期限左闭右开，不受延迟派发影响", TuftyApp.WithinUndoWindow(TimeSpan.FromMilliseconds(4990))
+            && !TuftyApp.WithinUndoWindow(TimeSpan.FromSeconds(5)) && !TuftyApp.WithinUndoWindow(TimeSpan.FromSeconds(6)));
+        var hiddenIds = stage.Actors.Select(p => p.PetID).ToHashSet();
+        int index = stage.Actors.ToList().FindIndex(p => p.PetID == one.Id);
+        app.Run((TuftyApp.Cmd)(TuftyApp.FollowerBase + 1 + index));
+        r.Check("隐藏切跟班只唤出目标", !stage.IsConcealed && stage.Actors.Count == 1 && stage.Follower?.PetID == one.Id && m.CanUndo);
+        m.Perform(new PetAction.SetFollower(third.Id));
+        app.PerformSetting(new SettingsAction.SetTagalong(Guid.NewGuid()));
+        r.Check("失效跟班请求不解除、不消耗撤销", stage.Follower?.PetID == one.Id && m.CanUndo);
+        m.Perform(new PetAction.UndoDesk());
+        r.Check("一次撤销恢复全隐藏名单与跟班", stage.IsConcealed && stage.Follower?.PetID == two.Id
+            && hiddenIds.SetEquals(stage.Actors.Select(p => p.PetID)) && !m.CanUndo);
+        app.SetPetsHidden(false, say: false);
+        r.Check("恢复显示不带出收起成员", stage.Actor(third.Id) == null && stage.Follower?.PetID == two.Id);
+        m.Perform(new PetAction.PauseDesk(true));
         m.Perform(new PetAction.PutOnDesk(third.Id));
         r.Check("全隐藏放回单只只出现目标", !stage.IsConcealed && stage.Actors.Count == 1 && stage.Actor(third.Id) != null);
         m.Perform(new PetAction.UndoDesk());
