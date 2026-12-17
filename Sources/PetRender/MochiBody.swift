@@ -78,9 +78,9 @@ final class MochiBodyPainter {
 
     func sprites() -> Sprites {
         let body = Self.bodyPath()
-        let b = StickerArt.pair([body]) { c in self.drawBody(body, c) }.offset(CGPoint(x: -Self.bodyPivot.x, y: -Self.bodyPivot.y))
+        let b = StickerArt.pair([body], scale: StickerArt.photoScale) { c in self.drawBody(body, c) }.offset(CGPoint(x: -Self.bodyPivot.x, y: -Self.bodyPivot.y))
         func blob(_ p: CGPath) -> StickerPair {
-            StickerArt.pair([p]) { c in
+            StickerArt.pair([p], scale: StickerArt.photoScale) { c in
                 StickerArt.gradient(p, self.grad, c)
                 StickerArt.stroke(p, self.line, c)
             }
@@ -115,6 +115,7 @@ final class MochiBodyPainter {
         c.setFillColor(blush)
         for side: CGFloat in [-1, 1] { c.fillEllipse(in: CGRect(x: side * 16 - 5, y: 16, width: 10, height: 5.5)) }
         StickerArt.neckShadow(at: CGPoint(x: 0, y: Self.neckY + 6), radius: 26, c)
+        PhotoDetails.berry(c)
         c.restoreGState()
         StickerArt.stroke(body, line, c)
     }
@@ -146,8 +147,8 @@ final class MochiBodyPainter {
     }
 
     func setAssets(_ a: PetAssets) {
-        head.set(a.head, face: a.face)
-        figure = Figure(head: (a.head, head.rect(neckY: neckY)), body: MochiBodyPainter.inkBounds(MochiPose()).insetBy(dx: 5, dy: 5))
+        head.set(a.head, face: a.face, maxW: 100, maxH: 96)
+        figure = Figure(head: (a.head, head.rect(neckY: neckY)), body: MochiBodyPainter.inkBounds(MochiPose()).insetBy(dx: 5, dy: 5), feetHalfWidth: 17)
         let sp = MochiBodyPainter(main: template.main.resolve(shirt: a.shirt)).sprites()
         body.set(sp.body)
         handL.set(sp.handL); handR.set(sp.handR)

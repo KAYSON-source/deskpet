@@ -933,7 +933,7 @@ import PetVoice
     /// 抠图算法升级了而本机存有原图：后台重新抠。返回是否开始了重抠
     @discardableResult
     private func rematchIfOutdated(_ p: PetProfile) -> Bool {
-        guard p.algo != Matting.version, let src = store.sourcePhotoURL(p.id) else { return false }
+        guard (p.algo ?? 0) < Matting.version, let src = store.sourcePhotoURL(p.id) else { return false }
         let speaker = stage.actor(id: p.id)
         speaker?.say(Tr.s("app.say.rematch.started"), duration: 30)
         let token = UUID()

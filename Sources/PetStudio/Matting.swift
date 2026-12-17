@@ -16,7 +16,7 @@ enum MattingError: LocalizedError {
 /// 本地抠图：macOS 自带的 Vision 框架找人，再按照片颜色精修头发边缘（MatteRefine），照片不会离开这台电脑
 package enum Matting {
     /// 改了抠图算法就 +1，已上传的照片会在启动时自动重新抠
-    package static let version = 3
+    package static let version = 4
 
     /// 自动抠图，不做任何手动修改（= analyze + render）
     package static func process(url: URL) throws -> PetAssets {
@@ -88,7 +88,7 @@ package enum Matting {
 
         try Task.checkCancellation()
         // 4. 全身（给 B 纸片人用）
-        let body = ImageKit.sticker(ImageKit.scaled(bodyCrop, maxSide: 520), outline: 8)
+        let body = ImageKit.sticker(ImageKit.scaled(bodyCrop, maxSide: 640), outline: 10)
         try Task.checkCancellation()
         // 5. 头（给 A 大头Q版用）
         let head = headSticker(d, masked: masked, box: edits.headBox) ?? body
@@ -128,7 +128,7 @@ package enum Matting {
             cut = hc
         }
         guard let ht = ImageKit.trim(cut) else { return nil }
-        return ImageKit.sticker(ImageKit.scaled(ht, maxSide: 380), outline: 8)
+        return ImageKit.sticker(ImageKit.scaled(ht, maxSide: 440), outline: 9, neck: d.hasFace)
     }
 
     private static func area(_ r: CGRect) -> CGFloat { r.width * r.height }
@@ -178,8 +178,7 @@ package enum Matting {
     }
 
     /// 头部保留区域（裁剪框内的局部坐标，y 向上）：
-    /// 下巴轮廓线以上全部保留（脸、耳朵、头发），轮廓线以下切掉。
-    /// 轮廓两端（太阳穴）往外斜着延伸到裁剪框边缘，保住两侧的头发，又不会碰到肩膀。
+    /// 中央沿下颌去掉脖子，两侧按发梢的高度收边。保留原蒙版中的透明间隙。
     private static func headClipPath(face f: CutoutDraft.Face, imageW W: CGFloat, imageH H: CGFloat, crop: CGRect) -> CGPath {
         let w = crop.width, h = crop.height
         let fh = f.box.height * H
@@ -187,16 +186,25 @@ package enum Matting {
         func local(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x - crop.minX, y: p.y - bottomY) }
 
         let path = CGMutablePath()
-        if let contour = f.contour {
+        if let contour = f.contour, contour.count >= 5 {
             var pts = contour.map(local)
             if let a = pts.first, let z = pts.last, a.x > z.x { pts.reverse() }
             // 以脸中心为基准把轮廓往外放一点点，避免把下巴边缘切掉
             let c = local(CGPoint(x: f.box.midX * W, y: f.box.midY * H))
             pts = pts.map { CGPoint(x: c.x + ($0.x - c.x) * 1.05, y: c.y + ($0.y - c.y) * 1.05) }
-            let first = pts.first!, last = pts.last!
-            path.move(to: CGPoint(x: 0, y: first.y - 0.2 * fh))
-            pts.forEach { path.addLine(to: $0) }
-            path.addLine(to: CGPoint(x: w, y: last.y - 0.2 * fh))
+            // 从下巴向两侧各走到离下巴约 8% 脸高的位置，之后向外平滑延伸。
+            // 直接从太阳穴连到画框会切掉耳下短发。以最低点为基准也能适应偏头。
+            let chin = pts.indices.min { pts[$0].y < pts[$1].y }!
+            let floor = pts[chin].y + 0.08 * fh
+            var left = chin, right = chin
+            while left > 0 && pts[left - 1].y <= floor { left -= 1 }
+            while right + 1 < pts.count && pts[right + 1].y <= floor { right += 1 }
+            let rise = 0.10 * fh
+            path.move(to: CGPoint(x: 0, y: floor + rise))
+            path.addQuadCurve(to: pts[left], control: CGPoint(x: pts[left].x * 0.6, y: floor))
+            for point in pts[left...right].dropFirst() { path.addLine(to: point) }
+            path.addQuadCurve(to: CGPoint(x: w, y: floor + rise),
+                              control: CGPoint(x: pts[right].x * 0.6 + w * 0.4, y: floor))
         } else {
             // 没拿到关键点：退回到"下巴处画一条弧线"
             let chin = local(CGPoint(x: f.box.midX * W, y: f.box.minY * H - 0.03 * fh))
