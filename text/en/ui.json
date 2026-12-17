@@ -1,6 +1,10 @@
 {
   "说明": "Shared components (Components), theme names and descriptions (Theme, ThemeStore), the Pomodoro card in the panel (PomodoroCard)",
   "win.ui.selected": "Selected",
+  "win.ui.pageUp": "Page up",
+  "win.ui.pageDown": "Page down",
+  "win.ui.decrease": "Decrease value",
+  "win.ui.increase": "Increase value",
   "win.ui.sections": "Settings sections",
   "ui.theme.mist.name": "Mist",
   "ui.theme.mist.summary": "Gray + blue · System font · Clean and modern",

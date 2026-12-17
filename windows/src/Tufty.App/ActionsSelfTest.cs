@@ -1124,6 +1124,18 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         yield return Sleep(0.6);
         var w = app.SettingsWin;
         r.Check("面板上点齿轮：面板收起，设置打开", !app.Panel.IsShown && w.IsShown);
+        // 轨道按钮只在套用模板后出现。逻辑树不包含这些可被 UI Automation 读到的子控件。
+        static IEnumerable<string> TrackNames(System.Windows.DependencyObject parent)
+        {
+            if (parent is System.Windows.Controls.Primitives.RepeatButton button)
+                yield return System.Windows.Automation.AutomationProperties.GetName(button);
+            for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); i++)
+                foreach (var name in TrackNames(System.Windows.Media.VisualTreeHelper.GetChild(parent, i)))
+                    yield return name;
+        }
+        var trackNames = TrackNames(w.Page.View).ToHashSet();
+        r.Check("设置滚动条与滑块的轨道操作有读屏名称",
+            new[] { "pageUp", "pageDown", "decrease", "increase" }.All(key => trackNames.Contains(Text.One("win.ui." + key))));
         r.Check("不抢焦点（数据副本上只显示）", Native.GetForegroundWindow() != w.Hwnd || before == w.Hwnd);
         var st = m.State;
         r.Check("显示的是现在的设置", st.ThemeID == ThemeStore.Shared.Theme.Id && st.PetScale == original.PetScale && st.AutoHide == original.AutoHide
