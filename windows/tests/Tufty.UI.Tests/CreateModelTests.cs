@@ -26,6 +26,11 @@ public class CreateModelTests
         public CutoutEdits Edits => new() { Strokes = [.. strokes], HeadBox = HeadBox is { } r ? (r.X, r.Y, r.Width, r.Height) : null };
         public ImageSource? Preview(bool ghost) => null;
         public ImageSource? HeadPreview() => null;
+        public Func<Task<PetAssets?>>? Build;
+        public Func<bool, Task<ImageSource?>>? PreviewJob;
+        public Task<ImageSource?> PreviewAsync(bool ghost, bool fast, CancellationToken token) =>
+            PreviewJob?.Invoke(fast) ?? Task.FromResult<ImageSource?>(null);
+        public Task<PetAssets?> MakeAssetsAsync(CancellationToken token) => Build?.Invoke() ?? MakeAssets();
         public Task<PetAssets?> MakeAssets()
         {
             using var s = SKSurface.Create(new SKImageInfo(4, 4));
@@ -99,8 +104,10 @@ public class CreateModelTests
         await m.Pending;
         m.Next();                                          // 头部：开始出素材和全身照
         await m.Pending;
-        Assert.Equal(BodyCatalog.All.Select(t => t.Id), drawn);
+        Assert.Equal(new[] { PetStyle.Hoodie }, drawn);
         m.Next();
+        await m.Pending;
+        Assert.Equal(BodyCatalog.All.Length, drawn.Distinct().Count());
         Assert.True(m.Step == CreateStep.Outfit && m.CanAdvance && m.Portraits.Count == 6 && m.Portraits.Values.All(i => i != null));
         int changed = 0;
         m.Changed += () => changed++;
@@ -171,6 +178,101 @@ public class CreateModelTests
         m.Undo();
         m.RequestCancel();
         Assert.True(!closed && m.ConfirmingCancel);
+    }
+
+    [Fact]
+    public async Task SaveJoinsLatestHeadJobAndIgnoresOlderCompletion()
+    {
+        var e = new FakeEditor();
+        var old = new TaskCompletionSource<PetAssets?>();
+        var latest = new TaskCompletionSource<PetAssets?>();
+        int jobs = 0;
+        e.Build = () => ++jobs == 1 ? old.Task : latest.Task;
+        var m = new CreateModel(_ => Task.FromResult<ICutoutEditing>(e), (Guid.NewGuid(), "test"));
+        PetAssets? saved = null;
+        CutoutEdits? edits = null;
+        m.OnSave = (_, change, a) => { saved = a; edits = change; };
+        m.Load("a");
+        m.Next();
+        var prior = m.Pending;
+        Rect box = default;
+        for (int i = 1; i <= 20; i++) m.SetHeadBox(box = new Rect(i / 100.0, 0.2, 0.4, 0.3), false);
+        m.SetHeadBox(box, true);
+        m.Next();
+        Assert.Equal(2, jobs);
+        var wanted = await e.MakeAssets();
+        latest.SetResult(wanted);
+        await m.Pending;
+        old.SetResult(await e.MakeAssets());
+        await prior;
+        Assert.Same(wanted, saved);
+        Assert.Same(wanted, m.Assets);
+        Assert.Equal(e.Edits, edits);
+    }
+
+    [Fact]
+    public async Task PauseAndReleaseReuseAssetsAndFailureAllowsRetry()
+    {
+        var e = new FakeEditor(false);
+        int jobs = 0;
+        e.Build = () => ++jobs == 2 ? Task.FromException<PetAssets?>(new System.IO.IOException()) : e.MakeAssets();
+        var m = new CreateModel(_ => Task.FromResult<ICutoutEditing>(e), (Guid.NewGuid(), "test"));
+        m.Load("a");
+        m.Next();
+        var box = e.SuggestedHeadBox;
+        m.SetHeadBox(box, false);
+        await m.Pending;
+        Assert.Equal(2, jobs);
+        m.SetHeadBox(box, true);
+        m.Next();
+        await m.Pending;
+        Assert.NotNull(m.Error);
+        Assert.False(m.Finishing);
+        Assert.Equal(2, jobs);
+        m.Next();
+        await m.Pending;
+        Assert.NotNull(m.Assets);
+        Assert.Equal(3, jobs);
+    }
+
+    [Fact]
+    public async Task SamePathAndCloseRejectLateResults()
+    {
+        var e = new FakeEditor();
+        var pending = new TaskCompletionSource<PetAssets?>();
+        e.Build = () => pending.Task;
+        var m = new CreateModel(_ => Task.FromResult<ICutoutEditing>(e));
+        m.Load("a");
+        m.Next();
+        var prior = m.Pending;
+        m.Back(); m.Back(); m.Load("a");
+        pending.SetResult(await e.MakeAssets());
+        await prior;
+        Assert.Null(m.Assets);
+        pending = new();
+        m.Next();
+        m.StopRendering();
+        pending.SetResult(await e.MakeAssets());
+        await m.Pending;
+        Assert.Null(m.Assets);
+        Assert.False(m.Rendering);
+    }
+
+    [Fact]
+    public async Task BusyBrushCoalescesAndEndsSharp()
+    {
+        var e = new FakeEditor();
+        var first = new TaskCompletionSource<ImageSource?>();
+        List<bool> fast = [];
+        var m = new CreateModel(_ => Task.FromResult<ICutoutEditing>(e));
+        m.Load("a");
+        e.PreviewJob = quick => { fast.Add(quick); return first.Task; };
+        m.StrokeBegan(new Point(0, 0));
+        for (int i = 0; i < 100; i++) m.StrokeMoved(new Point(i / 100.0, 0.3));
+        m.StrokeEnded();
+        first.SetResult(null);
+        await m.Pending;
+        Assert.Equal(new[] { true, false }, fast);
     }
 
     [Fact]

@@ -157,15 +157,16 @@ public sealed class CutoutEditor
     Pixels PreviewSource => previewSource ??= ImageKit.Scaled(Draft.Source, 1000);
 
     /// 修图预览（和 Mac 的 preview(ghost:) 一样）：抠出来的人；ghost = 被去掉的部分淡淡地（28%）显示出来，方便找回
-    public Pixels Preview(bool ghost)
+    public Pixels Preview(bool ghost) => RenderPreview(PreviewSource, Mask, Draft.W, Draft.H, ghost);
+
+    public static Pixels RenderPreview(Pixels src, byte[] mask, int mw, int mh, bool ghost, CancellationToken token = default)
     {
-        var src = PreviewSource;
-        int w = src.W, h = src.H, mw = Draft.W, mh = Draft.H;
+        int w = src.W, h = src.H;
         var o = new byte[src.Data.Length];
-        var mask = Mask;
         const double faint = 0.28;
         for (int y = 0; y < h; y++)
         {
+            token.ThrowIfCancellationRequested();
             int my = Math.Min(mh - 1, (int)((y + 0.5) * mh / h));
             for (int x = 0; x < w; x++)
             {

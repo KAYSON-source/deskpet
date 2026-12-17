@@ -839,6 +839,7 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         r.Note($"抠图用了 {(DateTime.UtcNow - t0).TotalSeconds:0.0} 秒");
         if (m.Editor == null) { w.Close(); yield break; }
         r.Check("找到了脸", m.HasFace);
+        yield return Until(10, () => m.PreviewImage != null);
         r.Check("修图预览出来了", m.PreviewImage != null);
 
         // 擦一笔（右下角的背景），撤销、重做

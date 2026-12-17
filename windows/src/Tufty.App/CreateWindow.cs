@@ -50,6 +50,7 @@ sealed class CreateWindow
         };
         win.Closed += (_, _) =>
         {
+            model.StopRendering();
             ThemeStore.Shared.Rebuild -= rebuild;
             OnClosed?.Invoke();
         };

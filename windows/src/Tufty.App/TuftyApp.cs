@@ -1120,7 +1120,7 @@ sealed partial class TuftyApp : IDisposable
         if (Store.Profile(id) is not { } p || Store.SourcePhotoPath(id) is not { } src) return;
         if (CreateWin is { IsShown: true } w) { w.Show(focus: !PetStore.IsTestCopy); return; }
         var edits = Store.LoadEdits(id);
-        var m = new CreateModel(path => Analyze(path, edits), edit: (id, p.Name)) { Style = p.Style };
+        var m = new CreateModel(path => Analyze(path, edits), edit: (id, p.Name)) { Style = p.Style, Portrait = WizardPortrait };
         m.OnSave = SaveCutout;
         OpenCreate(m);
         m.Load(src);
