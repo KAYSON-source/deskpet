@@ -62,7 +62,14 @@ package struct CutoutDraft: @unchecked Sendable {   // 里面只有不可变的�
         let fx = b.minX * W, fw = b.width * W, fh = b.height * H
         let top = (1 - b.maxY) * H, chin = (1 - b.minY) * H
         let y0 = top - 0.9 * fh
-        return CGRect(x: fx - 0.55 * fw, y: y0, width: fw * 2.1, height: chin + 0.1 * fh - y0)
+        // 侧脸的检测框常偏向鼻尖，另一侧按实际轮廓给后脑留出空间。
+        let xs = face?.contour?.map(\.x) ?? []
+        func allowance(_ overhang: CGFloat) -> CGFloat {
+            min(0.55 * fw, 2.4 * max(0, overhang))
+        }
+        let left = fx - 0.55 * fw - allowance(fx - (xs.min() ?? fx))
+        let right = fx + 1.55 * fw + allowance((xs.max() ?? fx) - fx - fw)
+        return CGRect(x: left, y: y0, width: right - left, height: chin + 0.1 * fh - y0)
             .intersection(CGRect(x: 0, y: 0, width: W, height: H)).integral
     }
 

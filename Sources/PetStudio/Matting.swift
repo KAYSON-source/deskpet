@@ -16,7 +16,7 @@ enum MattingError: LocalizedError {
 /// 本地抠图：macOS 自带的 Vision 框架找人，再按照片颜色精修头发边缘（MatteRefine），照片不会离开这台电脑
 package enum Matting {
     /// 改了抠图算法就 +1，已上传的照片会在启动时自动重新抠
-    package static let version = 4
+    package static let version = 5
 
     /// 自动抠图，不做任何手动修改（= analyze + render）
     package static func process(url: URL) throws -> PetAssets {
@@ -55,9 +55,12 @@ package enum Matting {
             if label > 0, instances.contains(label) { instances = IndexSet(integer: label) }
         }
         let W = src.width, H = src.height
-        let instBuf = try obs.generateScaledMaskForImage(forInstances: instances, from: handler)
+        // 靠得很近的两个人常被前景分割当作一个物体。仅合照额外请求逐人分割。
+        try Task.checkCancellation()
+        let isolated = try individualMask(main: face, faces: faceReq.results ?? [], handler: handler)
+        let instBuf = try isolated ?? obs.generateScaledMaskForImage(forInstances: instances, from: handler)
         let inst = plane(CIImage(cvPixelBuffer: instBuf), W, H, ctx)
-        let person = personReq.results?.first.map { r -> MatteRefine.Plane in
+        let person = isolated != nil ? nil : personReq.results?.first.map { r -> MatteRefine.Plane in
             let p = CIImage(cvPixelBuffer: r.pixelBuffer)
             return plane(p.transformed(by: CGAffineTransform(scaleX: CGFloat(W) / p.extent.width, y: CGFloat(H) / p.extent.height)),
                          W, H, ctx)
@@ -118,7 +121,7 @@ package enum Matting {
               let hc = masked.cropping(to: rect) else { return nil }
         let cut: CGImage
         if let f = d.face {
-            let clip = headClipPath(face: f, imageW: CGFloat(d.w), imageH: CGFloat(d.h), crop: rect)
+            let clip = headClipPath(face: f, imageW: CGFloat(d.w), imageH: CGFloat(d.h), crop: rect, silhouette: box == nil ? d.maskedPx : nil)
             cut = Bitmap.render(hc.width, hc.height) { c in
                 c.addPath(clip)
                 c.clip()
@@ -179,7 +182,7 @@ package enum Matting {
 
     /// 头部保留区域（裁剪框内的局部坐标，y 向上）：
     /// 中央沿下颌去掉脖子，两侧按发梢的高度收边。保留原蒙版中的透明间隙。
-    private static func headClipPath(face f: CutoutDraft.Face, imageW W: CGFloat, imageH H: CGFloat, crop: CGRect) -> CGPath {
+    private static func headClipPath(face f: CutoutDraft.Face, imageW W: CGFloat, imageH H: CGFloat, crop: CGRect, silhouette: ImageKit.Pixels?) -> CGPath {
         let w = crop.width, h = crop.height
         let fh = f.box.height * H
         let bottomY = H - crop.maxY                       // 裁剪框底边在整图（y 向上）中的位置
@@ -196,15 +199,48 @@ package enum Matting {
             // 直接从太阳穴连到画框会切掉耳下短发。以最低点为基准也能适应偏头。
             let chin = pts.indices.min { pts[$0].y < pts[$1].y }!
             let floor = pts[chin].y + 0.08 * fh
-            var left = chin, right = chin
-            while left > 0 && pts[left - 1].y <= floor { left -= 1 }
-            while right + 1 < pts.count && pts[right + 1].y <= floor { right += 1 }
-            let rise = 0.10 * fh
-            path.move(to: CGPoint(x: 0, y: floor + rise))
-            path.addQuadCurve(to: pts[left], control: CGPoint(x: pts[left].x * 0.6, y: floor))
-            for point in pts[left...right].dropFirst() { path.addLine(to: point) }
-            path.addQuadCurve(to: CGPoint(x: w, y: floor + rise),
-                              control: CGPoint(x: pts[right].x * 0.6 + w * 0.4, y: floor))
+            // 用原分割图，避免涂一笔后整张脸跳变。手选头框沿用原延伸曲线。
+            let chinY = H - bottomY - pts[chin].y
+            func side(_ step: Int) -> (index: Int, end: CGPoint, control: CGPoint) {
+                var index = chin
+                func followJaw(until limit: CGFloat) {
+                    while pts.indices.contains(index + step), pts[index + step].y <= limit { index += step }
+                }
+                followJaw(until: floor)
+                let outer: CGFloat = step < 0 ? 0 : w
+                let fallback = (index, CGPoint(x: outer, y: floor + 0.10 * fh),
+                                CGPoint(x: pts[index].x * 0.6 + outer * 0.4, y: floor))
+                guard let px = silhouette else { return fallback }
+                // 脸颊高度的连续前景决定头宽，避免将下方突然伸出的衣领当成头发。
+                let row = Int(chinY - 0.38 * fh)
+                var x = Int(c.x + crop.minX)
+                func solid(_ col: Int, _ y: Int) -> Bool {
+                    (0..<px.h).contains(y) && (0..<px.w).contains(col)
+                        && px.data[(y * px.w + col) * 4 + 3] > 64
+                }
+                guard solid(x, row) else { return fallback }
+                while solid(x, row) { x += step }
+                let direction = CGFloat(step)
+                let temple = pts[step < 0 ? 0 : pts.count - 1].x
+                let breadth = max(0, (CGFloat(x) - crop.minX - temple) * direction)
+                let edge = temple + direction * breadth
+                // 无侧发时多沿下颌走一段。有侧发但发梢已经悬空时保留完整发梢。
+                if breadth < 0.10 * fh {
+                    followJaw(until: floor + 0.17 * fh)
+                } else if !solid(Int(crop.minX + edge - direction * 0.14 * fh), Int(chinY)) {
+                    return fallback
+                }
+                let cap = min(w, max(0, edge + direction * fh * 0.025))
+                return (index, CGPoint(x: cap, y: floor + 0.3 * fh),
+                        CGPoint(x: cap, y: max(floor, pts[index].y)))
+            }
+            let left = side(-1), right = side(1)
+            path.move(to: CGPoint(x: 0, y: left.end.y))
+            path.addLine(to: left.end)
+            path.addQuadCurve(to: pts[left.index], control: left.control)
+            for point in pts[left.index...right.index].dropFirst() { path.addLine(to: point) }
+            path.addQuadCurve(to: right.end, control: right.control)
+            path.addLine(to: CGPoint(x: w, y: right.end.y))
         } else {
             // 没拿到关键点：退回到"下巴处画一条弧线"
             let chin = local(CGPoint(x: f.box.midX * W, y: f.box.minY * H - 0.03 * fh))
@@ -215,6 +251,20 @@ package enum Matting {
         path.addLine(to: CGPoint(x: 0, y: h))
         path.closeSubpath()
         return path
+    }
+
+    /// 保持与原先相同的主脸选择。无法可靠分离时保留原路径，仍可手工修图。
+    private static func individualMask(main: VNFaceObservation?, faces: [VNFaceObservation], handler: VNImageRequestHandler) throws -> CVPixelBuffer? {
+        guard faces.count > 1, let main else { return nil }
+        let request = VNGeneratePersonInstanceMaskRequest()
+        guard (try? handler.perform([request])) != nil, let obs = request.results?.first,
+              obs.allInstances.count > 1 else { return nil }
+        try Task.checkCancellation()
+        let id = labelAt(obs.instanceMask, nx: main.boundingBox.midX, ny: main.boundingBox.midY)
+        guard id > 0, obs.allInstances.contains(id),
+              !faces.contains(where: { $0 !== main && labelAt(obs.instanceMask, nx: $0.boundingBox.midX, ny: $0.boundingBox.midY) == id })
+        else { return nil }
+        return try? obs.generateScaledMaskForImage(forInstances: IndexSet(integer: id), from: handler)
     }
 
     /// 读取实例分割图在某个归一化坐标处的实例编号
