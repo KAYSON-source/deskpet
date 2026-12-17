@@ -12,7 +12,7 @@ using Tufty.Core;
 //   Tufty --watch-desktops [--seconds 180] [--out <文件夹>]
 //       看着你自己切虚拟桌面，记下桌宠跟没跟过去、站在窗口上的掉没掉下来（也只能在数据副本上跑）
 //   Tufty --self-test-package
-//       装成 App 包以后：数据放哪、开机启动、双击 .tufty 对不对（见 packaging/build-msix.ps1 -TestAlias）
+//       只在测试副本检查包身份、只读启动状态和文件关联（见 packaging/build-msix.ps1 -TestAlias）
 //   Tufty --crash-for-test
 //       在数据副本上故意崩一次（看下次打开能不能发现、诊断报告里有没有）
 //   Tufty --self-test-power [--seconds 15] [--out <文件夹>]
@@ -39,6 +39,11 @@ static class Program
 
         // 自测里的检查按中文写：自测一律用中文（和 Mac 一样；平时照样跟设置、跟系统）
         if (command != null && command.StartsWith("--self-test-") && command != "--self-test-package") TuftyApp.ForcedLanguage = "zh-Hans";
+        if (command == "--self-test-package" && !PetStore.IsTestCopy)
+        {
+            Console.WriteLine($"包自测需要独立的 {PetStore.DataDirVariable}。");
+            return 2;
+        }
         PetStore store;
         try { store = new PetStore(Packaged.DataRoot()); }
         catch (PetStore.UnsafeTestLocation e)

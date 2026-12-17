@@ -251,7 +251,13 @@ public sealed class Stage : IDisposable
         var screens = Ground.Select(s => s.Visible).ToList();
         var main = MainScreen;
         var home = new Vec(main.Visible.MidX, main.Visible.MaxY - 220 * main.Scale);
-        foreach (var a in DeskActors) a.ScreensChanged(IsVisible(a.WindowFrame, screens), home);
+        // 窗口为气泡和透明边距预留了空间。拔屏后只有身体仍在屏内才算可见。
+        foreach (var a in DeskActors)
+        {
+            var body = a.BodyFrame;
+            bool visible = a.IsHidden ? screens.Any(s => s.Intersect(body) != null) : IsVisible(body, screens);
+            a.ScreensChanged(visible, home);
+        }
     }
 
     /// 电脑要睡了：睡着的这段时间按「不在桌面上」算（每小时饿 25，最多饿到 20），和 App 关着时一样
@@ -270,7 +276,7 @@ public sealed class Stage : IDisposable
         foreach (var a in actors) if (!a.IsConcealed) a.CatchUpStats();
     }
 
-    /// 桌宠窗口在这些屏幕上能看到够大一块（躲边时只露半个也算）
+    /// 非躲边状态下，身体在某一块屏幕上至少露出 30 × 30 像素。
     public static bool IsVisible(Box window, IReadOnlyList<Box> screens) =>
         screens.Any(s => s.Intersect(window) is { } i && i.Width >= 30 && i.Height >= 30);
 

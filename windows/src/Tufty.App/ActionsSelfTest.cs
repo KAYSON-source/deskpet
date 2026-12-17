@@ -434,11 +434,16 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         r.Check("开机启动：关掉", app.Login.IsOn == login);
         yield return Sleep(0.1);
 
-        // 电脑睡眠 / 醒来（系统发给托盘窗口的通知）
-        app.Tray.WillSleep!();
-        r.Check("电脑睡了：舞台停下", stage.SystemAsleep);
-        app.Tray.DidWake!();
-        r.Check("电脑醒了：接着动", !stage.SystemAsleep);
+        // 仅向自己的测试托盘投递通知，覆盖窗口消息处理，不触发系统电源操作。
+        foreach (int resume in new[] { Native.PBT_APMRESUMEAUTOMATIC, Native.PBT_APMRESUMESUSPEND })
+        {
+            Native.PostMessageW(app.Tray.Hwnd, Native.WM_POWERBROADCAST, Native.PBT_APMSUSPEND, 0);
+            yield return Until(3, () => stage.SystemAsleep);
+            r.Check($"托盘收到睡眠通知：舞台停下（{resume}）", ok);
+            Native.PostMessageW(app.Tray.Hwnd, Native.WM_POWERBROADCAST, resume, 0);
+            yield return Until(3, () => !stage.SystemAsleep);
+            r.Check($"托盘收到唤醒通知：舞台恢复（{resume}）", ok && app.Tray.IconShown);
+        }
     }
 
     /// 托盘菜单的「风格」（Mac 菜单栏 🐾 → 风格）：不弹真的菜单，直接调点了以后会调的那个方法
