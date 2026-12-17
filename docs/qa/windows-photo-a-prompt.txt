@@ -1,0 +1,7 @@
+接手 Tufty Windows 照片桌宠 P0-A。先收好正在进行的工作，读 AGENTS.md、SYNC.md、WINDOWS_PLAN_2.md#photo-a 和 docs/qa/photo-a/README.md。fetch origin，从最新 main 开独立 codex/win-photo-a-<唯一后缀> 副本。确认已包含 Mac 参考提交 3cb727eeff5fb03f4445b756f3212389c57abf34，若缺失先核对远端，勿整分支照搬。保留此前验收分支。Windows 只改 windows/ 和独立验收报告，不覆盖 Mac、协议、默认团子或他人工作。
+
+1. 使用 docs/qa/photo-a/source.png 这一张虚构合成照，在独立 DESKPET_DATA_DIR 先保存旧版六款透明图。对照 A.png，顺序为卫衣、西装、校服、小猫、团子、纸片人。D 保留三个方向，仅实现 A。B 矢量、C 绘画不进产品，不增加入口或联网服务。
+2. 先给 Tufty.Studio/PhotoCutter.cs 的 HeadClipPath、HeadSticker 和 CutoutEditor 写失败样例，再修下颌两侧断发和脖子白缝。Skia 坐标 y 向下，核对像素坐标、裁框偏移和 DPI。保留手修、无脸、轮廓不足、取消及立即保存路径。核实 Windows 独立版本和存档兼容，禁止照抄 Mac 版本号或覆盖更新版本。缺原图或失败时保留旧素材。
+3. 核对 Tufty.Stage/PetBody.cs、Looks/ChibiLook.cs、CatLook.cs、PaperLook.cs 和 StickerKit.cs，按 Mac 代码对齐比例、领口、配件、贴纸清晰度及翻滚接地。猫耳跟头且戴帽让位。检查原有动作、表情、换装、缩放、窗口裁边和默认团子。
+4. 跑 Release、全量单测、空档与合成照动作自测、三语向导、T07 冷热首图及快速保存重开。记录首图计时起点、P95、峰值内存和 GDI 资源。对比前后六图及小尺寸深浅背景。实际混合 DPI、真人操作等未测项单列，不能用离屏结果替代。禁用真实资料、全局键鼠模拟和付费 API。
+5. 仅提交本任务文件，推送任务分支并检查 Windows 和 Windows UI CI。整合新主线后复测。交回基线、代码和报告 SHA、前后图、测试数字、差异与未验项。P0 放行仍独立判断。
