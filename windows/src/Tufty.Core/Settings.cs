@@ -59,6 +59,8 @@ public sealed class AppSettings : Stored
     /// 哪一只当跟班；null = 默认的团子
     public Guid? TagalongID;
     public TagalongSize TagalongSize = TagalongSize.Medium;
+    /// 内置团子上次穿的造型（Mac defaultPetStyle）。原样存回去：认不出的值（以后的新造型）不丢，显示时按卫衣
+    public PetStyle DefaultPetStyle = PetStyle.Hoodie;
     /// 看过的最新一次崩溃
     public DateTimeOffset? SeenCrashAt;
     /// 界面语言（多语言 L2）：null = 跟随系统；"zh-Hans" / "ko" / "en"。换了要重开才生效
@@ -94,6 +96,7 @@ public sealed class AppSettings : Stored
             ["today"] = Today.ToJson(),
             ["tagalongOn"] = TagalongOn,
             ["tagalongSize"] = Raw.Node(TagalongSize),
+            ["defaultPetStyle"] = DefaultPetStyle.RawValue,
         };
         if (TagalongID is { } t) o["tagalongID"] = SwiftJson.Uuid(t);
         if (CalendarFeeds.Count > 0) o["calendarFeeds"] = new JsonArray([.. CalendarFeeds.Select(f => f.ToJson())]);
@@ -136,6 +139,8 @@ public sealed class AppSettings : Stored
             TagalongOn = o.Loose("tagalongOn", Bool) ?? false,
             TagalongID = o.Loose("tagalongID", SwiftJson.Uuid),
             TagalongSize = o.Loose("tagalongSize", Raw.Strict<TagalongSize>) ?? TagalongSize.Medium,
+            // 缺了、不是字符串、空字符串：卫衣（Mac 一样）
+            DefaultPetStyle = o.LooseRef("defaultPetStyle", SwiftJson.String) is { Length: > 0 } ds ? new PetStyle(ds) : PetStyle.Hoodie,
             SeenCrashAt = o.Loose("seenCrashSeconds", x => DateTimeOffset.UnixEpoch.AddTicks((long)Math.Round(Double(x) * TimeSpan.TicksPerSecond)))
                 ?? o.Loose("seenCrashAt", SwiftJson.Date),
             Language = o.LooseRef("language", SwiftJson.String),

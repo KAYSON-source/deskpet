@@ -12,6 +12,7 @@ using Tufty.Stage.Prototype;
 //   TuftyProto --self-test-perch   [--out <文件夹>]
 //   TuftyProto --self-test-screens [--out <文件夹>]
 //   TuftyProto --render-poses <文件夹>   各种姿势 × 缩放出图（只画团子自己，不截屏）
+//   TuftyProto --render-dango <文件夹>   C 版内置团子：十二种表情、六套造型 × 十四组动作 × 四种缩放，检查出界和姿势跳变
 //   TuftyProto --matting-lab <照片或照片文件夹> <输出文件夹> [<模型文件夹>]
 //       抠图对比：几种模型 / 做法并排出图（模型文件夹默认是 文档\Tufty-models）。照片只在本机处理
 //   TuftyProto --ui-sample <输出文件夹> [<头像 png>]
@@ -55,6 +56,7 @@ switch (opts.Command)
     case "--render-props": return SelfTests.RenderProps(opts.Rest.FirstOrDefault() ?? opts.Out, opts.Rest.Skip(1).FirstOrDefault());
     case "--render-outfits": return SelfTests.RenderOutfits(opts.Rest.FirstOrDefault() ?? opts.Out, opts.Rest.Skip(1).FirstOrDefault());
     case "--render-poses": return SelfTests.RenderPoses(opts.Rest.FirstOrDefault() ?? opts.Out);
+    case "--render-dango": return DangoSheet.Render(opts.Rest.FirstOrDefault() ?? opts.Out);
     case "--bench-draw": return SelfTests.BenchDraw();
     case "--ui-sample" when args.Length >= 2:
         foreach (var f in Tufty.UI.Gallery.Sample(args[1], args.Length >= 3 ? args[2] : null)) Console.WriteLine($"  → {f}");
@@ -85,7 +87,7 @@ switch (opts.Command)
     case "--ui-onboarding" when args.Length >= 2:
     {
         string[]? Pick(int i) => args.Length > i && args[i] != "all" ? args[i].Split(',') : null;
-        using var mascotLook = Tufty.Stage.PetLooks.Make(Tufty.Core.PetStyle.Hoodie, null, Tufty.Core.PetDefaults.Shirt, Tufty.Core.PetDefaults.Skin);
+        using var mascotLook = Tufty.Stage.PetLooks.Make(Tufty.Core.PetStyle.Hoodie, null, Tufty.Core.PetDefaults.Shirt, Tufty.Core.PetDefaults.Skin, dango: true);
         using var still = Tufty.Stage.Portrait.Render(mascotLook, 2)!;
         using var data = still.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
         var bmp = new System.Windows.Media.Imaging.BitmapImage();

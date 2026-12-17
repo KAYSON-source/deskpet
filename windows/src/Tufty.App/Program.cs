@@ -3,7 +3,8 @@ using Tufty.App;
 using Tufty.Core;
 
 // Tufty（Windows 版）。用法：
-//   Tufty                                   桌宠出来（右键桌宠 → 退出 Tufty）
+//   Tufty                                   桌宠出来（右键桌宠 → 退出 Tufty）。上次全藏起来了也叫出来；已经开着就叫开着的那个露面
+//   Tufty --autostart                       开机启动用：沿用上次的隐藏状态，不打扰
 //   Tufty --self-test-onboarding [--out <文件夹>] --photo <照片>（要空的数据副本）
 //   Tufty --self-test-actions [--out <文件夹>] [--photo <照片>]（给了照片就再走一遍新建向导）
 //       动作自测：在窗口上玩、几只之间、电脑联动。会改数据，只能在数据副本上跑：
@@ -27,9 +28,11 @@ static class Program
         Console.OutputEncoding = Encoding.UTF8;
         // await 之后回到主线程（创建向导在后台抠图，抠好了要改界面）：消息循环会顺带处理 WPF 的派发
         SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext(System.Windows.Threading.Dispatcher.CurrentDispatcher));
-        string? command = args.FirstOrDefault();
+        // 几种入口分开（LaunchRules）：自己双击、开机启动、双击桌宠包
+        var launch = LaunchRules.Classify(args, Packaged.LaunchedAtStartup(), Tufty.UI.ShareRules.IsPackFile);
+        string? command = launch == LaunchKind.Login ? null : args.FirstOrDefault();
         // 双击 .tufty（以前的 .deskpet）：第一个参数就是文件
-        string? openPack = command != null && !command.StartsWith("--") && Tufty.UI.ShareRules.IsPackFile(command) ? Path.GetFullPath(command) : null;
+        string? openPack = launch == LaunchKind.OpenPack ? Path.GetFullPath(args[0]) : null;
         if (openPack != null) command = null;
         string outDir = Path.Combine(Path.GetTempPath(), "tufty-w3");
         for (int i = 0; i < args.Length - 1; i++) if (args[i] == "--out") outDir = args[i + 1];
@@ -60,8 +63,12 @@ static class Program
         nint mutex = AppNative.CreateMutexW(0, 1, mutexName);
         if (mutex != 0 && System.Runtime.InteropServices.Marshal.GetLastWin32Error() == AppNative.ERROR_ALREADY_EXISTS)
         {
-            // 已经在跑：把桌宠包交给它
-            if (openPack != null && AppNative.ForwardOpen(store.Root, openPack)) return 0;
+            // 已经在跑：不再开第二个。桌宠包交给它；自己双击的叫它露面（叫出桌宠、打开托盘面板）；开机启动的直接退出
+            switch (command == null ? LaunchRules.OnDuplicate(launch) : DuplicateAction.Quit)
+            {
+                case DuplicateAction.ForwardPack when openPack != null && AppNative.ForwardOpen(store.Root, openPack): return 0;
+                case DuplicateAction.ShowRunning when AppNative.ForwardShow(store.Root): return 0;
+            }
             Console.WriteLine("Tufty 已经在运行了（看任务栏右下角的爪印图标）");
             return 3;
         }
@@ -73,6 +80,7 @@ static class Program
                 bool relaunch;
                 using (var app = new TuftyApp(store))
                 {
+                    app.Launch = launch;
                     app.PendingPack = openPack;
                     app.Run();
                     relaunch = app.RelaunchRequested;

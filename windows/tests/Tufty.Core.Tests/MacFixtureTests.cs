@@ -17,6 +17,7 @@ public class MacFixtureTests
         Assert.False(s.AutoHide);
         Assert.Equal(10, s.CalendarLead);
         Assert.Equal(["工作"], s.CalendarsOff);
+        Assert.Equal(PetStyle.Cat, s.DefaultPetStyle);
         Assert.Equal(["idle"], s.DisabledSensors);
         Assert.Equal(new HotKeySpec(2, "D", Control: true, Shift: true), s.HideHotKey);
         Assert.False(s.HideHotKeyOn);

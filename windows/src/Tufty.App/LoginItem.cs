@@ -1,4 +1,5 @@
 using Microsoft.Win32;
+using Tufty.Core;
 
 namespace Tufty.App;
 
@@ -15,15 +16,26 @@ interface ILoginItem
 sealed class RunKeyLoginItem : ILoginItem
 {
     const string Key = @"Software\Microsoft\Windows\CurrentVersion\Run", Name = "Tufty";
-    static string Command => $"\"{Environment.ProcessPath}\"";
+    /// 开机启动带上 --autostart：开机时沿用上次的隐藏状态，不打扰（自己双击打开的不带）
+    static string Command => $"\"{Environment.ProcessPath}\" {LaunchRules.AutostartFlag}";
+    /// 以前的版本写的（没带参数）
+    static string OldCommand => $"\"{Environment.ProcessPath}\"";
 
-    public bool IsOn
+    string? Value
     {
         get
         {
             using var k = Registry.CurrentUser.OpenSubKey(Key);
-            return k?.GetValue(Name) is string v && v.Equals(Command, StringComparison.OrdinalIgnoreCase);
+            return k?.GetValue(Name) as string;
         }
+    }
+
+    public bool IsOn => Value is { } v && (v.Equals(Command, StringComparison.OrdinalIgnoreCase) || v.Equals(OldCommand, StringComparison.OrdinalIgnoreCase));
+
+    /// 旧版本开的开机启动（没带 --autostart）换成新的写法，开关状态不变
+    public void Upgrade()
+    {
+        if (Value is { } v && v.Equals(OldCommand, StringComparison.OrdinalIgnoreCase)) Set(true);
     }
 
     public bool Set(bool on)
@@ -32,7 +44,7 @@ sealed class RunKeyLoginItem : ILoginItem
         {
             using var k = Registry.CurrentUser.CreateSubKey(Key, writable: true);
             if (on) k.SetValue(Name, Command); else k.DeleteValue(Name, throwOnMissingValue: false);
-            return IsOn == on;
+            return on ? Value is { } v && v.Equals(Command, StringComparison.OrdinalIgnoreCase) : Value == null;
         }
         catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or IOException)
         {

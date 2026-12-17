@@ -96,7 +96,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
         Name = name;
         Style = style;
         headImage = head;
-        look = PetLooks.Make(style, head, this.shirt, this.skin, body, face, bodyFace);
+        look = PetLooks.Make(style, head, this.shirt, this.skin, body, face, bodyFace, dango: PetID == null);
         look.Outfit = outfit;
         window = desk.CreateWindow(this);
     }
@@ -288,7 +288,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
         bodyImage = body;
         this.face = face; this.bodyFace = bodyFace;
         this.shirt = shirt; this.skin = skin;
-        look = PetLooks.Make(Style, head, shirt, skin, body, face, bodyFace);
+        look = PetLooks.Make(Style, head, shirt, skin, body, face, bodyFace, dango: PetID == null);
         look.Outfit = outfit;
         old.Dispose();
         tagalong?.SetLook(head, Style, shirt, skin, body, face, bodyFace);
@@ -299,7 +299,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
         if (s == Style) return;
         Style = s;
         var old = look;
-        look = PetLooks.Make(s, headImage, shirt, skin, bodyImage, face, bodyFace);
+        look = PetLooks.Make(s, headImage, shirt, skin, bodyImage, face, bodyFace, dango: PetID == null);
         look.Outfit = outfit;
         old.Dispose();
         tagalong?.SetLook(headImage, s, shirt, skin, bodyImage, face, bodyFace);
@@ -758,6 +758,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
         Holding = brain.Prop is { } p && p.Kind.Shown(brain.Mode) ? p.Kind : null,
         Variant = brain.Variant,
         Talking = brain.T < talkUntil, BlinkSeed = blinkSeed,
+        Hungry = brain.Hunger < 25, AwaitingFood = brain.Mode == PetMode.Walking && brain.Goal is WalkGoal.Food,
     };
 
     /// 画和贴到屏幕上各花了多少时间（耗电自测看哪里费）

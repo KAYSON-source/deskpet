@@ -100,7 +100,7 @@ public sealed class TagalongActor : IPetWindowEvents, IDisposable
         this.desk = desk;
         PetID = id;
         Scale = scale;
-        look = PetLooks.Make(style ?? PetStyle.Hoodie, head, shirt ?? PetLooks.DefaultShirt, skin ?? PetLooks.DefaultSkin, body, face, bodyFace);
+        look = PetLooks.Make(style ?? PetStyle.Hoodie, head, shirt ?? PetLooks.DefaultShirt, skin ?? PetLooks.DefaultSkin, body, face, bodyFace, dango: PetID == null);
         this.pointer = pointer ?? new SystemPointer();
         window = desk.CreateWindow(this);
         window.ClickThrough = true;          // 永远点不到：鼠标直接穿过去
@@ -120,15 +120,20 @@ public sealed class TagalongActor : IPetWindowEvents, IDisposable
     public void SetLook(SKImage? head, PetStyle style, Rgb shirt, Rgb skin, SKImage? body = null, FaceFrames? face = null, FaceFrames? bodyFace = null)
     {
         var old = look;
-        look = PetLooks.Make(style, head, shirt, skin, body, face, bodyFace);
+        look = PetLooks.Make(style, head, shirt, skin, body, face, bodyFace, dango: PetID == null);
         look.Outfit = outfit;
+        restHead = default;
         old.Dispose();
     }
 
     /// 身子的大小（像素）：头 ∪ 身子，左右对称
+    /// 站着不动时的头和身子（刚换上样子时量一次）：内置团子的头会跟着呼吸、歪头动，跟班的大小不跟着每帧变
+    Box restHead, restBody;
+
     void UpdateSize()
     {
-        var h = look.HeadRect; var b = look.HitRect;
+        if (restHead.Width <= 0) { restHead = look.HeadRect; restBody = look.HitRect; }
+        var h = restHead; var b = restBody;
         double minX = Math.Min(h.MinX, b.MinX), maxX = Math.Max(h.MaxX, b.MaxX), maxY = Math.Max(h.MaxY, b.MaxY);
         double u = px * Scale;
         Motion.Size = new Vec(2 * Math.Max(-minX, maxX) * u, maxY * u);

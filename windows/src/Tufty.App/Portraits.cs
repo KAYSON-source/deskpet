@@ -65,7 +65,7 @@ sealed partial class TuftyApp
         ImageSource? img = null;
         try
         {
-            using var look = PetLooks.Make(style, head, shirt, skin, body, face, bodyFace);
+            using var look = PetLooks.Make(style, head, shirt, skin, body, face, bodyFace, dango: id == DefaultPetID);
             look.Outfit = outfit;
             using var still = Portrait.Render(look, 3);
             if (still != null) img = ToBitmap(still);
