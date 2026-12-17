@@ -12,3 +12,5 @@
 | 性能与移植 | [T07 Mac 测量](T07-Mac-性能测试.md) · [Windows 接手时的计划](Tufty-Windows-Plan.md) · [现行执行单](../../WINDOWS_PLAN_2.md) |
 
 回归测试源文件持续维护在 [PetCoreTests](../../Tests/PetCoreTests/TuftyAuditTests.swift) 与 [PetStageTests](../../Tests/PetStageTests/TuftyStageAuditTests.swift)。本机回退包和测试存档不随文档分发。
+
+历史分工见[初始任务书](Tufty-tasks-v1.md)、[旧版 Windows 执行单](Tufty-Windows-Claude.md)和[旧版 P0 交接](Tufty-Claude-Windows-P0.md)。三份文件只记录当时的安排。

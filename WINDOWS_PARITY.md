@@ -2,9 +2,34 @@
 
 2026-12-17　｜　负责人 Codex　｜　对照主线 [d88ee48](https://github.com/KAYSON-source/deskpet/commit/d88ee48)　｜　[Windows 执行单](WINDOWS_PLAN_2.md#4-codex-执行单) · [历史差异表](windows/MAC_GAPS.md) · [产品任务书](TUFTY_TASKS.md)
 
-**先解决用户找不到应用、开关没有生效却不知道原因的问题，再把 Mac 的照片预览体验带到 Windows。** 暂停扩展新造型，保留「奶油贴纸 + 轻液态玻璃」和已有照片桌宠。当前文档只安排后续开发，所有待办以测试通过和实机证据销项。
+**先解决差异，再开发新功能。** 当前保持六套默认造型和「奶油贴纸 + 轻液态玻璃」。T01、T02 暂缓。任务分支 `codex/win-parity-1217` 从 `529c2d3` 出发，以下记录覆盖 Windows 源码与隔离测试环境，不代表安装包已经发布。
 
-## 现在两端差在哪里
+## 2026-12-17 实施记录
+
+|范围|已改动|仍需实机验收|
+|---|---|---|
+|P0-1 · 找回与登录|主动打开时重新定位面板。全隐藏时托盘爪印带斜线，注册失败按秒重试最多三次。启动设置回读实际状态并区分策略和用户禁用。|真实登录、MSIX、Explorer 重启、托盘折叠、拔屏和混合 DPI。|
+|P0-2 · T07|笔刷预览合并请求，快速图上限 512 px，松手恢复至最多 1000 px。拖框先裁切现有图，停 150 ms 或松手后精修。新建与重修共用后台高清任务。造型页按选择顺序补图，保存只等待当前素材。|授权照片实测边缘、首张高清延时、60 次拖框的 P95 和峰值内存。参见 [Mac 测量口径](docs/archive/T07-Mac-性能测试.md)。|
+|P0-3 · 操作反馈|通用按钮使用非命中描边层，快捷按钮内容上移 2 DIP，按下缩至 97%。关闭系统动画时保留静态反馈。分段状态、快捷键和名字示例接入三语文字。|真实鼠标拖出取消、键盘焦点、Narrator、高对比度及缩放。|
+|P1-1 · 托盘|新增逐项联动开关，最后一只不能收起时显示原因。关于页和诊断共用版本来源。|打包版的实际版本和策略提示。|
+|P1-2 · 页面|设置窗口宽度达到 760 DIP 时使用侧栏，窄窗用目录，六个分区共用滚动定位。详情按当前造型绘制小景。|长文案、多显示器和大字号。|
+|P2 · 旧档|增加合成图修图后重新开档的验证，比较原图、笔画、头框、尺寸和透明通道。|Windows 仍为首版算法，不触发存量照片重算。升级时再验证来源识别、冲突保护和失败回退。|
+
+**界面记录**　[托盘](docs/design/windows/panel-all.png) · [设置](docs/design/windows/settings-default.png) · [桌面宠物详情](docs/design/windows/pets-detail.png) · [已收起详情](docs/design/windows/pets-stored.png)。截图来自 Windows 示例数据，浅深色并排。三语图集由 [Windows UI](.github/workflows/windows-ui.yml) 生成，原始产物保留七天。早期方案见[设计和验收档案](docs/archive/README.md)。
+
+### 验收证据
+
+|检查|结果和范围|
+|---|---|
+|Mac|独立数据目录执行 `bash test.sh`，451 项通过。[共享答案](https://github.com/KAYSON-source/deskpet/actions/runs/50024128121)通过。新增五个 Windows 专用文字键，中英韩齐全。Mac 应用代码未改。|
+|Windows 构建|[Release 与单元测试](https://github.com/KAYSON-source/deskpet/actions/runs/50029995190)通过。Core 317、Studio 41、Stage 206、UI 139，共 703 项，零失败、零跳过。检查姿势渲染、托盘模拟失败、同路径换图、连续 100 次笔刷移动、20 次改框立即保存、失败重试和关闭失效。|
+|Windows 应用|[隔离运行器](https://github.com/KAYSON-source/deskpet/actions/runs/50029995186)使用空档案，未传人像。提交 `da68e83` 的 451 项动作检查全部通过，另生成 45 张三语界面图。合成图重开回归使用真实素材生成和存储路径，不涵盖人像模型推理。历史交接的 487 项与本轮运行条件不同。|
+
+[第一轮](https://github.com/KAYSON-source/deskpet/actions/runs/50024426820)出现语言切换、玻璃和跟班动作共四项失败。[第二轮](https://github.com/KAYSON-source/deskpet/actions/runs/50026054325)确认系统会接受亚克力请求却输出实色，跟班也可能在两秒设置轮询前使用旧偏好。测试角色改为立即读取覆盖值，系统设置保持原样。Server 采用明确的纯色回退，支持玻璃的客户端仍保留壁纸透射断言。
+
+[第三轮](https://github.com/KAYSON-source/deskpet/actions/runs/50027473610)出现走出窗口和跳回失败。单宠场景将其他角色留在远处，另行验证多宠相遇。[第四轮](https://github.com/KAYSON-source/deskpet/actions/runs/50028821628)跳窗通过，暴露出持扇测试未指定可见姿势。最终回归同时检查坐着持扇、趴下隐藏和坐起恢复。任务分支与主线的运行记录分开保留在 [GitHub Actions](https://github.com/KAYSON-source/deskpet/actions)。
+
+## 开工前的对照表
 
 [交接基线到本次主线的变化](https://github.com/KAYSON-source/deskpet/compare/e13a149...d88ee48) 中，Windows 目录只改了差异说明。Mac 增加了统一交互反馈和 T07 异步预览。下面按用户影响重新排列原表第 5–12 项，另列两项新增差异和一项启动恢复风险。
 
@@ -29,7 +54,7 @@
 - **启动分流**　[LaunchRules](windows/src/Tufty.Core/Launch.cs) 已区分主动打开、登录和导入。[现有自测](windows/src/Tufty.App/ActionsSelfTestDango.cs) 覆盖部分重复启动与找回行为。保留首次引导、单实例和部分宠物躲边时的个人状态。
 - **保留平台差异**　Windows 使用托盘、系统启动任务和原生菜单。番茄钟剩余时间可放在托盘提示里。Apple 本机模型、macOS 权限页和 DMG 不列入 Windows 缺陷。
 
-## 如何分批实施
+## 各批次的原始要求与验收方法
 
 ### P0-1 · 先让启动和找回可靠
 
@@ -60,16 +85,16 @@
 
 [Mac 抠图](Sources/PetStudio/Matting.swift) 的版本 3 与 [Windows 抠图](windows/src/Tufty.Studio/PhotoCutter.cs) 的版本 1 分属不同实现，不能按数字直接比较质量或触发覆盖。先准备旧档测试样本。下次 Windows 算法升级时，仅在本机有原图、来源可识别且满足迁移规则时重算。先验证新素材再替换，保留回退路径。无原图、导入包、手工编辑冲突和中途退出都要保持旧档可用。
 
-## 验收和交付
+## 交接基线和后续验收
 
 |证据|本次确认范围|
 |---|---|
 |[主线 Windows CI](https://github.com/KAYSON-source/deskpet/actions/runs/50019515430)|Release 编译、姿势渲染通过。单测共 689 项，Core 317、Stage 204、UI 129、Studio 39，失败和跳过均为 0。P0-C 的 687 是早期记录。|
 |[主线共享规则](https://github.com/KAYSON-source/deskpet/actions/runs/50019515429)|Mac 生成的中英韩共享答案与仓库一致。不能据此判断 Windows 实际画面与输入体验。|
-|交接记录|Windows 动作自测 487 项通过来自交接说明。本次仅核对代码和已有 CI，未在 Windows 真机复跑。P0-C 记录的 450 帧属于渲染检查，单独计数。|
+|交接记录|Windows 动作自测 487 项通过来自交接说明。交接时只核对了代码和已有 CI。当时自测范围与本轮的空存档测试不同。P0-C 记录的 450 帧属于渲染检查，单独计数。|
 
 每批按 [同步流程](SYNC.md) 建独立分支。用 Mac 编写两端代码，GitHub Windows 运行器构建和回归，Windows 独立测试环境做实机验收。运行开发版前指定 `DESKPET_DATA_DIR` 指向测试副本。用 `--self-test-actions` 和授权样图覆盖创建流程，不模拟键鼠、不抢焦点、不读取真实档案、不调用付费模型。真实登录、策略和托盘场景仅在专用测试账户或虚拟机内操作。
 
 **发布前还要复核**　真实双屏热插拔、高对比度、睡眠唤醒后长时间运行、MSIX 的系统启动任务与真实登录。P0-C 曾记录单只行走时单核占用从 5.87% 升到 9.18%，应在同机复测 1 只和多只、走动、休眠和全隐藏时的 CPU、内存和句柄趋势。若持续增长，先定位资源释放与重绘问题。
 
-**下一阶段**　完成上述 P0 后，先复核两端创建时的素材和存档一致性，再推进合照选主角 T01、快速创建 T02。每批留下提交、测试范围、实测截图和未测项。没有实机证据的项目继续标为待验证。
+**下一阶段**　先完成 P0 与 P1 的剩余验证。通过后复核两端创建时的素材和存档一致性，再推进合照选主角 T01、快速创建 T02。每批留下提交、测试范围、实测截图和未测项。没有实机证据的项目继续标为待验证。

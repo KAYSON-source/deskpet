@@ -140,19 +140,19 @@ Mac 的界面（`PetUI` 约 7400 行 + App 里的窗口）是最大的一块。�
 
 ### T07 · 异步高清预览
 
-2026-12-17 起由 Codex 统一维护两端。Mac 已实现，Windows 待移植。原有提交与分支记录保留。桌宠对话所用的模型和用户设置保持不变。
+2026-12-17 起由 Codex 统一维护两端。两端均已接入异步预览。最新结果见[本轮实施记录](WINDOWS_PARITY.md#2026-12-17-实施记录)，以下为对齐目标和验收要求。原有提交与分支记录保留。桌宠对话所用的模型和用户设置保持不变。
 
 **开发路径**　在 Mac 编辑同一仓库的 WPF 与 C# 代码，用 [Windows 工作流](.github/workflows/windows.yml) 做 .NET 10 Release 编译、单测和姿势图校验。Windows 真机负责鼠标、窗口、DPI、耗电和长时间运行验收。按 [同步流程](SYNC.md) 建独立任务分支，只用合成或授权测试图，禁止把真实照片、个人目录或用户存档上传到 CI。
 
 |顺序|Windows 改动与验收|
 |---|---|
 |1 · 编辑状态|对照 [Mac 向导](Sources/PetUI/CreateModel.swift) 改 [CreateModel](windows/src/Tufty.UI/CreateModel.cs)。每次换图、落笔、撤销、重做、还原、改框和关闭立即让旧任务失效。用版本号与 CancellationToken 双重校验。区分照片、编辑内容和造型请求，切换造型复用当前高清素材。|
-|2 · 拖动预览|[StudioEditor](windows/src/Tufty.App/StudioEditor.cs) 已后台生成素材，Preview 和 HeadPreview 仍同步。编辑器只在 UI 线程提取不可变快照，后台串行处理，笔刷只保留当前帧和最新请求。快速预览长边最多 512 像素，拖框裁现有预览，停 150 ms 或松手恢复清晰图。后台创建的 BitmapSource 返回前 Freeze，按所有权释放 Skia 资源。|
+|2 · 拖动预览|[StudioEditor](windows/src/Tufty.App/StudioEditor.cs) 将预览和素材生成移到后台。编辑器只在 UI 线程提取不可变快照，后台串行处理，笔刷只保留当前帧和最新请求。快速预览长边最多 512 像素，拖框裁现有预览，停 150 ms 或松手恢复清晰图。后台创建的 BitmapSource 返回前 Freeze，按所有权释放 Skia 资源。|
 |3 · 渐进出图|[CreatePage](windows/src/Tufty.UI/CreatePage.cs) 避免同步解码与从布局回调重新出图。[TuftyApp](windows/src/Tufty.App/TuftyApp.cs) 同时检查新建和重修入口的 WizardPortrait 注入。头部页只画当前造型，纸片人需要演示头框时用卫衣。造型页先选中项，逐张填入其余五项。命名页只请求所选项。已有的 Task.Run 批量字典改为单张回传，防止重新构建整页导致焦点丢失。|
 |4 · 保存|点击时捕获编辑快照，复用本次高清素材任务，取消无关缩略图。等待素材期间锁定编辑，失败留在当前步骤并允许重试。禁止写入快速预览、前一版本素材或两次创建。窗口关闭后不再发布结果。|
 |5 · 验收|扩展 [模型测试](windows/tests/Tufty.UI.Tests/CreateModelTests.cs) 和 [页面测试](windows/tests/Tufty.UI.Tests/CreatePageTests.cs)。模拟旧任务最后返回、换同路径照片、连续 20 次改框马上保存、切换造型、关闭、失败重试、无脸照片。重开核对最后的编辑记录、高清尺寸与透明轮廓。真机同图连续拖动 60 次，记录处理 P95、松手到首张高清图和进程峰值内存，复测 100%、150%、200% 缩放。|
 
-实装后将同一提交的测试日志、平台和未测项目写入 [差异清单](windows/MAC_GAPS.md)。现有 Windows CI 只覆盖已提交的 Windows 实现。
+每次回归将测试日志、平台和未测项目写入 [差异清单](windows/MAC_GAPS.md)。现有 Windows CI 只覆盖已提交的 Windows 实现。
 
 <a id="reopen-313"></a>
 
@@ -261,7 +261,7 @@ Codex 负责 Windows 托盘面板、纯色回退和各窗口的实机验收。
 |---|---|---|
 |① V07、V08、T04 建立基线|读取 [PanelView](windows/src/Tufty.UI/PanelView.cs)、[PanelModel](windows/src/Tufty.UI/PanelModel.cs) 和 [Gallery](windows/src/Tufty.UI/Gallery.cs)。用隔离数据记录改前界面，改后用同一数据导出轻液态玻璃和纯色回退两种效果。|第一轮给出浅色、深色各一张前后对照和一个长英文或韩文窄幅例子。注明入口调整、点击次数和保留的快捷键。验证系统关闭透明效果时的显示。|
 |② 实现托盘|在 [Theme](windows/src/Tufty.UI/Theme.cs) 和 [Components](windows/src/Tufty.UI/Components.cs) 统一间距、色值、焦点与禁用态，再接 PanelView 和 PomodoroCard。|先校验单宠、多宠、最后一只、跟班、收起、全部隐藏、番茄钟暂停。已有操作可从原位置找到或有明确替代入口。|
-|③ V05、V09、T06 补齐宠物屋|b7c8b79 已合入详情页、换造型、装扮及右键入口。复用 [已有画法](windows/src/Tufty.Stage/Looks)，补创建向导全身预览及造型、装扮步骤。|同一只宠物在预览、桌面、保存重开后装扮一致。无脸照片允许保留原样。保存失败不显示成功。|
+|③ V05、V09、T06 补齐宠物屋|b7c8b79 已合入详情页、换造型、装扮及右键入口。复用 [已有画法](windows/src/Tufty.Stage/Looks)，核对创建向导的全身预览和造型步骤。装扮与 Mac 一致，在详情页设置。|同一只宠物在预览、桌面、保存重开后装扮一致。无脸照片允许保留原样。保存失败不显示成功。|
 |④ T06、V10 补齐系统交互|核对托盘电脑联动子菜单、启动项被系统禁用时的提示、关于页版本号和灰色菜单原因。再按已确认规范处理设置、分享和聊天。|实机从托盘进入，验证系统拒绝时的反馈与恢复路径。对照差异清单逐条记录，安装未测时单列。|
 
 ### 奶油贴纸 + 轻液态玻璃
