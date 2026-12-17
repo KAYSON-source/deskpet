@@ -1136,7 +1136,6 @@ import PetVoice
             screen.tuftyDisplayID.map { (id: $0, frame: screen.frame, work: screen.visibleFrame) }
         }
         guard let point = target.point(in: screens, source: source, pointer: NSEvent.mouseLocation, scale: a.scale) else { return }
-        panelWindow.close()
         a.recall(to: point)
     }
 
@@ -1414,12 +1413,11 @@ import PetVoice
         panelModel.pomodoro = pomodoroInfo()
     }
 
-    /// 面板上点了什么。会让人去看桌面的（投喂、叫回来……）做完就收起面板；哄睡、换造型这类留着看结果
+    /// 面板内的操作保留选中项，方便连续调整。转到聊天、设置等独立窗口时才收起面板。
     func perform(_ action: DPPetAction) {
         switch action {
         case .feed(let id):
             guard let target = actor(for: id), !target.isConcealed else { return }
-            panelWindow.close()
             stage.spawnFood(near: target)
         case .chat(let id):
             guard let a = actor(for: id), !a.isConcealed else { return }
@@ -1458,7 +1456,6 @@ import PetVoice
             }
         case .setFollower(let id):
             if let id, actor(for: id) == nil { return }
-            panelWindow.close()          // 收起面板，看它跑过来 / 掉回桌面
             setFollower(id.flatMap { actor(for: $0) })
         case .setStyle(let id, let s):
             setStyle(id, s)
@@ -1471,7 +1468,6 @@ import PetVoice
             panelWindow.close()
             deletePet(id)
         case .toggleConcealed:
-            panelWindow.close()
             changeDesk { togglePetsHidden() }
         case .pomodoro(let c):
             pomodoro(c)

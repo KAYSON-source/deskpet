@@ -212,6 +212,29 @@ import PetUI
         check("普通召回以面板所在屏幕为准", screens.first(where: { $0.tuftyDisplayID == source }).map {
             $0.visibleFrame.contains(app.actor(for: second)?.feet ?? .zero)
         } == true)
+        check("召回后仍能继续操作", app.panelWindow.isShown)
+        // 这里模拟一次打开后的连续操作，中间不能用 showPanel 掩盖意外关闭。
+        panel.select(second)
+        func stillOpen(_ title: String) {
+            check(title, app.panelWindow.isShown && panel.selectedID == second && app.panelWindow.displayID == source)
+        }
+        let previousFood = app.stage.foodCount
+        panel.perform(.feed(second))
+        check("实际投下一份食物", app.stage.foodCount == previousFood + 1)
+        stillOpen("投喂后保留面板、选中项和所在屏幕")
+        panel.perform(.setFollower(second))
+        check("选中项已变为跟班", app.stage.follower?.petID == second)
+        stillOpen("切到跟班不收面板")
+        panel.perform(.setFollower(nil))
+        check("已回到桌面", app.stage.follower == nil)
+        stillOpen("回到桌面不收面板")
+        panel.perform(.toggleConcealed)
+        check("隐藏后可直接撤销", app.panelWindow.isShown && panel.concealed && panel.canUndoDesk)
+        panel.perform(.undoDesk)
+        stillOpen("撤销隐藏后仍选中同一只")
+        panel.perform(.recallAt(second, .pointer))
+        await wait(250)
+        stillOpen("鼠标附近召回后不关闭")
         app.panelWindow.close()
     }
 
