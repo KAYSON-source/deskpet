@@ -125,6 +125,10 @@ import PetRender
         if a === follower { setFollower(nil) }
         a.stop()
         actors.removeAll { $0 === a }
+        let id = ObjectIdentifier(a).hashValue
+        lastPetMet[id] = nil
+        lastPairMet = lastPairMet.filter { $0.key.a != id && $0.key.b != id }
+        if actors.isEmpty { clearFood() }
     }
 
     package func actor(id: UUID?) -> PetController? { actors.first { $0.petID == id } }
@@ -225,8 +229,7 @@ import PetRender
         guard on != isConcealed else { return }
         isConcealed = on
         if on {
-            for f in foods { f.remove() }
-            foods.removeAll()
+            clearFood()
             for a in actors { a.conceal() }
         } else {
             lastTS = 0
@@ -336,17 +339,33 @@ import PetRender
     /// 在某只桌宠旁边掉一份食物；nil = 随便挑一只
     /// 跟班（或者只剩跟班）：直接喂，不掉食物
     package func spawnFood(near a: PetController? = nil) {
-        guard !isConcealed, let a = a ?? deskActors.randomElement() ?? follower else { return }
+        guard !isConcealed, let a = a ?? deskActors.randomElement() ?? follower,
+              actors.contains(where: { $0 === a }) else { return }
         if a.isFollowing { a.feedDirectly(); return }
         let p = a.foodDropPoint()
         let e = ["🍙", "🍰", "🍓", "🍗", "🍩", "🧋", "🍜"].randomElement()!
-        foods.append(FoodItem(image: emoji(e), at: p, stage: self))
+        dropFood(e, at: p)
         a.noticeFood()
     }
 
     /// 自测用：在指定的地方掉一份
     package func spawnFood(at p: CGPoint) {
-        foods.append(FoodItem(image: emoji("🍙"), at: p, stage: self))
+        dropFood("🍙", at: p)
+    }
+
+    private func clearFood() {
+        for f in foods { f.remove() }
+        foods.removeAll()
+    }
+
+    // 每份食物都有独立窗口。连点时替换最早的空闲食物，保护正在拖的那份。
+    private func dropFood(_ symbol: String, at p: CGPoint) {
+        guard !isConcealed else { return }
+        if foods.count >= 12 {
+            guard let oldest = foods.first(where: { !$0.held }) else { return }
+            removeFood(oldest)
+        }
+        foods.append(FoodItem(image: emoji(symbol), at: p, stage: self))
     }
     /// 自测用：忘掉谁和谁最近打过招呼
     package func forgetMeetings() { lastPairMet = [:]; lastPetMet = [:] }
@@ -384,11 +403,29 @@ import PetRender
 
     // MARK: 每帧
 
+    // visibleFrame 会查询系统工作区。同一帧内每块屏幕只读一次，帧外操作始终读实时值。
+    private var frameAreas: [ObjectIdentifier: CGRect] = [:]
+    private var updatingFrame = false
+
+    func workArea(of screen: NSScreen) -> CGRect {
+        guard updatingFrame else { return screen.visibleFrame }
+        let key = ObjectIdentifier(screen)
+        if let area = frameAreas[key] { return area }
+        let area = screen.visibleFrame
+        frameAreas[key] = area
+        return area
+    }
+
     @objc private func step(_ l: CADisplayLink) {
         guard l === link, !systemAsleep, !isConcealed else { return }
         let now = CACurrentMediaTime()
         let dt = lastTS == 0 ? 1.0 / 60 : min(0.05, now - lastTS)
         lastTS = now
+        updatingFrame = true
+        defer {
+            updatingFrame = false
+            frameAreas.removeAll(keepingCapacity: true)
+        }
         updateFoods(dt)
         pollPlatforms(now)
         updateSocial(now)
@@ -455,7 +492,7 @@ import PetRender
 
     /// 读窗口位置：平时一秒 4 次；有桌宠站在窗口上时一秒 15 次，拖动窗口时它跟得上
     private func pollPlatforms(_ now: CFTimeInterval) {
-        guard windowPlay else { return }
+        guard windowPlay, actors.contains(where: { !$0.isFollowing }) else { return }
         let perched = actors.contains { $0.isPerched }
         guard now - lastPlatformPoll >= (perched ? 1.0 / 15 : 0.25) else { return }
         lastPlatformPoll = now
@@ -476,6 +513,14 @@ import PetRender
     private func updateSocial(_ now: CFTimeInterval) {
         let live = actors.filter { !$0.isConcealed && !$0.isFollowing }
         guard !live.isEmpty else { return }
+        if live.count == 1 && foods.isEmpty {
+            let a = live[0]
+            a.targetFood = nil
+            a.racing = false
+            a.sleepSpot = nil
+            a.waitForBuddy = false
+            return
+        }
         let ids = live.map { ObjectIdentifier($0).hashValue }
         let pets = zip(live, ids).map { $0.social(id: $1) }
 
@@ -508,7 +553,8 @@ import PetRender
         for f in foods where !f.held && !f.onGround {
             f.vy -= 2400 * fdt
             f.pos.y += f.vy * fdt
-            guard let g = screen(containing: f.pos)?.visibleFrame.minY else { continue }
+            guard let screen = screen(containing: f.pos) else { continue }
+            let g = workArea(of: screen).minY
             if f.pos.y <= g {
                 f.pos.y = g
                 if f.vy < -350 { f.vy = -f.vy * 0.3 } else { f.vy = 0; f.onGround = true }

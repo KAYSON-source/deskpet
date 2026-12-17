@@ -577,8 +577,8 @@ import PetRender
 
     /// 要去吃的那份：舞台分给它的（还在地上的话），否则最近的
     private func food() -> FoodItem? {
-        if isFollowing { return nil }
-        if let f = targetFood, f.onGround, !f.held, currentArea().contains(f.pos), stage?.edibleFoods.contains(where: { $0 === f }) == true { return f }
+        guard !isFollowing, let stage, !stage.foods.isEmpty else { return nil }
+        if let f = targetFood, f.onGround, !f.held, currentArea().contains(f.pos), stage.foods.contains(where: { $0 === f }) { return f }
         return nearestFood()
     }
 
@@ -652,8 +652,9 @@ import PetRender
 
     private func currentArea() -> CGRect {
         // 躲边、走去躲边、从边上滑出来、被甩向边上时，脚底可能在屏幕外，按那块屏幕算
-        if brain.isHidden || body.exitingDock || body.snapSide != 0, let s = dockScreen { return s.visibleFrame }
-        return screen(containing: body.feet)?.visibleFrame ?? panel.frame
+        let docking = brain.isHidden || body.exitingDock || body.snapSide != 0
+        guard let s = (docking ? dockScreen : nil) ?? screen(containing: body.feet) else { return panel.frame }
+        return stage?.workArea(of: s) ?? s.visibleFrame
     }
 
 
@@ -679,7 +680,11 @@ import PetRender
 
     private func applyWindowPosition() {
         let o = NSPoint(x: body.feet.x - winSize.width / 2, y: body.feet.y - K.feetY)
-        guard o != lastOrigin || panel.frame.origin != o else { return }   // 没动就不挪窗口（挪一次窗口不便宜）
+        // AppKit 可能把小数坐标取整。静止时忽略不足一点的误差，系统挪动窗口后仍要纠正。
+        if o == lastOrigin {
+            let actual = panel.frame.origin
+            if abs(actual.x - o.x) < 1 && abs(actual.y - o.y) < 1 { return }
+        }
         panel.setFrameOrigin(o)
         lastOrigin = o
     }
