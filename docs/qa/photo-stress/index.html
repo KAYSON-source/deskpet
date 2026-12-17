@@ -1,0 +1,30 @@
+<!doctype html><html lang="zh-Hans"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tufty · 照片压力测试</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:28px 4vw;max-width:1150px;font:16px/1.5 system-ui;color:#253b53;background:#fcf8f0}b{letter-spacing:2px;color:#376499}h1{margin:4px 0;font-size:clamp(22px,4vw,36px)}p{color:#586d81;margin:6px 0 16px}nav{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}button,a{font:inherit;color:inherit;cursor:pointer}button{border:1px solid #d3dfeb;background:white;padding:6px 14px;border-radius:16px}button[aria-pressed=true]{background:#305e91;color:white}button:hover{box-shadow:0 2px 6px #31578244}main{display:grid;grid-template-columns:repeat(3,1fr);gap:1.5vw}figure{margin:0;text-align:center}img{width:100%;aspect-ratio:1;display:block;object-fit:contain;background:#e1ecf6;border-radius:22px;margin:8px 0}body.dark img{background:#213045}aside{display:grid;grid-template-columns:repeat(10,1fr);gap:5px}aside button{padding:3px;font-size:13px}aside img{object-fit:cover;border-radius:13px;margin:0}section{margin:10px 0 18px;font-weight:600}footer{color:#536a82;font-size:14px} @media(max-width:680px){aside{grid-template-columns:repeat(5,1fr)}body{font-size:14px}button{padding:5px 8px}main{gap:4px}img{border-radius:12px}}
+</style>
+<b>TUFTY　 /　 A</b><h1>同一张照片，修复前后</h1>
+<p>10 组虚构合成人像 · 6 种造型 · 点击图片查看原尺寸</p>
+<aside></aside><nav></nav>
+<main><figure>测试原图<a><img alt="原图"></a></figure><figure>修复前 · 367<a><img alt="旧版效果"></a></figure><figure>修复后<a><img alt="新版效果"></a></figure></main>
+<section aria-live="polite"></section>
+<footer><a href="before/sheet.png">修复前全图</a>　<a href="after/sheet.png">修复后全图</a>　每组使用相同输入和渲染倍率。衣服颜色来自照片，纸片人保留取景范围。</footer>
+<script>
+const names=['长直发','眼镜','逆光卷发','长胡须','侧脸马尾','浅色白发','夜景帽子','歪头短发','双人合照','定稿对照']
+const notes=['发梢收边，纸片人保留原发长。','检查镜框和耳朵是否完整。','检查蓬松卷发和逆光碎发。','下颌更圆，头像仍会缩短长胡须。','向后脑留出空间，保留更多马尾。','检查白发与浅色背景的分离。','减少下巴左侧伸出的黑色衣领。','检查倾斜下颌和两边发尾。','按最大脸选择主角。切到纸片人可看整个人的分离效果。','与之前选定的短发造型对照。']
+const keys=['chibi','suit','uniform','cat','mochi','paper']
+let i=8,j=0
+const q=s=>document.querySelector(s)
+function update(){
+ for(const [k,url] of ['before/input-'+i+'.png',...['before','after'].map(d=>d+'/'+i+'-'+keys[j]+'.png')].entries()){
+ const a=document.querySelectorAll('main a')[k];a.href=url;a.firstChild.src=url}
+ q('section').textContent=names[i]+'　'+notes[i]
+ document.querySelectorAll('aside button').forEach((b,k)=>b.setAttribute('aria-pressed',i===k))
+ document.querySelectorAll('nav button').forEach((b,k)=>b.setAttribute('aria-pressed',k===6?document.body.classList.contains('dark'):j===k))
+}
+function add(parent,label,fn){const b=document.createElement('button');b.innerHTML=label;b.onclick=()=>{fn();update()};q(parent).appendChild(b)}
+names.forEach((n,k)=>add('aside','<img alt="" src="before/input-'+k+'.png">'+n,()=>i=k))
+;['卫衣','西装','校服','小猫','团子','纸片人'].forEach((n,k)=>add('nav',n,()=>j=k))
+add('nav','深色底',()=>document.body.classList.toggle('dark'));update()
+</script></html>
