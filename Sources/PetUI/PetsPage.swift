@@ -218,7 +218,6 @@ private struct DPPetCard: View {
     @ObservedObject var model: DPPetsModel
     let pet: DPPetInfo
     @ViewState private var portrait: CGImage?
-    @ViewState private var hover = false
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -273,13 +272,11 @@ private struct DPPetCard: View {
         .padding(DP.Space.m + 2)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(DP.surface, in: shape)
-        .overlay { shape.strokeBorder(hover ? DP.accent.color(scheme).opacity(0.45) : DP.hairline.color(scheme), lineWidth: hover ? 1 : 0.5) }
-        .dpShadow(hover ? 2 : 1)
-        .offset(y: hover ? -1 : 0)
+        .overlay { shape.strokeBorder(DP.hairline.color(scheme), lineWidth: 0.5) }
+        .dpShadow(1)
         .contentShape(shape)
+        .dpFeedback(radius: DP.Radius.l, lift: 1)
         .onTapGesture { model.open(pet.id) }   // 读屏 / 键盘用卡片里的「详情」按钮
-        .onHover { hover = $0 }
-        .animation(.easeOut(duration: 0.15), value: hover)
         .contextMenu { DPPetMenuItems(model: model, pet: pet, showDetail: true) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Tr.s("pets.card.a11y", ["名字": pet.name, "心情": pet.moodLine]))
@@ -305,7 +302,6 @@ private struct DPPetCard: View {
 /// 卡片墙最后一张：新建一只
 private struct NewPetCard: View {
     let action: () -> Void
-    @ViewState private var hover = false
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -321,16 +317,14 @@ private struct NewPetCard: View {
                 Text(Tr.s("pets.newCard.detail")).font(DP.caption).foregroundStyle(DP.ink3)
             }
             .frame(maxWidth: .infinity, minHeight: 301)
-            .background(DP.ink.color(scheme).opacity(hover ? 0.05 : 0.025), in: shape)
+            .background(DP.ink.color(scheme).opacity(0.025), in: shape)
             .overlay {
-                shape.strokeBorder(hover ? DP.accent.color(scheme).opacity(0.6) : DP.ink3.color(scheme).opacity(0.45),
+                shape.strokeBorder(DP.ink3.color(scheme).opacity(0.45),
                                    style: StrokeStyle(lineWidth: 1.2, dash: [5, 4]))
             }
             .contentShape(shape)
         }
         .buttonStyle(DPPressStyle())
-        .onHover { hover = $0 }
-        .animation(.easeOut(duration: 0.15), value: hover)
     }
 }
 
@@ -514,6 +508,7 @@ private struct DPPetDetail: View {
                     Button(Tr.s("pets.detail.name.ok")) { commitName() }.dpButton(.primary, size: .small)
                 } else {
                     Text(pet.name).font(DP.display).foregroundStyle(DP.ink).lineLimit(1)
+                        .dpFeedback(radius: 5)
                         .onTapGesture(count: 2) { startEditing() }
                     if !pet.isDefault {
                         DPIconButton("pencil", help: Tr.s("pets.detail.rename"), size: 26) { startEditing() }
@@ -631,7 +626,6 @@ private struct DPPetDetail: View {
 private struct PersonalityMenu: View {
     @ObservedObject var model: DPPetsModel
     let pet: DPPetInfo
-    @ViewState private var hover = false
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -651,14 +645,14 @@ private struct PersonalityMenu: View {
             .foregroundStyle(tint)
             .padding(.horizontal, 8)
             .frame(height: 20)
-            .background(tint.opacity(hover ? 0.2 : 0.13), in: Capsule())
+            .background(tint.opacity(0.13), in: Capsule())
             .contentShape(Capsule())
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
+        .dpFeedback(radius: 100)
         .menuIndicator(.hidden)
         .fixedSize()
-        .onHover { hover = $0 }
         .help(Tr.s("pets.personality.help", ["说明": pet.personality.blurb]))
         .accessibilityLabel(Tr.s("pets.personality.a11y", ["性格": pet.personality.title]))
     }
@@ -717,7 +711,6 @@ private struct DressChip: View {
     let title: String
     let selected: Bool
     let action: () -> Void
-    @ViewState private var hover = false
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -732,14 +725,12 @@ private struct DressChip: View {
                 .padding(.vertical, 6)
                 .background(selected ? DP.accent.color(scheme).opacity(0.14) : DP.surface.color(scheme), in: shape)
                 .overlay {
-                    shape.strokeBorder(selected ? DP.accent.color(scheme) : hover ? DP.ink3.color(scheme).opacity(0.6) : DP.hairline.color(scheme),
-                                       lineWidth: selected ? 1.5 : hover ? 1 : 0.5)
+                    shape.strokeBorder(selected ? DP.accent.color(scheme) : DP.hairline.color(scheme),
+                                       lineWidth: selected ? 1.5 : 0.5)
                 }
                 .contentShape(shape)
         }
         .buttonStyle(DPPressStyle())
-        .onHover { hover = $0 }
-        .animation(.easeOut(duration: 0.15), value: hover)
         .accessibilityLabel(title)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
@@ -751,7 +742,6 @@ private struct OutfitTile: View {
     let image: CGImage?
     let selected: Bool
     let action: () -> Void
-    @ViewState private var hover = false
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -775,8 +765,8 @@ private struct OutfitTile: View {
             .frame(maxWidth: .infinity)
             .background(DP.surface, in: shape)
             .overlay {
-                shape.strokeBorder(selected ? DP.accent.color(scheme) : hover ? DP.ink3.color(scheme).opacity(0.6) : DP.hairline.color(scheme),
-                                   lineWidth: selected ? 2 : hover ? 1 : 0.5)
+                shape.strokeBorder(selected ? DP.accent.color(scheme) : DP.hairline.color(scheme),
+                                   lineWidth: selected ? 2 : 0.5)
             }
             .overlay(alignment: .topTrailing) {
                 if selected {
@@ -789,8 +779,6 @@ private struct OutfitTile: View {
             .contentShape(shape)
         }
         .buttonStyle(DPPressStyle())
-        .onHover { hover = $0 }
-        .animation(.easeOut(duration: 0.15), value: hover)
         .accessibilityLabel(title)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
@@ -826,6 +814,7 @@ private struct OutfitTile: View {
         window.title = Tr.s("pets.window.title")
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
+        window.acceptsMouseMovedEvents = true
         window.isReleasedWhenClosed = false
         window.minSize = NSSize(width: 600, height: 480)
         window.collectionBehavior = [.fullScreenNone]

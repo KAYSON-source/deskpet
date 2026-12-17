@@ -61,7 +61,7 @@ package struct DPChatBox: View {
                             .symbolRenderingMode(.palette)
                             .foregroundStyle(DP.onAccent, model.canSend ? StickerPalette.key : DP.ink3.opacity(0.5))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(DPPressStyle(radius: 100))
                     .disabled(!model.canSend)
                     .help(Tr.s("talk.chatBox.sendHelp"))
                     .accessibilityLabel(Tr.s("talk.chatBox.send"))
@@ -128,6 +128,7 @@ package struct DPChatBox: View {
         // 比桌宠（.floating）高一层：桌宠走过来也不会盖住输入框
         panel.level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1)
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
+        panel.acceptsMouseMovedEvents = true
         panel.isReleasedWhenClosed = false
         panel.hidesOnDeactivate = false
         panel.isMovable = false

@@ -59,7 +59,7 @@ struct StickerChoice: View {
                     }
                 }.contentShape(Rectangle())
         }
-        .buttonStyle(DPPressStyle())
+        .buttonStyle(DPPressStyle(radius: 8, lift: 0))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
@@ -144,6 +144,7 @@ enum StickerGlyph: Shape {
     }
 }
 struct StickerActions: View {
+    @Environment(\.colorScheme) private var scheme
     let pet: DPPetInfo
     let concealed: Bool
     let perform: (DPPetAction) -> Void
@@ -189,6 +190,6 @@ struct StickerActions: View {
             .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(.white.opacity(0.24), lineWidth: 0.7) }
             .shadow(color: .black.opacity(0.045), radius: 2, y: 1)
             .contentShape(RoundedRectangle(cornerRadius: 18))
-        }.buttonStyle(DPPressStyle()).disabled(disabled).opacity(disabled && !concealed ? 0.45 : 1)
+        }.buttonStyle(DPPressStyle(radius: 18, lift: 2, tint: ink.color(scheme))).disabled(disabled).opacity(disabled && !concealed ? 0.45 : 1)
     }
 }

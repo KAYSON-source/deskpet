@@ -1,5 +1,7 @@
 # Tufty 产品、美术与交互改版任务书
 
+**2026-12-17 · P0 更新**　Mac Build 313 已处理主动打开、登录启动和隐藏提示。本轮补齐自绘控件的悬停与按压反馈。Windows 按[启动与托盘找回](WINDOWS_PLAN_2.md#reopen-313)和[鼠标与键盘反馈](WINDOWS_PLAN_2.md#pointer-feedback)分别验收。之后先实测 T07 连续拖框和切换造型，再推进 T01、T02。
+
 [双端界面实施计划](UI_IMPLEMENTATION.md)
 
 2026-12-16 · 规划稿 v1 · 基线 [Build 271](https://github.com/KAYSON-source/deskpet/commit/e2781a7c52ed05c8e0f05e76f9fd3b47a40ad5e5) · [返回路线图](ROADMAP.md)

@@ -35,7 +35,6 @@ private struct DPButtonBody: View {
     let configuration: ButtonStyleConfiguration
     let kind: DPButtonKind
     let size: DPButtonSize
-    @ViewState private var hover = false
     @Environment(\.isEnabled) private var enabled
     @Environment(\.colorScheme) private var scheme
 
@@ -49,11 +48,9 @@ private struct DPButtonBody: View {
             .frame(minHeight: size == .small ? 24 : size == .large ? 36 : 30)
             .background { background(pressed: pressed) }
             .contentShape(Capsule())
-            .scaleEffect(pressed ? 0.97 : 1)
+            .dpFeedback(radius: 100, lift: 1, pressed: pressed,
+                        tint: kind == .primary ? DP.onAccent.color(scheme) : kind == .destructive ? foreground : nil)
             .opacity(enabled ? 1 : 0.45)
-            .animation(.spring(response: 0.25, dampingFraction: 0.7), value: pressed)
-            .animation(.easeOut(duration: 0.15), value: hover)
-            .onHover { hover = $0 }
     }
 
     private var foreground: Color {
@@ -70,15 +67,14 @@ private struct DPButtonBody: View {
         switch kind {
         case .primary:
             shape.fill(pressed ? DP.accentPressed.color(scheme) : DP.accent.color(scheme))
-                .overlay { shape.fill(Color.white.opacity(hover && !pressed ? 0.08 : 0)) }
-                .shadow(color: DP.accent.color(scheme).opacity(0.28), radius: hover ? 6 : 3, y: 2)
+                .shadow(color: DP.accent.color(scheme).opacity(0.28), radius: 3, y: 2)
         case .secondary:
             shape.fill(DP.raised.color(scheme))
-                .overlay { shape.fill(DP.ink.color(scheme).opacity(pressed ? 0.08 : hover ? 0.04 : 0)) }
+                .overlay { shape.fill(DP.ink.color(scheme).opacity(pressed ? 0.08 : 0)) }
                 .overlay { shape.strokeBorder(DP.hairline, lineWidth: 0.5) }
                 .shadow(color: .black.opacity(scheme == .dark ? 0.2 : 0.05), radius: 1.5, y: 1)
         case .ghost, .destructive:
-            shape.fill(foreground.opacity(pressed ? 0.16 : hover ? 0.09 : 0))
+            shape.fill(foreground.opacity(pressed ? 0.16 : 0))
         }
     }
 }
@@ -95,7 +91,6 @@ package struct DPIconButton: View {
     let help: String
     let size: CGFloat
     let action: () -> Void
-    @ViewState private var hover = false
 
     package init(_ symbol: String, help: String, size: CGFloat = 28, action: @escaping () -> Void) {
         self.symbol = symbol
@@ -108,13 +103,12 @@ package struct DPIconButton: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: size * 0.43, weight: .semibold))
-                .foregroundStyle(hover ? DP.ink : DP.ink2)
+                .foregroundStyle(DP.ink2)
                 .frame(width: size, height: size)
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(DPPressStyle(radius: 100))
         .dpGlass(in: Circle(), interactive: true)
-        .onHover { hover = $0 }
         .help(help)
         .accessibilityLabel(help)
     }
@@ -428,6 +422,7 @@ package struct DPToggle: View {
     package var body: some View {
         Toggle(label, isOn: $isOn)
             .toggleStyle(.switch)
+            .dpFeedback(radius: 100)
             .labelsHidden()
             .controlSize(.small)
             .tint(DP.accent.color(scheme))
@@ -490,7 +485,6 @@ package struct DPActionTile: View {
     let keys: [String]?
     let tint: DPColor
     let action: () -> Void
-    @ViewState private var hover = false
     @Environment(\.colorScheme) private var scheme
 
     package init(_ title: String, symbol: String, tint: DPColor = DP.accentText, keys: [String]? = nil,
@@ -520,27 +514,15 @@ package struct DPActionTile: View {
             .frame(height: 38)
             .background {
                 RoundedRectangle(cornerRadius: DP.Radius.m, style: .continuous)
-                    .fill(DP.raised.color(scheme).opacity(scheme == .dark ? 0.55 : hover ? 0.95 : 0.7))
+                    .fill(DP.raised.color(scheme).opacity(scheme == .dark ? 0.55 : 0.7))
             }
             .overlay {
                 RoundedRectangle(cornerRadius: DP.Radius.m, style: .continuous)
-                    .strokeBorder(hover ? tint.opacity(0.45) : DP.hairline, lineWidth: hover ? 1 : 0.5)
+                    .strokeBorder(DP.hairline, lineWidth: 0.5)
             }
             .contentShape(RoundedRectangle(cornerRadius: DP.Radius.m, style: .continuous))
         }
         .buttonStyle(DPPressStyle())
-        .onHover { hover = $0 }
-        .animation(.easeOut(duration: 0.15), value: hover)
-    }
-}
-
-/// 只有按下时缩一下的按钮样式（自定义外观的按钮用）
-package struct DPPressStyle: ButtonStyle {
-    package init() {}
-    package func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
     }
 }
 

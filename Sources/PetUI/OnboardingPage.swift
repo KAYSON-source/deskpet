@@ -87,6 +87,7 @@ package struct DPOnboardingPage: View {
                     Capsule()
                         .fill(i == model.page ? DP.accent : DP.ink3.opacity(0.35))
                         .frame(width: i == model.page ? 18 : 7, height: 7)
+                        .dpFeedback(radius: 100)
                         .onTapGesture { model.go(i) }
                         .accessibilityLabel(Tr.s("onboarding.footer.page.a11y", ["页数": "\(i + 1)"]))
                         .accessibilityAddTraits(i == model.page ? [.isButton, .isSelected] : .isButton)
@@ -350,6 +351,7 @@ private struct PhotoPage: View {
         }
         .frame(height: 210)
         .contentShape(shape)
+        .dpFeedback(radius: DP.Radius.l)
         .onTapGesture { model.pickPhoto() }
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { model.pickPhoto() }
@@ -410,6 +412,7 @@ private struct TipRow: View {
         window.title = Tr.s("onboarding.window.title")
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
+        window.acceptsMouseMovedEvents = true
         window.isReleasedWhenClosed = false
         window.isMovableByWindowBackground = true
         window.collectionBehavior = [.fullScreenNone]

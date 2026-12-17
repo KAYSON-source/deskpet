@@ -1,5 +1,7 @@
 # Tufty 双端界面实施计划
 
+**2026-12-17 · P0 交互补充**　Mac 共用 [Feedback.swift](Sources/PetUI/Feedback.swift)，[状态与绘制测试](Tests/PetUITests/FeedbackTests.swift)覆盖浅深色和减少动态效果。Windows 按[鼠标与键盘反馈](WINDOWS_PLAN_2.md#pointer-feedback)复核原生触发器，同时核对[启动与托盘找回](WINDOWS_PLAN_2.md#reopen-313)。两端均保留现有配色、布局和点击区域。
+
 2026-12-16 · 基线 [df8d188](https://github.com/KAYSON-source/deskpet/commit/df8d188) · [总任务书](TUFTY_TASKS.md) · [Windows 执行单](WINDOWS_PLAN_2.md#4-claude-执行单)
 
 **目标**　采用「奶油贴纸 + 轻液态玻璃」。右图为默认视觉，左图为减少透明度、高对比度时的纯色方案。保留五主题、三语和系统浅深色。默认小团子采用 [C 版奶油手绘贴纸](docs/design/dango-c/art.png)，用户照片保持原样。四个快捷入口以定稿顺序为准。

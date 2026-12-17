@@ -86,7 +86,6 @@ private struct StepPill: View {
     let title: String
     let state: State
     let action: () -> Void
-    @ViewState private var hover = false
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -108,12 +107,11 @@ private struct StepPill: View {
             }
             .padding(.vertical, 3)
             .padding(.horizontal, 4)
-            .background(Capsule().fill(state == .current ? DP.accentSoft : DP.ink.opacity(hover && state == .done ? 0.05 : 0)))
+            .background(Capsule().fill(state == .current ? DP.accentSoft : DP.ink.opacity(0)))
             .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(DPPressStyle(radius: 100))
         .allowsHitTesting(state == .done)   // 只能点回走过的步骤（不用 disabled：那样会变淡）
-        .onHover { hover = $0 }
         .accessibilityLabel(Tr.s("create.stepBar.a11y", ["步数": "\(number)", "步骤": title]))
         .accessibilityAddTraits(state == .current ? .isSelected : [])
     }
@@ -395,7 +393,6 @@ private struct ToolTile: View {
     let symbol: String
     let selected: Bool
     let action: () -> Void
-    @ViewState private var hover = false
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -410,13 +407,12 @@ private struct ToolTile: View {
             .padding(.vertical, 12)
             .background(selected ? DP.accentSoft.color(scheme) : DP.surface.color(scheme), in: shape)
             .overlay {
-                shape.strokeBorder(selected ? DP.accent.color(scheme) : hover ? DP.ink3.color(scheme).opacity(0.6) : DP.hairline.color(scheme),
-                                   lineWidth: selected ? 1.5 : hover ? 1 : 0.5)
+                shape.strokeBorder(selected ? DP.accent.color(scheme) : DP.hairline.color(scheme),
+                                   lineWidth: selected ? 1.5 : 0.5)
             }
             .contentShape(shape)
         }
         .buttonStyle(DPPressStyle())
-        .onHover { hover = $0 }
         .accessibilityLabel(title)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
@@ -731,7 +727,6 @@ private struct StyleCard: View {
     let busy: Bool
     let selected: Bool
     let action: () -> Void
-    @ViewState private var hover = false
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -749,8 +744,8 @@ private struct StyleCard: View {
             .padding(DP.Space.s)
             .background(DP.surface, in: shape)
             .overlay {
-                shape.strokeBorder(selected ? DP.accent.color(scheme) : hover ? DP.ink3.color(scheme).opacity(0.6) : DP.hairline.color(scheme),
-                                   lineWidth: selected ? 2 : hover ? 1 : 0.5)
+                shape.strokeBorder(selected ? DP.accent.color(scheme) : DP.hairline.color(scheme),
+                                   lineWidth: selected ? 2 : 0.5)
             }
             .overlay(alignment: .topTrailing) {
                 if selected {
@@ -763,8 +758,6 @@ private struct StyleCard: View {
             .contentShape(shape)
         }
         .buttonStyle(DPPressStyle())
-        .onHover { hover = $0 }
-        .animation(.easeOut(duration: 0.15), value: hover)
         .accessibilityLabel(title)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
@@ -831,7 +824,6 @@ package struct PersonalityCard: View {
     let personality: PetPersonality
     let selected: Bool
     let action: () -> Void
-    @ViewState private var hover = false
     @Environment(\.colorScheme) private var scheme
 
     package init(personality: PetPersonality, selected: Bool, action: @escaping () -> Void) {
@@ -861,14 +853,12 @@ package struct PersonalityCard: View {
             .frame(maxWidth: .infinity, minHeight: 62, alignment: .topLeading)
             .background(selected ? DP.accentSoft.color(scheme) : DP.surface.color(scheme), in: shape)
             .overlay {
-                shape.strokeBorder(selected ? DP.accent.color(scheme) : hover ? DP.ink3.color(scheme).opacity(0.6) : DP.hairline.color(scheme),
-                                   lineWidth: selected ? 1.5 : hover ? 1 : 0.5)
+                shape.strokeBorder(selected ? DP.accent.color(scheme) : DP.hairline.color(scheme),
+                                   lineWidth: selected ? 1.5 : 0.5)
             }
             .contentShape(shape)
         }
         .buttonStyle(DPPressStyle())
-        .onHover { hover = $0 }
-        .animation(.easeOut(duration: 0.15), value: hover)
         .accessibilityLabel(Tr.s("create.personality.a11y", ["性格": personality.title, "说明": personality.blurb]))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }

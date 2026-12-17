@@ -248,7 +248,7 @@ package struct DPMenuPanel: View {
         Button { model.perform(action) } label: {
             Image(systemName: symbol).font(.system(size: 17, weight: .medium))
                 .frame(width: 28, height: 32).foregroundStyle(StickerPalette.muted).contentShape(Rectangle())
-        }.buttonStyle(.plain).help(title).accessibilityLabel(title)
+        }.buttonStyle(DPPressStyle(radius: 9)).help(title).accessibilityLabel(title)
     }
 
     private var footer: some View {
@@ -266,6 +266,7 @@ package struct DPMenuPanel: View {
                 }
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: 34, height: 34)
                 .background(StickerPalette.avatar, in: Circle())
+                .dpFeedback(radius: 100)
                 .accessibilityLabel(Tr.s("panel.sticker.more", ["数量": "\(more.count)"]))
             }
             Spacer(minLength: 0)
@@ -277,7 +278,7 @@ package struct DPMenuPanel: View {
                 .font(DP.text(13, .semibold)).foregroundStyle(StickerPalette.key)
                 .padding(.horizontal, 10).frame(height: 34)
                 .background(StickerPalette.soft, in: Capsule())
-            }.buttonStyle(DPPressStyle()).fixedSize()
+            }.buttonStyle(DPPressStyle(radius: 100)).fixedSize()
         }
     }
 
@@ -289,7 +290,7 @@ package struct DPMenuPanel: View {
                 .opacity(p.status == .stored ? 0.6 : 1)
                 .overlay { Circle().strokeBorder(StickerPalette.key, lineWidth: selected ? 2 : 0).padding(-3) }
         }
-        .buttonStyle(DPPressStyle())
+        .buttonStyle(DPPressStyle(radius: 100))
         .help(p.status == .stored ? Tr.s("panel.avatar.stored.help", ["名字": p.name]) : p.name)
         .accessibilityLabel(p.status == .stored ? Tr.s("panel.avatar.stored.a11y", ["名字": p.name]) : p.name)
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -404,6 +405,7 @@ package struct DPPetActionGrid: View {
         panel.hasShadow = false   // 系统的窗口阴影是按整个矩形算的，圆角外面会露出一圈直角边；阴影由面板自己画
         panel.level = .popUpMenu
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
+        panel.acceptsMouseMovedEvents = true
         panel.isReleasedWhenClosed = false
         panel.hidesOnDeactivate = false
         panel.isMovable = false

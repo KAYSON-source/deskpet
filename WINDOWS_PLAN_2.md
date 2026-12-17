@@ -134,6 +134,32 @@ Mac 的界面（`PetUI` 约 7400 行 + App 里的窗口）是最大的一块。�
 
 2026-12-16 · 对照主线 `2b71318`。本节更新了 12 月 12 日的分工和顺序。第 1–3、5–7 节保留当时的技术背景。每次开工先核对最新主线、[T06 进度](TUFTY_TASKS.md) 和 [Windows 差异清单](windows/MAC_GAPS.md)，已完成的部分直接复用。
 
+<a id="reopen-313"></a>
+
+### P0 · 主动打开、登录启动与托盘找回
+
+2026-12-17 · Claude 从最新主线按 [SYNC.md](SYNC.md) 建独立任务分支。参照 Mac Build 313 的 [启动分流](Sources/DeskPetApp/AppDelegate.swift)、[面板](Sources/PetUI/MenuPanel.swift) 和 [回归用例](Sources/DeskPetApp/SelfTestRelease.swift)。截至 `e13a149`，Windows 已有启动分流、重复启动转发和找回逻辑。先运行已有测试，按下表补缺。下方 P0-C 作为已实现造型的回归基线。
+
+|入口|预期行为与检查位置|
+|---|---|
+|用户主动双击，含已有实例|沿用 [LaunchRules](windows/src/Tufty.Core/Launch.cs)、[单实例转发](windows/src/Tufty.App/Program.cs) 和 [ShowFromOutside](windows/src/Tufty.App/TuftyApp.cs)。显示并激活控制面板，连续打开不切换为关闭。全局隐藏时恢复显示，全部躲边时找回，部分躲边时保留个人状态。只保留一个实例和一个托盘图标。|
+|登录、自启动和文件关联|分别验证 Run 键的 `--autostart` 与 MSIX StartupTask。登录保留隐藏状态，不弹面板，包括转发到已有实例时。打开 .tufty 或 .deskpet 文件只走导入路径。|
+|托盘与屏幕变化|[TrayWindow](windows/src/Tufty.App/TrayWindow.cs) 已有淡化爪印与提示。隐藏时增加小尺寸可辨的斜线标记，恢复后移除，提示与无障碍名称同步中英韩。复核 TaskbarCreated，若 NIM_MODIFY 失败，清理过期注册状态、有限重试并释放旧图标。尊重用户的托盘折叠选择。取不到图标坐标时沿用安全工作区回退，按当前 DPI 限制面板边界。|
+
+验收时扩展 [启动测试](windows/tests/Tufty.Core.Tests/DangoSettingsTests.cs) 和 `--self-test-actions`，使用临时档案。另在 Windows 真机验证登录、重启 Explorer、折叠托盘、双屏混合缩放和拔掉副屏。记录每次的实例数、面板可见性、宠物状态和托盘截图。缺少签名包或硬件的项目标注待测。
+
+<a id="pointer-feedback"></a>
+
+### P0 · 悬停、按下与键盘焦点
+
+用户反馈鼠标移入后看不出哪些区域可点。Mac 参照 [共用反馈](Sources/PetUI/Feedback.swift) 与 [贴纸面板](Sources/PetUI/StickerPanel.swift)。Claude 先检查 [Components](windows/src/Tufty.UI/Components.cs) 和 [StickerPanelView](windows/src/Tufty.UI/StickerPanelView.cs) 已有的 IsMouseOver、IsPressed 触发器，逐项确认实际模板生效，优先修共用样式。保留系统控件已有反馈，避免双描边。
+
+- 移入立即开始着色和描边，约 100 ms 内完成。四个快捷键沿用各自色系，上移 2 DIP，普通按钮最多 1 DIP，分段、开关与输入区保持原位。只对内容做 RenderTransform，固定命中区，装饰层不拦截指针。
+- 按下优先，约 55 ms 加深并缩至 97%。移出、取消、弹窗关闭或失焦时清除残留。键盘焦点用独立清晰的轮廓。选中态始终可辨，禁用项无悬停和按压反馈。
+- 关闭系统动画时立即切色并保留描边，取消移动、缩放和过渡。高对比度采用系统颜色。静态说明和状态条不做按钮效果。
+- 验收范围包括托盘四个入口、头像、设置、分段和番茄钟，宠物列表与详情、创建、引导、分享、聊天和语音设置。浅深色各测快速横扫、边缘停留、按下拖出取消、Tab 和空格、禁用后重启用，检查无跳动、误触和遮挡。复测 100%、150%、200% 缩放。
+- 将两项结果分别更新到 [差异清单](windows/MAC_GAPS.md)。提交分支、测试命令和结果、浅深色前后截图、未实测项。通过 Windows CI 后依照同步约定合并，仅修改 Windows 范围的实现。
+
 <a id="dango-c"></a>
 
 ### P0-C · 默认角色执行单
