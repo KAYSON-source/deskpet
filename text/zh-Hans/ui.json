@@ -1,6 +1,10 @@
 {
   "说明": "通用组件（Components）、风格的名字和说明（Theme、ThemeStore）、面板上的番茄钟卡片（PomodoroCard）",
   "win.ui.selected": "已选中",
+  "win.ui.pageUp": "向上翻页",
+  "win.ui.pageDown": "向下翻页",
+  "win.ui.decrease": "减小数值",
+  "win.ui.increase": "增大数值",
   "win.ui.sections": "设置目录",
   "ui.theme.mist.name": "雾蓝",
   "ui.theme.mist.summary": "冷灰 + 雾蓝 · 系统字体 · 简洁现代",

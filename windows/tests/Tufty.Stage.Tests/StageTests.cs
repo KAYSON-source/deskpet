@@ -119,6 +119,53 @@ public class StageTests
         Assert.False(Stage.IsVisible(Box.FromXYWH(-310, 100, 320, 300), [main]));   // 只剩 10 点宽：等于看不见
     }
 
+    [Theory]
+    [InlineData(96)]
+    [InlineData(120)]
+    [InlineData(144)]
+    [InlineData(192)]
+    public void UnplugDoesNotCountTransparentWindowMarginAsAPet(int dpi)
+    {
+        var main = new ScreenInfo(1, "main", new(0,-1440,2560,0), new(0,-1392,2560,0), 96, true, 60);
+        var left = new ScreenInfo(2, "left", new(-1080,-1860,0,60), new(-1080,-1812,0,60), dpi, false, 60);
+        var (stage, desk, _) = Make(main, left);
+        var a = stage.Add(null, "A", null, PetStyle.Hoodie);
+        a.Recall(new Vec(-95 * left.Scale, -700));
+        desk.Run(stage, 0.05);
+        Assert.True(a.BodyFrame.MaxX < 0, $"{a.BodyFrame}");
+        Assert.True(Stage.IsVisible(a.WindowFrame, [main.Visible]), $"{a.WindowFrame}");
+        desk.ScreenList.Remove(left);
+        stage.ScreensChanged();
+        Assert.True(main.Visible.Contains(a.Feet), $"feet={a.Feet} body={a.BodyFrame} window={a.WindowFrame}");
+        desk.ScreenList.Add(left);
+        stage.ScreensChanged();
+        Assert.True(main.Visible.Contains(a.Feet));
+    }
+
+    [Fact]
+    public void HiddenSleepAndUnplugRemainHiddenUntilReveal()
+    {
+        var main = new ScreenInfo(1, "main", new(0,-1440,2560,0), new(0,-1392,2560,0), 96, true, 60);
+        var left = new ScreenInfo(2, "left", new(-1080,-1860,0,60), new(-1080,-1812,0,60), 144, false, 60);
+        var (stage, desk, _) = Make(main, left);
+        var a = stage.Add(null, "A", null, PetStyle.Hoodie);
+        a.Recall(new Vec(-600, -700));
+        desk.Run(stage, 0.1);
+        a.Stats = new PetStats { Hunger = 80 };
+        stage.SetConcealed(true);
+        stage.WillSleep();
+        stage.WillSleep();
+        desk.Clock = desk.Clock.AddHours(1);
+        desk.ScreenList.Remove(left);
+        stage.DidWake();
+        stage.DidWake();
+        stage.ScreensChanged();
+        Assert.True(stage.IsConcealed && !stage.SystemAsleep && !a.WindowVisible);
+        stage.SetConcealed(false);
+        Assert.Equal(55, a.Stats.Hunger, 1);
+        Assert.True(main.Visible.Contains(a.Feet));
+    }
+
     /// 屏幕布局变了、桌宠已经看不见：叫回主屏幕
     [Fact]
     public void LostPetIsRecalledWhenScreensChange()

@@ -125,6 +125,10 @@ public class GroundTests
         desk.Run(stage, 1);
         Assert.Equal(PetMode.Docked, a.Mode);
         Assert.True(a.BodyFrame.MaxX - 62 is >= 25 and <= 35, $"身子 {a.BodyFrame} 脚 {a.Feet}");
+        var docked = a.Feet;
+        stage.ScreensChanged();
+        Assert.Equal(PetMode.Docked, a.Mode);
+        Assert.Equal(docked, a.Feet);
     }
 
     [Fact]

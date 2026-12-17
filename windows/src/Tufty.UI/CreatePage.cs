@@ -647,7 +647,7 @@ public sealed class CreatePage
                       <Border Height="4" CornerRadius="2" Background="{Hex(DP.Ink.Opacity(DP.Dark ? 0.22 : 0.12))}" VerticalAlignment="Center"/>
                       <Track x:Name="PART_Track">
                         <Track.DecreaseRepeatButton>
-                          <RepeatButton Command="Slider.DecreaseLarge" Focusable="False">
+                          <RepeatButton Command="Slider.DecreaseLarge" Focusable="False" AutomationProperties.Name="{UI.DecreaseLabel}">
                             <RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Height="4" CornerRadius="2" Background="{Hex(DP.Accent)}" VerticalAlignment="Center"/></ControlTemplate></RepeatButton.Template>
                           </RepeatButton>
                         </Track.DecreaseRepeatButton>
@@ -663,7 +663,7 @@ public sealed class CreatePage
                           </Thumb>
                         </Track.Thumb>
                         <Track.IncreaseRepeatButton>
-                          <RepeatButton Command="Slider.IncreaseLarge" Focusable="False">
+                          <RepeatButton Command="Slider.IncreaseLarge" Focusable="False" AutomationProperties.Name="{UI.IncreaseLabel}">
                             <RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate></RepeatButton.Template>
                           </RepeatButton>
                         </Track.IncreaseRepeatButton>

@@ -544,6 +544,13 @@ public static class UI
         return sv;
     }
 
+    // 动态 XAML 的属性值需要转义。轨道子按钮由读屏器单独访问。
+    static string TrackLabel(string key) => System.Security.SecurityElement.Escape(Text.One(key));
+    static string PageUpLabel => TrackLabel("win.ui.pageUp");
+    static string PageDownLabel => TrackLabel("win.ui.pageDown");
+    internal static string DecreaseLabel => TrackLabel("win.ui.decrease");
+    internal static string IncreaseLabel => TrackLabel("win.ui.increase");
+
     static Style SlimScrollBar()
     {
         // 滑块：平时细细一条，鼠标移上去变粗、变深；点轨道空白处翻一页（和系统一样）；没有上下箭头
@@ -559,7 +566,7 @@ public static class UI
                     <Border Background="Transparent" Padding="0,3,0,3">
                       <Track x:Name="PART_Track" IsDirectionReversed="True">
                         <Track.DecreaseRepeatButton>
-                          <RepeatButton Command="ScrollBar.PageUpCommand" Focusable="False">
+                          <RepeatButton Command="ScrollBar.PageUpCommand" Focusable="False" AutomationProperties.Name="{UI.PageUpLabel}">
                             <RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate></RepeatButton.Template>
                           </RepeatButton>
                         </Track.DecreaseRepeatButton>
@@ -585,7 +592,7 @@ public static class UI
                           </Thumb>
                         </Track.Thumb>
                         <Track.IncreaseRepeatButton>
-                          <RepeatButton Command="ScrollBar.PageDownCommand" Focusable="False">
+                          <RepeatButton Command="ScrollBar.PageDownCommand" Focusable="False" AutomationProperties.Name="{UI.PageDownLabel}">
                             <RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate></RepeatButton.Template>
                           </RepeatButton>
                         </Track.IncreaseRepeatButton>
