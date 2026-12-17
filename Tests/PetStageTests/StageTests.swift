@@ -113,12 +113,12 @@ import PetCore
     let main = CGRect(x: 0, y: 0, width: 1440, height: 875)
     let side = CGRect(x: 1440, y: 0, width: 1920, height: 1055)
     let onSide = CGRect(x: 2000, y: 100, width: 320, height: 300)
-    #expect(Stage.isVisible(onSide, on: [main, side]))
-    #expect(!Stage.isVisible(onSide, on: [main]))           // 右边那块被拔了
+    #expect(Stage.visibleScreen(for: onSide, on: [main, side], docked: false) == 1)
+    #expect(Stage.visibleScreen(for: onSide, on: [main], docked: false) == nil)           // 右边那块被拔了
     let dockedLeft = CGRect(x: -160, y: 100, width: 320, height: 300)
-    #expect(Stage.isVisible(dockedLeft, on: [main]))
+    #expect(Stage.visibleScreen(for: dockedLeft, on: [main], docked: true) == 0)
     let sliver = CGRect(x: -310, y: 100, width: 320, height: 300)
-    #expect(!Stage.isVisible(sliver, on: [main]))           // 只剩 10 点宽：等于看不见
+    #expect(Stage.visibleScreen(for: sliver, on: [main], docked: false) == nil)           // 只剩 10 点宽：等于看不见
 }
 
 /// 屏幕布局变了、桌宠已经看不见：叫回主屏幕
@@ -128,7 +128,7 @@ import PetCore
     let a = stage.add(id: nil, name: "一号", assets: tinyAssets(), style: .hoodie)
     defer { stage.remove(a) }
     a.recall(to: CGPoint(x: -50_000, y: -50_000))           // 假装它在一块已经拔掉的屏幕上
-    a.screensChanged(stillVisible: false, home: CGPoint(x: 700, y: 600))
+    stage.recoverPositions(in: [CGRect(x: 0, y: 0, width: 1400, height: 820)])
     a.update(1.0 / 60, now: 0)
     #expect(abs(a.windowFrame.midX - 700) < 5)
 }
@@ -149,7 +149,7 @@ import PetCore
     a.update(1.0 / 60, now: 0)
     NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: NSApp)
     a.update(1.0 / 60, now: 0)
-    #expect(Stage.isVisible(a.windowFrame, on: NSScreen.screens.map(\.visibleFrame)))
+    #expect(Stage.visibleScreen(for: a.bodyFrame, on: NSScreen.screens.map(\.visibleFrame), docked: false) != nil)
 }
 
 /// 设置页改大小：所有桌宠马上变，脚底不动；之后上场的也是这个大小。窗口只放大、不缩小
@@ -204,4 +204,97 @@ import PetCore
     #expect(stage.quiet.reasons.contains(.focus))
     stage.dispatch(.focusEnded, force: true)
     #expect(!stage.quiet.reasons.contains(.focus))
+}
+
+@MainActor @Test func wakeRechecksLostBodyEvenWithoutScreenNotification() {
+    _ = NSApplication.shared
+    let stage = Stage(bus: EventBus())
+    let a = stage.add(id: nil, name: "QA", assets: tinyAssets(), style: .hoodie)
+    defer { stage.remove(a) }
+    a.recall(to: CGPoint(x: -50_000, y: -50_000))
+    stage.willSleep()
+    stage.didWake()
+    #expect(NSScreen.screens.contains { $0.visibleFrame.contains(a.feet) })
+}
+
+@Test func dockSliverAndLargestVisibleBody() {
+    let main = CGRect(x: 0, y: 0, width: 1440, height: 900)
+    let left = main.offsetBy(dx: -1440, dy: 0)
+    let body = CGRect(x: -79, y: 20, width: 100, height: 160)
+    #expect(Stage.visibleScreen(for: body, on: [main], docked: false) == nil)
+    #expect(Stage.visibleScreen(for: body, on: [main], docked: true) == 0)
+    #expect(Stage.visibleScreen(for: body, on: [main, left], docked: true) == 1)
+    #expect(Stage.visibleScreen(for: body, on: [main, left], docked: true, preferred: 0) == 0)
+    #expect(Stage.visibleScreen(for: body, on: [main, left], docked: false, preferred: 0) == 1)
+    #expect(Stage.visibleScreen(for: body.offsetBy(dx: -21, dy: 0), on: [main], docked: true) == nil)
+    #expect(Stage.visibleScreen(for: body.offsetBy(dx: 9, dy: 0), on: [main], docked: false) == 0)
+}
+
+@MainActor @Test func unplugIgnoresTransparentPaddingAndReconnectKeepsPosition() {
+    _ = NSApplication.shared
+    let main = CGRect(x: 0, y: 0, width: 1440, height: 900)
+    let left = main.offsetBy(dx: -1440, dy: 0)
+    let stage = Stage(bus: EventBus())
+    let styles: [PetStyle] = [.hoodie, .suit, .uniform, .cat, .mochi, .paper]
+    for style in styles {
+        let a = stage.add(id: nil, name: "QA", assets: tinyAssets(), style: style)
+        defer { stage.remove(a) }
+        for k in [0.7, 1.0, 1.5] {
+            a.setScale(k)
+            let from = CGPoint(x: -95, y: 200)
+            a.recall(to: from)
+            #expect(a.windowFrame.width / 2 + from.x >= 30)
+            #expect(a.bodyFrame.maxX < 30)
+            stage.recoverPositions(in: [main, left])
+            #expect(a.feet == from)
+            stage.recoverPositions(in: [])
+            #expect(a.feet == from)
+            stage.recoverPositions(in: [main])
+            #expect(main.contains(a.feet))
+            let restored = a.feet
+            stage.recoverPositions(in: [main, left])
+            #expect(a.feet == restored)
+        }
+    }
+}
+
+@MainActor @Test func resizeAndSleepDoNotRevealOrReplaceFollower() {
+    _ = NSApplication.shared
+    let stage = Stage(bus: EventBus())
+    let a = stage.add(id: UUID(), name: "A", assets: tinyAssets(), style: .cat)
+    let b = stage.add(id: UUID(), name: "B", assets: tinyAssets(), style: .suit)
+    let f = stage.add(id: UUID(), name: "F", assets: tinyAssets(), style: .mochi)
+    defer { for actor in stage.actors { stage.remove(actor) } }
+    stage.setFollower(f)
+    stage.setConcealed(true)
+    a.recall(to: CGPoint(x: 1200, y: 600))
+    b.recall(to: CGPoint(x: 100, y: -500))
+    let smaller = CGRect(x: 0, y: 0, width: 800, height: 600)
+    stage.willSleep()
+    stage.recoverPositions(in: [smaller])
+    #expect(a.feet.x == 1200 && b.feet.y == -500)
+    stage.didWake()
+    stage.recoverPositions(in: [.zero, smaller])
+    #expect(smaller.contains(a.feet) && smaller.contains(b.feet))
+    #expect(stage.isConcealed && stage.follower === f)
+    #expect(stage.actors.allSatisfy { !$0.panel.isVisible })
+}
+
+
+@MainActor @Test func monitorWakeRevalidatesBodyAndKeepsOtherPetsInPlace() throws {
+    _ = NSApplication.shared
+    let home = try #require(NSScreen.screens.first?.visibleFrame)
+    let stage = Stage(bus: EventBus())
+    let stable = stage.add(id: UUID(), name: "A", assets: tinyAssets(), style: .cat)
+    let lost = stage.add(id: UUID(), name: "B", assets: tinyAssets(), style: .hoodie)
+    defer { for a in stage.actors { stage.remove(a) } }
+    stable.recall(to: CGPoint(x: home.midX, y: home.midY))
+    let keep = stable.feet
+    lost.recall(to: CGPoint(x: -50_000, y: -50_000))
+    NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.screensDidWakeNotification, object: NSWorkspace.shared)
+    #expect(home.contains(lost.feet))
+    #expect(stable.feet == keep)
+    let returned = lost.feet
+    stage.recoverDisplayPositions()
+    #expect(lost.feet == returned)
 }

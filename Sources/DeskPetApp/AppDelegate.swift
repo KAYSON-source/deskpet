@@ -42,10 +42,7 @@ import PetVoice
         if let item = statusItem, !item.isVisible { item.isVisible = true }
         if stage.isConcealed { setPetsHidden(false) }
         if stage.allHidden { stage.setAllDocked(false) }
-        let screens = NSScreen.screens.map(\.visibleFrame)
-        if stage.deskActors.contains(where: { !Stage.isVisible($0.windowFrame, on: screens) }) {
-            stage.screensDidChange()
-        }
+        stage.recoverDisplayPositions()
         updateStatusIcon()
         showPanel()
     }
