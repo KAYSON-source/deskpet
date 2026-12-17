@@ -415,12 +415,10 @@ public sealed class PetsPage
             BorderBrush = DP.B(DP.Hairline),
             BorderThickness = new Thickness(0.5),
         });
-        // 上面是纸面，往下渐渐有一点暖色，像站在地上
-        g.Children.Add(new Border
-        {
-            CornerRadius = new CornerRadius(DP.Radius.L),
-            Background = new LinearGradientBrush(DP.C(DP.Amber.Opacity(0)), DP.C(DP.Amber.Opacity(DP.Dark ? 0.10 : 0.12)), 90),
-        });
+        var scenery = Sticker.Scenery(new PetStyle(p.Style));
+        g.Children.Add(scenery);
+        g.SizeChanged += (_, e) => scenery.Clip = new RectangleGeometry(
+            new Rect(0.5, 0.5, Math.Max(0, e.NewSize.Width - 1), Math.Max(0, e.NewSize.Height - 1)), DP.Radius.L, DP.Radius.L);
         // 地上的影子
         g.Children.Add(new System.Windows.Shapes.Ellipse
         {

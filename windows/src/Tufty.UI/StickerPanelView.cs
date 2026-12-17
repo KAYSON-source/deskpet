@@ -270,7 +270,8 @@ public static class StickerPanelView
         var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
         hover.Setters.Add(new Setter(Border.BackgroundProperty, DP.B(DPColor.Mix(fill, DP.Dark ? new DPColor(0xFFFFFF, 0xFFFFFF) : new DPColor(0, 0), 0.05)), "bd"));
         var press = new Trigger { Property = ButtonBase.IsPressedProperty, Value = true };
-        press.Setters.Add(new Setter(UIElement.RenderTransformProperty, new ScaleTransform(0.96, 0.96), "bd"));
+        ButtonFeedback.Lift(b);
+        press.Setters.Add(new Setter(UIElement.OpacityProperty, 0.87, "bd"));
         var off = new Trigger { Property = UIElement.IsEnabledProperty, Value = false };
         off.Setters.Add(new Setter(UIElement.OpacityProperty, 0.45, "bd"));
         tpl.Triggers.Add(hover); tpl.Triggers.Add(press); tpl.Triggers.Add(off);
@@ -301,6 +302,7 @@ public static class StickerPanelView
         bool on = pet.Status == PetStatus.Following;
         var row = Choice(Glyph.Kind.Pointer, Text.One("panel.sticker.single"), Text.One("panel.sticker.desk"), Text.One("panel.sticker.follow"), on,
                          () => m.Perform(new PetAction.SetFollower(on ? null : pet.Id)));
+        AutomationProperties.SetItemStatus(row, Text.One(on ? "ui.followSwitch.value.following" : "ui.followSwitch.value.desk"));
         row.IsEnabled = !m.Concealed;
         if (m.Concealed) row.Opacity = 0.45;
         row.ToolTip = on ? Text.One("ui.followRow.on") : m.FollowerName is { } f ? Text.One("ui.followRow.other", ("名字", f)) : Text.One("ui.followRow.off");
@@ -312,6 +314,13 @@ public static class StickerPanelView
         var row = Choice(Glyph.Kind.Eye, Text.One("panel.sticker.all"), Text.One("ui.showHide.show"), Text.One("ui.showHide.hide"), m.Concealed,
                          () => m.Perform(new PetAction.ToggleConcealed()));
         AutomationProperties.SetName(row, Text.One("panel.showHide.title"));
+        AutomationProperties.SetItemStatus(row, Text.One(m.Concealed ? "ui.showHide.value.hidden" : "ui.showHide.value.shown"));
+        if (m.HideKeys is { } keys)
+        {
+            string combo = string.Join("+", keys);
+            AutomationProperties.SetAcceleratorKey(row, combo);
+            AutomationProperties.SetHelpText(row, Text.One("ui.showHide.keysLabel", ("按键", combo)));
+        }
         // 快捷键在提示里（和 Mac 一样）：Ctrl+Alt+P 照常能用
         row.ToolTip = Text.One(m.Concealed ? "panel.showHide.detail.hidden" : "panel.showHide.detail.shown")
                       + (m.HideKeys is { } k ? " · " + string.Join("+", k) : "");
@@ -370,7 +379,7 @@ public static class StickerPanelView
         b.Template = tpl;
         b.FocusVisualStyle = UI.FocusRing(new CornerRadius(8));
         AutomationProperties.SetName(b, title);
-        if (selected) AutomationProperties.SetItemStatus(b, "selected");
+        if (selected) AutomationProperties.SetItemStatus(b, Text.One("win.ui.selected"));
         b.Click += (_, _) => { if (!selected) toggle(); };
         return b;
     }
@@ -505,7 +514,7 @@ public static class StickerPanelView
         btn.Click += (_, _) => m.Select(p.Id);
         btn.ToolTip = stored ? Text.One("panel.avatar.stored.help", ("名字", p.Name)) : p.Name;
         AutomationProperties.SetName(btn, stored ? Text.One("panel.avatar.stored.a11y", ("名字", p.Name)) : p.Name);
-        if (selected) AutomationProperties.SetItemStatus(btn, "selected");
+        if (selected) AutomationProperties.SetItemStatus(btn, Text.One("win.ui.selected"));
         btn.ContextMenu = PanelView.AvatarMenu(m, p);
         return btn;
     }

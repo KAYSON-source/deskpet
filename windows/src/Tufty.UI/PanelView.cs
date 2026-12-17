@@ -261,7 +261,7 @@ public static class PanelView
         btn.Click += (_, _) => m.Select(p.Id);
         btn.ToolTip = stored ? Text.One("panel.avatar.stored.help", ("名字", p.Name)) : p.Name;
         AutomationProperties.SetName(btn, stored ? Text.One("panel.avatar.stored.a11y", ("名字", p.Name)) : p.Name);
-        if (selected) AutomationProperties.SetItemStatus(btn, "selected");
+        if (selected) AutomationProperties.SetItemStatus(btn, Text.One("win.ui.selected"));
         btn.ContextMenu = AvatarMenu(m, p);
         return btn;
     }

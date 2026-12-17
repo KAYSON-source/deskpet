@@ -617,7 +617,7 @@ public sealed class CreatePage
                 b.MouseLeave += (_, _) => { bd.BorderBrush = DP.B(DP.Hairline); bd.BorderThickness = new Thickness(0.5); };
             }
             AutomationProperties.SetName(b, title);
-            if (selected) AutomationProperties.SetItemStatus(b, "selected");
+            if (selected) AutomationProperties.SetItemStatus(b, Text.One("win.ui.selected"));
             return b;
         }
     }
@@ -973,7 +973,7 @@ public sealed class CreatePage
             spinner.Visibility = busy && image == null ? Visibility.Visible : Visibility.Collapsed;
             tick.Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
             title.Foreground = DP.B(selected ? DP.AccentText : DP.Ink);
-            AutomationProperties.SetItemStatus(b, selected ? "selected" : "");
+            AutomationProperties.SetItemStatus(b, selected ? Text.One("win.ui.selected") : "");
             BorderState();
         };
         return b;
@@ -1094,7 +1094,7 @@ public sealed class CreatePage
             b.MouseLeave += (_, _) => { bd.BorderBrush = DP.B(DP.Hairline); bd.BorderThickness = new Thickness(0.5); };
         }
         AutomationProperties.SetName(b, Text.One("create.personality.a11y", ("性格", p.Title()), ("说明", p.Blurb())));
-        if (selected) AutomationProperties.SetItemStatus(b, "selected");
+        if (selected) AutomationProperties.SetItemStatus(b, Text.One("win.ui.selected"));
         return b;
     }
 
