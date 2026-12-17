@@ -2,6 +2,8 @@
 #   powershell -ExecutionPolicy Bypass -File windows\packaging\build-msix.ps1            打包到 windows\out\
 #   ... -Register                                                                        另外在这台电脑上「装」一份（要开开发者模式）
 #   ... -IdentityName <商店给的> -Publisher "CN=<商店给的>" -PublisherDisplayName <你的名字>   上商店时用
+#   ... -CertThumbprint <指纹>                                                          打好后用「当前用户\个人」里的这张证书签名，
+#        签了名、证书在这台电脑的「受信任的人」里，双击 .msix 就能装（证书名要和 -Publisher 一样，默认 CN=TuftyLocalTest）
 # 要用微软的打包工具 makeappx.exe、makepri.exe（Windows SDK 里的；或者 NuGet 上的 Microsoft.Windows.SDK.BuildTools 解开），
 # 找的顺序：参数 -Tools → 环境变量 TUFTY_SDK_TOOLS → NuGet 缓存 → C:\Program Files (x86)\Windows Kits\10\bin
 param(
@@ -13,7 +15,9 @@ param(
   [switch]$Register,
   # 只给本机测试：加一个命令行名字（比如 tufty-localtest），用它启动才是「以包的身份」，能跑 --self-test-package
   [string]$TestAlias = "",
-  [switch]$SkipPublish
+  [switch]$SkipPublish,
+  # 签名用的证书指纹（Cert:\CurrentUser\My 里的）；空 = 不签名
+  [string]$CertThumbprint = ""
 )
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -105,7 +109,18 @@ $msix = Join-Path $out "Tufty-$Version-x64.msix"
 if ($LASTEXITCODE -ne 0) { throw "makeappx pack 没成功" }
 Write-Host "已打包：$msix（$([Math]::Round((Get-Item $msix).Length / 1MB)) MB）"
 
-# 6. 本机测试：直接从文件夹登记（要开开发者模式；包没签名也能装）
+# 6. 签名（要双击安装就得签；没给指纹就不签）
+if ($CertThumbprint) {
+  $cert = Get-Item "Cert:\CurrentUser\My\$CertThumbprint" -ErrorAction SilentlyContinue
+  if (-not $cert) { throw "当前用户的证书里找不到 $CertThumbprint" }
+  if ($cert.Subject -ne $Publisher) { throw "证书是 $($cert.Subject)，包里写的发布者是 $Publisher：两个要一样才能装" }
+  $signtool = Find-Tool "signtool.exe"
+  & $signtool sign /fd SHA256 /sha1 $CertThumbprint /s My $msix
+  if ($LASTEXITCODE -ne 0) { throw "signtool 签名没成功" }
+  Write-Host "已签名：$($cert.Subject)"
+}
+
+# 7. 本机测试：直接从文件夹登记（要开开发者模式；包没签名也能装）
 if ($Register) {
   Add-AppxPackage -Register "$layout\AppxManifest.xml" -ForceUpdateFromAnyVersion
   Write-Host "已在这台电脑上登记：$IdentityName"
