@@ -767,7 +767,7 @@ sealed partial class TuftyApp : IDisposable
     public TrayItem FollowerMenu()
     {
         var sub = new List<TrayItem> { new(FollowerBase, Text.One("menu.status.follower.none"), Stage.Follower == null) { Radio = true }, TrayItem.Separator };
-        sub.AddRange(Stage.Actors.Select((a, i) => new TrayItem(FollowerBase + 1 + i, a.Name, a == Stage.Follower) { Radio = true }));
+        sub.AddRange(Stage.Actors.Select((a, i) => new TrayItem(i < TagSizeBase - FollowerBase - 1 ? FollowerBase + 1 + i : 10000 + i, a.Name, a == Stage.Follower) { Radio = true, FollowerId = Identity(a) }));
         sub.Add(TrayItem.Separator);
         sub.Add(new(0, Text.One("menu.status.follower.size"), Enabled: false));
         sub.AddRange(Enum.GetValues<TagalongSize>().Select((s, i) => new TrayItem(TagSizeBase + i,
@@ -779,14 +779,14 @@ sealed partial class TuftyApp : IDisposable
     void RequestFollower(Guid? id, bool closePanel = false)
     {
         var actor = id is Guid key ? ActorFor(key) : null;
-        if (id != null && actor == null) return; // 过期的非空目标不是解除跟班
+        if (actor == Stage.Follower || (id != null && actor == null)) return; // 过期的非空目标不是解除跟班
         if (closePanel) Panel.Close();
         SetFollower(actor);
     }
 
     public void SetFollower(PetActor? a)
     {
-        if (a != null && !Stage.Actors.Contains(a)) return;
+        if (a == Stage.Follower || (a != null && !Stage.Actors.Contains(a))) return;
         if (a != null && Stage.IsConcealed)
         {
             // 在解除隐藏之前一次换好名单和跟班，避免中间状态覆盖撤销快照。
@@ -796,7 +796,6 @@ sealed partial class TuftyApp : IDisposable
         }
         else
         {
-            if (a == Stage.Follower) return;
             Stage.SetFollower(a);
             SaveDesk();
         }
@@ -852,7 +851,19 @@ sealed partial class TuftyApp : IDisposable
         ];
     }
 
-    void ShowTrayMenu(int x, int y) => Run((Cmd)Tray.ShowMenu(TrayMenu(), x, y));
+    void ShowTrayMenu(int x, int y)
+    {
+        var menu = TrayMenu();
+        RunTray(menu, (Cmd)Tray.ShowMenu(menu, x, y));
+    }
+
+    // TrackPopupMenu 期间可能派发其他消息。只解析本次弹出的菜单，不再用当前名单下标。
+    public void RunTray(IReadOnlyList<TrayItem> menu, Cmd command)
+    {
+        var item = menu.SelectMany(i => i.Sub ?? []).FirstOrDefault(i => i.Id == (int)command && i.FollowerId != null);
+        if (item?.FollowerId is Guid id) RequestFollower(id);
+        else Run(command);
+    }
 
     /// 执行菜单里的一项（托盘菜单和自测都走这里）
     public void Run(Cmd c)
@@ -881,9 +892,6 @@ sealed partial class TuftyApp : IDisposable
             case Cmd.ExportDiagnostics: ExportDiagnostics(); break;
             case >= (Cmd)PomodoroBase and < (Cmd)(PomodoroBase + 5): Pomodoro((PomodoroCommand)((int)c - PomodoroBase)); break;
             case (Cmd)FollowerBase: SetFollower(null); break;
-            case > (Cmd)FollowerBase and < (Cmd)TagSizeBase when (int)c - FollowerBase - 1 < Stage.Actors.Count:
-                SetFollower(Stage.Actors[(int)c - FollowerBase - 1]);
-                break;
             case >= (Cmd)TagSizeBase and < (Cmd)(TagSizeBase + 3): SetTagalongSize((TagalongSize)((int)c - TagSizeBase)); break;
             case >= (Cmd)LinkBase and < (Cmd)OnDeskBase:
                 var link = (PetLink)((int)c - LinkBase);

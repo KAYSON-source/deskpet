@@ -715,8 +715,21 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         r.Check("撤销期限左闭右开，不受延迟派发影响", TuftyApp.WithinUndoWindow(TimeSpan.FromMilliseconds(4990))
             && !TuftyApp.WithinUndoWindow(TimeSpan.FromSeconds(5)) && !TuftyApp.WithinUndoWindow(TimeSpan.FromSeconds(6)));
         var hiddenIds = stage.Actors.Select(p => p.PetID).ToHashSet();
-        int index = stage.Actors.ToList().FindIndex(p => p.PetID == one.Id);
-        app.Run((TuftyApp.Cmd)(TuftyApp.FollowerBase + 1 + index));
+        var snapshot = app.TrayMenu();
+        var choices = snapshot.SelectMany(t => t.Sub ?? []).Where(t => t.FollowerId != null).ToList();
+        var checkedItem = choices.Single(t => t.Checked);
+        var beforeRepeat = File.ReadAllBytes(Path.Combine(app.Store.Root, "settings.json"));
+        var followerBefore = stage.Tagalong;
+        app.ShowPanel(ax, ay, focus: false);
+        app.RunTray(snapshot, (TuftyApp.Cmd)checkedItem.Id);
+        m.Perform(new PetAction.SetFollower(two.Id));
+        app.PerformSetting(new SettingsAction.SetTagalong(two.Id));
+        r.Check("隐藏重选原跟班：三个入口不改组合、不关闭面板、不替换跟班",
+            checkedItem.FollowerId == two.Id && stage.IsConcealed && app.Panel.IsShown && m.CanUndo
+            && stage.Tagalong == followerBefore && hiddenIds.SetEquals(stage.Actors.Select(p => p.PetID))
+            && File.ReadAllBytes(Path.Combine(app.Store.Root, "settings.json")).SequenceEqual(beforeRepeat));
+        app.Panel.Close();
+        app.RunTray(snapshot, (TuftyApp.Cmd)choices.Single(t => t.FollowerId == one.Id).Id);
         r.Check("隐藏切跟班只唤出目标", !stage.IsConcealed && stage.Actors.Count == 1 && stage.Follower?.PetID == one.Id && m.CanUndo);
         m.Perform(new PetAction.SetFollower(third.Id));
         app.PerformSetting(new SettingsAction.SetTagalong(Guid.NewGuid()));
@@ -753,7 +766,19 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         app.SetFollower(stage.Actor(two.Id));
         m.Perform(new PetAction.UndoDesk());
         r.Check("外部变更使旧撤销失效", stage.Follower?.PetID == two.Id && !m.CanUndo);
+        var oldMenu = app.TrayMenu();
+        var oldItem = oldMenu.SelectMany(t => t.Sub ?? []).Single(t => t.FollowerId == two.Id);
+        app.PerformSetting(new SettingsAction.SetTagalong(null));
+        r.Check("明确解除跟班", stage.Follower == null);
+        m.Perform(new PetAction.PutAway(two.Id));
+        var replacement = Make(two.Name, SKColors.Blue);
+        m.Perform(new PetAction.PutOnDesk(replacement.Id));
+        app.SetFollower(stage.Actor(one.Id));
+        app.RunTray(oldMenu, (TuftyApp.Cmd)oldItem.Id);
+        r.Check("旧菜单目标已收起：同名替代者不得接手", stage.Follower?.PetID == one.Id);
         app.SetFollower(null);
+        app.DeletePet(replacement.Id, ask: false);
+        m.Perform(new PetAction.PutOnDesk(two.Id));
 
         // 删除（自测不问；数据副本直接删，不进回收站）
         app.DeletePet(two.Id, ask: false);
