@@ -1,6 +1,10 @@
 {
   "说明": "菜单栏面板：选中的那只、快捷按钮、全部桌宠显示 / 隐藏、底部头像；右键菜单里的造型、装扮子菜单（「我的桌宠」也用）",
   "panel.manage.title": "管理桌面宠物",
+  "panel.manage.willShow": "将显示",
+  "panel.manage.willStore": "将收起",
+  "panel.manage.willHide": "将暂时隐藏",
+  "panel.manage.followHint": "跟班模式下，切回「桌面」后才能哄睡或召回。",
   "panel.manage.all": "全选",
   "panel.manage.empty": "全部暂时隐藏，保留原来的组合。",
   "panel.manage.hint": "勾选要显示的宠物，点完成后生效。",

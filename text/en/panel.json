@@ -1,6 +1,10 @@
 {
   "说明": "Menu bar panel: the selected pet, quick actions, show / hide all pets, avatars along the bottom; also the Look and Outfit submenus in the right-click menu (My Pets uses them too)",
   "panel.manage.title": "Manage desktop pets",
+  "panel.manage.willShow": "Will show",
+  "panel.manage.willStore": "Will put away",
+  "panel.manage.willHide": "Will hide temporarily",
+  "panel.manage.followHint": "Switch from Follow to Desktop to put this pet to sleep or bring it here.",
   "panel.manage.all": "Select all",
   "panel.manage.empty": "Hide temporarily and keep the previous group.",
   "panel.manage.hint": "Check the pets to show, then choose Done.",

@@ -159,6 +159,16 @@ import PetUI
         panel.perform(.undoDesk)
         check("撤销还原跟班和存档", desk([first, second]) && app.stage.follower?.petID == second
               && app.store.loadSettings().tagalongID == second)
+        if shotsDir != nil {
+            panel.select(second)
+            await panelShot("跟班操作提示")
+            app.showPanel()
+            panel.manage()
+            panel.mark(first, visible: false)
+            panel.mark(second, visible: false)
+            await panelShot("空选待确认")
+            app.showPanel()
+        }
         panel.perform(.applyDesk([]))
         check("空选暂时隐藏，保留原组合", desk([first, second]) && app.stage.isConcealed)
         panel.perform(.applyDesk([first]))

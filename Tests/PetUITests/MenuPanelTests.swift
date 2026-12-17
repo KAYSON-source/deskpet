@@ -162,3 +162,13 @@ private func pet(_ name: String, _ s: DPPetStatus, id: UUID = UUID()) -> DPPetIn
     #expect(landing(.pointer, 2) == CGPoint(x: 1338, y: 645))
     #expect(RecallTarget.current.point(in: [], source: nil, pointer: mouse, scale: 1) == nil)
 }
+
+@Test func deskPreviewDistinguishesTemporaryHideFromChangingTheGroup() {
+    #expect(DeskChange.preview(onDesk: true, concealed: false, selected: false, empty: true) == .hide)
+    #expect(DeskChange.preview(onDesk: true, concealed: false, selected: false, empty: false) == .store)
+    #expect(DeskChange.preview(onDesk: false, concealed: false, selected: true, empty: false) == .show)
+    #expect(DeskChange.preview(onDesk: true, concealed: true, selected: true, empty: false) == .show)
+    #expect(DeskChange.preview(onDesk: true, concealed: true, selected: false, empty: false) == .store)
+    #expect(DeskChange.preview(onDesk: true, concealed: true, selected: false, empty: true) == nil)
+    #expect(DeskChange.preview(onDesk: false, concealed: false, selected: false, empty: true) == nil)
+}
