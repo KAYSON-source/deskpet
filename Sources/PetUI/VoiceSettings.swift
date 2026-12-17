@@ -188,7 +188,6 @@ private struct ModelChoice: View {
     let model: ClaudeModel
     let selected: Bool
     let pick: () -> Void
-    @ViewState private var hover = false
 
     var body: some View {
         Button(action: pick) {
@@ -203,12 +202,11 @@ private struct ModelChoice: View {
             }
             .padding(.horizontal, 8)
             .frame(height: 28)
-            .background(selected ? DP.accentSoft : DP.ink.opacity(hover ? 0.04 : 0),
+            .background(selected ? DP.accentSoft : DP.ink.opacity(0),
                         in: RoundedRectangle(cornerRadius: DP.Radius.s, style: .continuous))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .onHover { hover = $0 }
+        .buttonStyle(DPPressStyle(radius: 8, lift: 0))
         .frame(maxWidth: 440)
         .accessibilityLabel(Tr.s("talk.claude.model.a11y", ["名字": model.title, "说明": model.blurb, "价钱": Self.perChat(model)]))
         .accessibilityAddTraits(selected ? .isSelected : [])

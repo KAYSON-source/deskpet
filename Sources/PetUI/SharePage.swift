@@ -297,7 +297,7 @@ struct DPImportCard: View {
                         Text(Tr.s("share.import.consent.detail")).font(DP.caption).foregroundStyle(DP.ink3)
                     }
                 }
-                .toggleStyle(.checkbox)
+                .toggleStyle(.checkbox).dpFeedback(radius: 5)
                 .tint(DP.accent.color(.light))
 
                 HStack(spacing: 8) {

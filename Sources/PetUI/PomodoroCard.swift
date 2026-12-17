@@ -60,7 +60,7 @@ struct DPPomodoroCard: View {
                         .padding(.horizontal, 13).frame(minHeight: 33)
                         .background(StickerPalette.key, in: RoundedRectangle(cornerRadius: 11))
                 }
-                .buttonStyle(DPPressStyle()).fixedSize().help(Tr.s("ui.pomodoroCard.startHelp"))
+                .buttonStyle(DPPressStyle(radius: 11, tint: Color(nsColor: .textBackgroundColor))).fixedSize().help(Tr.s("ui.pomodoroCard.startHelp"))
             }
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Tr.s("ui.pomodoroCard.a11yIdle", ["完成情况": info.doneText]))

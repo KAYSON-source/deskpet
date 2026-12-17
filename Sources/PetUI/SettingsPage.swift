@@ -41,7 +41,7 @@ package struct DPSettingsPage: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Tufty").font(DP.display).foregroundStyle(StickerPalette.key)
                         Divider().padding(.vertical, 6)
-                        shortcuts.buttonStyle(.plain)
+                        shortcuts.buttonStyle(DPPressStyle(radius: 8, lift: 0))
                     }
                     .padding(18).frame(width: 178)
                     .dpGlass(cornerRadius: 22, sticker: true)
@@ -87,7 +87,7 @@ package struct DPSettingsPage: View {
                         Menu { shortcuts } label: {
                             Label(Tr.s("settings.title"), systemImage: "list.bullet").labelStyle(.iconOnly)
                         }
-                        .menuStyle(.borderlessButton).fixedSize()
+                        .menuStyle(.borderlessButton).dpFeedback(radius: 7).fixedSize()
                     }
                     .padding(.horizontal, 28).padding(.top, 36).padding(.bottom, 12)
                     .background { StickerPaper() }
@@ -174,7 +174,6 @@ private struct ThemeTile: View {
     let theme: DPTheme
     let selected: Bool
     let action: () -> Void
-    @ViewState private var hover = false
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -204,8 +203,8 @@ private struct ThemeTile: View {
                     .background(t.canvas.color(scheme), in: RoundedRectangle(cornerRadius: r, style: .continuous))
                     .overlay {
                         RoundedRectangle(cornerRadius: r, style: .continuous)
-                            .strokeBorder(selected ? DP.accent : (hover ? DP.ink3.opacity(0.6) : DP.hairline),
-                                          lineWidth: selected ? 2 : (hover ? 1 : 0.5))
+                            .strokeBorder(selected ? DP.accent : DP.hairline,
+                                          lineWidth: selected ? 2 : 0.5)
                     }
                     if selected {
                         Image(systemName: "checkmark.circle.fill")
@@ -225,7 +224,6 @@ private struct ThemeTile: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(DPPressStyle())
-        .onHover { hover = $0 }
         .help(t.summary)
         .accessibilityLabel(Tr.s("settings.appearance.theme.a11y", ["名字": t.name]))
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -320,7 +318,7 @@ private struct TagalongRow: View {
                 } label: {
                     Text(who?.name ?? Tr.s("settings.behavior.tagalong.none"))
                 }
-                .menuStyle(.borderlessButton)
+                .menuStyle(.borderlessButton).dpFeedback(radius: 7)
                 .fixedSize()
                 .accessibilityLabel(Tr.s("settings.behavior.tagalong.title"))
                 .accessibilityValue(who?.name ?? Tr.s("settings.behavior.tagalong.none"))
@@ -372,7 +370,7 @@ package struct DPSegmented<T: Hashable>: View {
                         }
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(DPPressStyle(radius: 8, lift: 0))
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
@@ -443,7 +441,7 @@ private struct CalendarOptions: View {
                             Text(c.name).font(DP.body).foregroundStyle(DP.ink).lineLimit(1)
                         }
                     }
-                    .toggleStyle(.checkbox)
+                    .toggleStyle(.checkbox).dpFeedback(radius: 5)
                 }
             }
         }
@@ -644,7 +642,7 @@ private struct LanguageRow: View {
                 } label: {
                     Text(Self.name(st.language))
                 }
-                .menuStyle(.borderlessButton)
+                .menuStyle(.borderlessButton).dpFeedback(radius: 7)
                 .fixedSize()
                 .accessibilityLabel(Tr.s("settings.general.language.title"))
                 .accessibilityValue(Self.name(st.language))
@@ -674,6 +672,7 @@ private struct LanguageRow: View {
         window.title = Tr.s("settings.title")
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
+        window.acceptsMouseMovedEvents = true
         window.isReleasedWhenClosed = false
         window.minSize = NSSize(width: 560, height: 480)
         window.collectionBehavior = [.fullScreenNone]

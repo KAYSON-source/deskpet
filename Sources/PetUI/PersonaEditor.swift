@@ -96,7 +96,7 @@ struct DPPersonaEditor: View {
                     } label: {
                         Image(systemName: "xmark").font(.system(size: 8, weight: .bold)).foregroundStyle(DP.ink3)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(DPPressStyle(radius: 100))
                     .help(Tr.s("pets.persona.catchphrase.remove.help", ["口头禅": c]))
                     .accessibilityLabel(Tr.s("pets.persona.catchphrase.remove.a11y", ["口头禅": c]))
                 }

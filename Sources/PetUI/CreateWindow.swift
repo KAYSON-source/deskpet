@@ -21,6 +21,7 @@ import PetCore
         window.title = model.isEditing ? Tr.s("create.window.title.edit") : Tr.s("create.window.title.new")
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
+        window.acceptsMouseMovedEvents = true
         window.isReleasedWhenClosed = false
         window.minSize = NSSize(width: 800, height: 600)
         window.collectionBehavior = [.fullScreenNone]
