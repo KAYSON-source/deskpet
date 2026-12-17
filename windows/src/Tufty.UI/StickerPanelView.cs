@@ -267,9 +267,9 @@ public static class StickerPanelView
         cp.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
         bd.AppendChild(cp);
         tpl.VisualTree = bd;
-        var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+        var hover = ButtonFeedback.WhenEnabled(UIElement.IsMouseOverProperty);
         hover.Setters.Add(new Setter(Border.BackgroundProperty, DP.B(DPColor.Mix(fill, DP.Dark ? new DPColor(0xFFFFFF, 0xFFFFFF) : new DPColor(0, 0), 0.05)), "bd"));
-        var press = new Trigger { Property = ButtonBase.IsPressedProperty, Value = true };
+        var press = ButtonFeedback.WhenEnabled(ButtonBase.IsPressedProperty);
         ButtonFeedback.Lift(b);
         press.Setters.Add(new Setter(UIElement.OpacityProperty, 0.87, "bd"));
         var off = new Trigger { Property = UIElement.IsEnabledProperty, Value = false };
@@ -372,7 +372,7 @@ public static class StickerPanelView
         tpl.VisualTree = bd;
         if (!selected)
         {
-            var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+            var hover = ButtonFeedback.WhenEnabled(UIElement.IsMouseOverProperty);
             hover.Setters.Add(new Setter(Border.BackgroundProperty, DP.B(Pal.Ink.Opacity(0.05)), "bd"));
             tpl.Triggers.Add(hover);
         }
@@ -563,9 +563,9 @@ public static class StickerPanelView
         cp.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
         bd.AppendChild(cp);
         tpl.VisualTree = bd;
-        var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+        var hover = ButtonFeedback.WhenEnabled(UIElement.IsMouseOverProperty);
         hover.Setters.Add(new Setter(Border.BackgroundProperty, DP.B(Pal.Ink.Opacity(0.07)), "bd"));
-        var press = new Trigger { Property = ButtonBase.IsPressedProperty, Value = true };
+        var press = ButtonFeedback.WhenEnabled(ButtonBase.IsPressedProperty);
         press.Setters.Add(new Setter(Border.BackgroundProperty, DP.B(Pal.Ink.Opacity(0.12)), "bd"));
         tpl.Triggers.Add(hover); tpl.Triggers.Add(press);
         b.Template = tpl;
@@ -587,7 +587,7 @@ public static class StickerPanelView
         cp.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
         bd.AppendChild(cp);
         tpl.VisualTree = bd;
-        var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+        var hover = ButtonFeedback.WhenEnabled(UIElement.IsMouseOverProperty);
         hover.Setters.Add(new Setter(Border.BackgroundProperty, DP.B(DPColor.Mix(Pal.Soft, Pal.Key, 0.08)), "bd"));
         tpl.Triggers.Add(hover);
         b.Template = tpl;
@@ -619,9 +619,9 @@ public static class StickerPanelView
         cp.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
         bd.AppendChild(cp);
         tpl.VisualTree = bd;
-        var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+        var hover = ButtonFeedback.WhenEnabled(UIElement.IsMouseOverProperty);
         hover.Setters.Add(new Setter(UIElement.OpacityProperty, 0.92, "bd"));
-        var press = new Trigger { Property = ButtonBase.IsPressedProperty, Value = true };
+        var press = ButtonFeedback.WhenEnabled(ButtonBase.IsPressedProperty);
         press.Setters.Add(new Setter(UIElement.OpacityProperty, 0.82, "bd"));
         tpl.Triggers.Add(hover); tpl.Triggers.Add(press);
         b.Template = tpl;

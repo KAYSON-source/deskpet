@@ -1663,7 +1663,7 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         // 按鼠标：单击蹦、双击转圈、右键歪头
         ptr.Clicks.Add(PointerClick.Single);
         yield return Until(1, () => t.Motion.Action == TagAction.Hop && t.Motion.Lift > t.Motion.Size.Y * 0.15);
-        r.Check("单击：蹦一下", ok);
+        r.Check("单击：蹦一下", ok && !t.Motion.ReduceMotion, $"动画减弱={t.Motion.ReduceMotion}, 动作={t.Motion.Action}, 高度={t.Motion.Lift}");
         TagShot("跟班-蹦", t, ptr.Last);
         yield return Until(1, () => t.Motion.Action == null && t.Motion.Lift == 0);
         ptr.Clicks.Add(PointerClick.Double);
@@ -1680,7 +1680,7 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         t.ReduceMotionOverride = true;
         ptr.Clicks.Add(PointerClick.Single);
         yield return Until(1, () => t.Motion.Action == TagAction.Hop && t.Motion.ActionProgress > 0.2);
-        r.Check("减弱动画：单击有回应但不离地", ok && t.Motion.Lift == 0);
+        r.Check("减弱动画：单击有回应但不离地", ok && t.Motion.ReduceMotion && t.Motion.Lift == 0);
         yield return Until(1, () => t.Motion.Action == null);
         ptr.Clicks.Add(PointerClick.Double);
         yield return Until(1, () => t.Motion.Action == TagAction.Tilt && t.Motion.ActionProgress > 0.2);

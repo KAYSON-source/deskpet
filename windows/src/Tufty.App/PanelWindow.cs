@@ -91,6 +91,9 @@ sealed class PanelWindow
         catch (Exception e) when (e is COMException or TypeLoadException or PlatformNotSupportedException) { return false; }
         try
         {
+            // Server 的桌面体验可以报告透明可用、接受亚克力参数，实际却返回不透明填充。
+            using var os = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
+            if (os?.GetValue("InstallationType") is string kind && kind.StartsWith("Server", StringComparison.OrdinalIgnoreCase)) return false;
             using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
             if (k?.GetValue("EnableTransparency") is int v && v == 0) return false;
         }

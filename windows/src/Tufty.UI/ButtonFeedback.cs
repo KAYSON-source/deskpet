@@ -16,6 +16,11 @@ internal sealed class ButtonFeedback(Button button) : Adorner(button)
         DependencyProperty.RegisterAttached("Lift", typeof(bool), typeof(ButtonFeedback));
     public static void Lift(Button b) => b.SetValue(LiftProperty, true);
 
+    public static MultiTrigger WhenEnabled(DependencyProperty state) => new()
+    {
+        Conditions = { new Condition(UIElement.IsEnabledProperty, true), new Condition(state, true) }
+    };
+
     public static void Register()
     {
         EventManager.RegisterClassHandler(typeof(Button), MouseEnterEvent, new System.Windows.Input.MouseEventHandler(Attach), true);

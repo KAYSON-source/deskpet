@@ -119,9 +119,9 @@ public static class UI
         cp.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
         bd.AppendChild(cp);
         tpl.VisualTree = bd;
-        var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+        var hover = ButtonFeedback.WhenEnabled(UIElement.IsMouseOverProperty);
         hover.Setters.Add(new Setter(Border.BackgroundProperty, background(true, false), "bd"));
-        var press = new Trigger { Property = ButtonBase.IsPressedProperty, Value = true };
+        var press = ButtonFeedback.WhenEnabled(ButtonBase.IsPressedProperty);
         press.Setters.Add(new Setter(Border.BackgroundProperty, background(true, true), "bd"));
 
 
@@ -156,12 +156,12 @@ public static class UI
         tpl.VisualTree = bd;
         if (!selected)
         {
-            var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+            var hover = ButtonFeedback.WhenEnabled(UIElement.IsMouseOverProperty);
             hover.Setters.Add(new Setter(Border.BorderBrushProperty, DP.B(DP.Ink3.Opacity(0.6)), "bd"));
             hover.Setters.Add(new Setter(Border.BorderThicknessProperty, new Thickness(1), "bd"));
             tpl.Triggers.Add(hover);
         }
-        var press = new Trigger { Property = ButtonBase.IsPressedProperty, Value = true };
+        var press = ButtonFeedback.WhenEnabled(ButtonBase.IsPressedProperty);
 
         press.Setters.Add(new Setter(UIElement.OpacityProperty, 0.85, "bd"));
         tpl.Triggers.Add(press);
@@ -473,7 +473,17 @@ public static class UI
         onT.Setters.Add(new Setter(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Right, "knob"));
         var dis = new Trigger { Property = UIElement.IsEnabledProperty, Value = false };
         dis.Setters.Add(new Setter(UIElement.OpacityProperty, 0.45, "track"));
-        tpl.Triggers.Add(onT); tpl.Triggers.Add(dis);
+        // 描边在轨道内侧。静态高亮不会改变开关位置或缩小命中区。
+        var over = ButtonFeedback.WhenEnabled(UIElement.IsMouseOverProperty);
+        Brush edge = SystemParameters.HighContrast ? SystemColors.HighlightBrush : DP.B(DP.AccentText);
+        over.Setters.Add(new Setter(Border.BorderBrushProperty, edge, "track"));
+        over.Setters.Add(new Setter(Border.BorderThicknessProperty, new Thickness(1), "track"));
+        over.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(1), "knob"));
+        var down = ButtonFeedback.WhenEnabled(ButtonBase.IsPressedProperty);
+        down.Setters.Add(new Setter(Border.BorderBrushProperty, edge, "track"));
+        down.Setters.Add(new Setter(Border.BorderThicknessProperty, new Thickness(2), "track"));
+        down.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(0), "knob"));
+        tpl.Triggers.Add(onT); tpl.Triggers.Add(over); tpl.Triggers.Add(down); tpl.Triggers.Add(dis);
         tb.Template = tpl;
         tb.FocusVisualStyle = FocusRing(new CornerRadius(10));
         AutomationProperties.SetName(tb, label);
