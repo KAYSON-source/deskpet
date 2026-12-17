@@ -4,6 +4,10 @@
 
 **先解决差异，再开发新功能。** 当前保持六套默认造型和「奶油贴纸 + 轻液态玻璃」。T01、T02 暂缓。任务分支 `codex/win-parity-1217` 从 `529c2d3` 出发，以下记录覆盖 Windows 源码与隔离测试环境，不代表安装包已经发布。
 
+## 2026-12-18 召回复核
+
+跟班与召回 `8ad6c86` 已合入，Windows 仍需按 [WIN-01 与 WIN-02](WINDOWS_PLAN_2.md#pointer-panel-1218) 验证系统指针读取失败和原面板连续召回。照片 A 视觉验收单独跟踪，不随本轮合并。见 [Mac 回归记录](docs/qa/mac-boundary-1218.md)。
+
 ## 2026-12-17 Windows 实机反馈与审查
 
 [首轮 P0](https://github.com/KAYSON-source/deskpet/blob/b41ce1aca9c6b4f95c03c932f8d06ba7a3c42346/docs/qa/windows-p0-20261217-7a8ac8.md) 和 [T07 复测](https://github.com/KAYSON-source/deskpet/blob/891f9111b8f18b9caf69de7915a4a935fa21fc56/docs/qa/windows-t07-first-20261217-0d0e36.md) 均保留独立报告分支。P0 暂不放行。新交互参照[多宠物执行单](WINDOWS_PLAN_2.md#desktop-selection)，需独立验证，不能沿用旧基线的通过数。

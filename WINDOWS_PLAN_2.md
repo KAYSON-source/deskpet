@@ -136,6 +136,21 @@ Mac 的界面（`PetUI` 约 7400 行 + App 里的窗口）是最大的一块。�
 
 2026-12-16 · 对照主线 `2b71318`。本节更新了 12 月 12 日的分工和顺序。第 1–3、5–7 节保留当时的技术背景。每次开工先核对最新主线、[T06 进度](TUFTY_TASKS.md) 和 [Windows 差异清单](windows/MAC_GAPS.md)，已完成的部分直接复用。
 
+<a id="pointer-panel-1218"></a>
+
+### P0 · 指针读取失败与召回后连续操作（2026-12-18）
+
+[Windows Codex 提示词](docs/qa/windows-pointer-panel-prompt.txt) · [Mac 复测](docs/qa/mac-boundary-1218.md) · [已有跟班及召回验收](docs/qa/windows-desk-parity-20261218-de443e.md)
+
+本轮在 Mac 侧审查到两个 Windows 缺口，等待 Windows 端实测。基线为 main 的 `a91493a`，含 `8ad6c86`。先从最新主线确认是否已有后续实现。照片 A 的 `bd4e531` 和旧验收分支保持独立。
+
+| 任务 | 修改范围 | 必须证明 |
+| --- | --- | --- |
+| WIN-01 · 指针失效 | `Win32Desktop.Cursor`、`TagalongActor` 的指针采样和 `RecallTarget.Resolve`。检查 GetCursorPos 返回值，传递有效性，失败时不消费输出结构。跟班不追无效点，暂停期间不累积点击 | 失败但输出落在主屏内时仍回来源屏。正常读取 (0,0) 有效。来源屏消失时回可用主屏，无屏不移动。重连后自动恢复，无跳角、假点击或错误换屏 |
+| WIN-02 · 召回连续操作 | `DesktopSelection.Recall` 现在成功时调用 `Panel.Close()`。收起目标菜单，保持原面板和焦点。检查菜单失焦、重复命令、托盘刷新，详情页发起召回不得弹出主面板 | 打开一次，连续普通、指定屏、指针召回，再投喂、换宠、切换跟班和撤销。面板实例、所在屏、头像顺序保持，单击只触发一次。Esc、点外部、再点托盘及进入独立窗口仍按原规则关闭 |
+
+参考 [GetCursorPos 返回值](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getcursorpos)。用可控指针源分别覆盖读取失败、读取成功但点在屏外、合法原点。分别验证上下屏接缝、负坐标、任务栏与 DPI。不要把坐标失效测试当作 API 失败测试。用独立数据副本和受控窗口自测，不模拟系统输入。真人焦点、实际混合 DPI 与拔插未做时单列。
+
 <a id="panel-photo-v5"></a>
 
 ### P0 增量 · 托盘连续操作与照片裁剪 V5（2026-12-18）
