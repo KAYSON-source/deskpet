@@ -206,6 +206,7 @@ package struct DPMenuPanel: View {
         .padding(.top, 21).padding(.bottom, 20)
         .frame(width: Self.width)
         .foregroundStyle(StickerPalette.ink)
+        .background { PanelWash() }
         .dpGlass(cornerRadius: 25, sticker: true)
         .overlay {
             RoundedRectangle(cornerRadius: 25, style: .continuous)
@@ -235,7 +236,14 @@ package struct DPMenuPanel: View {
                         visibilityButton(Tr.s("panel.visibility.only"), "person.crop.circle", .showOnly(pet.id))
                     }
                 } else {
-                    StickerActions(pet: pet, concealed: false, perform: model.perform)
+                    VStack(alignment: .leading, spacing: 7) {
+                        StickerActions(pet: pet, concealed: false, perform: model.perform)
+                        if pet.status == .following {
+                            Text(Tr.s("panel.manage.followHint"))
+                                .font(DP.caption).foregroundStyle(StickerPalette.muted)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                 }
                 VStack(spacing: 0) {
                     DPDivider().padding(.bottom, 10)
@@ -273,7 +281,7 @@ package struct DPMenuPanel: View {
                             Text(model.concealed
                                  ? Tr.s("panel.visibility.restore", ["数量": String(model.onDeskCount)])
                                  : Tr.s("panel.visibility.pause"))
-                                .font(DP.text(13, .semibold)).foregroundStyle(StickerPalette.key)
+                                .font(DP.text(13, .semibold)).foregroundStyle(model.concealed ? StickerPalette.key : StickerPalette.muted)
                                 .padding(.horizontal, 10).frame(minHeight: 32).contentShape(Rectangle())
                         }
                         .buttonStyle(DPPressStyle(radius: 9))

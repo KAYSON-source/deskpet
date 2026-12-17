@@ -1,6 +1,10 @@
 {
   "说明": "메뉴 막대 패널: 선택한 펫, 빠른 버튼, 모든 펫 보이기 / 숨기기, 아래쪽 프로필 사진. 오른쪽 클릭 메뉴의 스타일, 꾸미기 하위 메뉴(‘내 펫’에서도 씀)",
   "panel.manage.title": "데스크톱 펫 관리",
+  "panel.manage.willShow": "표시 예정",
+  "panel.manage.willStore": "보관 예정",
+  "panel.manage.willHide": "잠시 숨길 예정",
+  "panel.manage.followHint": "따라다니는 중에는 바탕화면으로 전환해야 재우거나 불러올 수 있어요.",
   "panel.manage.all": "모두 선택",
   "panel.manage.empty": "기존 조합을 유지하고 모두 잠시 숨겨요.",
   "panel.manage.hint": "표시할 펫을 선택한 후 완료를 누르세요.",
