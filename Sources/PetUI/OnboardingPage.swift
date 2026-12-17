@@ -428,6 +428,7 @@ private struct TipRow: View {
             window.makeKeyAndOrderFront(nil)
             NSApp.activate()
         } else {
+            if PetStore.offscreenTest { window.alphaValue = 0; window.ignoresMouseEvents = true }
             window.orderFrontRegardless()
         }
     }

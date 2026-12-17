@@ -4,7 +4,7 @@
 
 2026-12-16 · 规划稿 v1 · 基线 [Build 271](https://github.com/KAYSON-source/deskpet/commit/e2781a7c52ed05c8e0f05e76f9fd3b47a40ad5e5) · [返回路线图](ROADMAP.md)
 
-**2026-12-16 双端分工**　Codex 负责 Mac 核心与界面，Claude 负责 Windows。Windows 保留现有角色，V07 / V08 已定稿为[奶油贴纸 + 轻液态玻璃](docs/design/panel-glass.png)。右图是默认界面，左图是纯色回退。参见[Windows 计划第 4 节 · Claude 执行单](WINDOWS_PLAN_2.md#4-claude-执行单)。Mac 已采用奶油贴纸小团子，照片宠物原图保持不变。
+**2026-12-16 双端分工**　Codex 负责 Mac 核心与界面，Claude 负责 Windows。默认角色按 [C 版执行单](WINDOWS_PLAN_2.md#dango-c) 更新，照片角色保持原样。V07 / V08 已定稿为[奶油贴纸 + 轻液态玻璃](docs/design/panel-glass.png)。右图是默认界面，左图是纯色回退。参见[Windows 计划第 4 节 · Claude 执行单](WINDOWS_PLAN_2.md#4-claude-执行单)。Mac 已接入 C 版六套造型、十二种表情与十四组动作，照片宠物原图保持不变。
 
 **第一批先看三个东西**　没上传照片时的默认团子、放在真实桌面大小下的六种造型、每天打开的菜单栏和托盘面板。让用户第一次打开就愿意留下它，上传照片后能认出自己选的主角，工作时随时找得到它、也能让它安静。
 

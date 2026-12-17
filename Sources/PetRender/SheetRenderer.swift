@@ -3,6 +3,21 @@ import PetCore
 
 /// 不开窗口，把每种造型的几个动作渲染到一张图里（外观检查 / 回归对比用）。一行一种造型，按 BodyCatalog 的顺序
 @MainActor package enum SheetRenderer {
+    /// 默认角色按 DangoFace 声明顺序输出 4×3，便于跨平台对照。
+    package static func dangoFaces() -> CGImage {
+        Bitmap.render(1360, 900) { c in
+            c.scaleBy(x: 2, y: 2)
+            for (i, face) in DangoFace.allCases.enumerated() {
+                c.saveGState()
+                c.translateBy(x: CGFloat(i % 4 * 170 + 85), y: CGFloat((2 - i / 4) * 150 + 16))
+                let pair = DangoSprites.head(face)
+                c.draw(pair.white.image, in: pair.white.rect)
+                c.draw(pair.color.image, in: pair.color.rect)
+                c.restoreGState()
+            }
+        }
+    }
+
     package static func render(_ assets: PetAssets, styles: [PetStyle] = BodyCatalog.all.map(\.id)) -> CGImage {
         let modes: [PetMode] = [.idle, .walking, .happy, .sleeping, .dragging, .falling, .eating, .excited, .docked]
         let cw = Int(K.winW), ch = Int(K.winH), sc = 2

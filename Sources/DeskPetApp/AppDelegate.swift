@@ -139,6 +139,7 @@ import PetVoice
         saveDesk()
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        if PetStore.offscreenTest { statusItem.isVisible = false }
         statusItem.button?.image = Self.statusImage()
         classicMenu.delegate = self
         classicMenu.autoenablesItems = false     // 做不了的项自己灰掉（不让它消失），见 menuNeedsUpdate
@@ -400,7 +401,7 @@ import PetVoice
     }
 
     private func putDefault() {
-        stage.add(id: nil, name: Tr.s("app.default_pet.name"), assets: DefaultPet.make(), style: .hoodie)
+        stage.add(id: nil, name: Tr.s("app.default_pet.name"), assets: DefaultPet.make(), style: settings.defaultPetStyle.template.id)
     }
 
     private func saveDesk() {
@@ -910,7 +911,12 @@ import PetVoice
     private func actor(_ sender: NSMenuItem) -> PetController? { sender.representedObject as? PetController }
 
     private func setStyle(_ a: PetController, _ s: PetStyle) {
-        guard let id = a.petID else { a.setStyle(s); return }
+        guard let id = a.petID else {
+            a.setStyle(s)
+            settings.defaultPetStyle = s
+            saveSettings()
+            return
+        }
         if persistStyle(id, s) { a.setStyle(s) }
     }
 

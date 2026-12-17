@@ -55,7 +55,7 @@ import PetSensors
         }
         move()
         if phase == 1 {
-            await about()
+            if PetStore.offscreenTest { print("离屏自测跳过系统关于窗口") } else { await about() }
             packs()
         }
     }

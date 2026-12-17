@@ -1,0 +1,253 @@
+import AppKit
+import PetCore
+
+/// 使用现有行为和物理时钟，不给照片表情的 3×3 编码增加新值。
+enum DangoExpression {
+    static func pick(_ s: RigState, style: PetStyle) -> DangoFace {
+        switch s.mode {
+        case .sleeping, .rolling: return .asleep
+        case .falling: return .surprised
+        case .dragging: return s.modeTime < 0.85 ? .surprised : .sad
+        case .stretching: return s.stretchAmount > 0.5 ? .laugh : .drowsy
+        case .eating: return abs(sin(s.modeTime * 13)) < 0.5 ? .speaking : .chewing
+        default: break
+        }
+        if s.talking && Expression.talk(s.t) == .small { return .speaking }
+        switch Expression.blink(s.t + s.blinkSeed) {
+        case .closed: return .asleep
+        case .half: return .drowsy
+        case .open: break
+        }
+        switch s.mode {
+        case .happy:
+            if s.modeTime < 0.44 { return .wink }
+            return s.modeTime > 1.32 ? .proud : .laugh
+        case .excited: return .eager
+        case .docked: return s.reveal > 0.5 ? .wink : .curious
+        case .lying: return .drowsy
+        case .sitting: return .curious
+        default:
+            if s.awaitingFood { return .eager }
+            if s.hungry { return .sad }
+            if s.mode == .idle && s.modeTime < 0.55 {
+                if style == .paper { return .wink }
+                if style == .mochi { return .asleep }
+            }
+            return .smile
+        }
+    }
+}
+
+/// C 版内置团子。图层沿用 StickerBody 的双层白边，所有关节坐标以脚底为原点。
+@MainActor final class DangoRig: PetRig {
+    let root = CALayer()
+    private let style: PetStyle
+    private let head = StickerPart(), torso = StickerPart(), tail = StickerPart()
+    private let arms = [StickerPart(), StickerPart()], legs = [StickerPart(), StickerPart()]
+    private let ears = [StickerPart(), StickerPart()], fold = StickerPart(), cookie = StickerPart()
+    private lazy var dressing = AccessoryLayers(host: head.color, neckScale: 0.72)
+    private let figure: Figure
+    private var cat: Bool { style == .cat }
+    private var blob: Bool { style == .mochi }
+    private var paper: Bool { style == .paper }
+    private var headBox = CGRect(x: -68, y: 56, width: 136, height: 117)
+    private var bodyBox = CGRect(x: -38, y: 0, width: 76, height: 64)
+    private var transform = CGAffineTransform.identity
+    private(set) var expression = DangoFace.smile
+    var headRect: CGRect { headBox.applying(transform) }
+    var hitRect: CGRect { bodyBox.applying(transform) }
+    var outfitShown: Outfit { dressing.shown }
+
+    init(_ style: PetStyle) {
+        self.style = style
+        let sprite = DangoSprites.head(.smile)
+        head.set(sprite)
+        if style == .mochi { bodyBox = CGRect(x: -59, y: 0, width: 118, height: 64) }
+        figure = Figure(head: (sprite.color.image, sprite.color.rect.offsetBy(dx: 0, dy: style == .cat || style == .mochi ? 56 : 61)),
+                        body: CGRect(x: -25, y: 0, width: 50, height: 58))
+        var layers = [StickerPart]()
+        if cat {
+            tail.set(DangoSprites.tail())
+            let ear = DangoSprites.ear()
+            for part in ears { part.set(ear) }
+            layers += [tail] + ears
+        }
+        if !blob {
+            let leg = DangoSprites.leg(style)
+            for part in legs { part.set(leg) }
+            layers += legs
+        }
+        torso.set(DangoSprites.torso(style))
+        let arm = DangoSprites.arm(style)
+        for part in arms { part.set(arm) }
+        layers += [torso, head] + arms
+        if paper {
+            fold.set(DangoSprites.fold())
+            layers.append(fold)
+        }
+        cookie.set(DangoSprites.cookie())
+        layers.append(cookie)
+        StickerBody(layers).add(to: root)
+        update(RigState(mode: .idle, t: 0, modeTime: 0, facing: 1, walkPhase: 0, squash: 1, swing: 0))
+    }
+
+    // 内置画稿与照片之间切换会由 PetController 重建骨架。
+    func setAssets(_ a: PetAssets) {}
+
+    func setOutfit(_ outfit: Outfit) {
+        let base = DangoSprites.head(.smile).color
+        let box = base.rect, k = StickerArt.scale
+        func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            CGPoint(x: (x-box.minX)*k, y: (box.maxY-y)*k)
+        }
+        let anchors = FaceAnchors(leftEye: point(-23,35), rightEye: point(23,35),
+                                  chin: point(0,0), faceWidth: 118*k)
+        dressing.update(outfit: outfit, image: base.image, anchors: anchors, size: box.size)
+    }
+
+    func update(_ s: RigState) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        let next = DangoExpression.pick(s, style: style)
+        if next != expression {
+            head.set(DangoSprites.head(next))
+            expression = next
+        }
+        let t = CGFloat(s.t), age = CGFloat(s.modeTime)
+        let breath = sin(t * 1.61), step = s.mode == .walking ? CGFloat(sin(s.walkPhase)) : 0
+        let sit = s.mode == .sitting ? s.ease() : 0
+        let rest = s.mode == .lying ? s.ease(0.42) : 0
+        let stretch = s.mode == .stretching ? s.stretchAmount : 0
+        let chew = s.mode == .eating ? abs(sin(age * 13)) : 0
+        let happy = s.mode == .happy
+        let wave = happy ? min(1,age*6) * min(1,max(0,(0.9-age)*5)) : 0
+        let jumpPhase = min(1, max(0,(age-0.61)/0.63))
+        let jump = happy ? 4 * jumpPhase * (1-jumpPhase) : 0
+        let brace = happy ? max(0,1-abs(age-0.6)*7,1-abs(age-1.25)*7) : 0
+        var bob = jump*21 + abs(step)*(blob ? 9 : 3)
+        var tilt = (cat ? 0.08 : 0) + breath*0.035 + sit*0.15 + wave*0.12
+        var lean = -step*0.04, neck: CGFloat = (cat || blob ? 56 : 61) + breath - 2*chew + 4*stretch
+        var turn = CGAffineTransform.identity
+        var squash = s.squash - 0.075*brace
+        if blob { squash += 0.035*breath - 0.06*abs(step) - 0.09*sit }
+        switch s.mode {
+        case .sleeping:
+            tilt = 0.24 + 0.03*breath
+            neck -= 4
+            squash -= 0.035
+        case .dragging:
+            lean = -0.23*s.swing
+            tilt -= 0.16*s.swing
+        case .excited:
+            bob += 4*abs(sin(t*7))
+            tilt += 0.1*sin(t*5)
+        case .docked:
+            lean = -s.facing*0.14
+            tilt -= s.facing*0.13
+        case .sitting:
+            if !blob && !cat { bob -= (s.perched ? 23 : 11)*sit }
+        case .lying:
+            neck -= (cat || blob ? 43 : 48)*rest
+            tilt = 0.045*breath
+        case .rolling:
+            turn = figure.grounded(s.rollAngle(radius: figure.center))
+            tilt = 0
+            neck = cat || blob ? 56 : 61
+        default: break
+        }
+        if s.talking { tilt += 0.035*sin(t*6) }
+        if paper {
+            lean += tilt*0.65 + step*0.1 + rest*0.9 - stretch*0.15
+            neck = 61
+            tilt = 0
+            if rest > 0 {
+                turn = figure.grounded(lean)
+                lean = 0
+            } else {
+                bob += 22*abs(lean)
+            }
+            fold.place(.zero, .identity)
+        }
+
+        let headTransform = CGAffineTransform(rotationAngle: tilt)
+        head.place(CGPoint(x: 0, y: neck), headTransform)
+        headBox = CGRect(x: -68, y: 0, width: 136, height: 117).applying(headTransform).offsetBy(dx: 0, dy: neck)
+        let bodyScale: CGFloat = paper ? 1.07 : (cat || blob ? 1 : 1.07) + breath*0.015 + stretch*0.055 - rest*0.78
+        torso.place(.zero, CGAffineTransform(scaleX: cat || blob ? 1 : 1.12, y: bodyScale))
+        if cat {
+            tail.place(CGPoint(x: 21, y: 13), CGAffineTransform(rotationAngle: 0.23*sin(t*2.6-0.6) - step*0.14))
+        }
+        for j in 0...1 {
+            let side: CGFloat = j == 0 ? -1 : 1
+            if cat {
+                var ear = CGPoint(x: 47*side, y: 88).applying(headTransform)
+                ear.y += neck
+                ears[j].place(ear, headTransform.rotated(by: side*0.045*sin(t*3)).scaledBy(x: side,y: 1))
+            }
+            let stride = max(0,step*side)
+            let lift = paper ? 0 : stride*(cat ? 3 : 6)
+            var kick = stride*(style == .uniform ? 0.76 : 0.4) + jump*0.43
+            if s.mode == .dragging { kick += 0.35*sin(t*10)*side + s.swing*0.4 }
+            if s.mode == .falling { kick += 0.25 }
+            var length: CGFloat = 1
+            if !cat && !paper {
+                kick += sit*(s.perched ? 0.08 : 0.48)
+                length -= sit*(s.perched ? 0.15 + side*0.14*sin(t*3.2) : 0.38)
+            }
+            if cat { kick += 0.45*sit }
+            if !blob {
+                legs[j].isHidden = rest > 0.55 && !paper
+                legs[j].place(CGPoint(x: side*(cat ? 25 : 11), y: 24+lift),
+                              CGAffineTransform(scaleX: side,y: length).rotated(by: paper ? 0 : kick))
+            }
+            var angle = 0.17 - step*side*(style == .uniform ? 0.72 : 0.43) + stretch*2.22 + jump*1.12
+            let waving = (s.mode == .docked && s.reveal > 0.5 && side == s.facing) ? 1 : wave
+            if side > 0 || s.mode == .docked { angle += waving*(2.22+0.36*sin(age*15)) }
+            switch s.mode {
+            case .dragging: angle = 0.42 + side*0.43*sin(t*9)
+            case .falling: angle = 1.7 + 0.15*sin(t*11)
+            case .eating: angle = -1.08 - chew*0.16
+            case .excited: angle = 1.02 + 0.17*breath
+            case .rolling: angle = -0.7
+            default: break
+            }
+            switch s.holding {
+            case .fan? where side < 0: angle = 1.6 + 0.25*sin(t*11)
+            case .sign? where side > 0: angle = 1.24
+            case .book?, .file?: angle = -1.05
+            case .keyboard?: angle = -0.58 + side*0.15*sin(t*17)
+            default: break
+            }
+            if paper { angle = 0.44 }
+            var hand = CGPoint(x: side*(cat ? 13 : 28), y: (cat ? 32 : 51) + stretch*3)
+            if s.mode == .eating { hand = CGPoint(x: side*27, y: 52) }
+            if cat && (waving > 0 || stretch > 0) { hand.y += 14*max(waving,stretch) }
+            if blob {
+                hand = CGPoint(x: side*23 + side*angle*5, y: 41+angle*6+breath)
+                if s.mode == .eating { hand = CGPoint(x: side*10,y: 45+chew) }
+                angle *= 0.25
+            }
+            if !paper && rest > 0 {
+                // 趴下时袖口藏在脸后，只露出手掌。
+                arms[j].color.zPosition = -1
+            } else {
+                arms[j].color.zPosition = 0
+            }
+            if !paper && rest > 0 {
+                hand.y += ((blob ? 8 : 31)-hand.y)*rest
+                hand.x += (side*28-hand.x)*rest
+                angle *= 1-rest
+            }
+            arms[j].place(hand, CGAffineTransform(scaleX: side,y: 1).rotated(by: angle))
+        }
+        cookie.isHidden = s.mode != .eating
+        if !cookie.isHidden {
+            cookie.place(CGPoint(x: 0, y: (cat || blob ? 48 : 52)+7*(1-chew)), CGAffineTransform(rotationAngle: chew*0.2))
+        }
+        // 与原有 128 点头宽一致，落地压缩固定脚底，点击区域跟着姿态走。
+        transform = turn.concatenating(CGAffineTransform(translationX: 0,y: bob))
+            .rotated(by: lean).scaledBy(x: 0.94*(2-squash), y: 0.94*squash)
+        root.setAffineTransform(transform)
+    }
+}

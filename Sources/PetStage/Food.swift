@@ -19,6 +19,7 @@ import PetRender
         view.item = self
         view.stage = stage
         applyPosition()
+        if PetStore.offscreenTest { panel.alphaValue = 0; panel.ignoresMouseEvents = true }
         panel.orderFrontRegardless()
     }
 

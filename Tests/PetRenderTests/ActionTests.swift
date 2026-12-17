@@ -100,3 +100,27 @@ func rollingAndLyingStayOnTheGround(_ style: PetStyle) {
         #expect(abs(f.points.map { $0.applying(t).y }.min()!) < 0.001)
     }
 }
+
+/// 默认角色用真实图层检查六套造型和十四组动作，包括说话和整圈翻滚。
+@MainActor @Test(arguments: BodyCatalog.all.map(\.id))
+func dangoMotionFitsWindow(_ style: PetStyle) {
+    var assets = bigAssets()
+    assets.isDango = true
+    let rig = RigFactory.make(style, assets)
+    let window = CGRect(x: 1, y: 1, width: K.winW-2, height: K.winH-2)
+    let modes: [PetMode] = [.idle, .walking, .happy, .eating, .sitting, .sleeping, .stretching,
+                            .happy, .dragging, .falling, .lying, .rolling, .docked, .idle]
+    for (index, mode) in modes.enumerated() {
+        for frame in 0..<(mode == .rolling ? 36 : 3) {
+            let age = Double(frame) * 0.1 + (index == 2 ? 0.2 : 0.77)
+            let phase = mode == .rolling ? Double(frame) : age * 4
+            let state = RigState(mode: mode, t: age, modeTime: age, facing: frame == 0 ? -1 : 1,
+                                 walkPhase: phase, squash: mode == .falling ? 1.23 : 1, swing: 0.9,
+                                 reveal: 1, perched: mode == .sitting && frame == 1, talking: index == 13)
+            let box = inkBox(rig, state)
+            #expect(!box.isEmpty && window.contains(box), "\(style) \(mode) \(frame) \(box)")
+            let visible = rig.headRect.union(rig.hitRect).offsetBy(dx: K.winW/2, dy: K.feetY)
+            #expect(visible.intersects(box))
+        }
+    }
+}

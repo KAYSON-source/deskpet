@@ -39,6 +39,8 @@ package enum PetDefaults {
 
 /// 一只桌宠需要的全部素材
 package struct PetAssets: @unchecked Sendable {   // CGImage 不可变
+    /// 只由内置素材工厂设置，不从照片或导入包推断。
+    package var isDango = false
     package var head: CGImage   // 抠好的头（带白色贴纸描边）
     package var body: CGImage   // 抠好的全身（带白色贴纸描边）
     package var shirt: RGB      // 从照片里取的衣服颜色 → Q版身体颜色

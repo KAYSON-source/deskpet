@@ -25,6 +25,11 @@ import PetStage
             print("自测会修改数据，只能在数据副本上跑：DESKPET_DATA_DIR=<副本目录> Tufty --self-test-actions")
             exit(2)
         }
+        // 自测自己发送离开和回来事件。真实键鼠空闲超过三分钟时，
+        // 不让系统的离开通知插进专注、打字等场景。只影响当前测试进程。
+        app.sensors.setEnabled("idle", false)
+        // 从非全屏开始。后面的用例会显式进入和退出全屏，验证两种通知策略。
+        stage.testFullscreen = false
         SelfTestWatchdog.arm("actions", seconds: 420)
         Task { @MainActor in
             await run()
@@ -119,6 +124,13 @@ import PetStage
         bar.wantsLayer = true
         bar.layer?.backgroundColor = NSColor(white: 0.88, alpha: 1).cgColor
         fake.contentView?.addSubview(bar)
+        if PetStore.offscreenTest {
+            // 保留窗口编号供平台检测，内容和阴影均不绘制。
+            fake.isOpaque = false
+            fake.hasShadow = false
+            fake.backgroundColor = .clear
+            bar.isHidden = true
+        }
         fake.orderFrontRegardless()          // 只放到前面，不变成键盘窗口
         stage.testPlatformWindows = [fake.windowNumber]
         let id = fake.windowNumber
@@ -456,7 +468,8 @@ import PetStage
         // 2. 截图：只派一只
         await reset()
         stage.dispatch(.screenshot, force: true)
-        check("截图只派一只去比耶", stage.lastDispatch.count == 1)
+        check("截图只派一只去比耶", stage.lastDispatch.count == 1,
+              "派出 \(stage.lastDispatch.count)，免打扰 \(stage.quiet.reasons)")
         if let (p, _) = stage.lastDispatch.first {
             await wait(200)
             check("比耶说「拍到我了吗」之类", ["咔嚓! 拍到我了吗", "茄子~", "要把我拍好看点!"].contains(p.lastSaid), p.lastSaid)
@@ -522,6 +535,10 @@ import PetStage
         check("休息时间到：不再安静", !stage.quiet.isQuiet)
         let breakLine = await waitUntil(3) { [a, b].contains { ["休息一下!", "起来动一动~", "休息时间到!"].contains($0.lastSaid) } }
         check("叫你起来动一动", breakLine, "a：\(a.lastSaid) b：\(b.lastSaid)")
+
+        // 休息事件分批到达。等第二只也放下书，否则迟到的休息事件会收起新键盘。
+        let finishedReading = await waitUntil(3) { [a, b].allSatisfy { $0.activity != .reading } }
+        check("两只都已结束专注", finishedReading)
 
         // 6. 打字：坐下敲小键盘
         await reset()

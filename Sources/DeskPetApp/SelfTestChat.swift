@@ -227,9 +227,17 @@ import PetVoice
 
         section("跟着它、收起")
         let f0 = app.chatWindow?.frame ?? .zero
-        let vf = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
-        a.recall(to: CGPoint(x: a.feet.x > vf.midX ? vf.minX + 300 : vf.maxX - 500, y: vf.minY))
-        ok = await waitUntil(2) { abs((app.chatWindow?.frame.minX ?? f0.minX) - f0.minX) > 50 }
+        // 输入框靠边会翻到宠物另一侧。按框的位置选远端，留在宠物所在的屏幕。
+        let vf = (NSScreen.screens.first { $0.frame.contains(a.feet) } ?? NSScreen.main ?? NSScreen.screens[0]).visibleFrame
+        let targetX = f0.midX > vf.midX ? vf.minX + 125 : vf.maxX - 125
+        a.recall(to: CGPoint(x: targetX, y: vf.minY))
+        ok = await waitUntil(2) {
+            guard let f = app.chatWindow?.frame else { return false }
+            let b = a.bodyFrame
+            let gap = max(f.minX + 16 - b.maxX, b.minX - (f.maxX - 16))
+            return abs(f.minX - f0.minX) > 50 && (-1...32).contains(gap)
+                && f.maxY > b.minY && f.minY < b.maxY
+        }
         check("它被挪走：输入框跟过去", ok, "\(f0) → \(app.chatWindow?.frame ?? .zero)")
         app.chatIdleOverride = AppDelegate.chatAwayAfter + 20
         ok = await waitUntil(1) { app.chatWindow == nil }

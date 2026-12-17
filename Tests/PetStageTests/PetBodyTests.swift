@@ -210,3 +210,15 @@ private func isSettled(_ e: BodyEvent) -> Bool { if case .landed(_, true) = e { 
     #expect(xs.count == 6)
     #expect(xs.first! >= small.minX + 100 && xs.last! <= small.maxX - 100)
 }
+
+@Test func walkingTracksSmallDockHeightChanges() {
+    let b = PetBody()
+    b.place(at: CGPoint(x: 700, y: 62))
+    for y in [62, 60, 63, 60] {
+        let area = screen.offsetBy(dx: 0, dy: CGFloat(y))
+        let events = b.step(dt: frame, now: 0, mode: .walking, goal: .wander(900), area: area, shape: shape)
+        #expect(events.isEmpty)
+        #expect(b.feet.y == area.minY)
+    }
+    #expect(b.feet.x > 700)
+}

@@ -100,6 +100,15 @@ import PetUI
         check("跳过：窗口关了", !w.isShown && app.onboardingWindow == nil)
         check("记下来了，以后不再自动打开", saved.onboarded)
         check("团子还在", app.stage.actors.count == 1 && app.stage.actors[0].petID == nil)
+        for template in BodyCatalog.all {
+            let id = AppDelegate.defaultPetID
+            app.perform(.setStyle(id, template.id))
+            let actor = app.actor(for: id)
+            check("默认造型切换、存盘和预览 \(template.id.rawValue)",
+                  actor?.style == template.id && actor?.currentAssets.isDango == true &&
+                  saved.defaultPetStyle == template.id && app.portrait(id, style: template.id) != nil)
+        }
+        app.perform(.setStyle(AppDelegate.defaultPetID, .hoodie))
         check("下次启动不会再弹", !AppSettings.needsOnboarding(saved, petCount: app.store.listPets().count))
 
         section("从菜单再看一遍")
@@ -143,6 +152,7 @@ import PetUI
         let pets = app.store.listPets()
         check("原图已独立保存", pets.first.flatMap { app.store.sourcePhotoURL($0.id) }.flatMap(Bitmap.loadCG) != nil)
         check("做好了第一只", pets.count == 1, "\(pets.count)")
+        check("照片桌宠继续使用原图", app.stage.actors.first?.currentAssets.isDango == false)
         check("团子让位：桌面上是新的那只", app.stage.actors.count == 1 && app.stage.actors[0].petID == pets.first?.id)
         check("以后启动不会再弹介绍", !AppSettings.needsOnboarding(saved, petCount: pets.count) && saved.onboarded)
     }
