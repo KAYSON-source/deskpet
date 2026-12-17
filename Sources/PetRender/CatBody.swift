@@ -50,17 +50,17 @@ final class CatBodyPainter {
 
     func sprites() -> Sprites {
         let body = Self.bodyPath()
-        let b = StickerArt.pair([body]) { c in self.drawBody(body, c) }.offset(CGPoint(x: -Self.bodyPivot.x, y: -Self.bodyPivot.y))
+        let b = StickerArt.pair([body], scale: StickerArt.photoScale) { c in self.drawBody(body, c) }.offset(CGPoint(x: -Self.bodyPivot.x, y: -Self.bodyPivot.y))
         func paw(_ side: CGFloat) -> StickerPair {
             let (leg, foot) = Self.pawPaths(side)
-            return StickerArt.pair([leg, foot]) { c in self.drawPaw(leg, foot, side, c) }
+            return StickerArt.pair([leg, foot], scale: StickerArt.photoScale) { c in self.drawPaw(leg, foot, side, c) }
         }
         func hind(_ side: CGFloat) -> StickerPair {
             let (thigh, foot) = Self.hindPaths(side)
-            return StickerArt.pair([thigh, foot]) { c in self.drawHind(thigh, foot, side, c) }
+            return StickerArt.pair([thigh, foot], scale: StickerArt.photoScale) { c in self.drawHind(thigh, foot, side, c) }
         }
         let tail = Self.tailPath()
-        let t = StickerArt.pair([tail]) { c in self.drawTail(tail, c) }
+        let t = StickerArt.pair([tail], scale: StickerArt.photoScale) { c in self.drawTail(tail, c) }
         return Sprites(body: b, pawL: paw(-1), pawR: paw(1), hindL: hind(-1), hindR: hind(1), tail: t)
     }
 
@@ -150,6 +150,7 @@ final class CatBodyPainter {
         }
         c.strokePath()
         StickerArt.neckShadow(at: CGPoint(x: 0, y: CatBodyPainter.neckY + 2), radius: 28, c)
+        PhotoDetails.bell(c)
         c.restoreGState()
         StickerArt.stroke(body, col.line, c)
     }
@@ -211,6 +212,7 @@ final class CatBodyPainter {
 @MainActor final class CatRig: PetRig {
     let root = CALayer()
     private let head = HeadLayer()
+    private let ears = CALayer()
     private let tail = StickerPart(), hindL = StickerPart(), hindR = StickerPart(), body = StickerPart()
     private let pawL = StickerPart(), pawR = StickerPart()
     private let template: BodyTemplate
@@ -219,7 +221,10 @@ final class CatBodyPainter {
     private var tilted = CGAffineTransform.identity
     var headRect: CGRect { head.rect(neckY: neckY).applying(tilted) }
     var faceShown: Int? { head.faceShown }
-    func setOutfit(_ o: Outfit) { head.outfit = o }
+    func setOutfit(_ o: Outfit) {
+        head.outfit = o
+        ears.isHidden = o.hat != nil
+    }
     var outfitShown: Outfit { head.outfitShown }
     var hitRect: CGRect { CGRect(x: -36, y: 0, width: 72, height: neckY + 8).applying(tilted) }
     private var figure = Figure(head: nil, body: .zero)
@@ -230,13 +235,18 @@ final class CatBodyPainter {
         let parts = StickerBody([tail, body, hindL, hindR, pawL, pawR])
         parts.add(to: root)
         head.layer.position = CGPoint(x: 0, y: neckY)
+        ears.name = "photo.cat.ears"
+        ears.anchorPoint = head.layer.anchorPoint
+        root.addSublayer(ears)
         root.addSublayer(head.layer)
         setAssets(assets)
         pose(CatPose())
     }
 
     func setAssets(_ a: PetAssets) {
-        head.set(a.head, face: a.face)
+        head.set(a.head, face: a.face, maxW: 99, maxH: 96)
+        ears.bounds = head.layer.bounds
+        ears.contents = PhotoDetails.ears(size: head.size)
         figure = Figure(head: (a.head, head.rect(neckY: neckY)), body: CatBodyPainter.bodyPath().boundingBox)   // 不算尾巴
         let sp = CatBodyPainter(main: template.main.resolve(shirt: a.shirt), accent: template.accent.resolve(shirt: a.shirt)).sprites()
         body.set(sp.body); tail.set(sp.tail)
@@ -365,6 +375,8 @@ final class CatBodyPainter {
         pose(p)
         head.layer.position = CGPoint(x: 0, y: neckY + headDY)
         head.layer.setAffineTransform(CGAffineTransform(rotationAngle: tilt))
+        ears.position = head.layer.position
+        ears.transform = head.layer.transform
         head.express(s)
         root.setAffineTransform(turn.concatenating(CGAffineTransform(translationX: 0, y: bob)).rotated(by: lean)
             .scaledBy(x: 2 - s.squash, y: s.squash))

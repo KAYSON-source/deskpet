@@ -103,3 +103,18 @@ private func assets(anchors: FaceAnchors?) -> PetAssets {
     let dressed = Portrait.render(a, style: .paper, outfit: Outfit(hat: .party), scale: 1)!
     #expect(dressed.height > bare.height)     // 派对帽从头顶冒出来
 }
+
+@MainActor @Test func photoEarsFollowHeadAndYieldToHats() throws {
+    let img = head()
+    let assets = PetAssets(head: img, body: img, shirt: PetDefaults.shirt, skin: PetDefaults.skin, hasFace: true)
+    let rig = RigFactory.make(.cat, assets)
+    let ears = try #require(rig.root.sublayers?.first { $0.name == "photo.cat.ears" })
+    let face = try #require(rig.root.sublayers?.last)
+    rig.update(RigState(mode: .walking, t: 1, modeTime: 1, facing: 1, walkPhase: 2, squash: 1, swing: 0.4))
+    #expect(ears !== face && ears.position == face.position && ears.bounds == face.bounds)
+    #expect(CATransform3DEqualToTransform(ears.transform, face.transform))
+    rig.setOutfit(Outfit(hat: .cap))
+    #expect(ears.isHidden)
+    rig.setOutfit(Outfit())
+    #expect(!ears.isHidden)
+}

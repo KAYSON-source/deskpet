@@ -56,7 +56,7 @@ struct ChibiPalette {
         case .tracksuit:     // 小白鞋
             shoe = RGB(r: 0.97, g: 0.97, b: 0.96).cg; shoeLine = RGB(r: 0.58, g: 0.60, b: 0.64).cg
         default:
-            shoe = RGB(r: 0.32, g: 0.26, b: 0.27).cg; shoeLine = RGB(r: 0.2, g: 0.16, b: 0.17).cg
+            shoe = RGB(r: 1, g: 0.96, b: 0.89).cg; shoeLine = RGB(r: 0.53, g: 0.38, b: 0.29).cg
         }
         cord = lum > 0.78 ? shirt.scaled(0.55).cg : CGColor(gray: 0.97, alpha: 1)
         // 领带和外套颜色太接近（藏青衬衫配藏青西装）就把领带调亮，免得看不见
@@ -86,7 +86,7 @@ struct ChibiSprites {
 /// 每个部件只在换颜色时画一次，之后每一帧只是由 Core Animation 转动、移动这些图（不占 CPU）。
 /// 坐标原点 = 脚底中心，y 向上，单位是点。
 final class ChibiBodyPainter {
-    static let scale = StickerArt.scale
+    static let scale = StickerArt.photoScale
 
     // 尺寸
     static let hemY: CGFloat = 20            // 衣服下摆（下面露出一截裤腿）
@@ -119,10 +119,10 @@ final class ChibiBodyPainter {
         let legs = [-1 as CGFloat, 1].map { Leg(side: $0) }
         let arm = Arm()
         // 身体是按脚底坐标画的，换成以支点（下摆中心）为原点
-        let t = StickerArt.pair([torso]) { c in self.drawTorso(torso, c) }
+        let t = StickerArt.pair([torso], scale: StickerArt.photoScale) { c in self.drawTorso(torso, c) }
             .offset(CGPoint(x: -Self.torsoPivot.x, y: -Self.torsoPivot.y))
-        let l = legs.map { leg in StickerArt.pair(leg.parts) { c in self.drawLeg(leg, c) } }
-        let a = StickerArt.pair(arm.parts) { c in self.drawArm(arm, c) }
+        let l = legs.map { leg in StickerArt.pair(leg.parts, scale: StickerArt.photoScale) { c in self.drawLeg(leg, c) } }
+        let a = StickerArt.pair(arm.parts, scale: StickerArt.photoScale) { c in self.drawArm(arm, c) }
         return ChibiSprites(torso: t.color, torsoWhite: t.white, legL: l[0].color, legLWhite: l[0].white,
                             legR: l[1].color, legRWhite: l[1].white, arm: a.color, armWhite: a.white)
     }
@@ -186,6 +186,15 @@ final class ChibiBodyPainter {
         case .tracksuit: drawTracksuitFront(box, c)
         default: drawHoodieFront(box, c)
         }
+        if pal.outfit == .hoodie {
+            // 双层帽沿留在肩部裁切范围内，避免手臂抬起时露出断口。
+            let rim = CGMutablePath()
+            rim.move(to: CGPoint(x: -21, y: 46))
+            rim.addQuadCurve(to: CGPoint(x: 0, y: 48), control: CGPoint(x: -15, y: 56))
+            rim.addQuadCurve(to: CGPoint(x: 21, y: 46), control: CGPoint(x: 15, y: 56))
+            StickerArt.stroke(rim, pal.shirtLine, c, width: 6)
+            StickerArt.stroke(rim, pal.shirtTop, c, width: 4)
+        }
         // 头在肩膀上投下的软影子
         StickerArt.neckShadow(at: CGPoint(x: 0, y: box.maxY + 1), c)
         c.restoreGState()
@@ -193,6 +202,7 @@ final class ChibiBodyPainter {
         StickerArt.stroke(torso, pal.shirtLine, c)
 
         if pal.outfit == .hoodie {
+            PhotoDetails.star(c)
             // 两根帽绳，从下巴底下垂下来
             for x: CGFloat in [-5.5, 5.5] {
                 c.setStrokeColor(pal.cord)
@@ -269,8 +279,8 @@ final class ChibiBodyPainter {
         c.addLine(to: CGPoint(x: 4, y: box.minY - 1))
         c.strokePath()
         // 扣子
-        c.setFillColor(pal.shirtLine)
-        c.fillEllipse(in: CGRect(x: 2.6, y: 25.5, width: 2.8, height: 2.8))
+        c.setFillColor(CGColor(red: 0.93, green: 0.74, blue: 0.45, alpha: 1))
+        c.fillEllipse(in: CGRect(x: 2.6, y: 25.5, width: 3.1, height: 3.1))
         // 口袋盖
         for side: CGFloat in [-1, 1] {
             c.move(to: CGPoint(x: side * 9, y: 26)); c.addLine(to: CGPoint(x: side * 19, y: 26.5))
@@ -344,7 +354,16 @@ final class ChibiBodyPainter {
 
         StickerArt.fill(l.shoe, pal.shoe, c)
         let sb = l.shoe.boundingBox
-        if pal.outfit == .tracksuit {
+        if pal.outfit == .hoodie {
+            c.saveGState()
+            c.addPath(l.shoe); c.clip()
+            c.setFillColor(pal.shoeLine.copy(alpha: 0.32)!)
+            c.fill(CGRect(x: sb.minX, y: sb.minY, width: sb.width, height: 2.8))
+            for x: CGFloat in [-2, 1] {
+                c.fill(CGRect(x: sb.midX + x, y: sb.midY, width: 1.2, height: 3.5))
+            }
+            c.restoreGState()
+        } else if pal.outfit == .tracksuit {
             // 小白鞋：鞋底一道色边
             c.saveGState()
             c.addPath(l.shoe); c.clip()
@@ -381,14 +400,16 @@ final class ChibiBodyPainter {
         StickerArt.fill(a.sleeve, pal.shirtBottom, c)
         switch pal.outfit {
         case .tracksuit:
-            // 袖子上半截是色块，中间一道白条
+            // 双白条随袖子整体摆动
             c.saveGState()
             c.addPath(a.sleeve); c.clip()
             c.setFillColor(pal.accent)
-            c.fill(CGRect(x: -8, y: -9, width: 16, height: 18))
+            c.fill(CGRect(x: -8, y: -13, width: 16, height: 22))
             c.setStrokeColor(pal.inner)
             c.setLineWidth(1.6)
-            c.move(to: CGPoint(x: 0, y: 6)); c.addLine(to: CGPoint(x: 0, y: -18))
+            for x: CGFloat in [-1.8, 1.8] {
+                c.move(to: CGPoint(x: x, y: 6)); c.addLine(to: CGPoint(x: x, y: -13))
+            }
             c.strokePath()
             c.restoreGState()
         case .suit:
@@ -396,12 +417,19 @@ final class ChibiBodyPainter {
             c.saveGState()
             c.addPath(a.sleeve); c.clip()
             c.setFillColor(pal.inner)
-            c.fill(CGRect(x: -8, y: -20, width: 16, height: 5.2))
+            c.fill(CGRect(x: -8, y: -19, width: 16, height: 7))
             c.restoreGState()
-        default: break
+        default:
+            c.saveGState()
+            c.addPath(a.sleeve); c.clip()
+            c.setFillColor(pal.shirtRib)
+            c.fill(CGRect(x: -9, y: -17, width: 18, height: 6))
+            c.restoreGState()
         }
         StickerArt.stroke(a.sleeve, pal.shirtLine, c)
         StickerArt.fill(a.hand, pal.skin, c)
+        c.setFillColor(CGColor(gray: 1, alpha: 0.19))
+        c.fillEllipse(in: CGRect(x: -4, y: -20, width: 7, height: 5))
         StickerArt.stroke(a.hand, pal.skinLine, c)
     }
 }

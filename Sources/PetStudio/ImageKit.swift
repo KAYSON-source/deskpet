@@ -67,7 +67,7 @@ package enum ImageKit {
     }
 
     /// 给抠图加一圈白色"贴纸"描边 + 淡淡的投影，抠得不完美的边缘也会显得干净可爱
-    static func sticker(_ img: CGImage, outline r: CGFloat) -> CGImage {
+    static func sticker(_ img: CGImage, outline r: CGFloat, neck: Bool = false) -> CGImage {
         let w = img.width, h = img.height
         let rect = CGRect(x: 0, y: 0, width: w, height: h)
         let silhouette = Bitmap.render(w, h) { c in
@@ -90,6 +90,19 @@ package enum ImageKit {
             }
             c.endTransparencyLayer()
             c.setShadow(offset: .zero, blur: 0, color: nil)
+            // 仅淡化下巴正中的白边，照片本身最后原样覆盖。衣领在这里和下巴接合。
+            if neck {
+                c.saveGState()
+                c.setBlendMode(.destinationOut)
+                let center = CGPoint(x: o + CGFloat(w) / 2, y: o)
+                let fade = CGGradient(colorsSpace: CGColorSpaceCreateDeviceGray(),
+                                      colors: [CGColor(gray: 0, alpha: 0.94), CGColor(gray: 0, alpha: 0)] as CFArray,
+                                      locations: [0, 1])!
+                let radius = min(CGFloat(w) * 0.24, CGFloat(h) * 0.23)
+                c.drawRadialGradient(fade, startCenter: center, startRadius: radius * 0.58,
+                                     endCenter: center, endRadius: radius, options: .drawsBeforeStartLocation)
+                c.restoreGState()
+            }
             c.draw(img, in: CGRect(x: o, y: o, width: CGFloat(w), height: CGFloat(h)))
         }
     }
