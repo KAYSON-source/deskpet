@@ -16,7 +16,7 @@ import PetRender
     package private(set) var style: PetStyle
     private(set) var assets: PetAssets
     /// 抠好的头（界面里当头像用）
-    package var headImage: CGImage { assets.head }
+    package var headImage: CGImage { Portrait.avatar(assets, style: style) }
     /// 照片头现在是第几张表情（眼睛 × 3 + 嘴）；还没有表情图时 nil（自测用）
     package var faceShown: Int? { rig.faceShown }
     /// 戴着的装扮（档案里的）；换造型时跟着换过去

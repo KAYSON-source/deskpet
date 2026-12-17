@@ -38,8 +38,49 @@ enum DangoExpression {
     }
 }
 
+/// 根据动作时钟保留离开上一姿势时的幅度，低帧率和快照也能在同一时刻到达终点。
+struct DangoMotion {
+    struct Pose {
+        var sit, rest, sleep, stride, perch: CGFloat
+        static let neutral = Pose(sit: 0, rest: 0, sleep: 0, stride: 0, perch: 0)
+    }
+    private var previous: PetMode?
+    private var start = Pose.neutral
+    private var current = Pose.neutral
+
+    mutating func sample(_ s: RigState) -> Pose {
+        if previous != s.mode {
+            start = current
+            previous = s.mode
+        }
+        switch s.mode {
+        case .idle, .walking, .sitting, .sleeping, .lying:
+            let blend = s.ease(s.mode == .lying ? 0.42 : s.mode == .sitting ? 0.30 : 0.22)
+            func mix(_ from: CGFloat, _ to: CGFloat) -> CGFloat { from + (to - from) * blend }
+            current = Pose(sit: mix(start.sit, s.mode == .sitting ? 1 : 0),
+                           rest: mix(start.rest, s.mode == .lying ? 1 : 0),
+                           sleep: mix(start.sleep, s.mode == .sleeping ? 1 : 0),
+                           stride: mix(start.stride, s.mode == .walking ? CGFloat(sin(s.walkPhase)) : 0),
+                           perch: mix(start.perch, s.mode == .sitting && s.perched ? 1 : 0))
+        default:
+            current = .neutral
+        }
+        return current
+    }
+
+    /// 闲下来才歪头，双耳轻抖两次。说话、等吃和拿道具时让出动作。
+    static func attention(_ s: RigState) -> CGFloat {
+        guard s.mode == .idle, !s.hungry, !s.awaitingFood, !s.talking, s.holding == nil else { return 0 }
+        let phase = (s.modeTime + (s.variant == 0 ? 0 : 0.65)).truncatingRemainder(dividingBy: 8)
+        guard phase > 1.6 && phase < 3.2 else { return 0 }
+        let wave = sin((phase - 1.6) * Double.pi / 1.6)
+        return CGFloat(wave * wave)
+    }
+}
+
 /// C 版内置团子。图层沿用 StickerBody 的双层白边，所有关节坐标以脚底为原点。
 @MainActor final class DangoRig: PetRig {
+    private var motion = DangoMotion()
     let root = CALayer()
     private let style: PetStyle
     private let head = StickerPart(), torso = StickerPart(), tail = StickerPart()
@@ -115,9 +156,10 @@ enum DangoExpression {
             expression = next
         }
         let t = CGFloat(s.t), age = CGFloat(s.modeTime)
-        let breath = sin(t * 1.61), step = s.mode == .walking ? CGFloat(sin(s.walkPhase)) : 0
-        let sit = s.mode == .sitting ? s.ease() : 0
-        let rest = s.mode == .lying ? s.ease(0.42) : 0
+        let pose = motion.sample(s)
+        let attention = DangoMotion.attention(s)
+        let breath = sin(t * 1.61), step = pose.stride
+        let sit = pose.sit, rest = pose.rest
         let stretch = s.mode == .stretching ? s.stretchAmount : 0
         let chew = s.mode == .eating ? abs(sin(age * 13)) : 0
         let happy = s.mode == .happy
@@ -131,11 +173,15 @@ enum DangoExpression {
         var turn = CGAffineTransform.identity
         var squash = s.squash - 0.075*brace
         if blob { squash += 0.035*breath - 0.06*abs(step) - 0.09*sit }
+        tilt += (0.24 + 0.03*breath - tilt) * pose.sleep
+        neck -= 4 * pose.sleep
+        squash -= 0.035 * pose.sleep
+        if !blob && !cat { bob -= 11*sit + 12*pose.perch }
+        neck -= (cat || blob ? 43 : 48)*rest
+        tilt += (0.045*breath - tilt)*rest
+        tilt += attention * (s.variant == 0 ? 0.105 : -0.105)
+        if blob { squash -= 0.047 * attention }
         switch s.mode {
-        case .sleeping:
-            tilt = 0.24 + 0.03*breath
-            neck -= 4
-            squash -= 0.035
         case .dragging:
             lean = -0.23*s.swing
             tilt -= 0.16*s.swing
@@ -145,11 +191,6 @@ enum DangoExpression {
         case .docked:
             lean = -s.facing*0.14
             tilt -= s.facing*0.13
-        case .sitting:
-            if !blob && !cat { bob -= (s.perched ? 23 : 11)*sit }
-        case .lying:
-            neck -= (cat || blob ? 43 : 48)*rest
-            tilt = 0.045*breath
         case .rolling:
             turn = figure.grounded(s.rollAngle(radius: figure.center))
             tilt = 0
@@ -183,7 +224,7 @@ enum DangoExpression {
             if cat {
                 var ear = CGPoint(x: 47*side, y: 88).applying(headTransform)
                 ear.y += neck
-                ears[j].place(ear, headTransform.rotated(by: side*0.045*sin(t*3)).scaledBy(x: side,y: 1))
+                ears[j].place(ear, headTransform.rotated(by: side*(0.045*sin(t*3) + 0.16*attention*sin(age*8))).scaledBy(x: side,y: 1))
             }
             let stride = max(0,step*side)
             let lift = paper ? 0 : stride*(cat ? 3 : 6)
@@ -192,8 +233,8 @@ enum DangoExpression {
             if s.mode == .falling { kick += 0.25 }
             var length: CGFloat = 1
             if !cat && !paper {
-                kick += sit*(s.perched ? 0.08 : 0.48)
-                length -= sit*(s.perched ? 0.15 + side*0.14*sin(t*3.2) : 0.38)
+                kick += 0.48*sit - 0.40*pose.perch
+                length -= 0.38*sit + pose.perch*(side*0.14*sin(t*3.2) - 0.23)
             }
             if cat { kick += 0.45*sit }
             if !blob {

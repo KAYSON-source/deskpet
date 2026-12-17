@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/design/tufty.png" width="100%" alt="Tufty · 让照片里的朋友，住进桌面。支持 macOS 和 Windows">
+  <img src="docs/design/dango-c/banner.png" width="100%" alt="Tufty · 让照片里的朋友，住进桌面。支持 macOS 和 Windows">
 </p>
 
 <p align="center">
@@ -20,10 +20,10 @@
 
 第一次打开，团子就住在桌面上了。拖起它轻轻一甩，看看落地时会弹几下。等你忙起来，它会躲到屏幕边上，留半个脑袋等你回来。
 
-| <img src="site/img/typing.png" width="108" alt="团子敲键盘"> | <img src="site/img/mochi.png" width="108" alt="圆滚滚的团子"> | <img src="site/img/perched.png" width="108" alt="团子坐在窗口边"> |
-|:---:|:---:|:---:|
-| **一起专注** | **换个模样** | **陪你工作** |
-| 开个 25 分钟番茄钟 | 从小猫到西装，试试六种造型 | 在窗口边坐坐，或跟着指针走 |
+<p align="center">
+  <img width="22%" src="site/img/typing.png" alt="团子坐下敲键盘">　　<img width="22%" src="site/img/sleep.png" alt="团子闭眼打盹">　　<img width="22%" src="site/img/perched.png" alt="团子坐在窗边晃脚">
+</p>
+<p align="center"><strong>陪你敲键盘　 ·　 打个盹　 ·　 坐在窗边晃晃脚</strong></p>
 
 界面支持简体中文、英语和韩语。照片抠图在本机完成。可选的联网 AI 对话会向所配置的服务发送对话内容。
 
@@ -99,7 +99,15 @@ App 图标是用代码画的（现在用的是 `Sources/DeskPetApp/AppIconFlat.s
 
 ## 造型
 
-新建的时候选，以后在「我的桌宠」详情里、右键菜单「造型」里随时换：
+在 Mac 上，默认团子有六套造型。右键点它，选「造型」就能换装，下次打开还会穿着你选的那套。
+
+<p align="center">
+  <img src="docs/design/dango-c/motion.gif" width="100%" alt="Mac 版团子的六套造型。上排是蓝卫衣、西装、校服，下排是橘猫、糯米团子、纸片人。">
+</p>
+
+[静态造型图](docs/design/dango-c/looks.png) · [十二种表情](docs/design/dango-c/faces.png) · [Windows 版移植进度](WINDOWS_PLAN_2.md#dango-c)
+
+用自己的照片创建桌宠时，也可以从这六种造型中选。下面是照片版的配色规则。
 
 | 造型 | 样子 | 颜色 |
 |---|---|---|

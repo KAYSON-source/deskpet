@@ -914,6 +914,7 @@ import PetVoice
         guard let id = a.petID else {
             a.setStyle(s)
             settings.defaultPetStyle = s
+            if chatPet === a { chatWindow?.model.head = a.headImage }
             saveSettings()
             return
         }

@@ -72,7 +72,7 @@ import PetUI
         }
         pets.sort { ($0.status == .onDesk ? 0 : 1) < ($1.status == .onDesk ? 0 : 1) }
         if pets.isEmpty {
-            pets = [DPPetInfo(name: "团子", head: DefaultPet.make().head, hunger: 72, affection: 38, status: .onDesk)]
+            pets = [DPPetInfo(name: "团子", head: Portrait.avatar(DefaultPet.make(), style: store.loadSettings().defaultPetStyle), hunger: 72, affection: 38, status: .onDesk)]
         }
         for dark in [false, true] {
             guard let img = DesignSampleWindow.render(pets: pets, dark: dark) else { print("渲染失败"); continue }
