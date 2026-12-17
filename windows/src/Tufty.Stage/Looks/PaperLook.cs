@@ -123,7 +123,7 @@ public sealed class PaperLook : IPetLook
         // 整张照片换表情；大图先高质量缩到「屏幕大小 × 2」，每帧再画就便宜了
         int face = sprites.HasFace ? Expression.Index(s) : 0;
         FaceShown = sprites.HasFace ? face : null;
-        var sprite = sprites.Get(face, (int)Math.Ceiling(w * unit * 2), (int)Math.Ceiling(h * unit * 2));
+        var sprite = sprites.Get(face, (int)Math.Ceiling(w * Math.Max(3, unit * 2)), (int)Math.Ceiling(h * Math.Max(3, unit * 2)));
         float u = (float)unit;
         c.Save();
         Root = c.TotalMatrix

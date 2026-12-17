@@ -56,7 +56,7 @@ public static class ImageKit
     }
 
     /// 给抠图加一圈白色「贴纸」描边 + 淡淡的投影，抠得不完美的边缘也会显得干净可爱。画布四周各加 2r
-    public static Pixels Sticker(Pixels px, double outline)
+    public static Pixels Sticker(Pixels px, double outline, bool neck = false)
     {
         float r = (float)outline;
         int w = px.W, h = px.H, pad = (int)(r * 2);
@@ -79,6 +79,16 @@ public static class ImageKit
                     c.DrawImage(silhouette, o + (float)Math.Cos(a) * radius, o + (float)Math.Sin(a) * radius, Linear);
                 }
             c.Restore();
+            if (neck)
+            {
+                // 在照片覆盖前只淡化下巴中央的白描边及投影。保持原照片的预乘透明度。
+                float radius = Math.Min(w * .24f, h * .23f);
+                var center = new SKPoint(o + w / 2f, o + h);
+                using var fade = SKShader.CreateRadialGradient(center, radius,
+                    [SKColors.Black.WithAlpha(240), SKColors.Transparent], [.58f, 1f], SKShaderTileMode.Clamp);
+                using var erase = new SKPaint { Shader = fade, BlendMode = SKBlendMode.DstOut };
+                c.DrawCircle(center, radius, erase);
+            }
             c.DrawImage(img, o, o, SKSamplingOptions.Default);
         });
     }

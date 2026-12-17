@@ -29,6 +29,7 @@ public sealed class CatLook : IPetLook
     readonly HeadArt head;
     readonly StickerParts parts;            // 从后往前：尾巴、身子、左后腿、右后腿、左前爪、右前爪
     readonly Figure figure;
+    readonly SKPoint[] earTips;
     readonly SKMatrix[] place = new SKMatrix[6];
     readonly bool[] shown = [true, true, true, true, true, true];
 
@@ -45,7 +46,7 @@ public sealed class CatLook : IPetLook
         sock = new Rgb(1, 0.97, 0.93).Sk();
         sockLine = Tone.Mix(Tone.Line(main), Tone.White, 0.25).Sk();
 
-        head = new HeadArt(headImage, face);
+        head = new HeadArt(headImage, face, 99, 96, cat: true);
         var body = BodyPath();
         var bodyAtPivot = Shift(body, -BodyPivot.X, -BodyPivot.Y);
         var (legL, footL) = PawPaths(-1); var (legR, footR) = PawPaths(1);
@@ -57,8 +58,11 @@ public sealed class CatLook : IPetLook
             new StickerParts.Part([thighL, hfL], c => DrawHind(thighL, hfL, -1, c)),
             new StickerParts.Part([thighR, hfR], c => DrawHind(thighR, hfR, 1, c)),
             new StickerParts.Part([legL, footL], c => DrawPaw(legL, footL, c)),
-            new StickerParts.Part([legR, footR], c => DrawPaw(legR, footR, c)));
+            new StickerParts.Part([legR, footR], c => DrawPaw(legR, footR, c))) { Photo = true };
         figure = new Figure(head.Image, head.Rect(NeckY), body.Bounds);     // 不算尾巴
+        // 透明头像的轮廓不含猫耳。耳尖与 PhotoDetails.Ear 使用同一局部位置。
+        float x = (float)(head.Width * .39), y = (float)(NeckY + head.Height * .96);
+        earTips = headImage == null ? [] : [new(-x, y), new(x, y)];
     }
 
     /// 打滚时头和身子跟着转（Mac CatRig.tilted）
@@ -156,6 +160,7 @@ public sealed class CatLook : IPetLook
         StickerArt.NeckShadow(c, new SKPoint(0, (float)NeckY + 2), 28);
         c.Restore();
         StickerArt.Stroke(c, body, line);
+        PhotoDetails.Bell(c);
     }
 
     void DrawPaw(SKPath leg, SKPath foot, SKCanvas c)
@@ -320,7 +325,7 @@ public sealed class CatLook : IPetLook
                 break;
             }
             case PetMode.Rolling:
-                turn = figure.Grounded(s.RollAngle(figure.Center));
+                turn = figure.Grounded(s.RollAngle(figure.Center), Outfit.Hat == null ? earTips : []);
                 p.PawL = 0.5; p.PawR = -0.5; p.LiftL = 4; p.LiftR = 4;
                 p.Tail = 0.3;
                 break;

@@ -191,6 +191,10 @@ public sealed class CutoutEditor
         return headCache = PhotoCutter.HeadSticker(Draft, CurrentMasked, headBox);
     }
 
+    /// 没有独立头像时，向导和保存共用全身贴纸尺寸与描边。
+    public Pixels? StickerPreview() => HeadPreview()
+        ?? (ImageKit.Trim(CurrentMasked) is { } body ? PhotoCutter.BodySticker(body) : null);
+
     /// 按当前修改出素材
     public PetAssets MakeAssets() => PhotoCutter.Render(Draft, Edits);
 }

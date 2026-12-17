@@ -26,8 +26,7 @@ sealed class StudioEditor(CutoutEditor e, Func<PetAssets, PetAssets>? finish = n
     public ImageSource? Preview(bool ghost) => ToBitmap(e.Preview(ghost));
     /// 头像预览。没脸又没框 = 整个人当头：给看全身那张贴纸（和出素材时一样）
     public ImageSource? HeadPreview() =>
-        e.HeadPreview() is { } p ? ToBitmap(p)
-        : ImageKit.Trim(e.Draft.MaskedWith(e.Mask)) is { } whole ? ToBitmap(ImageKit.Sticker(ImageKit.Scaled(whole, 520), 8)) : null;
+        e.StickerPreview() is { } p ? ToBitmap(p) : null;
 
     /// 出素材（抠图、描边、找脸的定位点）在后台做；用的是这一刻的修改，之后再画也不影响
     public Task<PetAssets?> MakeAssets() => MakeAssetsAsync(default);

@@ -7,8 +7,8 @@ namespace Tufty.Studio;
 /// 模型：MODNet 找人（Apache 2.0），MediaPipe 找脸和五官（Apache 2.0）。模型到第一次真的要用时才加载
 public sealed class PhotoCutter(string modelsDir) : IDisposable
 {
-    /// 改了抠图算法就 +1（Mac 是 3；Windows 的模型不一样，从 1 开始另算）
-    public const int Version = 1;
+    /// 改了抠图算法就 +1（Windows 独立计数，不套用其他平台版本号）
+    public const int Version = 2;
 
     ModNet? modnet;
     FaceMesh? faces;
@@ -98,7 +98,7 @@ public sealed class PhotoCutter(string modelsDir) : IDisposable
         var bodyCrop = ImageKit.Crop(masked, bodyBox);
 
         // 全身（给纸片人用）
-        var body = ImageKit.Sticker(ImageKit.Scaled(bodyCrop, 520), 8);
+        var body = BodySticker(bodyCrop);
         // 头（给大头 Q 版用）
         var head = HeadSticker(d, masked, headBox) ?? body;
         var skin = PetDefaults.Skin;
@@ -121,6 +121,8 @@ public sealed class PhotoCutter(string modelsDir) : IDisposable
         return new PetAssets(ReferenceEquals(head, body) ? bodyImg : head.ToImage(), bodyImg, shirt, skin, d.HasFace);
     }
 
+    internal static Pixels BodySticker(Pixels whole) => ImageKit.Sticker(ImageKit.Scaled(whole, 640), 10);
+
     /// 头部贴纸。有人脸：只要脸 + 头发，下巴以下（脖子、衣服）全部切掉；
     /// 没人脸：手动框了就按框裁，没框就返回 null（= 整个人当头）
     internal static Pixels? HeadSticker(CutoutDraft d, Pixels masked, SKRect? box)
@@ -139,12 +141,12 @@ public sealed class PhotoCutter(string modelsDir) : IDisposable
                 c.DrawImage(img, 0, 0, SKSamplingOptions.Default);
             });
         }
-        return ImageKit.Trim(cut) is { } ht ? ImageKit.Sticker(ImageKit.Scaled(ht, 380), 8) : null;
+        return ImageKit.Trim(cut) is { } ht ? ImageKit.Sticker(ImageKit.Scaled(ht, 440), 9, neck: d.HasFace) : null;
     }
 
     /// 头部保留区域（裁剪框里的局部坐标，y 向下）：
     /// 下巴轮廓线以上全部保留（脸、耳朵、头发），轮廓线以下切掉。
-    /// 轮廓两端（耳朵旁）往外斜着延伸到裁剪框边缘，保住两侧的头发，又不会碰到肩膀
+    /// 从下颌中央平滑延伸到两侧，保留耳下短发
     internal static SKPath HeadClipPath(CutoutDraft.FaceInfo f, SKRectI crop)
     {
         float w = crop.Width, h = crop.Height;
@@ -158,9 +160,18 @@ public sealed class PhotoCutter(string modelsDir) : IDisposable
             // 以脸中心为基准把轮廓往外放一点点，避免把下巴边缘切掉
             var c = Local(new SKPoint(f.Box.MidX, f.Box.MidY));
             pts = [.. pts.Select(p => new SKPoint(c.X + (p.X - c.X) * 1.05f, c.Y + (p.Y - c.Y) * 1.05f))];
-            path.MoveTo(0, pts[0].Y + 0.2f * fh);
-            foreach (var p in pts) path.LineTo(p);
-            path.LineTo(w, pts[^1].Y + 0.2f * fh);
+            // Skia 的 Y 向下。仅沿最低点附近的连续下颌线裁颈，避开耳下发梢。
+            int low = 0;
+            for (int i = 1; i < pts.Length; i++) if (pts[i].Y > pts[low].Y) low = i;
+            float level = pts[low].Y - .08f * fh;
+            int left = low, right = low;
+            while (left > 0 && pts[left - 1].Y >= level) left--;
+            while (right + 1 < pts.Length && pts[right + 1].Y >= level) right++;
+            float edge = level - .10f * fh;
+            path.MoveTo(0, edge);
+            path.QuadTo(pts[left].X * .6f, level, pts[left].X, pts[left].Y);
+            for (int i = left + 1; i <= right; i++) path.LineTo(pts[i]);
+            path.QuadTo(pts[right].X * .6f + w * .4f, level, w, edge);
         }
         else
         {

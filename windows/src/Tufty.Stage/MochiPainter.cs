@@ -71,7 +71,7 @@ public sealed class MochiPainter : IPetLook
     readonly bool ownsHead;
     /// 头图的大小（画出来的蘑菇头，或者照片抠出来的头）
     readonly float HeadImgW, HeadImgH;
-    /// 头按最大 128×124 等比放（Mac HeadLayer.set）
+    /// 照片头按最大 100×96，默认头按 128×124 等比放（Mac HeadLayer.set）
     public readonly double HeadScale;
 
     /// headImage：照片抠出来的头（带贴纸边）；null = 画出来的蘑菇头（默认团子）。头图归调用的人管，这里不释放
@@ -88,11 +88,26 @@ public sealed class MochiPainter : IPetLook
         return surface.Snapshot();
     }
 
-    public MochiPainter(SKImage? headImage = null, FaceFrames? face = null)
+    static SKColor Pastel(Tufty.Core.Rgb shirt)
     {
-        top = Mix(Sky, SKColors.White, 0.25);
-        bottom = Scale(Sky, 0.94);
-        line = LineFor(Sky);
+        SKColor pink = Rgb(1, .84, .87), lemon = Rgb(1, .93, .68);
+        if (Tone.IsNeutral(shirt)) return pink;
+        shirt.Sk().ToHsv(out float degrees, out _, out _);
+        double h = degrees / 360;
+        if (h is >= .02 and < .11)
+            return Tone.Saturation(shirt) > .6 && Math.Max(shirt.R, Math.Max(shirt.G, shirt.B)) > .75
+                ? lemon : Rgb(1, .96, .89);
+        (double Hue, SKColor Color)[] tones = [(0, pink), (.95, pink), (.14, lemon),
+            (.30, Rgb(.81, .92, .72)), (.56, Sky), (.74, Rgb(.88, .83, .98))];
+        return tones.MinBy(t => Math.Abs(t.Hue - h)).Color;
+    }
+
+    public MochiPainter(SKImage? headImage = null, FaceFrames? face = null, Tufty.Core.Rgb? shirt = null)
+    {
+        var main = headImage != null && shirt.HasValue ? Pastel(shirt.Value) : Sky;
+        top = Mix(main, SKColors.White, 0.25);
+        bottom = Scale(main, 0.94);
+        line = LineFor(main);
         blush = new SKColor(255, 140, 140, (byte)(0.35 * 255));
         whitePaint = new SKPaint { Color = SKColors.White, IsAntialias = true, Style = SKPaintStyle.StrokeAndFill, StrokeWidth = Outline * 2, StrokeJoin = SKStrokeJoin.Round, StrokeCap = SKStrokeCap.Round };
         linePaint = new SKPaint { Color = line, IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = Line, StrokeJoin = SKStrokeJoin.Round, StrokeCap = SKStrokeCap.Round };
@@ -104,7 +119,7 @@ public sealed class MochiPainter : IPetLook
         faceAnchors = face?.Anchors;
         HeadImgW = head.Width;
         HeadImgH = head.Height;
-        HeadScale = Math.Min(128 / HeadImgW, 124 / HeadImgH);
+        HeadScale = ownsHead ? Math.Min(128 / HeadImgW, 124 / HeadImgH) : Math.Min(100 / HeadImgW, 96 / HeadImgH);
     }
 
     /// 头占的地方（点，相对脚底，y 朝上；Mac HeadLayer.rect）：摸头、点头用
@@ -313,7 +328,9 @@ public sealed class MochiPainter : IPetLook
         if (figure is { } f) return f;
         var b = BodyInk(new MochiPose());
         b.Inflate(-5, -5);
-        var pts = new List<SKPoint> { new(b.Left, 0), new(b.Right, 0), new(b.Left, b.Bottom), new(b.Right, b.Bottom) };
+        var pts = new List<SKPoint> { new(ownsHead ? b.Left : -17, 0), new(ownsHead ? b.Right : 17, 0),
+            new(b.Left, b.Bottom), new(b.Right, b.Bottom) };
+        if (!ownsHead) { pts.Add(new(b.Left, b.MidY)); pts.Add(new(b.Right, b.MidY)); }
         var hr = UprightHead;
         const int n = 48;
         int w = Math.Max(1, Math.Min(n, head.Width)), h = Math.Max(1, Math.Min(n, head.Height));
@@ -507,7 +524,7 @@ public sealed class MochiPainter : IPetLook
         if (unit == spriteUnit) return;
         FreeSprites();
         spriteUnit = unit;
-        float k = (float)unit * Supersample;
+        float k = Math.Max(ownsHead ? 0 : 3, (float)unit * Supersample);
         for (int i = 0; i < 5; i++)
         {
             var path = parts[i];
@@ -578,6 +595,7 @@ public sealed class MochiPainter : IPetLook
             c.DrawOval(SKRect.Create(-22, 30, 13, 8), fillPaint);
             fillPaint.Color = blush;
             foreach (var side in new[] { -1f, 1f }) c.DrawOval(SKRect.Create(side * 16 - 5, 16, 10, 5.5f), fillPaint);
+            if (!ownsHead) PhotoDetails.Berry(c);
             fillPaint.Color = SKColors.Black;
             // 头在身体上投下的软影子（扁椭圆）
             c.Save();

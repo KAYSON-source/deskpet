@@ -487,6 +487,7 @@ sealed partial class TuftyApp : IDisposable
             (a ?? Stage.Actors.FirstOrDefault())?.Say(Text.One("app.say.delete_failed", ("原因", e.Message)));
             return;
         }
+        CancelUpgrade(id);
         ForgetImages(id);
         CancelChats(id);
         if (a != null) Stage.Remove(a);
@@ -577,6 +578,7 @@ sealed partial class TuftyApp : IDisposable
         ApplyBook(a, DateTimeOffset.Now);
         ScheduleBooks();
         MakeFaces(a, assets);
+        QueueUpgrade(p);
         return a;
     }
 
@@ -1152,6 +1154,7 @@ sealed partial class TuftyApp : IDisposable
     {
         if (Store.Profile(id) is not { } p || Store.SourcePhotoPath(id) is not { } src) return;
         if (CreateWin is { IsShown: true } w) { w.Show(focus: !PetStore.IsTestCopy); return; }
+        CancelUpgrade(id);
         var edits = Store.LoadEdits(id);
         var m = new CreateModel(path => Analyze(path, edits), edit: (id, p.Name)) { Style = p.Style, Portrait = WizardPortrait };
         m.OnSave = SaveCutout;
@@ -1205,7 +1208,9 @@ sealed partial class TuftyApp : IDisposable
         try
         {
             // 素材和修图记录一起换：要么都换上，要么都不变（Mac 审计加的）
-            Store.UpdateAssets(id, assets, PhotoCutter.Version, edits);
+            CancelUpgrade(id);
+            var version = Math.Max(Store.Profile(id)?.Algo ?? 0, PhotoCutter.Version);
+            Store.UpdateAssets(id, assets, version, edits);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -1768,6 +1773,7 @@ sealed partial class TuftyApp : IDisposable
         Sensors.StopAll();
         Links.StopAll();
         expiry.Stop();
+        foreach (var job in upgrades.Values) job.Cancel();
         Calendar.Reader.Dispose();
         SettingsWin.Close();
         OnboardingWin?.Close();

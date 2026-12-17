@@ -65,7 +65,7 @@ public sealed class ChibiPalette
             case ChibiOutfit.Tracksuit:   // 小白鞋
                 Shoe = new Rgb(0.97, 0.97, 0.96).Sk(); ShoeLine = new Rgb(0.58, 0.60, 0.64).Sk(); break;
             default:
-                Shoe = new Rgb(0.32, 0.26, 0.27).Sk(); ShoeLine = new Rgb(0.2, 0.16, 0.17).Sk(); break;
+                Shoe = new Rgb(1, .96, .89).Sk(); ShoeLine = new Rgb(.53, .38, .29).Sk(); break;
         }
         Cord = lum > 0.78 ? shirt.Scaled(0.55).Sk() : Tone.Gray(0.97);
         // 领带和外套颜色太接近（藏青衬衫配藏青西装）就把领带调亮，免得看不见
@@ -101,7 +101,7 @@ public sealed class ChibiLook : IPetLook
     public ChibiLook(SKImage? headImage, ChibiPalette palette, FaceFrames? face = null)
     {
         pal = palette;
-        head = new HeadArt(headImage, face);
+        head = new HeadArt(headImage, face, 98, 96);
         var torso = TorsoPath();
         var legL = new Leg(-1); var legR = new Leg(1);
         var armL = new Arm(); var armR = new Arm();
@@ -112,10 +112,10 @@ public sealed class ChibiLook : IPetLook
             new StickerParts.Part(legR.Parts, c => DrawLeg(legR, c)),
             new StickerParts.Part([torsoAtPivot], c => { c.Translate(0, -HemY); DrawTorso(torso, c); }),
             new StickerParts.Part(armL.Parts, c => DrawArm(armL, c)),
-            new StickerParts.Part(armR.Parts, c => DrawArm(armR, c)));
+            new StickerParts.Part(armR.Parts, c => DrawArm(armR, c))) { Photo = true };
         var ink = InkBounds(new ChibiPose());
         ink.Inflate(-5, -5);
-        figure = new Figure(head.Image, head.Rect(NeckY), ink);
+        figure = new Figure(head.Image, head.Rect(NeckY), ink, 17);
     }
 
     /// 某种 Q版造型、某张照片的颜色
@@ -125,6 +125,8 @@ public sealed class ChibiLook : IPetLook
             return new(headImage, new ChibiPalette(ChibiOutfit.Suit, new Rgb(0.20, 0.23, 0.31), Tone.IsNeutral(shirt) ? new Rgb(0.80, 0.25, 0.27) : shirt, skin), face);
         if (style == PetStyle.Uniform)
             return new(headImage, new ChibiPalette(ChibiOutfit.Tracksuit, new Rgb(0.97, 0.97, 0.96), new Rgb(0.20, 0.36, 0.72), skin), face);
+        double spread = Math.Max(shirt.R, Math.Max(shirt.G, shirt.B)) - Math.Min(shirt.R, Math.Min(shirt.G, shirt.B));
+        if (spread < .13) shirt = Tone.Mix(shirt, new Rgb(.57, .71, .87), .84);
         return new(headImage, new ChibiPalette(ChibiOutfit.Hoodie, shirt, shirt, skin), face);
     }
 
@@ -419,8 +421,19 @@ public sealed class ChibiLook : IPetLook
 
         StickerArt.Stroke(c, torso, pal.ShirtLine);
 
+        if (pal.Outfit == ChibiOutfit.Suit)
+            StickerArt.FillOval(c, SKRect.Create(2.6f, 25.5f, 3.1f, 3.1f), new SKColor(237, 189, 115));
         if (pal.Outfit == ChibiOutfit.Hoodie)
         {
+            using var rim = StickerArt.Path(p =>
+            {
+                p.MoveTo(-21, 46);
+                p.QuadTo(-15, 56, 0, 48);
+                p.QuadTo(15, 56, 21, 46);
+            });
+            StickerArt.Stroke(c, rim, pal.ShirtLine, 6);
+            StickerArt.Stroke(c, rim, pal.ShirtTop, 4);
+            PhotoDetails.Star(c);
             // 两根帽绳，从下巴底下垂下来
             foreach (float x in new[] { -5.5f, 5.5f })
             {
@@ -569,7 +582,17 @@ public sealed class ChibiLook : IPetLook
 
         StickerArt.Fill(c, l.Shoe, pal.Shoe);
         var sb = l.Shoe.Bounds;
-        if (pal.Outfit == ChibiOutfit.Tracksuit)
+        if (pal.Outfit == ChibiOutfit.Hoodie)
+        {
+            c.Save();
+            c.ClipPath(l.Shoe, antialias: true);
+            var edge = pal.ShoeLine.WithAlpha(82);
+            StickerArt.FillRect(c, SKRect.Create(sb.Left, sb.Top, sb.Width, 2.8f), edge);
+            foreach (float x in new[] { -2f, 1f })
+                StickerArt.FillRect(c, SKRect.Create(sb.MidX + x, sb.Top, 1.2f, 3.5f), edge);
+            c.Restore();
+        }
+        else if (pal.Outfit == ChibiOutfit.Tracksuit)
         {
             // 小白鞋：鞋底一道色边
             c.Save();
@@ -613,23 +636,30 @@ public sealed class ChibiLook : IPetLook
         switch (pal.Outfit)
         {
             case ChibiOutfit.Tracksuit:
-                // 袖子上半截是色块，中间一道白条
+                // 袖子上半截是色块，中间两道白条
                 c.Save();
                 c.ClipPath(a.Sleeve, antialias: true);
-                StickerArt.FillRect(c, SKRect.Create(-8, -9, 16, 18), pal.Accent);
-                StickerArt.Lines(c, pal.Inner, 1.6f, (0, 6, 0, -18));
+                StickerArt.FillRect(c, SKRect.Create(-8, -13, 16, 22), pal.Accent);
+                StickerArt.Lines(c, pal.Inner, 1.6f, (-1.8f, 6, -1.8f, -13), (1.8f, 6, 1.8f, -13));
                 c.Restore();
                 break;
             case ChibiOutfit.Suit:
                 // 袖口露一点白衬衫
                 c.Save();
                 c.ClipPath(a.Sleeve, antialias: true);
-                StickerArt.FillRect(c, SKRect.Create(-8, -20, 16, 5.2f), pal.Inner);
+                StickerArt.FillRect(c, SKRect.Create(-8, -19, 16, 7), pal.Inner);
+                c.Restore();
+                break;
+            default:
+                c.Save();
+                c.ClipPath(a.Sleeve, antialias: true);
+                StickerArt.FillRect(c, SKRect.Create(-9, -17, 18, 6), pal.ShirtRib);
                 c.Restore();
                 break;
         }
         StickerArt.Stroke(c, a.Sleeve, pal.ShirtLine);
         StickerArt.Fill(c, a.Hand, pal.Skin);
+        StickerArt.FillOval(c, SKRect.Create(-4, -20, 7, 5), SKColors.White.WithAlpha(48));
         StickerArt.Stroke(c, a.Hand, pal.SkinLine);
     }
 }

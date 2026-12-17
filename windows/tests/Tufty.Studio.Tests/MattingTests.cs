@@ -101,6 +101,67 @@ public class MattingTests
         Assert.Equal(0.95f, coarse[25, 30]);
     }
 
+    [Fact]
+    public void NeckFadeOnlySoftensCenterOfBorder()
+    {
+        var src = ImageKit.Render(200, 200, c => c.Clear(SKColors.Teal));
+        var plain = ImageKit.Sticker(src, 9);
+        var faded = ImageKit.Sticker(src, 9, neck: true);
+        static byte Alpha(Pixels p, int x, int y) => p.Data[(y * p.W + x) * 4 + 3];
+        Assert.True(Alpha(faded, 118, 221) < Alpha(plain, 118, 221));
+        Assert.Equal(Alpha(plain, 40, 221), Alpha(faded, 40, 221));
+        Assert.Equal(255, Alpha(faded, 118, 216));
+    }
+
+    [Fact]
+    public void NoFaceFallbackMatchesSaveAndPreviewCanCancel()
+    {
+        var src = ImageKit.Render(760, 800, c => c.Clear(SKColors.Teal));
+        var draft = new CutoutDraft(src, Enumerable.Repeat((byte)255, 760 * 800).ToArray());
+        var editor = new CutoutEditor(draft);
+        Assert.Null(editor.HeadPreview());
+        var preview = editor.StickerPreview()!;
+        using var body = editor.MakeAssets().Body;
+        Assert.Equal(680, preview.H);
+        Assert.Equal(preview.Data, Pixels.From(body).Data);
+        Assert.Throws<OperationCanceledException>(() =>
+            CutoutEditor.RenderPreview(src, editor.Mask, 760, 800, false, new CancellationToken(true)));
+    }
+
+    [Fact]
+    public void JawRetainsSideHairInOffsetCrop()
+    {
+        var face = new CutoutDraft.FaceInfo(SKRect.Create(100,70,100,100),
+            [new(100,120), new(120,149), new(135,166), new(150,170), new(165,166), new(180,149), new(200,120)]);
+        var crop = SKRectI.Create(50,30,200,200);
+        using var path = PhotoCutter.HeadClipPath(face,crop);
+        Assert.True(path.Contains(47,126) && path.Contains(153,126));
+        Assert.True(path.Contains(100,139));
+        Assert.False(path.Contains(100,150));
+        using var fallback = PhotoCutter.HeadClipPath(face with { Contour = [new(150,170)] },crop);
+        Assert.True(fallback.Contains(100,135));
+        Assert.False(fallback.Contains(100,160));
+    }
+
+    [Fact]
+    public void EditorPreviewAndFinalPreserveHolesAtFullResolution()
+    {
+        var src = ImageKit.Render(800,1000,c => c.Clear(SKColors.Teal));
+        var mask = Enumerable.Repeat((byte)255,800000).ToArray();
+        for (int y=300; y<500; ++y) Array.Clear(mask,y*800+300,200);
+        var d = new CutoutDraft(src,mask);
+        var editor = new CutoutEditor(d) { HeadBox = SKRect.Create(0,0,1,.8f) };
+        var preview = editor.HeadPreview()!;
+        Assert.Equal(476,preview.W);
+        Assert.Equal(0,preview.Data[(preview.H/2*preview.W+preview.W/2)*4+3]);
+        var a = editor.MakeAssets();
+        using var head = a.Head;
+        using var body = a.Body;
+        Assert.Equal(preview.W,head.Width);
+        Assert.Equal(680,body.Height);
+        Assert.True(preview.Data.AsSpan().SequenceEqual(Pixels.From(head).Data));
+    }
+
     /// 头部贴纸：下巴以下（脖子、衣服）切掉，下巴以上（脸、头发）留着
     [Fact]
     public void HeadStickerCutsBelowTheChin()
@@ -118,12 +179,12 @@ public class MattingTests
         var d = new CutoutDraft(src, mask, SKRect.Create(100, 70, 100, 100));
         var head = PhotoCutter.HeadSticker(d, d.Masked, null);
         Assert.NotNull(head);
-        // 贴纸 = 裁掉透明边后加 16 像素的边。头高 = 圆顶（y 40）到切的地方，不能一直到身体底（y 400）
-        int contentH = head.H - 16;
+        // 贴纸 = 裁掉透明边后两侧各加 18 像素的边。头高 = 圆顶（y 40）到切的地方，不能一直到身体底（y 400）
+        int contentH = head.H - 36;
         Assert.True(contentH < 200, $"头的高度 {contentH}：身体没切掉");
         Assert.True(contentH > 120, $"头的高度 {contentH}：脸被切掉太多");
         // 头框往下多留了一点，框里有一小条比头宽的肩膀（x 60…240）：按下巴切了，就只剩头那么宽（圆的直径 140）
-        int contentW = head.W - 16;
+        int contentW = head.W - 36;
         Assert.True(contentW < 160, $"头的宽度 {contentW}：肩膀没切掉");
         // 没有脸、也没框：不单独出头
         var noFace = new CutoutDraft(src, mask);

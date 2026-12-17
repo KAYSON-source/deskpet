@@ -19,6 +19,43 @@ public class PetLooksTests
     static RigState Pose(PetMode mode, double modeTime = 5, int variant = 0) =>
         new() { Mode = mode, ModeTime = modeTime, T = modeTime, WalkPhase = modeTime * 10, Facing = 1, Squash = 1, Reveal = 1, Variant = variant };
 
+    // 与 Mac ActionTests 相同的窗口、透明阈值和脚底容差，额外覆盖透明圆头上的猫耳。
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PhotoRollingAndLyingStayOnGround(bool round)
+    {
+        using var h = SKSurface.Create(new SKImageInfo(128, 124));
+        using var b = SKSurface.Create(new SKImageInfo(150, 190));
+        b.Canvas.Clear(SKColors.Teal);
+        using var paint = new SKPaint { Color = SKColors.Teal };
+        h.Canvas.Clear(SKColors.Transparent);
+        if (round) h.Canvas.DrawOval(64, 62, 59, 57, paint);
+        else h.Canvas.Clear(SKColors.Teal);
+        using var head = h.Snapshot();
+        using var body = b.Snapshot();
+        const int w = (int)PetActor.WinW, height = (int)PetActor.WinH;
+        using var bmp = new SKBitmap(w, height, SKColorType.Bgra8888, SKAlphaType.Premul);
+        using var canvas = new SKCanvas(bmp);
+        foreach (var style in All)
+        {
+            using var look = PetLooks.Make(style, head, PetDefaults.Shirt, PetDefaults.Skin, body);
+            for (int i = 0; i < 18; i++)
+            {
+                var pose = i < 16 ? Pose(PetMode.Rolling, 0) : Pose(PetMode.Lying, 2, i - 16);
+                pose.T = 0;
+                pose.WalkPhase = i < 16 ? i * 2.5 : 0;
+                canvas.Clear(SKColors.Transparent);
+                look.Draw(canvas, new SKPoint(w / 2, height - (float)PetActor.FeetY), 1, pose);
+                var px = bmp.GetPixelSpan();
+                int last = w * height - 1;
+                while (last >= 0 && px[last * 4 + 3] <= 8) last--;
+                int bottom = height - 1 - last / w;
+                Assert.True(Math.Abs(bottom - (PetActor.FeetY - 4)) < 12, $"{style.RawValue} {i} bottom={bottom}");
+            }
+        }
+    }
+
     [Fact]
     public void EachStyleGetsItsOwnBody()
     {

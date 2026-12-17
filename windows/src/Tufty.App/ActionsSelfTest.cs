@@ -1132,8 +1132,11 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
             app.PetsWin.Close();
         }
 
+        foreach (var pause in PhotoUpgradeSection(made.Id, photo, bad)) yield return pause;
+
         // 没有原图的老桌宠：不能重新修图
         var legacy = Make("老桌宠", new SKColor(0x90, 0xC0, 0x90));
+        r.Check("无本机原图不升级", !app.QueueUpgrade(legacy));
         r.Check("没有原图的：不显示「调整抠图」，点了也不开", app.PetInfos().First(i => i.Id == legacy.Id).CanEditCutout == false);
         app.PetsModel.Perform(new PetAction.EditCutout(legacy.Id));
         r.Check("（不开向导）", app.CreateWin == null);

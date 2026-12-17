@@ -205,7 +205,8 @@ public sealed class StickerParts : IDisposable
     readonly Sprite?[][] colors;
     readonly int[] drawOrder;
     double spriteUnit = -1;
-    const float Supersample = 2;
+    public bool Photo { get; init; }
+    float TextureScale(double unit) => Math.Max(Photo ? 3 : 0, (float)unit * 2);
     static readonly SKSamplingOptions Sampling = new(SKFilterMode.Linear, SKMipmapMode.None);
     readonly SKPaint spritePaint = new() { IsAntialias = true };
     readonly SKPaint shadeLayer = new() { Color = SKColors.Black.WithAlpha((byte)Math.Round(StickerArt.ShadowOpacity * 255)) };
@@ -286,7 +287,7 @@ public sealed class StickerParts : IDisposable
         v = Math.Clamp(v, 0, set.Length - 1);
         if (set[v] is { } done) return done;
         var p = parts[i];
-        float k = (float)spriteUnit * Supersample;
+        float k = TextureScale(spriteUnit);
         return set[v] = Make(p.Paths, p.Pad, k, c =>
         {
             c.Save();
@@ -307,7 +308,7 @@ public sealed class StickerParts : IDisposable
         if (unit == spriteUnit) return;
         Free();
         spriteUnit = unit;
-        float k = (float)unit * Supersample;
+        float k = TextureScale(unit);
         for (int i = 0; i < parts.Length; i++)
         {
             var p = parts[i];
@@ -375,15 +376,17 @@ public sealed class HeadArt : IDisposable
     public Outfit OutfitShown => dressing.Shown;
 
     /// image = null：画出来的蘑菇头（默认团子）；face = 照片头的 9 张表情图
-    public HeadArt(SKImage? image, FaceFrames? face = null, double maxW = 128, double maxH = 124)
+    public HeadArt(SKImage? image, FaceFrames? face = null, double maxW = 128, double maxH = 124, bool cat = false)
     {
         owns = image == null;
+        if (cat && !owns) ear = PhotoDetails.Ear();
         this.image = image ?? MochiPainter.DefaultHead();
         Scale = Math.Min(maxW / this.image.Width, maxH / this.image.Height);
         sprites = new FaceSprites(this.image, image == null ? null : face);
         anchors = sprites.HasFace ? face!.Anchors : null;
     }
 
+    readonly SKPath? ear;
     public SKImage Image => image;
     /// 上一帧画的是第几张表情（Mac HeadLayer.faceShown）
     public int? FaceShown { get; private set; }
@@ -396,12 +399,13 @@ public sealed class HeadArt : IDisposable
     {
         int k = sprites.HasFace ? Expression.Index(s) : 0;
         FaceShown = sprites.HasFace ? k : null;
-        // 大图先高质量缩到「屏幕大小 × 2」，每帧再画就便宜了
-        double px = Scale * unit * 2;
+        // 照片至少三倍逻辑尺寸，高 DPI 保留原有超采样。
+        double px = Scale * Math.Max(owns ? 0 : 3, unit * 2);
         var sprite = sprites.Get(k, (int)Math.Ceiling(image.Width * px), (int)Math.Ceiling(image.Height * px));
         c.Save();
         c.SetMatrix(root.PreConcat(SKMatrix.CreateTranslation(0, (float)neckY)).PreConcat(SKMatrix.CreateRotation((float)tilt)).PreConcat(SKMatrix.CreateScale(1, -1)));
         float w = (float)Width, h = (float)Height;
+        if (ear != null && Outfit.Hat == null) PhotoDetails.Ears(c, ear, w, h);
         c.DrawImage(sprite, SKRect.Create(-w / 2, -h, w, h), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None), paint);
         c.Restore();
         // 装扮：照片左下角为原点，y 向上
@@ -414,6 +418,7 @@ public sealed class HeadArt : IDisposable
         sprites.Dispose();
         dressing.Dispose();
         paint.Dispose();
+        ear?.Dispose();
         if (owns) image.Dispose();
     }
 }
@@ -426,9 +431,15 @@ public sealed class Figure
     public readonly float Center;
 
     /// head：头图和它摆在哪（用图里不透明的部分当轮廓）；body：身子的范围（脚底在 y = 0）
-    public Figure(SKImage? head, Box headRect, SKRect body)
+    public Figure(SKImage? head, Box headRect, SKRect body, float? feetHalfWidth = null)
     {
-        var pts = new List<SKPoint> { new(body.Left, 0), new(body.Right, 0), new(body.Left, body.Bottom), new(body.Right, body.Bottom) };
+        var pts = new List<SKPoint> { new(-feetHalfWidth ?? body.Left, 0), new(feetHalfWidth ?? body.Right, 0),
+            new(body.Left, body.Bottom), new(body.Right, body.Bottom) };
+        if (feetHalfWidth.HasValue)
+        {
+            pts.Add(new(body.Left, body.MidY));
+            pts.Add(new(body.Right, body.MidY));
+        }
         if (head != null) pts.AddRange(Outline(head, headRect));
         points = [.. pts];
         Center = (points.Min(q => q.Y) + points.Max(q => q.Y)) / 2;
@@ -467,11 +478,12 @@ public sealed class Figure
     }
 
     /// 绕中心转 angle，再上下挪一挪让最低点刚好贴地。angle = 0 时就是原样
-    public SKMatrix Grounded(double angle)
+    public SKMatrix Grounded(double angle, ReadOnlySpan<SKPoint> extra = default)
     {
         if (angle == 0) return SKMatrix.Identity;
         var turn = SKMatrix.CreateRotation((float)angle).PreConcat(SKMatrix.CreateTranslation(0, -Center));
         float low = points.Min(q => turn.MapPoint(q).Y);
+        foreach (var q in extra) low = Math.Min(low, turn.MapPoint(q).Y);
         return SKMatrix.CreateTranslation(0, -low).PreConcat(turn);
     }
 }
@@ -498,7 +510,7 @@ public static class PetLooks
         if (s == PetStyle.Hoodie || s == PetStyle.Suit || s == PetStyle.Uniform) return ChibiLook.Make(head, s, shirt, skin, face);
         if (s == PetStyle.Cat) return CatLook.Make(head, face);
         if (s == PetStyle.Paper) return body != null ? new PaperLook(body, bodyFace) : new PaperLook(head, face);
-        return new MochiPainter(head, face);
+        return new MochiPainter(head, face, shirt);
     }
 }
 
