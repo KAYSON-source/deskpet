@@ -49,7 +49,7 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
     double Px => Main.Scale;
     /// 地面高度（任务栏大小会变，每次现查）
     double FloorY => Main.Visible.MinY;
-    bool OnFloor(PetActor a) => Math.Abs(a.Feet.Y - FloorY) < 1;
+    bool OnFloor(PetActor a) => Math.Abs(a.Feet.Y - Screens.At(app.Desk.Screens, a.Feet).Floor) <= 1;
     /// 自测跑的时候你可能正好不在电脑前（离开的感官会让它去睡觉），每次摆姿势前告诉它你在
     static void Here(PetActor a) => a.Handle(new PetEvent.UserBack());
     /// 测试窗口看得见的外框（桌面坐标，y 朝上）
@@ -555,7 +555,7 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         m.Perform(new PetAction.PutOnDesk(two.Id));
         yield return Sleep(0.3);
         var a2 = stage.Actor(two.Id);
-        r.Check("放到桌面上：面板收起，它来了，说「来啦」，记进设置", !app.Panel.IsShown && a2 != null
+        r.Check("放到桌面上：面板保留，它来了，说「来啦」，记进设置", app.Panel.IsShown && a2 != null
                 && a2.LastSaid == Text.One("app.say.put_on_desk", ("名字", two.Name)) && app.Store.LoadSettings().ActivePetIDs.Contains(two.Id));
 
         // 哄睡（面板留着看结果）。刚放上来的那只还在从上面掉下来（掉着的时候不睡，和 Mac 一样）：等它落地
@@ -668,6 +668,68 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         yield return Sleep(0.2);
         app.TrayClicked(ax, ay);
         r.Check("再点一次爪印：收起", !app.Panel.IsShown);
+
+        // 测试夹具会同时放入默认角色和照片。与真实新建一样，先让默认角色让位。
+        foreach (var placeholder in stage.Actors.Where(p => p.PetID == null).ToArray()) stage.Remove(placeholder);
+        var original = stage.Actors.Select(x => x.PetID ?? TuftyApp.DefaultPetID).ToHashSet();
+        var third = Make("面板二号", SKColors.Teal);
+        m.Perform(new PetAction.PutOnDesk(two.Id));
+        app.SetFollower(stage.Actor(two.Id));
+        var retained = stage.Actor(one.Id);
+        app.ShowPanel(ax, ay, focus: false);
+        var source = Native.MonitorFromWindow(app.Panel.Hwnd, Native.MONITOR_DEFAULTTONEAREST);
+        m.Perform(new PetAction.Recall(two.Id));
+        r.Check("跟班不召回", stage.Follower?.PetID == two.Id && app.Panel.IsShown);
+        m.Perform(new PetAction.Recall(one.Id));
+        r.Check("召回到面板所在屏幕", !app.Panel.IsShown && retained != null && Screens.At(app.Desk.Screens, retained.Feet).Handle == source);
+        app.ShowPanel(ax, ay, focus: false);
+        m.BeginSelection();
+        m.Check(two.Id, false);
+        app.RefreshPanel();
+        r.Check("刷新保留草稿，不动桌面", m.Dirty && stage.Follower?.PetID == two.Id);
+        app.Panel.Close();
+        r.Check("关闭丢弃草稿", m.Draft == null && stage.Follower?.PetID == two.Id);
+        var ac = original.Append(third.Id).ToHashSet();
+        m.Perform(new PetAction.ApplyDesk(ac));
+        r.Check("勾选保留原窗口、收起跟班、补齐新成员", stage.Actor(one.Id) == retained && stage.Actor(two.Id) == null
+            && stage.Actor(third.Id) != null && stage.Follower == null);
+        m.Perform(new PetAction.ApplyDesk(new HashSet<Guid> { one.Id, Guid.NewGuid() }));
+        r.Check("无效目标整组拒绝", stage.Actor(third.Id) != null);
+        int beforeFood = stage.FoodCount;
+        m.Perform(new PetAction.Feed(two.Id));
+        r.Check("失效投喂不转给别人", stage.FoodCount == beforeFood);
+        app.PetsModel.Perform(new PetAction.UndoDesk());
+        r.Check("详情撤销还原成员和跟班", stage.Follower?.PetID == two.Id && stage.Actor(third.Id) == null);
+        m.Perform(new PetAction.UndoDesk());
+        r.Check("撤销只能一次", stage.Follower?.PetID == two.Id && !app.PanelModel.CanUndo);
+        m.Perform(new PetAction.ApplyDesk(new HashSet<Guid>()));
+        m.Perform(new PetAction.PauseDesk(true));
+        m.Perform(new PetAction.Recall(one.Id));
+        r.Check("隐藏状态禁止召回", stage.IsConcealed && stage.Actors.All(p => p.IsConcealed));
+        r.Check("空选及重复暂停保留名单", stage.IsConcealed && app.Store.LoadSettings().ActivePetIDs.Contains(two.Id));
+        m.Perform(new PetAction.PutOnDesk(third.Id));
+        r.Check("全隐藏放回单只只出现目标", !stage.IsConcealed && stage.Actors.Count == 1 && stage.Actor(third.Id) != null);
+        m.Perform(new PetAction.UndoDesk());
+        r.Check("撤销回到隐藏组合", stage.IsConcealed && stage.Follower?.PetID == two.Id && stage.Actor(third.Id) == null);
+        m.Perform(new PetAction.ShowOnly(one.Id));
+        r.Check("只显示目标并保存", !stage.IsConcealed && stage.Actors.Count == 1 && app.Store.LoadSettings().ActivePetIDs.SequenceEqual([one.Id]));
+        yield return Sleep(5.2);
+        m.Perform(new PetAction.UndoDesk());
+        r.Check("五秒后不得恢复", !m.CanUndo && !stage.IsConcealed && stage.Actors.Count == 1);
+        m.Perform(new PetAction.PutOnDesk(third.Id));
+        m.Perform(new PetAction.PutAway(third.Id));
+        m.Perform(new PetAction.UndoDesk());
+        r.Check("连续操作只撤销最后一次", stage.Actor(third.Id) != null && stage.Actor(one.Id) != null);
+        m.Perform(new PetAction.PutAway(third.Id));
+        app.DeletePet(third.Id, ask: false);
+        m.Perform(new PetAction.UndoDesk());
+        r.Check("删除使撤销失效", !m.CanUndo && stage.Actor(third.Id) == null);
+        m.Perform(new PetAction.ApplyDesk(original));
+        m.Perform(new PetAction.PutOnDesk(two.Id));
+        app.SetFollower(stage.Actor(two.Id));
+        m.Perform(new PetAction.UndoDesk());
+        r.Check("外部变更使旧撤销失效", stage.Follower?.PetID == two.Id && !m.CanUndo);
+        app.SetFollower(null);
 
         // 删除（自测不问；数据副本直接删，不进回收站）
         app.DeletePet(two.Id, ask: false);
@@ -903,12 +965,14 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         r.Check("名字和性格", m.Step == CreateStep.Identity && m.CanAdvance);
         SavePng(w.Render(), "create-identity");
         int before2 = app.Store.ListPets().Count;
+        app.SetPetsHidden(true);
         m.Next();
         yield return Until(30, () => app.CreateWin == null);
         var made = app.Store.ListPets().FirstOrDefault(p => p.Name == "自测小诗");
         r.Check("完成：存档（名字去掉空格）、窗口关了", made != null && app.Store.ListPets().Count == before2 + 1 && app.CreateWin == null);
         if (made == null) yield break;
         var na = stage.Actor(made.Id);
+        r.Check("隐藏时新建只显示新成员", !stage.IsConcealed && stage.Actors.Count == 1 && na != null);
         r.Check("存了原图和修图记录、性格、抠图版本", app.Store.SourcePhotoPath(made.Id) != null && app.Store.LoadEdits(made.Id).Strokes.Count == 1
                 && made.Temper == PetPersonality.Clingy && made.Algo == Tufty.Studio.PhotoCutter.Version && made.HasFace);
         r.Check("存的是选的造型（橘猫），桌面上也是", made.Style == PetStyle.Cat && stage.Actor(made.Id)?.Style == PetStyle.Cat, made.Style.RawValue);
@@ -1527,7 +1591,12 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
             app.Perform(new PetAction.ImportFile(macPack));
             var md = m.Importing;
             r.Check("Mac 做的桌宠包：读得出来", md != null && md.Name.Length > 0 && md.Contents.Count > 0, md?.Name ?? "");
-            if (md != null) app.Perform(new PetAction.ConfirmImport(md.Id, true));
+            if (md != null)
+            {
+                app.SetPetsHidden(true);
+                app.Perform(new PetAction.ConfirmImport(md.Id, true));
+                r.Check("隐藏时导入只显示新成员", !stage.IsConcealed && stage.Actors.Count == 1 && stage.Actor(got.FirstOrDefault()?.Id) == null);
+            }
             yield return Sleep(0.4);
             r.Check("Mac 做的导进来了，在桌面上", md != null && app.Store.ListPets().Any(p => p.Name == md.Name) && stage.Actors.Any(a => a.Name == md.Name));
         }

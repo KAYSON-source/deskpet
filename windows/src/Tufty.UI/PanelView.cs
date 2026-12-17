@@ -126,7 +126,7 @@ public static class PanelView
                 // 全部隐藏时按钮照样摆着，只是灰掉（不整块换掉）；显示 / 隐藏在下面那一行
                 if (pet != null)
                 {
-                    yield return ActionGrid(pet, m.Pets, m.Concealed, m.Perform, m.HasCreate);
+                    yield return ActionGrid(pet, m.Pets, m.Concealed, m.Perform, m.HasCreate, m.Displays);
                     if (m.CanFollow) yield return FollowRow(pet, m.FollowerName, m.Concealed, m.Perform);
                 }
                 break;
@@ -135,7 +135,8 @@ public static class PanelView
     }
 
     /// 一只桌宠的四个快捷按钮：投喂、哄睡 / 叫醒、叫回来、收起（默认团子是「换成朋友」）。全部隐藏时也摆着，只是灰掉
-    public static FrameworkElement ActionGrid(PetInfo pet, IReadOnlyList<PetInfo> pets, bool disabled, Action<PetAction> perform, bool canCreate = true)
+    public static FrameworkElement ActionGrid(PetInfo pet, IReadOnlyList<PetInfo> pets, bool disabled, Action<PetAction> perform, bool canCreate = true,
+        Func<IReadOnlyList<(nint Handle, string Name)>>? displays = null)
     {
         bool sleeping = pet.Status == PetStatus.Sleeping, following = pet.Status == PetStatus.Following;
         var g = new Grid();
@@ -159,6 +160,12 @@ public static class PanelView
             Text.One(following ? "panel.action.sleep.help.following" : sleeping ? "panel.action.wake.help" : "panel.action.sleep.help"));
         Put(UI.ActionTile(Text.One("panel.action.recall"), "arrow.down.to.line", DP.AccentText, click: () => perform(new PetAction.Recall(pet.Id))), 2, !following,
             Text.One(following ? "panel.action.recall.help.following" : "panel.action.recall.help"));
+        if (displays != null)
+        {
+            var arrow = StickerPanelView.RecallMenu((Button)g.Children[2], pet.Id, perform, displays);
+            Grid.SetRow(arrow, 2);
+            g.Children.Add(arrow);
+        }
         if (pet.IsDefault)
             Put(UI.ActionTile(Text.One("panel.action.replace"), "photo.badge.plus", DP.Sage, click: () => perform(new PetAction.NewPet())), 3, canCreate,
                 Text.One("panel.action.replace.help"));
@@ -286,6 +293,8 @@ public static class PanelView
         }
         else
             menu.Items.Add(Item(Text.One("panel.menu.putAway"), () => m.Perform(new PetAction.PutAway(p.Id)), m.OnDeskCount > 1));
+        if (!p.IsDefault && m.Pets.Count > 1)
+            menu.Items.Add(Item(Text.One("panel.visibility.only"), () => m.Perform(new PetAction.ShowOnly(p.Id))));
         if (p.Status != PetStatus.Stored)
         {
             menu.Items.Add(new Separator());

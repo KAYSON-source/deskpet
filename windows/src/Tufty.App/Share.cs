@@ -228,13 +228,10 @@ sealed partial class TuftyApp
         return p;
     }
 
-    /// 新来的一只：大家先叫出来，默认团子让位，它从屏幕上方掉下来、高兴一下、打个招呼
+    /// 新来的一只：保留隐藏成员的收起状态，默认团子让位，它从屏幕上方掉下来、高兴一下、打个招呼
     void WelcomeImported(PetProfile p)
     {
-        SetPetsHidden(false);
-        if (Stage.Actor(null) is { } tuanzi) Stage.Remove(tuanzi);
-        var a = Put(p, dropIn: true);
-        SaveDesk();
+        var a = Welcome(p);
         a.Celebrate();
         a.Say(Text.One("app.say.imported", ("名字", p.Name)), 4);
     }

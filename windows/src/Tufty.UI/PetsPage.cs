@@ -72,6 +72,14 @@ public sealed class PetsPage
     void Overlays()
     {
         overlays.Children.Clear();
+        if (m.CanUndo && m.Share == null && m.Importing == null && m.Notice == null)
+        {
+            var undo = StickerPanelView.UndoBar(m.Perform);
+            undo.VerticalAlignment = VerticalAlignment.Bottom;
+            undo.HorizontalAlignment = HorizontalAlignment.Center;
+            undo.Margin = new Thickness(16);
+            overlays.Children.Add(undo);
+        }
         if (m.Dropping) overlays.Children.Add(ShareCards.DropHint());
         bool focusNote = false;
         if (m.Importing is { } d)
@@ -387,6 +395,14 @@ public sealed class PetsPage
         Add(Identity(p));
         Add(BondBlock(p));
         Add(Actions(p));
+        if (!p.IsDefault && m.Pets.Count > 1)
+        {
+            var only = UI.Button(Text.One("panel.visibility.only"), ButtonKind.Secondary, ButtonSize.Small,
+                () => m.Perform(new PetAction.ShowOnly(p.Id)));
+            only.IsEnabled = m.Concealed || p.Status == PetStatus.Stored || PanelModel.OnDesk(m.Pets) > 1;
+            only.HorizontalAlignment = HorizontalAlignment.Left;
+            Add(only);
+        }
         Add(Record(p));
         if (!p.IsDefault)
         {
@@ -720,8 +736,9 @@ public sealed class PetsPage
         }
         // 和托盘面板同一组按钮；全部隐藏时灰掉，旁边就是「显示 | 隐藏」
         var sp = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left, Width = 360 };
-        var grid = PanelView.ActionGrid(p, m.Pets, m.Concealed, m.Perform, m.HasCreate);
+        var grid = PanelView.ActionGrid(p, m.Pets, m.Concealed, m.Perform, m.HasCreate, m.Displays);
         sp.Children.Add(grid);
+        if (p.Status == PetStatus.Following) sp.Children.Add(StickerPanelView.FollowHint());
         if (m.CanFollow)
         {
             var follow = PanelView.FollowRow(p, m.Pets.FirstOrDefault(x => x.Status == PetStatus.Following)?.Name, m.Concealed, m.Perform);

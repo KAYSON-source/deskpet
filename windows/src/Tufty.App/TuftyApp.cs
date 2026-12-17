@@ -80,11 +80,14 @@ sealed partial class TuftyApp : IDisposable
         ThemeStore.Shared.Changed += ThemeChanged;
 
         Panel = new PanelWindow(PanelModel) { OnClose = () => panelOpen = false };
-        PanelModel.Perform = Perform;
+        PanelModel.Perform = action => Dispatch(action, Panel.Hwnd);
+        PanelModel.Displays = Displays;
+        expiry.Tick += (_, _) => ClearUndo();
         PetsWin = new PetsWindow(PetsModel);
         SettingsModel.Perform = PerformSetting;
         SettingsWin = new SettingsWindow(SettingsModel);
-        PetsModel.Perform = Perform;
+        PetsModel.Perform = action => Dispatch(action, PetsWin.Window is { } w ? new System.Windows.Interop.WindowInteropHelper(w).Handle : 0);
+        PetsModel.Displays = Displays;
         PetsModel.Portrait = PortraitOf;
         Tray.Clicked = TrayClicked;
         Tray.RightClicked = (x, y) => { Panel.Close(); ShowTrayMenu(x, y); };
@@ -238,8 +241,9 @@ sealed partial class TuftyApp : IDisposable
         switch (action)
         {
             case PetAction.Feed f:
+                if (ActorFor(f.Id) is not { IsConcealed: false } target) return;
                 Panel.Close();
-                Stage.SpawnFood(ActorFor(f.Id));
+                Stage.SpawnFood(target);
                 break;
             case PetAction.Chat c:
                 if (ActorFor(c.Id) is { IsConcealed: false } ca)
@@ -252,16 +256,25 @@ sealed partial class TuftyApp : IDisposable
                 ActorFor(t.Id)?.ToggleSleep();
                 break;
             case PetAction.Recall r:
-                Panel.Close();
-                var s = Desk.Screens.FirstOrDefault(x => x.Primary) ?? Desk.Screens[0];
-                ActorFor(r.Id)?.Recall(new Vec(s.Visible.MidX, s.Visible.MaxY - 220 * s.Scale));
+                Recall(r, 0);
+                break;
+            case PetAction.ApplyDesk selection:
+                ChangeDesk(() => Choose(selection.Ids, selection.Expected));
+                break;
+            case PetAction.ShowOnly only:
+                ChangeDesk(() => Choose(new HashSet<Guid> { only.Id }));
+                break;
+            case PetAction.PauseDesk pause:
+                ChangeDesk(() => SetPetsHidden(pause.Paused));
+                break;
+            case PetAction.UndoDesk:
+                UndoDesk();
                 break;
             case PetAction.PutOnDesk p:
-                Panel.Close();
-                if (Store.Profile(p.Id) is { } prof) PutOnDesk(prof);
+                if (Store.Profile(p.Id) is { } prof) ChangeDesk(() => PutOnDesk(prof));
                 break;
             case PetAction.PutAway p:
-                if (ActorFor(p.Id) is { } a && Stage.Actors.Count > 1 && a.PetID != null) { TakeOff(a); SaveDesk(); }
+                if (ActorFor(p.Id) is { } a && Stage.Actors.Count > 1 && a.PetID != null) ChangeDesk(() => { TakeOff(a); SaveDesk(); });
                 break;
             case PetAction.Delete d:
                 Panel.Close();
@@ -269,7 +282,7 @@ sealed partial class TuftyApp : IDisposable
                 break;
             case PetAction.ToggleConcealed:
                 Panel.Close();
-                TogglePetsHidden();
+                ChangeDesk(TogglePetsHidden);
                 break;
             case PetAction.ShowPets sp:
                 Panel.Close();
@@ -434,14 +447,13 @@ sealed partial class TuftyApp : IDisposable
         System.Windows.MessageBox.Show(detail, title, System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
     }
 
-    /// 收起来的放回桌面：从屏幕上方掉下来，说一句（全部隐藏着就先显示出来）
+    /// 全隐藏时只放回目标，其他时候保留原成员。
     public void PutOnDesk(PetProfile p)
     {
         if (Stage.Actor(p.Id) != null) return;
-        SetPetsHidden(false);
-        var a = Put(p, dropIn: true);
-        a.Say(Text.One("app.say.put_on_desk", ("名字", p.Name)));
-        SaveDesk();
+        if (Stage.IsConcealed) Choose(new HashSet<Guid> { p.Id });
+        else { Put(p, dropIn: true); SaveDesk(); }
+        Stage.Actor(p.Id)?.Say(Text.One("app.say.put_on_desk", ("名字", p.Name)));
     }
 
     void TakeOff(PetActor a)
@@ -454,6 +466,7 @@ sealed partial class TuftyApp : IDisposable
     /// 桌面上有哪几只：记进设置，下次启动还是这几只
     void SaveDesk()
     {
+        ClearUndo();
         Settings.ActivePetIDs = Stage.Actors.Select(a => a.PetID).OfType<Guid>().ToList();
         // 跟班的那只被收起、删掉、团子让位了：跟班也就没了
         Settings.TagalongOn = Stage.Follower != null;
@@ -617,6 +630,7 @@ sealed partial class TuftyApp : IDisposable
     public void SetPetsHidden(bool on, bool say = true)
     {
         if (on == Stage.IsConcealed) return;
+        ClearUndo();
         if (on) SaveAllStats();
         Stage.SetConcealed(on);
         Settings.PetsHidden = on;
@@ -766,7 +780,7 @@ sealed partial class TuftyApp : IDisposable
     public void SetFollower(PetActor? a)
     {
         if (a == Stage.Follower) return;
-        if (a != null) SetPetsHidden(false);
+        if (a != null && Stage.IsConcealed) Choose(new HashSet<Guid> { Identity(a) });
         Stage.SetFollower(a);
         if (a != null)
         {
@@ -874,14 +888,7 @@ sealed partial class TuftyApp : IDisposable
     /// 「桌面上的桌宠」里点一只：在桌面上就收起（至少留一只），不在就放上去
     public void ToggleOnDesk(Guid id)
     {
-        if (Stage.Actor(id) is { } a)
-        {
-            if (Stage.Actors.Count <= 1) return;
-            TakeOff(a);
-            SaveDesk();
-        }
-        else if (Store.Profile(id) is { } p) PutOnDesk(p);
-        RefreshUI();
+        Perform(Stage.Actor(id) != null ? new PetAction.PutAway(id) : new PetAction.PutOnDesk(id));
     }
 
     public void SetAutoHide(bool on)
@@ -945,7 +952,7 @@ sealed partial class TuftyApp : IDisposable
     const uint MF_CHECKED = 0x8, MF_SEPARATOR = 0x800;
 
     /// 右键某一只的菜单（和 Mac petMenu 一样）
-    public enum PetCmd { Chat = 499, Detail = 500, EditCutout, Feed, Awake, Sleep, Undock, Dock, Recall, PutAway, Delete, NewPet, Follow, FollowBack, Share,
+    public enum PetCmd { Chat = 499, Only = 498, Detail = 500, EditCutout, Feed, Awake, Sleep, Undock, Dock, Recall, PutAway, Delete, NewPet, Follow, FollowBack, Share,
         PersonalityBase = 600, StyleBase = 620, HatBase = 640, GlassesBase = 660, NeckBase = 680, TakeOffAll = 699 }
 
     public List<TrayItem> PetMenu(PetActor a)
@@ -989,6 +996,7 @@ sealed partial class TuftyApp : IDisposable
         {
             items.Add(TrayItem.Separator);
             items.Add(new((int)PetCmd.Share, Text.One("menu.pet.share")));
+            items.Add(new((int)PetCmd.Only, Text.One("panel.visibility.only"), Enabled: Stage.Actors.Count > 1));
             items.Add(new((int)PetCmd.PutAway, Text.One("menu.pet.put_away") +
                 (Stage.Actors.Count > 1 ? "" : " · " + Text.One("pets.card.putAway.lastOne")), Enabled: Stage.Actors.Count > 1));
             items.Add(new((int)PetCmd.Delete, Text.One("menu.pet.delete", ("名字", a.Name))));
@@ -1055,9 +1063,9 @@ sealed partial class TuftyApp : IDisposable
             case (int)PetCmd.Undock when a.IsHidden: a.ToggleHide(); break;
             case (int)PetCmd.Dock when !a.IsHidden: a.ToggleHide(); break;
             case (int)PetCmd.Recall:
-                var s = Desk.Screens.FirstOrDefault(x => x.Primary) ?? Desk.Screens[0];
-                a.Recall(new Vec(s.Visible.MidX, s.Visible.MaxY - 220 * s.Scale));
+                Recall(new PetAction.Recall(id), Desk.Screens.FirstOrDefault(x => x.Frame.Contains(a.Feet))?.Handle ?? 0);
                 break;
+            case (int)PetCmd.Only: Perform(new PetAction.ShowOnly(id)); break;
             case (int)PetCmd.PutAway: Perform(new PetAction.PutAway(id)); break;
             case (int)PetCmd.Delete: DeletePet(id); break;
             case (int)PetCmd.NewPet: ShowCreate(); break;
@@ -1159,10 +1167,7 @@ sealed partial class TuftyApp : IDisposable
             return;
         }
         CreateWin?.Close();
-        SetPetsHidden(false);   // 要看新来的那只，先全部叫出来
-        if (Stage.Actor(null) is { } tuanzi) Stage.Remove(tuanzi);   // 有了真的就不要默认团子了
-        var a = Put(p, dropIn: true);
-        SaveDesk();
+        var a = Welcome(p);
         a.Celebrate();
         a.Say(n.Personality == PetPersonality.Easygoing ? Text.One("app.say.created") : n.Personality.Sample(), 3.5);
         if (PetsWin.IsShown) PetsModel.Open(p.Id);
@@ -1737,6 +1742,7 @@ sealed partial class TuftyApp : IDisposable
         voiceTask?.Cancel();
         Sensors.StopAll();
         Links.StopAll();
+        expiry.Stop();
         Calendar.Reader.Dispose();
         SettingsWin.Close();
         OnboardingWin?.Close();

@@ -36,6 +36,11 @@ public static class StickerPanelSheet
         }
         var idle = new PomodoroInfo { Phase = Pomodoro.Phase.Idle, FocusMinutes = 25, DoneToday = 2 };
         var a = P("小诗", PetStatus.OnDesk); var b = P("阿柒", PetStatus.Docked, 18, 70); var c = P("团团", PetStatus.Stored);
+        var manager = M([a, b, c, P("小诗", PetStatus.Stored), P("TuftyLongName", PetStatus.OnDesk), P("七七", PetStatus.Stored)]);
+        manager.BeginSelection();
+        manager.Check(c.Id, true);
+        var undo = M([a,b,c]);
+        undo.SetUndo(true);
         return
         [
             ("只有默认团子（和概念稿同一个场景）", M([Dango()], 0, false, idle)),
@@ -48,6 +53,8 @@ public static class StickerPanelSheet
             ("番茄钟：休息、暂停", M([a, b, c], 0, false, new PomodoroInfo { Phase = Pomodoro.Phase.ShortBreak, Clock = "3:10", Paused = true, RoundIndex = 2, FocusMinutes = 25 })),
             ("名字很长、睡着、团子在旁边", M([Dango(), P("一个名字特别特别长的桌宠朋友", PetStatus.Sleeping, 55, 88)], 1, false, idle)),
             ("六只：三张头像 + 余量", M([P("小诗", PetStatus.OnDesk, where: PanelModel.Position(0.5, false, false)), b, c, P("小五", PetStatus.OnDesk), P("六六", PetStatus.OnDesk), P("七七", PetStatus.Stored)], 0, false, idle)),
+            ("同名、长名、滚动和草稿", manager),
+            ("五秒撤销", undo),
         ];
     }
 

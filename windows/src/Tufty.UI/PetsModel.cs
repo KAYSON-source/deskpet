@@ -12,6 +12,7 @@ public sealed class PetsModel
     /// 正在看哪一只的详情；null = 卡片墙
     public Guid? OpenId { get; private set; }
     public IReadOnlyList<string>? HideKeys { get; set; }
+    public Func<IReadOnlyList<(nint Handle, string Name)>> Displays { get; set; } = () => [];
     public Action<PetAction> Perform { get; set; } = _ => { };
     /// 新建一只、导入做好了没有（没做好的按钮不摆出来）
     public bool HasCreate { get; set; } = true;
@@ -23,6 +24,13 @@ public sealed class PetsModel
     /// 内容变了（页面重搭）
     public event Action? Changed;
     bool filled;
+    public bool CanUndo { get; private set; }
+    public void SetUndo(bool value)
+    {
+        if (CanUndo == value) return;
+        CanUndo = value;
+        Changed?.Invoke();
+    }
 
     /// 填入最新状态。正在看的那只不在了（被删掉了）就回到卡片墙。看得见的没变就不通知
     public void Update(IReadOnlyList<PetInfo> pets, bool concealed)

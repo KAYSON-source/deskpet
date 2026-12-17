@@ -67,6 +67,37 @@ public class StickerPanelTests
     });
 
     [Fact]
+    public void ManagementScrollAndAccessibleTargets() => Sta.Run(() =>
+    {
+        foreach (var lang in Text.All)
+        {
+            Text.Use(lang);
+            var m = M(Enumerable.Range(0, 7).Select(_ => P("TuftyLongName")).ToArray());
+            var panel = Lay(StickerPanelView.Build(m), 352);
+            Assert.NotNull(Tiles(panel)[3].ContextMenu);
+            Assert.Contains(All(panel).OfType<Button>(), b => AutomationProperties.GetName(b) == Text.One("panel.recall.help"));
+            m.BeginSelection();
+            m.CheckAll(false);
+            var v = Lay(StickerPanelView.Build(m, width:300), 300);
+            var scroll = Assert.Single(All(v).OfType<ScrollViewer>());
+            Assert.True(scroll.ScrollableHeight > 0);
+            Assert.InRange(scroll.ActualHeight, 249, 251);
+            var checks = All(v).OfType<CheckBox>().ToArray();
+            Assert.Equal(7, checks.Length);
+            Assert.All(checks, b =>
+            {
+                Assert.False(b.IsChecked);
+                Assert.True(b.Focusable);
+                Assert.Contains("TuftyLongName", AutomationProperties.GetName(b));
+            });
+            var arrows = All(v).OfType<Button>().Where(b => AutomationProperties.GetName(b).Contains("TuftyLongName")).ToArray();
+            Assert.Equal(7, arrows.Length);
+            Assert.All(arrows, b => Assert.False(b.IsEnabled));
+        }
+        Text.Use("zh-Hans");
+    });
+
+    [Fact]
     public void ActionsFollowTheApprovedOrder() => Sta.Run(() =>
     {
         Text.Use("zh-Hans");

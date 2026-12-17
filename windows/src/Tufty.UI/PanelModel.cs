@@ -102,7 +102,11 @@ public abstract record PetAction
     /// 打开和它聊天的输入框（只打开，不会自动发消息）
     public sealed record Chat(Guid Id) : PetAction;
     public sealed record ToggleSleep(Guid Id) : PetAction;
-    public sealed record Recall(Guid Id) : PetAction;
+    public sealed record Recall(Guid Id, nint Display = 0, bool Pointer = false) : PetAction;
+    public sealed record ApplyDesk(IReadOnlySet<Guid> Ids, DeskRoster? Expected = null) : PetAction;
+    public sealed record PauseDesk(bool Paused) : PetAction;
+    public sealed record ShowOnly(Guid Id) : PetAction;
+    public sealed record UndoDesk : PetAction;
     public sealed record PutOnDesk(Guid Id) : PetAction;
     public sealed record PutAway(Guid Id) : PetAction;
     /// 让这只当鼠标跟班（null = 不要跟班）
@@ -148,7 +152,7 @@ public abstract record PetAction
 }
 
 /// 托盘面板的状态（和 Mac 版 DPMenuModel 一样）。App 打开面板时、面板开着时定时把最新的桌宠信息填进来
-public sealed class PanelModel
+public sealed partial class PanelModel
 {
     public IReadOnlyList<PetInfo> Pets { get; private set; } = [];
     public bool Concealed { get; private set; }
@@ -164,6 +168,7 @@ public sealed class PanelModel
     /// 番茄钟那一块；番茄钟在设置里关掉了是 null（不显示）
     public PomodoroInfo? Pomodoro { get; private set; }
     /// 用户点了什么
+    public Func<IReadOnlyList<(nint Handle, string Name)>> Displays { get; set; } = () => [];
     public Action<PetAction> Perform { get; set; } = _ => { };
     /// 内容变了（面板重新搭）
     public event Action? Changed;
@@ -172,32 +177,46 @@ public sealed class PanelModel
     /// 填入最新状态。选中的那只还在就继续选它，不在了（被删掉了）就选桌面上的第一只
     public void Update(IReadOnlyList<PetInfo> pets, bool concealed)
     {
+        // 保留已有头像顺序，新成员追加到尾部。
+        if (filled)
+        {
+            // 空档动作测试会临时放两只共用默认 ID 的团子，排序时取首次出现的位置。
+            var order = new Dictionary<Guid, int>();
+            foreach (var pet in Pets) order.TryAdd(pet.Id, order.Count);
+            pets = pets.OrderBy(p => order.GetValueOrDefault(p.Id, int.MaxValue)).ToArray();
+        }
+        if (initial != null && !initial.Matches(pets, concealed)) ResetDraft();
         // 面板开着时每半秒填一次：看得见的东西没变就不通知（不然整块重搭，鼠标悬停的样子、提示都会闪掉）
         if (concealed == Concealed && pets.SequenceEqual(Pets) && Pick(SelectedId, pets) == SelectedId && filled) return;
+        // 管理页只显示头像、名字和状态。饱食度、位置刷新不打断正在滚动或按空格的用户。
+        bool sameRows = Draft != null && Pets.Select(p => (p.Id, p.Name, p.Head, p.Status))
+            .SequenceEqual(pets.Select(p => (p.Id, p.Name, p.Head, p.Status)));
         filled = true;
         Pets = pets;
         Concealed = concealed;
         SelectedId = Pick(SelectedId, pets);
-        Changed?.Invoke();
+        if (!sameRows) Changed?.Invoke();
     }
 
     public void SetPomodoro(PomodoroInfo? p)
     {
         if (p == Pomodoro) return;
         Pomodoro = p;
+        if (Draft != null) return;
         Changed?.Invoke();
     }
 
     public void Select(Guid id)
     {
-        if (!Pets.Any(p => p.Id == id) || SelectedId == id) return;
+        if (Dirty || !Pets.Any(p => p.Id == id) || (SelectedId == id && Draft == null)) return;
+        ResetDraft();
         SelectedId = id;
         Changed?.Invoke();
     }
 
     public PetInfo? Selected => Pets.FirstOrDefault(p => p.Id == SelectedId);
 
-    /// 底部头像：四只以内全摆出来；五只及以上摆三只（选中的那只一定在里面），剩下的收进「+N」菜单（和 Mac visiblePets 一样）
+    /// 底部头像：四只以内全摆出来；五只及以上摆三只（选中的那只一定在里面），剩下的收进「+N」列表（和 Mac visiblePets 一样）
     public IReadOnlyList<PetInfo> VisiblePets
     {
         get
