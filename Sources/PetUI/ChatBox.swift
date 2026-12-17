@@ -8,7 +8,7 @@ import PetCore
 
 /// 输入框的状态
 @MainActor package final class DPChatModel: ObservableObject {
-    package var head: CGImage?
+    @Published package var head: CGImage?
     @Published package var petName = ""
     @Published package var text = ""
     /// 在等它回话（这时不能再发）

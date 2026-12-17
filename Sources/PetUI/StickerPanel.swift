@@ -16,25 +16,7 @@ struct StickerAvatar: View {
     let size: CGFloat
 
     var body: some View {
-        ZStack {
-            Circle().fill(StickerPalette.avatar)
-            if let head = pet?.head {
-                Image(decorative: head, scale: 1).resizable().interpolation(.high)
-                    .scaledToFit().scaleEffect(pet?.isDefault == true ? 1.04 : 0.92)
-                    .offset(y: size * 0.04)
-                if pet?.isDefault == true && pet?.style == .hoodie {
-                    ForEach([-1, 1], id: \.self) { side in
-                        Capsule().fill(DPColor(0x8EBFE6, 0x8EBFE6))
-                            .overlay { Capsule().stroke(Color(hex: 0x59382B), lineWidth: size * 0.018) }
-                            .frame(width: size * 0.41, height: size * 0.23)
-                            .rotationEffect(.degrees(Double(side) * -16))
-                            .offset(x: CGFloat(side) * size * 0.18, y: size * 0.48)
-                    }
-                }
-            } else {
-                Image(systemName: "pawprint.fill").foregroundStyle(StickerPalette.key)
-            }
-        }.frame(width: size, height: size).clipShape(Circle())
+        DPAvatar(pet?.head, size: size)
     }
 }
 

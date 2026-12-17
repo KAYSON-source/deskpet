@@ -322,7 +322,6 @@ package struct DPAvatar: View {
     let image: CGImage?
     let size: CGFloat
     let status: DPPetStatus?
-    @Environment(\.colorScheme) private var scheme
 
     package init(_ image: CGImage?, size: CGFloat = 44, status: DPPetStatus? = nil) {
         self.image = image
@@ -333,14 +332,13 @@ package struct DPAvatar: View {
     package var body: some View {
         ZStack(alignment: .bottomTrailing) {
             ZStack {
-                Circle().fill(LinearGradient(colors: [DP.accent.color(scheme).opacity(0.16), DP.amber.color(scheme).opacity(0.10)],
-                                             startPoint: .topLeading, endPoint: .bottomTrailing))
+                Circle().fill(StickerPalette.avatar)
                 if let image {
                     Image(decorative: image, scale: 1)
                         .resizable()
                         .interpolation(.high)
                         .scaledToFit()
-                        .padding(size * 0.07)
+                        .padding(size * 0.025)
                         .offset(y: size * 0.03)
                 } else {
                     Image(systemName: "pawprint.fill").accessibilityHidden(true)

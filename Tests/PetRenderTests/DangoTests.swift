@@ -74,3 +74,39 @@ private func pose(_ mode: PetMode, _ age: Double = 1, talking: Bool = false,
         #expect(restored.defaultPetStyle == template.id)
     }
 }
+
+@Test func dangoWakesAndStandsWithoutSnapping() {
+    var motion = DangoMotion()
+    #expect(motion.sample(pose(.sleeping)).sleep == 1)
+    #expect(motion.sample(pose(.idle, 0)).sleep == 1)
+    let half = motion.sample(pose(.idle, 0.11))
+    #expect(abs(half.sleep - 0.5) < 0.001)
+    #expect(motion.sample(pose(.walking, 0)).sleep == half.sleep)
+    #expect(motion.sample(pose(.walking, 0.22)).sleep == 0)
+    #expect(motion.sample(pose(.lying)).rest == 1)
+    #expect(motion.sample(pose(.idle, 0.11)).rest == 0.5)
+    #expect(motion.sample(pose(.dragging, 0)).rest == 0)
+}
+
+@Test func dangoAttentionYieldsToInteraction() {
+    #expect(DangoMotion.attention(pose(.idle, 2.4)) > 0.99)
+    #expect(DangoMotion.attention(pose(.idle, 1)) == 0)
+    #expect(DangoMotion.attention(pose(.idle, 2.4, talking: true)) == 0)
+    #expect(DangoMotion.attention(pose(.idle, 2.4, hungry: true)) == 0)
+    #expect(DangoMotion.attention(pose(.walking, 2.4)) == 0)
+}
+
+@MainActor @Test func dangoAvatarsRespectStyleAndLeavePhotosAlone() throws {
+    let photo = Bitmap.render(8,8) { _ in }
+    var a = PetAssets(head: photo, body: photo, shirt: PetDefaults.shirt, skin: PetDefaults.skin, hasFace: false)
+    #expect(Portrait.avatar(a, style: .cat) === photo)
+    a.isDango = true
+    var pixels = Set<Data>()
+    for item in BodyCatalog.all {
+        let image = Portrait.avatar(a, style: item.id)
+        #expect(image === Portrait.avatar(a, style: item.id))
+        #expect(image.width == image.height)
+        pixels.insert(try #require(image.dataProvider?.data) as Data)
+    }
+    #expect(pixels.count == 6)
+}
