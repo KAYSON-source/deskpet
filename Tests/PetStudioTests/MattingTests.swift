@@ -80,3 +80,32 @@ private func tempFile(_ name: String) -> URL {
         #expect(head.height < 197)
     }
 }
+
+/// 连帽衫在下颌侧边突然横向展开，不能把衣领裁进头像。纸片人保留整件衣服。
+@Test func raisedCollarStaysOutOfHead() throws {
+    let image = Bitmap.render(300, 300) { c in
+        c.setFillColor(CGColor(gray: 0.55, alpha: 1))
+        c.fillEllipse(in: CGRect(x: 82, y: 78, width: 136, height: 186))
+        c.fill(CGRect(x: 113, y: 0, width: 74, height: 116))
+        c.setFillColor(CGColor(red: 0, green: 0, blue: 1, alpha: 1))
+        c.fill(CGRect(x: 24, y: 0, width: 90, height: 115))
+    }
+    let face = CutoutDraft.Face(box: CGRect(x: 0.3, y: 0.27, width: 0.4, height: 0.4),
+        contour: [CGPoint(x: 92, y: 164), CGPoint(x: 110, y: 98), CGPoint(x: 150, y: 80),
+                  CGPoint(x: 190, y: 98), CGPoint(x: 208, y: 164)])
+    let assets = try Matting.render(CutoutDraft(source: image, masked: image, face: face), edits: CutoutEdits())
+    #expect(assets.head.width < 185)
+    #expect(assets.body.width > 210)
+}
+
+@Test func profileMakesRoomBehindTheEar() throws {
+    let image = Bitmap.render(400, 300) { _ in }
+    for direction in [-1.0, 1.0] {
+        let contour = [-60.0, -40, 0, 40, 85].map { CGPoint(x: 200 + direction * $0, y: 140) }
+        let face = CutoutDraft.Face(box: CGRect(x: 0.35, y: 0.25, width: 0.3, height: 0.4), contour: contour)
+        let draft = CutoutDraft(source: image, masked: image, face: face)
+        let rect = try #require(draft.autoHeadRect)
+        #expect(rect.width > 290 && rect.width <= 320)
+        #expect((rect.midX - 200) * direction > 20)
+    }
+}

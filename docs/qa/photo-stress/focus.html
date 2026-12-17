@@ -1,0 +1,14 @@
+<!doctype html><html lang="zh-Hans"><meta charset="utf-8"><title>Tufty 修复细节</title>
+<style>
+body{background:#fffbf3;margin:0;padding:22px 32px;width:992px;color:#23384e;font:600 22px/1.5 system-ui}
+header{display:flex;align-items:center;justify-content:space-between;font-weight:800;font-size:30px;margin-bottom:20px}
+small{font-size:16px;color:#416d9c;letter-spacing:2px}main{display:grid;grid-template-columns:205px repeat(3,1fr);gap:12px;align-items:center;text-align:center}
+img{background:#e5eef6;width:100%;height:231px;object-fit:contain;border-radius:22px}img.src{object-fit:cover}
+p{text-align:left;margin:0;font-size:24px}span{display:block;font-size:17px;margin-top:5px;font-weight:400;color:#536a82}
+</style>
+<header>Tufty　照片桌宠细节对比<small>MAC　/　A　真人贴纸</small></header>
+<main><div></div><div>合成原图</div><div>修复前</div><div style="color:#3068ac">修复后</div></main>
+<script>
+for(const [i,name,desc,style] of [[8,'双人合照','只保留主角的脸','chibi'],[6,'夜景帽子','收掉左侧多余衣领','suit'],[4,'侧脸马尾','给后脑和马尾留空间','uniform'],[8,'纸片人','分离相邻人物的身体','paper']]){
+document.querySelector('main').insertAdjacentHTML('beforeend','<p>'+name+'<span>'+desc+'</span></p><img class="src" src="before/input-'+i+'.png"><img src="before/'+i+'-'+style+'.png"><img src="after/'+i+'-'+style+'.png">')}
+</script></html>
