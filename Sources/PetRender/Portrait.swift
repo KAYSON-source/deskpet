@@ -18,6 +18,23 @@ import PetCore
 
     /// scale = 像素倍数（界面上按 1/scale 显示就是桌面上的实际大小）
     package static func render(_ assets: PetAssets, style: PetStyle, outfit: Outfit = Outfit(), scale: Int = 3) -> CGImage? {
+        guard let image = frame(assets, style: style, outfit: outfit, scale: scale) else { return nil }
+        return trimmed(image, margin: 2 * scale)
+    }
+
+    /// 图层组装留在主线程。向导逐张绘制，扫描透明边界放到后台。
+    package static func preview(_ assets: PetAssets, style: PetStyle) async -> CGImage? {
+        guard !Task.isCancelled,
+              let image = frame(assets, style: style, outfit: Outfit(), scale: 3) else { return nil }
+        return await trimPreview(image)
+    }
+
+    private nonisolated static func trimPreview(_ image: CGImage) async -> CGImage? {
+        guard !Task.isCancelled else { return nil }
+        return trimmed(image, margin: 6)
+    }
+
+    private static func frame(_ assets: PetAssets, style: PetStyle, outfit: Outfit, scale: Int) -> CGImage? {
         let cw = Int(K.winW), ch = Int(K.winH)
         let rig = RigFactory.make(style, assets)
         rig.setOutfit(outfit)
@@ -30,12 +47,11 @@ import PetCore
         let c = Bitmap.context(cw * scale, ch * scale)
         c.scaleBy(x: CGFloat(scale), y: CGFloat(scale))
         host.render(in: c)
-        guard let img = c.makeImage() else { return nil }
-        return trimmed(img, margin: 2 * scale)
+        return c.makeImage()
     }
 
     /// 裁掉四周全透明的部分（留一点边，阴影不会被切掉）
-    package static func trimmed(_ img: CGImage, margin: Int = 0) -> CGImage? {
+    nonisolated package static func trimmed(_ img: CGImage, margin: Int = 0) -> CGImage? {
         let w = img.width, h = img.height
         let c = Bitmap.context(w, h)
         c.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))

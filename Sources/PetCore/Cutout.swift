@@ -44,7 +44,7 @@ package protocol CutoutEditing: AnyObject {
     var edits: CutoutEdits { get }
 
     /// 修图预览：抠出来的人；ghost = 把被去掉的部分淡淡地画出来，方便看哪里抠多/抠少了
-    func preview(ghost: Bool) -> CGImage?
+    func preview(ghost: Bool, fast: Bool) async -> CGImage?
     /// 当前头部框裁出来的头（带贴纸白边），给第 3 步实时预览
     func headPreview() -> CGImage?
     /// 按当前修改生成素材（耗时，在后台算）

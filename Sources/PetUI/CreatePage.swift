@@ -481,7 +481,7 @@ private struct BrushCanvas: View {
 
     var body: some View {
         let size = model.editor?.imageSize ?? CGSize(width: 3, height: 4)
-        PhotoFrame(size: size, image: model.preview, busy: model.editor == nil) { fit in
+        PhotoFrame(size: size, image: model.preview, busy: model.preview == nil) { fit in
             ZStack(alignment: .topLeading) {
                 Color.clear
                 if let h = hover, fit.insetBy(dx: -40, dy: -40).contains(h) {
@@ -546,7 +546,8 @@ private struct HeadStep: View {
             }
             VStack(alignment: .leading, spacing: 8) {
                 Text(Tr.s("create.head.preview")).font(DP.caption).foregroundStyle(DP.ink3)
-                PortraitStage(image: model.portraits[.hoodie], busy: model.rendering, height: 250)
+                PortraitStage(style: model.headStyle, image: model.portraits[model.headStyle] ?? model.headImage,
+                              busy: model.rendering && model.headImage == nil, height: 250)
             }
             if model.hasFace && model.headBoxIsCustom {
                 Button { model.resetHeadBox() } label: { Label(Tr.s("create.head.resetBox"), systemImage: "arrow.counterclockwise") }
@@ -561,13 +562,12 @@ private struct HeadStep: View {
 private struct HeadCanvas: View {
     @ObservedObject var model: DPCreateModel
     @ViewState private var start: CGRect?
-    @ViewState private var cutout: CGImage?
 
     enum Grip: CaseIterable { case move, tl, tr, bl, br }
 
     var body: some View {
         let size = model.editor?.imageSize ?? CGSize(width: 3, height: 4)
-        PhotoFrame(size: size, image: cutout ?? model.preview, busy: model.editor == nil) { fit in
+        PhotoFrame(size: size, image: model.preview, busy: model.preview == nil) { fit in
             if let box = model.headBox {
                 let r = CGRect(x: fit.minX + box.minX * fit.width, y: fit.minY + box.minY * fit.height,
                                width: box.width * fit.width, height: box.height * fit.height)
@@ -605,7 +605,6 @@ private struct HeadCanvas: View {
                 }
             }
         }
-        .onAppear { cutout = model.editor?.preview(ghost: false) }
     }
 
     private func corner(_ g: Grip, of r: CGRect) -> CGPoint {
@@ -675,7 +674,7 @@ private struct PortraitStage: View {
                     .padding(.bottom, 24)
                     .opacity(busy ? 0.55 : 1)
             }
-            if busy || image == nil {
+            if busy && image == nil {
                 ProgressView().controlSize(.small).frame(maxHeight: .infinity)
             }
         }
@@ -701,7 +700,7 @@ private struct OutfitStep: View {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: DP.Space.m), count: 3), spacing: DP.Space.m) {
                     ForEach(BodyCatalog.all) { t in
                         StyleCard(style: t.id, title: t.name, detail: t.blurb, stageHeight: stage,
-                                  image: model.portraits[t.id], busy: model.rendering, selected: model.style == t.id) {
+                                  image: model.portraits[t.id], busy: model.rendering && model.portraits[t.id] == nil, selected: model.style == t.id) {
                             model.style = t.id
                         }
                     }

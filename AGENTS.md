@@ -1,5 +1,7 @@
 # Tufty 协作约定
 
+2026-12-17 起，Codex 统一负责 Mac 与 Windows。新任务使用独立的 `codex/<任务>` 分支。旧副本与历史提交保留。按 [Windows 执行单](WINDOWS_PLAN_2.md#4-codex-执行单) 分别记录两端验证结果。
+
 以公开仓库 `KAYSON-source/deskpet` 的 `origin/main` 为准。Codex 和 Claude 遵守相同的[同步流程](SYNC.md)。每次开发用独立副本和唯一的 `codex/<任务>` 分支，不共用另一个助手正在编辑的目录。只读咨询不改动项目。
 
 - 开工先检查工作区和远端。不要重置、强推、自动暂存或丢弃他人的改动。

@@ -145,3 +145,21 @@ private func at(_ m: [UInt8], _ x: Int, _ y: Int, w: Int = 200) -> UInt8 { m[y *
     #expect(back == e)
     #expect(CutoutEdits().isEmpty && !e.isEmpty)
 }
+
+@MainActor @Test func strokePreviewRestoresSharpPixelsOnRelease() async throws {
+    let image = Bitmap.render(1200, 600) { c in
+        c.setFillColor(CGColor(gray: 1, alpha: 1))
+        c.fill(CGRect(x: 0, y: 0, width: 1200, height: 600))
+    }
+    let editor = CutoutEditor(draft: CutoutDraft(source: image, masked: image, face: nil))
+    editor.beginStroke(erase: true, radius: 0.05, at: CGPoint(x: 0.5, y: 0.5))
+    let fast = await editor.preview(ghost: false, fast: true)
+    #expect(fast?.width == 512 && fast?.height == 256)
+    editor.endStroke()
+    let sharp = await editor.preview(ghost: false, fast: false)
+    let pixels = ImageKit.pixels(try #require(sharp))
+    #expect(pixels.w == 1000 && pixels.h == 500)
+    #expect(pixels.data[(250 * pixels.w + 500) * 4 + 3] == 0)
+    let assets = await editor.makeAssets()
+    #expect(assets != nil)
+}

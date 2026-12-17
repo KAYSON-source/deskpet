@@ -61,10 +61,22 @@ import PetUI
     private func shot(_ name: String) async {
         guard let dir = shotsDir, let w = window, w.isShown else { return }
         await wait(450)   // 等动画、全身照出来
+        capture(w.nsWindow, name, dir)
+    }
+
+    private func capture(_ window: NSWindow, _ name: String, _ dir: String) {
         shotIndex += 1
+        let file = "\(dir)/c\(String(format: "%02d", shotIndex))-\(name).png"
+        if PetStore.offscreenTest {
+            guard let view = window.contentView,
+                  let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+            view.cacheDisplay(in: view.bounds, to: bitmap)
+            if let image = bitmap.cgImage { _ = Bitmap.writePNG(image, to: URL(fileURLWithPath: file)) }
+            return
+        }
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-        p.arguments = ["-x", "-o", "-l", "\(w.nsWindow.windowNumber)", "\(dir)/c\(String(format: "%02d", shotIndex))-\(name).png"]
+        p.arguments = ["-x", "-o", "-l", "\(window.windowNumber)", file]
         try? p.run()
         p.waitUntilExit()
     }
@@ -106,7 +118,9 @@ import PetUI
         check("读不了的文件：留在这一步，说清楚原因", m.step == .photo && m.error == "无法读取这张图片", m.error ?? "nil")
         await shot("照片-出错")
         m.load(photo)
-        check("开始抠图时显示照片缩略图", m.thumbnail != nil && m.analyzing)
+        check("选图后立即进入分析状态", m.analyzing)
+        await until { m.thumbnail != nil }
+        check("异步显示照片缩略图", m.thumbnail != nil)
         await shot("照片-抠图中")
         await until { !m.analyzing }
         check("抠好自动进入「修图」", m.step == .touchUp, "\(m.step)")
@@ -114,6 +128,7 @@ import PetUI
         guard let e = m.editor else { check("拿到编辑器", false); return }
         check("找到了脸", m.hasFace)
         check("有脸默认选大头Q版卫衣", m.style == .hoodie)
+        await until { m.preview != nil }
         check("修图预览出来了", m.preview != nil)
         await shot("修图")
 
@@ -158,12 +173,12 @@ import PetUI
         check("进入「头部」", m.step == .head)
         check("有脸：自动框好了", m.headBox != nil && !m.headBoxIsCustom)
         await until { !m.rendering }
-        check("大头Q版预览出来了", m.portraits[.hoodie] != nil)
+        check("头部页只出当前造型", m.portraits.count == 1 && m.portraits[.hoodie] != nil)
         await shot("头部-自动框")
         guard let auto = m.headBox else { return }
         let moved = auto.offsetBy(dx: 0.03, dy: -0.02).insetBy(dx: -0.02, dy: -0.02)
         m.setHeadBox(moved, final: false)
-        check("拖动中头部预览跟着变", m.headImage != nil)
+        check("拖动中使用小图，不展示旧全身照", m.headImage != nil && m.portraits.isEmpty && m.assets == nil)
         m.setHeadBox(moved, final: true)
         check("手动调过框", m.headBoxIsCustom && e.headBox == DPCreateModel.clamp(moved))
         await until { !m.rendering }
@@ -258,9 +273,31 @@ import PetUI
         await until { !em.rendering }
         await shot("重新修图-头部")
         check("最后一步的按钮是「保存」", em.isLast)
+        let finalBox = DPCreateModel.clamp(moved.insetBy(dx: -0.03, dy: -0.03))
+        for i in 0..<20 {
+            em.setHeadBox(moved.offsetBy(dx: Double(i) / 500, dy: 0), final: i % 4 == 0)
+            await Task.yield()
+        }
+        em.setHeadBox(finalBox, final: true)
+        let finalEdits = em.editor?.edits
         em.next()
         let savedClosed = await until(15) { !ew.isShown }
         check("保存后窗口关掉了", savedClosed)
+        check("连续改框后立即保存，重读为最后一次编辑",
+              app.store.loadEdits(new.id) == finalEdits && finalEdits?.headBox == finalBox)
+        if let editor = em.editor, let expected = await editor.makeAssets(),
+           let profile = app.store.profile(new.id), let saved = app.store.loadAssets(profile) {
+            // 存档经过 PNG 编解码，核对裁切尺寸和透明度，避开预乘颜色舍入误差。
+            func alpha(_ image: CGImage) -> Data {
+                let c = Bitmap.context(image.width, image.height)
+                c.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+                let bytes = c.data!.assumingMemoryBound(to: UInt8.self)
+                return Data(stride(from: 3, to: c.bytesPerRow * image.height, by: 4).map { bytes[$0] })
+            }
+            check("重开的高清头像轮廓与最后一帧一致",
+                  expected.head.width == saved.head.width && expected.head.height == saved.head.height
+                  && alpha(expected.head) == alpha(saved.head))
+        } else { check("重新读取高清素材", false) }
         check("修改多了一笔", app.store.loadEdits(new.id).strokes.count == strokesKept + 1)
         let headAfter = app.portrait(new.id, style: .hoodie)
         check("全身照重新生成了（缓存清掉了）", headAfter != nil && headAfter !== headBefore)
@@ -297,11 +334,7 @@ import PetUI
         app.petsModel.open(new.id)
         await wait(400)
         if let dir = shotsDir, app.petsWindow.isShown {
-            shotIndex += 1
-            let p = Process()
-            p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-            p.arguments = ["-x", "-o", "-l", "\(app.petsWindow.nsWindow.windowNumber)", "\(dir)/c\(String(format: "%02d", shotIndex))-详情-性格.png"]
-            try? p.run(); p.waitUntilExit()
+            capture(app.petsWindow.nsWindow, "详情-性格", dir)
         }
         let legacy = app.petInfos().first { $0.id != new.id && app.store.sourcePhotoURL($0.id) == nil && !$0.isDefault }
         if let legacy { check("没有原图的老桌宠：不显示「调整抠图」", !legacy.canEditCutout) }

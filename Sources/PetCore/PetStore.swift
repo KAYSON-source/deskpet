@@ -95,10 +95,10 @@ package final class PetStore {
 
     package static var isTestCopy: Bool { location.testing }
 
-    /// 仅供隔离的动作、聊天和发布自测使用，避免打扰正在使用桌面的人。
+    /// 仅供隔离的创建、动作、聊天和发布自测使用，避免打扰正在使用桌面的人。
     package static let offscreenTest = isTestCopy
         && ProcessInfo.processInfo.environment["TUFTY_OFFSCREEN_TEST"] == "1"
-        && CommandLine.arguments.contains { ["--self-test-actions", "--self-test-chat", "--self-test-release"].contains($0) }
+        && CommandLine.arguments.contains { ["--self-test-create", "--self-test-actions", "--self-test-chat", "--self-test-release"].contains($0) }
 
     nonisolated(unsafe) private static var checkedOldName = false
     /// 这次打开时刚从 DeskPet 文件夹搬过来（桌宠说一句「搬家啦」）

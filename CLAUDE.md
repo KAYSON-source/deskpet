@@ -1,7 +1,7 @@
 # Tufty 工作约定（给 Claude 看的）
 
 Tufty 是一个用朋友照片做成的桌宠。Mac 版（Swift）在仓库根目录，已经做到第 7 阶段（见 ROADMAP.md、PHASE7_PLAN.md）。
-Claude 负责 Windows，Codex 负责 Mac 核心和 Mac UI。先读[Windows 计划第 4 节 · Claude 执行单](WINDOWS_PLAN_2.md#4-claude-执行单)、[两端差异](windows/MAC_GAPS.md) 和 [总任务书](TUFTY_TASKS.md)。保留现有 Windows 桌宠。双端 UI 已定为「奶油贴纸 + 轻液态玻璃」。按右图实现，左图用于纯色回退，交付浅深色实测截图。按任务号对照 Mac 提交，记录 Windows 验证和剩余差异。只改 Windows 或文档时无需构建或安装 Mac 应用。
+自 2026-12-17 起，两端开发均由 Codex 接管。这里保留历史协作说明，不再向 Claude 分配开发任务。先读[Windows 计划第 4 节 · Codex 执行单](WINDOWS_PLAN_2.md#4-codex-执行单)、[两端差异](windows/MAC_GAPS.md) 和 [总任务书](TUFTY_TASKS.md)。保留现有 Windows 桌宠。双端 UI 已定为「奶油贴纸 + 轻液态玻璃」。按右图实现，左图用于纯色回退，交付浅深色实测截图。按任务号对照 Mac 提交，记录 Windows 验证和剩余差异。只改 Windows 或文档时无需构建或安装 Mac 应用。
 
 ## 跟用户说话
 
