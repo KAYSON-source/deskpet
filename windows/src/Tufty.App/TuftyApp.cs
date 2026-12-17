@@ -211,7 +211,7 @@ sealed partial class TuftyApp : IDisposable
     {
         var screens = Desk.Screens;
         if (screens.Count == 0) return null;
-        var s = Tufty.Stage.Screens.At(screens, a.Feet);
+        var s = Tufty.Stage.Screens.AtFeet(screens, a.Feet);
         double f = s.Frame.Width > 0 ? (a.Feet.X - s.Frame.MinX) / s.Frame.Width : 0.5;
         return PanelModel.Position(f, s.Primary, a.Mode == PetMode.Walking);
     }
@@ -1090,7 +1090,7 @@ sealed partial class TuftyApp : IDisposable
             case (int)PetCmd.Undock when a.IsHidden: a.ToggleHide(); break;
             case (int)PetCmd.Dock when !a.IsHidden: a.ToggleHide(); break;
             case (int)PetCmd.Recall:
-                Recall(new PetAction.Recall(id), Desk.Screens.FirstOrDefault(x => x.Frame.Contains(a.Feet))?.Handle ?? 0);
+                Recall(new PetAction.Recall(id), Desk.Screens.Count == 0 ? 0 : Screens.AtFeet(Desk.Screens, a.Feet).Handle);
                 break;
             case (int)PetCmd.Only: Perform(new PetAction.ShowOnly(id)); break;
             case (int)PetCmd.PutAway: Perform(new PetAction.PutAway(id)); break;

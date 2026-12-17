@@ -49,7 +49,7 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
     double Px => Main.Scale;
     /// 地面高度（任务栏大小会变，每次现查）
     double FloorY => Main.Visible.MinY;
-    bool OnFloor(PetActor a) => Math.Abs(a.Feet.Y - Screens.At(app.Desk.Screens, a.Feet).Floor) <= 1;
+    bool OnFloor(PetActor a) => Math.Abs(a.Feet.Y - Screens.AtFeet(app.Desk.Screens, a.Feet).Floor) <= 1;
     /// 自测跑的时候你可能正好不在电脑前（离开的感官会让它去睡觉），每次摆姿势前告诉它你在
     static void Here(PetActor a) => a.Handle(new PetEvent.UserBack());
     /// 测试窗口看得见的外框（桌面坐标，y 朝上）
@@ -686,7 +686,7 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         m.Perform(new PetAction.Recall(two.Id));
         r.Check("跟班不召回", stage.Follower?.PetID == two.Id && app.Panel.IsShown);
         m.Perform(new PetAction.Recall(one.Id));
-        r.Check("召回到面板所在屏幕", !app.Panel.IsShown && retained != null && Screens.At(app.Desk.Screens, retained.Feet).Handle == source);
+        r.Check("召回到面板所在屏幕", !app.Panel.IsShown && retained != null && Screens.AtFeet(app.Desk.Screens, retained.Feet).Handle == source);
         app.ShowPanel(ax, ay, focus: false);
         m.BeginSelection();
         m.Check(two.Id, false);

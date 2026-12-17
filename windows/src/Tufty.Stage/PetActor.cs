@@ -365,7 +365,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
     public void Recall(Vec p)
     {
         if (IsFollowing) return;
-        var screen = ScreenAt(p);
+        var screen = Screens.AtFeet(stage.Ground, p);
         if (look is PaperLook paper)
         {
             // 通用召回点已选好目标屏，仅在完整纸片与帽尖将越过上缘时下移。
@@ -519,7 +519,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
                 case PetEffect.HideBubble: if (!Chatting) { bubble.Hide(); tagalong?.Hush(); } break;
                 case PetEffect.RevealFile r: stage.RevealFile(r.Path); break;
                 case PetEffect.ChooseDockSide:
-                    var scr = ScreenAt(body.Feet);
+                    var scr = Screens.AtFeet(stage.Ground, body.Feet);
                     dockScreen = scr;
                     body.PrepareDock(DockSideFor(scr));
                     break;
@@ -716,7 +716,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
         // 躲边、走去躲边、从边上滑出来、被甩向边上时，脚底可能在屏幕外，按那块屏幕算
         if ((brain.IsHidden || body.ExitingDock || body.SnapSide != 0) && dockScreen is { } d)
             return stage.Ground.FirstOrDefault(s => s.Handle == d.Handle) ?? d;
-        return ScreenAt(body.Feet);
+        return Screens.AtFeet(stage.Ground, body.Feet);
     }
 
     // MARK: 外形（像素，相对脚底，y 朝上）

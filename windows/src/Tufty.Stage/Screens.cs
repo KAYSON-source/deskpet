@@ -39,6 +39,16 @@ public static class Screens
         return list.OrderByDescending(s => s.Primary).ThenBy(s => s.Frame.MinX).ToList();
     }
 
+    /// 脚底是身体下边界，站在上下屏接缝时身体属于上屏。先精确匹配，再容错。
+    /// 指针仍按 Windows 像素坐标选择，不能与脚底共用接缝规则。
+    public static ScreenInfo AtFeet(IReadOnlyList<ScreenInfo> screens, Vec feet)
+    {
+        foreach (var s in screens)
+            if (feet.X >= s.Frame.MinX && feet.X < s.Frame.MaxX
+                && feet.Y >= s.Frame.MinY && feet.Y < s.Frame.MaxY) return s;
+        return At(screens, feet);
+    }
+
     /// 点在哪块屏幕上：在某块屏幕里（边上留 1 像素）就是那块，不在任何屏幕里就取最近的
     public static ScreenInfo At(IReadOnlyList<ScreenInfo> screens, Vec p)
     {

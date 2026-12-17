@@ -109,6 +109,29 @@ public class RecallTests
         Assert.Equal(target.Handle, Screens.At(desk.Screens, a.Feet).Handle);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void UpperFloorHoldsAfterLandingInEitherScreenOrder(bool upperFirst)
+    {
+        var upper = top with { Visible = top.Frame };
+        var desk = upperFirst ? new FakeDesktop(upper, main) : new FakeDesktop(main, upper);
+        using var stage = new Stage(new Tufty.Core.EventBus(), desk);
+        var actor = stage.Add(null, "A", null, Tufty.Core.PetStyle.Hoodie);
+        var p = RecallTarget.Resolve(desk.Screens, 0, main.Handle, new(450, 1080), true)!.Value;
+        actor.Recall(p);
+        actor.Hush();
+        desk.Run(stage, 4, () => Math.Abs(actor.Feet.Y - upper.Floor) <= 1);
+        Assert.InRange(Math.Abs(actor.Feet.Y - upper.Floor), 0, 1);
+        desk.Run(stage, 1);
+        Assert.InRange(Math.Abs(actor.Feet.Y - upper.Floor), 0, 1);
+        Assert.Equal(upper.Handle, Screens.AtFeet(desk.Screens, actor.Feet).Handle);
+        Assert.Equal(upper.Handle, Screens.AtFeet(desk.Screens, new(450, .25)).Handle);
+        Assert.Equal(main.Handle, Screens.AtFeet(desk.Screens, new(450, -.25)).Handle);
+        // 同一条接缝上的指针仍属于下屏。
+        Assert.True(RecallTarget.Resolve(desk.Screens, 0, upper.Handle, new(450, 0), true)!.Value.Y < 0);
+    }
+
     [Fact]
     public void PriorityAndDisconnect()
     {

@@ -115,9 +115,12 @@ public class StageTagalongTests
         var a = stage.Add(null, "一号", null, PetStyle.Hoodie);
         stage.SetFollower(a);
         desk.Run(stage, 1.5);
-        a.Say("你好呀", flavored: false);
-        desk.Run(stage, 0.3);
         var t = stage.Tagalong!;
+        a.Say("普通问候", flavored: false);
+        Assert.Equal("普通问候", t.BubbleText);
+        // 普通闲聊可能被下一帧随机台词替换。跨帧检查使用有保留时长的问候。
+        a.SayImportant("你好呀", 2.8, flavored: false);
+        desk.Run(stage, 0.3);
         Assert.Equal("你好呀", t.BubbleText);
         Assert.Null(a.BubbleText);
         var bf = t.BubbleFrame!.Value;
