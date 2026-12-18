@@ -12,6 +12,9 @@ public enum PointerClick { Single, Double, Right }
 /// 一帧的指针输入
 public readonly record struct PointerInput(Vec Location, IReadOnlyList<PointerClick> Clicks, bool ButtonDown = false)
 {
+    public bool Valid { get; init; } = true;
+    public static PointerInput Missing => new(default(Vec)) { Valid = false };
+
     public PointerInput(Vec location) : this(location, [], false) { }
     public PointerInput(Vec location, params PointerClick[] clicks) : this(location, clicks, false) { }
 }
@@ -158,11 +161,18 @@ public sealed class Tagalong
 
     // MARK: 每帧
 
+    internal void Interrupt()
+    {
+        lastPointer = null;
+        shakeSign = 0;
+        reversals.Clear();
+    }
+
     /// 按这一帧的指针走一步。screens 是每块屏幕的可用区域
-    public List<TagEvent> Step(double rawDT, double now, PointerInput pointer, IReadOnlyList<Box> screens)
+    public List<TagEvent> Step(double rawDT, double now, PointerInput pointer, IReadOnlyList<Box> screens, Box? pointerArea = null)
     {
         var events = new List<TagEvent>();
-        if (rawDT <= 0 || Screen(pointer.Location, screens) is not { } area) return events;
+        if (!pointer.Valid || rawDT <= 0 || (pointerArea ?? Screen(pointer.Location, screens)) is not { } area) return events;
         double dt = Math.Min(rawDT, 0.1);
         var tip = pointer.Location;
 
