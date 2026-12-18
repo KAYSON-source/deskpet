@@ -82,7 +82,7 @@ public sealed class ChibiPalette
 /// 圆滚滚的上衣、短手短脚、圆头鞋，外面一圈和照片头一样的白色贴纸描边。身材、关节位置都一样，所以动作通用
 public sealed class ChibiLook : IPetLook
 {
-    PoseBlend<(ChibiPose body, double tilt, double bob, double headDY, double lean, double sideAngle)> transition;
+    PoseBlend<(ChibiPose body, double tilt, double bob, double headDY, double lean, double sideAngle, double hitOffset)> transition;
     // 尺寸
     public const float HemY = 20;            // 衣服下摆（下面露出一截裤腿）
     public const float TopY = 57;            // 领口（会被头挡住）
@@ -379,7 +379,10 @@ public sealed class ChibiLook : IPetLook
         headDY += 3.5 * gesture.Lift;
         p.ArmL -= .26 * gesture.Lift;
         p.ArmR += .26 * gesture.Lift;
-        (p, tilt, bob, headDY, lean, sideAngle) = transition.Sample(s, (p, tilt, bob, headDY, lean, sideAngle), static (a, b, k) =>
+        // 命中区只跟随趴下时的下移，不能在换状态时突然套用坐姿或步态的位移。
+        double hitOffset = s.Mode is PetMode.Lying or PetMode.Rolling ? bob : 0;
+        (p, tilt, bob, headDY, lean, sideAngle, hitOffset) = transition.Sample(s,
+            (p, tilt, bob, headDY, lean, sideAngle, hitOffset), static (a, b, k) =>
         {
             double Mix(double x, double y) => x + (y - x) * k;
             var body = b.body;
@@ -397,7 +400,7 @@ public sealed class ChibiLook : IPetLook
                     Mix(a.bob, b.bob),
                     Mix(a.headDY, b.headDY),
                     Mix(a.lean, b.lean),
-                    Mix(a.sideAngle, b.sideAngle));
+                    Mix(a.sideAngle, b.sideAngle), Mix(a.hitOffset, b.hitOffset));
         });
         if (sideAngle != 0) turn = figure.Grounded(sideAngle);
         if (p.BodyHidden) legsShown = true;
@@ -419,7 +422,7 @@ public sealed class ChibiLook : IPetLook
         sources[4] = 3 + (int)right;
         parts.Draw(c, root, place, shown, unit, sources: sources);
         head.Draw(c, root, NeckY + headDY, tilt, unit, s);
-        tilted = sideAngle != 0 || s.Mode is PetMode.Lying or PetMode.Rolling ? SKMatrix.CreateTranslation(0, (float)bob).PreConcat(turn) : SKMatrix.Identity;
+        tilted = SKMatrix.CreateTranslation(0, (float)hitOffset).PreConcat(turn);
     }
 
     // MARK: 上衣

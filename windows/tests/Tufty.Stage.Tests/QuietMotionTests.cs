@@ -53,6 +53,33 @@ public class QuietMotionTests
     }
 
     [Fact]
+    public void InterruptedRestKeepsHitAndHeadAlignedAcrossTheSwitch()
+    {
+        using var head = MochiPainter.DefaultHead();
+        using var surface = SKSurface.Create(new SKImageInfo(480, 470));
+        foreach (var style in new[] { PetStyle.Hoodie, PetStyle.Suit, PetStyle.Uniform })
+        foreach (int variant in new[] { 0, 1 })
+        {
+            using var look = PetLooks.Make(style, head, PetDefaults.Shirt, PetDefaults.Skin);
+            var s = new RigState { Mode = PetMode.Sitting, T = 4, ModeTime = 1, Facing = 1, Squash = 1, Variant = variant };
+            void Draw() => look.Draw(surface.Canvas, new SKPoint(240, 360), 1, s);
+            Draw();
+            foreach (var mode in new[] { PetMode.Lying, PetMode.Idle, PetMode.Sitting })
+            {
+                var hit = look.HitRect;
+                var face = look.HeadRect;
+                s.Mode = mode;
+                s.ModeTime = 0;
+                Draw();
+                Assert.Equal(hit, look.HitRect);
+                Assert.Equal(face, look.HeadRect);
+                s.ModeTime = .1;
+                Draw();
+            }
+        }
+    }
+
+    [Fact]
     public void AllRigsReturnToIdleWithoutRootJumps()
     {
         using var head = MochiPainter.DefaultHead();
