@@ -340,7 +340,7 @@ sealed partial class TuftyApp : IDisposable
         if (Stage.Actor(id) is { } a)
         {
             a.Name = name;
-            if (!Stage.IsConcealed) a.Say(Text.One("app.say.renamed", ("名字", name)));
+            if (!Stage.IsConcealed) a.SayImportant(Text.One("app.say.renamed", ("名字", name)), 2.8, flavored: true);
             if (ChatPet == a && ChatWin != null) ChatWin.Model.PetName = name;
             ScheduleBooks();
         }

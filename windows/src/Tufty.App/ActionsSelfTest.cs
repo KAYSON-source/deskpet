@@ -901,7 +901,9 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         page.CommitName("  小橘子\n", m.Opened!);
         yield return Sleep(0.3);
         r.Check("改名：存进档案，桌面上那只也改了，说「以后叫我……」", app.Store.Profile(one.Id)?.Name == "小橘子" && a1.Name == "小橘子"
-                && a1.LastSaid == Text.One("app.say.renamed", ("名字", "小橘子")) && !page.IsEditing, app.Store.Profile(one.Id)?.Name ?? "");
+                && a1.LastSaid == Text.One("app.say.renamed", ("名字", "小橘子")) && !page.IsEditing,
+                $"存档匹配={app.Store.Profile(one.Id)?.Name == "小橘子"} 桌面匹配={a1.Name == "小橘子"} 编辑中={page.IsEditing} 状态={a1.Mode}");
+        r.Check("改名确认仍显示在气泡中", a1.BubbleText == Text.One("app.say.renamed", ("名字", "小橘子")));
         r.Check("刷新后详情里是新名字", m.Opened?.Name == "小橘子");
         page.BeginRename(one.Id);
         page.CommitName(" \n ", m.Opened!);
