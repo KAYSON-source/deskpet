@@ -13,6 +13,7 @@ package final class PetBody {
     package private(set) var walkPhase = 0.0
     package private(set) var squash: CGFloat = 1
     private var squashV: CGFloat = 0
+    private var swingV: CGFloat = 0
     package private(set) var swing: CGFloat = 0
 
     // 躲边
@@ -83,7 +84,7 @@ package final class PetBody {
         func land(at y: CGFloat, on p: Platform?) {
             feet.y = y
             let impact = -vel.dy
-            squashV -= min(impact, 2200) * 0.0035
+            squashV -= min(impact, 1850) * 0.0048
             if impact > 450 {
                 vel.dy = impact * 0.32; vel.dx *= 0.6       // 弹一下
                 events.append(.landed(impact: Double(impact), settled: false))
@@ -97,8 +98,7 @@ package final class PetBody {
 
         switch mode {
         case .dragging:
-            let v = dragVelocity(now: now)
-            swing += (max(-1, min(1, v.dx / 1200)) - swing) * min(1, fdt * 10)
+            break   // 摆动与松手后的余摆使用同一组弹簧
 
         case .falling:
             if snapSide != 0 {
@@ -164,8 +164,9 @@ package final class PetBody {
                 }
             } else {
                 facing = dx > 0 ? 1 : -1
-                feet.x += facing * min(abs(dx), walkSpeed * fdt)
-                walkPhase += dt * Double(walkSpeed) / 16
+                let distance = min(abs(dx), walkSpeed * fdt)
+                feet.x += facing * distance
+                walkPhase += Double(distance / (14 * max(0.1, scale)))
             }
 
         case .docked:
@@ -206,11 +207,27 @@ package final class PetBody {
             }
         }
 
-        // 挤压弹簧
-        squashV += (-(squash - 1) * 320 - squashV * 13) * fdt
-        squash = min(1.35, max(0.62, squash + squashV * fdt))
-        if mode != .dragging { swing *= max(0, 1 - fdt * 4) }
+        // 闭式阻尼振子。落地点、甩出速度仍由上面的碰撞和指针采样决定。
+        if squash != 1 || squashV != 0 {
+            Self.spring(&squash, &squashV, target: 1, decay: 10, frequency: 18, dt: fdt)
+            squash = min(1.16, max(0.72, squash))
+        }
+        if mode == .dragging || swing != 0 || swingV != 0 {
+            let target = mode == .dragging ? max(-1, min(1, dragVelocity(now: now).dx / 850)) : 0
+            Self.spring(&swing, &swingV, target: target, decay: 12, frequency: 15, dt: fdt)
+            swing = min(1, max(-1, swing))
+        }
         return events
+    }
+
+    private static func spring(_ value: inout CGFloat, _ speed: inout CGFloat,
+                               target: CGFloat, decay: CGFloat, frequency: CGFloat, dt: CGFloat) {
+        let offset = value - target
+        let damp = exp(-decay * dt), c = cos(frequency * dt), s = sin(frequency * dt)
+        let b = (speed + decay * offset) / frequency
+        value = target + damp * (offset * c + b * s)
+        speed = damp * (speed * c - (frequency * offset + decay * b) * s)
+        if abs(value - target) < 0.0001 && abs(speed) < 0.001 { value = target; speed = 0 }
     }
 
     // MARK: 大脑的指令
@@ -219,6 +236,7 @@ package final class PetBody {
     package func place(at p: CGPoint) {
         previousFloor = nil
         squash = 1; squashV = 0
+        swing = 0; swingV = 0; dragSamples.removeAll(keepingCapacity: true)
         feet = p
         standingOn = nil; perch = nil
         vel = .zero
