@@ -46,6 +46,8 @@ sealed partial class ActionsSelfTest
         using var newHead = reopened.Head;
         using var newBody = reopened.Body;
         r.Check("重开头与全身透明通道和手修保存一致", SameAlpha(head, newHead) && SameAlpha(body, newBody));
+        r.Check("重开手修素材全通道一致", Pixels.From(head).Data.AsSpan().SequenceEqual(Pixels.From(newHead).Data)
+            && Pixels.From(body).Data.AsSpan().SequenceEqual(Pixels.From(newBody).Data));
         app.SetPetsHidden(false, say: false);
         foreach (var template in BodyCatalog.All)
         {

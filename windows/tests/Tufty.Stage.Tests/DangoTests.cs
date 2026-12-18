@@ -189,6 +189,27 @@ public class DangoTests
         }
     }
 
+    [Fact]
+    public void ParallelRenderMatchesSerialPixels()
+    {
+        static byte[] Render(PetStyle style)
+        {
+            using var look = new DangoLook(style);
+            using var s = SKSurface.Create(new SKImageInfo(400, 400));
+            s.Canvas.Clear(SKColors.Transparent);
+            look.Draw(s.Canvas, new SKPoint(200, 350), 1, Pose(PetMode.Idle, 5));
+            using var img = s.Snapshot();
+            using var data = img.Encode(SKEncodedImageFormat.Png, 100);
+            return System.Security.Cryptography.SHA256.HashData(data.AsSpan());
+        }
+        var expected = Styles.Select(Render).ToArray();
+        Parallel.For(0, 24, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i =>
+        {
+            int index = i % Styles.Length;
+            Assert.Equal(expected[index], Render(Styles[index]));
+        });
+    }
+
     /// 不同缩放（屏幕 DPI）重画时换一套贴图，旧的释放；换回来画得一样
     [Fact]
     public void RedrawsAtEveryScale()

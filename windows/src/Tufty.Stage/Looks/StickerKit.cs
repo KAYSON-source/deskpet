@@ -121,8 +121,11 @@ public static class StickerArt
     public static SKPath RoundRect(float x, float y, float w, float h, float r) =>
         Path(b => b.AddRoundRect(new SKRoundRect(SKRect.Create(x, y, w, h), r, r)));
 
-    static readonly SKPaint fill = new() { IsAntialias = true, Style = SKPaintStyle.Fill };
-    static readonly SKPaint stroke = new() { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeJoin = SKStrokeJoin.Round, StrokeCap = SKStrokeCap.Round };
+    // 后台生成贴纸与舞台渲染可能同时修改颜色、笔宽和着色器，画笔只在本线程复用。
+    [ThreadStatic] static SKPaint? localFill;
+    static SKPaint fill => localFill ??= new() { IsAntialias = true, Style = SKPaintStyle.Fill };
+    [ThreadStatic] static SKPaint? localStroke;
+    static SKPaint stroke => localStroke ??= new() { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeJoin = SKStrokeJoin.Round, StrokeCap = SKStrokeCap.Round };
 
     public static void Fill(SKCanvas c, SKPath p, SKColor color) { fill.Color = color; c.DrawPath(p, fill); }
     public static void FillRect(SKCanvas c, SKRect r, SKColor color) { fill.Color = color; c.DrawRect(r, fill); }
