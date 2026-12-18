@@ -19,6 +19,7 @@ public struct CatPose
 /// 两只前爪、坐着鼓起来的后腿、一条会摇的尾巴。贴纸风（白色描边 + 投影），坐标原点 = 脚底中心，y 向上
 public sealed class CatLook : IPetLook
 {
+    PoseBlend<(CatPose body, double tilt, double bob, double headDY, double lean)> transition;
     public const double NeckY = 46;
     static readonly SKPoint BodyPivot = new(0, 3), TailPivot = new(17, 12);
     static SKPoint PawPivot(double side, double lift, double bodySY) =>
@@ -29,6 +30,7 @@ public sealed class CatLook : IPetLook
     readonly HeadArt head;
     readonly StickerParts parts;            // 从后往前：尾巴、身子、左后腿、右后腿、左前爪、右前爪
     readonly Figure figure;
+    readonly SKPoint[] earTips;
     readonly SKMatrix[] place = new SKMatrix[6];
     readonly bool[] shown = [true, true, true, true, true, true];
 
@@ -45,7 +47,7 @@ public sealed class CatLook : IPetLook
         sock = new Rgb(1, 0.97, 0.93).Sk();
         sockLine = Tone.Mix(Tone.Line(main), Tone.White, 0.25).Sk();
 
-        head = new HeadArt(headImage, face);
+        head = new HeadArt(headImage, face, 99, 96, cat: true);
         var body = BodyPath();
         var bodyAtPivot = Shift(body, -BodyPivot.X, -BodyPivot.Y);
         var (legL, footL) = PawPaths(-1); var (legR, footR) = PawPaths(1);
@@ -57,8 +59,12 @@ public sealed class CatLook : IPetLook
             new StickerParts.Part([thighL, hfL], c => DrawHind(thighL, hfL, -1, c)),
             new StickerParts.Part([thighR, hfR], c => DrawHind(thighR, hfR, 1, c)),
             new StickerParts.Part([legL, footL], c => DrawPaw(legL, footL, c)),
-            new StickerParts.Part([legR, footR], c => DrawPaw(legR, footR, c)));
+            new StickerParts.Part([legR, footR], c => DrawPaw(legR, footR, c))) { Photo = true };
+        parts.PreparePhoto();
         figure = new Figure(head.Image, head.Rect(NeckY), body.Bounds);     // 不算尾巴
+        // 透明头像的轮廓不含猫耳。耳尖与 PhotoDetails.Ear 使用同一局部位置。
+        float x = (float)(head.Width * .39), y = (float)(NeckY + head.Height * .96);
+        earTips = headImage == null ? [] : [new(-x, y), new(x, y)];
     }
 
     /// 打滚时头和身子跟着转（Mac CatRig.tilted）
@@ -153,7 +159,8 @@ public sealed class CatLook : IPetLook
                 }
         }))
             StickerArt.Stroke(c, stripes, stripe, 2.6f);
-        StickerArt.NeckShadow(c, new SKPoint(0, (float)NeckY + 2), 28);
+        StickerArt.NeckShadow(c, new SKPoint(0, (float)NeckY + 2), 28, photo: true);
+        PhotoDetails.Bell(c);
         c.Restore();
         StickerArt.Stroke(c, body, line);
     }
@@ -168,17 +175,23 @@ public sealed class CatLook : IPetLook
         c.Restore();
         StickerArt.Stroke(c, leg, line);
         // 白爪子 + 两道脚趾缝
-        StickerArt.Fill(c, foot, sock);
+        StickerArt.Gradient(c, foot, SKColors.White, sock);
         var fb = foot.Bounds;
-        StickerArt.Lines(c, sockLine, 0.9f,
-            (fb.MidX - 2.3f, fb.Top + 0.8f, fb.MidX - 2.3f, fb.Top + 3.6f),
-            (fb.MidX + 2.3f, fb.Top + 0.8f, fb.MidX + 2.3f, fb.Top + 3.6f));
+        using var toes = StickerArt.Path(p =>
+        {
+            foreach (float dx in new[] { -2.3f, 2.3f })
+            {
+                p.MoveTo(fb.MidX + dx, fb.Top + .8f);
+                p.QuadTo(fb.MidX + dx * .45f, fb.Top + 3, fb.MidX + dx, fb.Top + 4.5f);
+            }
+        });
+        StickerArt.Stroke(c, toes, sockLine, .9f);
         StickerArt.Stroke(c, foot, line);
     }
 
     void DrawHind(SKPath thigh, SKPath foot, float side, SKCanvas c)
     {
-        StickerArt.Fill(c, foot, sock);
+        StickerArt.Gradient(c, foot, SKColors.White, sock);
         StickerArt.Stroke(c, foot, sockLine);
         StickerArt.Gradient(c, thigh, furTop, furBottom);
         c.Save();
@@ -205,7 +218,7 @@ public sealed class CatLook : IPetLook
     public void Draw(SKCanvas c, SKPoint feet, double unit, in RigState s)
     {
         double t = s.T;
-        double br = Math.Sin(t * 2.4);
+        double br = Math.Sin(s.BreathTime * 2.4);
         var p = new CatPose();
         double tilt = 0, bob = 0, headDY = 0, lean = 0;
         var turn = SKMatrix.Identity;
@@ -223,9 +236,11 @@ public sealed class CatLook : IPetLook
                 double w = Math.Sin(s.WalkPhase);
                 p.LiftL = Math.Max(0, w) * 5; p.LiftR = Math.Max(0, -w) * 5;
                 p.HindR = Math.Max(0, w) * 3; p.HindL = Math.Max(0, -w) * 3;
-                bob = Math.Abs(w) * 2.4;
+                bob = w * w * .6;
+                headDY = w * w * 2.1;
+                p.BodySY = 1 + w * w * .035;
                 tilt = -s.Facing * 0.07 + w * 0.03;
-                lean = -s.Facing * 0.04;
+                lean = -s.Facing * .025 - w * .04;
                 p.Tail = Math.Sin(s.WalkPhase * 0.5) * 0.3 + 0.1;
                 break;
             }
@@ -243,7 +258,7 @@ public sealed class CatLook : IPetLook
                 p.PawL = -0.5 + w * 0.3 + s.Swing * 0.4; p.PawR = 0.5 + w * 0.3 + s.Swing * 0.4;
                 p.HindL = -3; p.HindR = -3;
                 p.Tail = -0.6 + w * 0.15 - s.Swing * 0.15;     // 尾巴垂下来晃（再往下会被窗口底边切掉）
-                tilt = -s.Swing * 0.35;
+                lean = -s.Swing * .14; tilt = s.Swing * .08;
                 break;
             }
             case PetMode.Falling:
@@ -251,6 +266,7 @@ public sealed class CatLook : IPetLook
                 double w = Math.Sin(t * 14);
                 p.PawL = -2.3 + w * 0.2; p.PawR = 2.3 - w * 0.2;
                 p.Tail = 0.5 + w * 0.15;
+                lean = -s.Swing * .14; tilt = s.Swing * .08;
                 break;
             }
             case PetMode.Eating:
@@ -320,7 +336,7 @@ public sealed class CatLook : IPetLook
                 break;
             }
             case PetMode.Rolling:
-                turn = figure.Grounded(s.RollAngle(figure.Center));
+                turn = figure.Grounded(s.RollAngle(figure.Center), Outfit.Hat == null ? earTips : []);
                 p.PawL = 0.5; p.PawR = -0.5; p.LiftL = 4; p.LiftR = 4;
                 p.Tail = 0.3;
                 break;
@@ -345,6 +361,31 @@ public sealed class CatLook : IPetLook
             case PropKind.File or PropKind.Book: p.PawL = 0.42; p.PawR = -0.42; p.LiftL = 7; p.LiftR = 7; break;
             case PropKind.Keyboard: p.PawL = 0.3 + Math.Sin(t * 17) * 0.12; p.PawR = -0.3 + Math.Sin(t * 17 + 1.7) * 0.12; break;
         }
+        tilt -= .13 * s.Look.X;
+        headDY += 3.2 * s.Look.Y;
+        var gesture = s.QuietGesture;
+        tilt += .115 * gesture.Turn;
+        headDY += 3.5 * gesture.Lift;
+        p.Tail += .24 * gesture.Turn;
+        p.BodySY += .045 * gesture.Lift;
+        (p, tilt, bob, headDY, lean) = transition.Sample(s, (p, tilt, bob, headDY, lean), static (a, b, k) =>
+        {
+            double Mix(double x, double y) => x + (y - x) * k;
+            var body = b.body;
+            body.PawL = Mix(a.body.PawL, b.body.PawL);
+            body.PawR = Mix(a.body.PawR, b.body.PawR);
+            body.LiftL = Mix(a.body.LiftL, b.body.LiftL);
+            body.LiftR = Mix(a.body.LiftR, b.body.LiftR);
+            body.HindL = Mix(a.body.HindL, b.body.HindL);
+            body.HindR = Mix(a.body.HindR, b.body.HindR);
+            body.Tail = Mix(a.body.Tail, b.body.Tail);
+            body.BodySY = Mix(a.body.BodySY, b.body.BodySY);
+            body.PawSY = Mix(a.body.PawSY, b.body.PawSY);
+            return (body, Mix(a.tilt, b.tilt),
+                    Mix(a.bob, b.bob),
+                    Mix(a.headDY, b.headDY),
+                    Mix(a.lean, b.lean));
+        });
         Pose(p);
 
         float u = (float)unit;

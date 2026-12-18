@@ -131,6 +131,7 @@ final class MochiBodyPainter {
     private let template: BodyTemplate
     private var neckY: CGFloat { MochiBodyPainter.neckY }
 
+    private var transition = PoseBlend<(p: MochiPose, tilt: CGFloat, hop: CGFloat, headDY: CGFloat, lean: CGFloat)>()
     private var tilted = CGAffineTransform.identity
     var headRect: CGRect { head.rect(neckY: neckY).applying(tilted) }
     var faceShown: Int? { head.faceShown }
@@ -173,7 +174,7 @@ final class MochiBodyPainter {
         CATransaction.begin(); CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
         let t = s.t
-        let br = CGFloat(sin(t * 2.4))
+        let br = CGFloat(sin(s.breathTime * 2.4))
         var p = MochiPose()
         var tilt: CGFloat = 0, hop: CGFloat = 0, headDY: CGFloat = 0, lean: CGFloat = 0
         var turn = CGAffineTransform.identity
@@ -264,6 +265,25 @@ final class MochiBodyPainter {
             p.handL = 0.2 + 1.9 * k; p.handR = 0.2 + 1.9 * k
             hop = 2 * k
             tilt = CGFloat(sin(s.modeTime * 3)) * 0.06 * k
+        }
+
+        let gesture = s.quietGesture
+        tilt += 0.115 * gesture.turn
+        headDY += 3.5 * gesture.lift
+        p.handL += 0.36 * gesture.lift; p.handR += 0.36 * gesture.lift
+        (p, tilt, hop, headDY, lean) = transition.sample(s, (p, tilt, hop, headDY, lean)) { old, k in
+            func blend(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * k }
+            var body = p
+            body.sx = blend(old.p.sx, p.sx)
+            body.sy = blend(old.p.sy, p.sy)
+            body.handL = blend(old.p.handL, p.handL)
+            body.handR = blend(old.p.handR, p.handR)
+            body.footL = blend(old.p.footL, p.footL)
+            body.footR = blend(old.p.footR, p.footR)
+            return (body, blend(old.tilt, tilt),
+                    blend(old.hop, hop),
+                    blend(old.headDY, headDY),
+                    blend(old.lean, lean))
         }
 
         // 拿着道具：左手扇扇子、右手举牌、两只手捧着、敲键盘

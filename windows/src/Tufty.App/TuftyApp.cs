@@ -211,7 +211,7 @@ sealed partial class TuftyApp : IDisposable
     {
         var screens = Desk.Screens;
         if (screens.Count == 0) return null;
-        var s = Tufty.Stage.Screens.At(screens, a.Feet);
+        var s = Tufty.Stage.Screens.AtFeet(screens, a.Feet);
         double f = s.Frame.Width > 0 ? (a.Feet.X - s.Frame.MinX) / s.Frame.Width : 0.5;
         return PanelModel.Position(f, s.Primary, a.Mode == PetMode.Walking);
     }
@@ -340,7 +340,7 @@ sealed partial class TuftyApp : IDisposable
         if (Stage.Actor(id) is { } a)
         {
             a.Name = name;
-            if (!Stage.IsConcealed) a.Say(Text.One("app.say.renamed", ("名字", name)));
+            if (!Stage.IsConcealed) a.SayImportant(Text.One("app.say.renamed", ("名字", name)), 2.8, flavored: true);
             if (ChatPet == a && ChatWin != null) ChatWin.Model.PetName = name;
             ScheduleBooks();
         }
@@ -485,6 +485,7 @@ sealed partial class TuftyApp : IDisposable
             (a ?? Stage.Actors.FirstOrDefault())?.Say(Text.One("app.say.delete_failed", ("原因", e.Message)));
             return;
         }
+        CancelUpgrade(id);
         ForgetImages(id);
         CancelChats(id);
         if (a != null) Stage.Remove(a);
@@ -575,6 +576,7 @@ sealed partial class TuftyApp : IDisposable
         ApplyBook(a, DateTimeOffset.Now);
         ScheduleBooks();
         MakeFaces(a, assets);
+        QueueUpgrade(p);
         return a;
     }
 
@@ -1085,7 +1087,7 @@ sealed partial class TuftyApp : IDisposable
             case (int)PetCmd.Undock when a.IsHidden: a.ToggleHide(); break;
             case (int)PetCmd.Dock when !a.IsHidden: a.ToggleHide(); break;
             case (int)PetCmd.Recall:
-                Recall(new PetAction.Recall(id), Desk.Screens.FirstOrDefault(x => x.Frame.Contains(a.Feet))?.Handle ?? 0);
+                Recall(new PetAction.Recall(id), Desk.Screens.Count == 0 ? 0 : Screens.AtFeet(Desk.Screens, a.Feet).Handle);
                 break;
             case (int)PetCmd.Only: Perform(new PetAction.ShowOnly(id)); break;
             case (int)PetCmd.PutAway: Perform(new PetAction.PutAway(id)); break;
@@ -1149,6 +1151,7 @@ sealed partial class TuftyApp : IDisposable
     {
         if (Store.Profile(id) is not { } p || Store.SourcePhotoPath(id) is not { } src) return;
         if (CreateWin is { IsShown: true } w) { w.Show(focus: !PetStore.IsTestCopy); return; }
+        CancelUpgrade(id);
         var edits = Store.LoadEdits(id);
         var m = new CreateModel(path => Analyze(path, edits), edit: (id, p.Name)) { Style = p.Style, Portrait = WizardPortrait };
         m.OnSave = SaveCutout;
@@ -1202,7 +1205,9 @@ sealed partial class TuftyApp : IDisposable
         try
         {
             // 素材和修图记录一起换：要么都换上，要么都不变（Mac 审计加的）
-            Store.UpdateAssets(id, assets, PhotoCutter.Version, edits);
+            CancelUpgrade(id);
+            var version = Math.Max(Store.Profile(id)?.Algo ?? 0, PhotoCutter.Version);
+            Store.UpdateAssets(id, assets, version, edits);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -1765,6 +1770,7 @@ sealed partial class TuftyApp : IDisposable
         Sensors.StopAll();
         Links.StopAll();
         expiry.Stop();
+        foreach (var job in upgrades.Values) job.Cancel();
         Calendar.Reader.Dispose();
         SettingsWin.Close();
         OnboardingWin?.Close();

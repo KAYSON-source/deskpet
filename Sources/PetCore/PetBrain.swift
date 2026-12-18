@@ -863,6 +863,8 @@ package final class PetBrain {
         mode = m; modeTime = 0; modeDuration = duration
     }
 
+    private var recent = FreeChoices()
+
     private func decideNext(_ i: BrainInput) {
         let p = personality
         // 旁边有同伴在睡觉：按性格去挨着它睡
@@ -880,25 +882,34 @@ package final class PetBrain {
                 if rand() < 0.4 { say(pick(Tr.list("pet.climb")), 1.4) }
                 return
             }
-            let rolling = rand() < p.rollChance
-            goal = .wander(wanderTarget(i, distance: rolling ? 140...300 : 60...380, stayOnSpan: rolling))
-            setMode(rolling ? .rolling : .walking)
+            performFreeChoice(rand() < p.rollChance ? .rolling : .walking, input: i)
         } else if r < p.wanderChance + p.napChance {
-            // 慵懒的：发着呆就睡着了，过一会儿自己醒
             sleep(manual: false, line: Tr.s("pet.napStart"))
             napUntil = t + rand(15...30)
         } else {
             let q = rand()
-            if q < p.sitChance {
-                setMode(.sitting, duration: rand(p.restRange))
-            } else if q < p.sitChance + p.lieChance {
-                setMode(.lying, duration: rand(p.restRange) * 1.3)
-            } else if q < p.sitChance + p.lieChance + p.stretchChance {
-                stretch()
-            } else {
-                setMode(.idle, duration: rand(p.idleRange))
-            }
+            let choice: PetMode
+            if q < p.sitChance { choice = .sitting }
+            else if q < p.sitChance + p.lieChance { choice = .lying }
+            else if q < p.sitChance + p.lieChance + p.stretchChance { choice = .stretching }
+            else { choice = .idle }
+            performFreeChoice(choice, input: i)
             if r > 1 - p.chatChance { say(pick(p.idleLines)) }
+        }
+    }
+
+    private func performFreeChoice(_ choice: PetMode, input i: BrainInput) {
+        let p = personality
+        let action = recent.accept(choice, at: t)
+        switch action {
+        case .walking, .rolling:
+            let rolling = action == .rolling
+            goal = .wander(wanderTarget(i, distance: rolling ? 140...300 : 60...380, stayOnSpan: rolling))
+            setMode(rolling ? .rolling : .walking)
+        case .sitting: setMode(.sitting, duration: rand(p.restRange))
+        case .lying: setMode(.lying, duration: rand(p.restRange) * 1.3)
+        case .stretching: stretch()
+        default: setMode(.idle, duration: rand(p.idleRange))
         }
     }
 
@@ -917,7 +928,10 @@ package final class PetBrain {
 
     /// 坐够了 / 躺够了：起来，躺久了伸个懒腰
     private func getUp() {
-        if mode == .lying && rand() < 0.6 { stretch() } else { setMode(.idle, duration: rand(1...2.5)) }
+        if mode == .lying && rand() < 0.6 && recent.canStretch(at: t) {
+            _ = recent.accept(.stretching, at: t)
+            stretch()
+        } else { setMode(.idle, duration: rand(1...2.5)) }
     }
 
     private func stretchNow() { setMode(.stretching, duration: Self.stretchLength) }
@@ -995,5 +1009,37 @@ package struct RubDetector {
         last = m
         if rub > 280 { rub = 0; return true }
         return false
+    }
+}
+
+/// 只记录自主选中的动作。指令、食物、休息提醒和物理事件都不经过此处。
+struct FreeChoices {
+    private var last: PetMode?
+    private var repeats = 0
+    private var time = -Double.infinity
+    private var lastRoll = -Double.infinity
+    private var lastStretch = -Double.infinity
+
+    func canStretch(at now: Double) -> Bool { now - lastStretch >= 24 }
+
+    mutating func accept(_ proposed: PetMode, at now: Double) -> PetMode {
+        let previous = now - time < 18 ? last : nil
+        var result = proposed
+        if proposed == .rolling && now - lastRoll < 24 { result = .walking }
+        if proposed == .stretching && !canStretch(at: now) { result = .idle }
+        if previous == result {
+            switch result {
+            case .walking where repeats >= 2: result = .idle
+            case .idle where repeats >= 2: result = .sitting
+            case .sitting, .lying: result = .idle
+            default: break
+            }
+        }
+        repeats = previous == result ? repeats + 1 : 1
+        last = result
+        time = now
+        if result == .rolling { lastRoll = now }
+        if result == .stretching { lastStretch = now }
+        return result
     }
 }

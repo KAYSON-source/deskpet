@@ -1530,7 +1530,7 @@ import PetVoice
         }
         if let a = stage.actor(id: id) {
             a.name = name
-            if !stage.isConcealed { a.say(Tr.s("app.say.renamed", ["名字": name])) }
+            if !stage.isConcealed { a.sayImportant(Tr.s("app.say.renamed", ["名字": name]), duration: 2.8, flavored: true) }
         }
         scheduleBooks()
     }

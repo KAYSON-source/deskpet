@@ -5,6 +5,62 @@ namespace Tufty.Core.Tests;
 /// 照着 Mac 版 Tests/PetCoreTests/PetBrainTests.swift 一个一个翻的（加上 StatsTests 里和大脑有关的三个）
 public class PetBrainTests
 {
+    [Fact]
+    public void FreeChoicesBreakRunsAndExpire()
+    {
+        var h = new FreeChoices();
+        Assert.Equal(PetMode.Walking, h.Accept(PetMode.Walking, 0));
+        Assert.Equal(PetMode.Walking, h.Accept(PetMode.Walking, 4));
+        Assert.Equal(PetMode.Idle, h.Accept(PetMode.Walking, 8));
+        Assert.Equal(PetMode.Idle, h.Accept(PetMode.Idle, 10));
+        Assert.Equal(PetMode.Sitting, h.Accept(PetMode.Idle, 12));
+        Assert.Equal(PetMode.Idle, h.Accept(PetMode.Sitting, 17));
+        Assert.Equal(PetMode.Lying, h.Accept(PetMode.Lying, 20));
+        Assert.Equal(PetMode.Lying, h.Accept(PetMode.Lying, 38));
+        Assert.Equal(PetMode.Idle, h.Accept(PetMode.Lying, 55.99));
+    }
+
+    [Fact]
+    public void FreeCooldownSurvivesOtherChoices()
+    {
+        var h = new FreeChoices();
+        Assert.Equal(PetMode.Rolling, h.Accept(PetMode.Rolling, 0));
+        Assert.Equal(PetMode.Stretching, h.Accept(PetMode.Stretching, 4));
+        Assert.Equal(PetMode.Walking, h.Accept(PetMode.Rolling, 23.99));
+        Assert.Equal(PetMode.Rolling, h.Accept(PetMode.Rolling, 24));
+        Assert.Equal(PetMode.Idle, h.Accept(PetMode.Stretching, 27.99));
+        Assert.Equal(PetMode.Stretching, h.Accept(PetMode.Stretching, 28));
+    }
+
+    [Fact]
+    public void CooldownFallbackStillChecksRunsAndIsLocal()
+    {
+        var h = new FreeChoices();
+        h.Accept(PetMode.Rolling, 0);
+        h.Accept(PetMode.Walking, 1);
+        h.Accept(PetMode.Walking, 2);
+        Assert.Equal(PetMode.Idle, h.Accept(PetMode.Rolling, 3));
+        Assert.Equal(PetMode.Rolling, new FreeChoices().Accept(PetMode.Rolling, 3));
+        h.Accept(PetMode.Stretching, 4);
+        h.Accept(PetMode.Idle, 5);
+        h.Accept(PetMode.Idle, 6);
+        Assert.Equal(PetMode.Sitting, h.Accept(PetMode.Stretching, 7));
+    }
+
+    [Fact]
+    public void ManualSleepListeningAndRecallBypassFreeChoices()
+    {
+        var b = Make();
+        b.Force(PetMode.Idle);
+        b.ToggleSleep();
+        Assert.Equal(PetMode.Sleeping, b.Mode);
+        b.StartListening();
+        Assert.Equal(PetMode.Stretching, b.Mode);
+        b.StopListening();
+        b.Recall();
+        Assert.Equal(PetMode.Falling, b.Mode);
+    }
+
     /// 让它走到侧边躲好
     static PetBrain DockedBrain()
     {

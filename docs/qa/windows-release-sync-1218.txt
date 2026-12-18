@@ -1,0 +1,10 @@
+Tufty Windows 发布前同步。只做两端已有行为对齐、缺陷修复和验证，冻结美术和新功能，不做新设计稿。请直接执行，最后简报。
+
+仓库 KAYSON-source/deskpet。先读 AGENTS.md、SYNC.md、CLAUDE.md、WINDOWS_PLAN_2.md。检查工作区与最新 origin/main，保留本机在途改动。用独立副本、唯一 codex/win-release-sync-* 分支。每次自测用独立 DESKPET_DATA_DIR 测试副本和合成图，不碰真实数据，不模拟系统键鼠。不要改 Mac 源码、共享协议，禁止放宽测试、覆写预期或强推。
+
+1. 先 fetch origin/codex/mac-detour-1218，确认包含 54ac6a7、66cc892 和这次 Mac 跟班绕行修复。从该发布候选分支开 Windows 整合子分支，整合最新 main。若已等效入主线，直接从 main 开始。先推独立分支供 Mac 复核，不把历史验收分支整支合入，不自行发布。
+2. 先解决 https://github.com/KAYSON-source/deskpet/actions/runs/50288070298 的四项失败。在 PetBrain.cs 对齐 Swift FreeChoices、DecideNext、GetUp。18 秒内第三次连续散步改停留、第三次连续发呆改坐下，重复同坐或同躺改停留。翻滚和自主伸展各冷却 24 秒。保留 RNG 消耗顺序与指令优先级。对齐三语 brain.txt；新增真正的 xUnit 测试 FreeChoicesBreakRunsAndExpire 和 FreeCooldownSurvivesOtherChoices，核对 MacTestLedger。细节见 docs/qa/windows-quiet-prompt.txt，本提示词的基线和范围优先。
+3. 核实手头最新 Windows 工作。照片 D e61795f 已包含 e1322fe、照片 A、v3 和部分或全部 V7，按有效产品及测试差异整合，保留手修和旧档，不再调整美术。与 b314a9e 的跟班修复相同，不重复引入。保留 4449d23 中连续操作后宠物顺序不变的断言。检查 Mac 本次屏幕边界约束，Windows 用自己的 DPI 单位复测左上绕右下、边缘、跨屏、减弱动态、连续召回，不跳转、不遮指针、五秒内坐稳。已通过的等效修复无需重写。
+4. 对照 573873e 的 M1–M3 及 54ac6a7 的 B1/B2/B5，核对现有走路、看鼠标、拖拽落地、待机错峰和姿势衔接，需要时仅补差异。不要引入新的互动或改造型。确认菜单连续操作、隐藏恢复、单宠可见性、跟班、撤销、召回、焦点及照片保存重开一致。
+5. 在同一最终提交上跑 Release、完整单测、三语共享答案、空档和合成照动作、三语 UI、照片升级、跟班边界及 Windows 和 Windows UI CI。若路径未触发，按仓库可用的工作流操作并说明。锁屏或遮挡失败保留原始记录。安装升级卸载、真实登录、Explorer 重启、混合 DPI 热插拔、睡眠唤醒、Narrator、高对比度和签名逐项区分实测与待测。未经授权不改系统设置或打断用户。
+6. push 任务分支并回读。返回分支、整合基线、最终产品 SHA、报告 SHA、CI 链接、实测分母和剩余阻塞，让 Mac 在同一候选提交复测。消息简短，不回传大段日志。

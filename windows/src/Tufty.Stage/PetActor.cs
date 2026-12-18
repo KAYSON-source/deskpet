@@ -44,6 +44,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
     readonly double blinkSeed = Random.Shared.NextDouble() * 100;
     /// 鼠标在它附近（要摸头、要拖了）：这时保持满帧率，手感不打折
     bool mouseNear;
+    PointerLook gaze;
     /// 说话时嘴动到什么时候（气泡刚冒出来那一会儿）
     double talkUntil = -1;
     ScreenInfo? dockScreen;
@@ -112,6 +113,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
 
     internal void Start(Vec p)
     {
+        gaze = default;
         body.Place(p, ScreenAt(p));
         brain.Start();
         if (!IsConcealed && !IsFollowing) window.Show();
@@ -144,9 +146,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
         tagalong = null;
         IsFollowing = false;
         dockScreen = null;
-        body.Place(p, ScreenAt(p));
-        brain.Recall();
-        Flush();
+        Recall(p);
         Render();
         if (!IsConcealed) window.Show();
     }
@@ -367,7 +367,16 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
     public void Recall(Vec p)
     {
         if (IsFollowing) return;
-        body.Place(p, ScreenAt(p));
+        gaze = default;
+        var screen = Screens.AtFeet(stage.Ground, p);
+        if (look is PaperLook paper)
+        {
+            // 通用召回点已选好目标屏，仅在完整纸片与帽尖将越过上缘时下移。
+            var area = screen.Visible;
+            double ceiling = area.MaxY - paper.FallingHeight() * Scale * screen.Scale;
+            if (p.Y > ceiling) p = new Vec(p.X, Math.Max(area.MinY, ceiling));
+        }
+        body.Place(p, screen);
         brain.Recall();
         Flush();
     }
@@ -496,6 +505,14 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
         Flush();
         bubble.Tick(desk.Now, dt);
         TickParticles(dt);
+        if (brain.Mode is PetMode.Idle or PetMode.Sitting or PetMode.Walking && Rig.Holding == null)
+        {
+            var head = HeadPx;
+            var pos = mouse.GetValueOrDefault();
+            gaze.Sample((pos.X - Feet.X - head.MidX) / body.Unit,
+                        (pos.Y - Feet.Y - head.MidY) / body.Unit, dt, valid && mouseNear);
+        }
+        else gaze = default;
         Render();
     }
 
@@ -520,7 +537,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
                 case PetEffect.HideBubble: if (!Chatting) { bubble.Hide(); tagalong?.Hush(); } break;
                 case PetEffect.RevealFile r: stage.RevealFile(r.Path); break;
                 case PetEffect.ChooseDockSide:
-                    var scr = ScreenAt(body.Feet);
+                    var scr = Screens.AtFeet(stage.Ground, body.Feet);
                     dockScreen = scr;
                     body.PrepareDock(DockSideFor(scr));
                     break;
@@ -726,7 +743,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
         // 躲边、走去躲边、从边上滑出来、被甩向边上时，脚底可能在屏幕外，按那块屏幕算
         if ((brain.IsHidden || body.ExitingDock || body.SnapSide != 0) && dockScreen is { } d)
             return stage.Ground.FirstOrDefault(s => s.Handle == d.Handle) ?? d;
-        return ScreenAt(body.Feet);
+        return Screens.AtFeet(stage.Ground, body.Feet);
     }
 
     // MARK: 外形（像素，相对脚底，y 朝上）
@@ -782,7 +799,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
         Squash = body.Squash, Swing = body.Swing, Perched = body.Perch != null, Reveal = body.Reveal,
         Holding = brain.Prop is { } p && p.Kind.Shown(brain.Mode) ? p.Kind : null,
         Variant = brain.Variant,
-        Talking = brain.T < talkUntil, BlinkSeed = blinkSeed,
+        Talking = brain.T < talkUntil, BlinkSeed = blinkSeed, Look = gaze.Value,
         Hungry = brain.Hunger < 25, AwaitingFood = brain.Mode == PetMode.Walking && brain.Goal is WalkGoal.Food,
     };
 

@@ -136,6 +136,24 @@ Mac 的界面（`PetUI` 约 7400 行 + App 里的窗口）是最大的一块。�
 
 2026-12-16 · 对照主线 `2b71318`。本节更新了 12 月 12 日的分工和顺序。第 1–3、5–7 节保留当时的技术背景。每次开工先核对最新主线、[T06 进度](TUFTY_TASKS.md) 和 [Windows 差异清单](windows/MAC_GAPS.md)，已完成的部分直接复用。
 
+<a id="quiet-motion"></a>
+
+### 2026-12-18 · P0-B1、B2、B5 待机与行为
+
+[Mac 实现](https://github.com/KAYSON-source/deskpet/commit/54ac6a770701bbfb975fd19d4437032e49391bce) · [对照动图和统计](docs/qa/quiet/README.md) · [发给 Windows Codex](docs/qa/windows-quiet-prompt.txt)
+
+**合并前先完成 B5。** Mac 任务分支 `codex/mac-idle-1218` 的 [Mac CI](https://github.com/KAYSON-source/deskpet/actions/runs/50287806081) 已生成三语答案 `66cc892`。[Windows CI](https://github.com/KAYSON-source/deskpet/actions/runs/50288070298) 编译通过，单测 741/745。请从该任务分支开独立 Windows 子分支，补齐 PetBrain.DecideNext、GetUp 和两条真实单测 FreeChoicesBreakRunsAndExpire、FreeCooldownSurvivesOtherChoices。三语 brain、MacTestLedger 和全量 CI 通过前暂缓合并。禁止修改预期输出规避差异。
+
+先核实下方 M1–M3 及 D/V7 所在分支。保全进度，在具备动作基础的独立分支上接续。沿用贴纸造型、物理和行为时钟，禁止增加系统监听或修改存档。
+
+| 项目 | 实现 | 检查 |
+| --- | --- | --- |
+| B1 待机 | 复用个体眨眼偏移，25 秒内 2.4、9.2、17.5 秒分别安排左倾、轻舒展、右倾，余弦缓入缓出。说话、等吃、持物时让位，鼠标接近时减弱 | 默认与照片各六款，多宠错峰，低刷新率待机不唤醒额外计时器 |
+| B2 衔接 | 保存已显示的姿势，重新打断时从中间态起步。照片入走 160 ms、入睡 320 ms、其他常态 240 ms。侧躺按角度重算接地。默认团子沿用原骨架节奏 | 96 组根图层测量，外加连续打断、真人拖放和窗口边缘。道具及物理优先 |
+| B5 防重复 | 每宠物独立。相邻自主选择间隔小于 18 秒时，连走或连发呆最多两次，同坐同躺不连选。翻滚与自主伸展各冷却 24 秒 | 五种性格各 40 个种子、每次 600 秒。统计分母、频次和到期边界。指令、提醒、进食、跟班不受限 |
+
+本轮不扩展情绪系统或多宠互动。Windows 完成后回传新旧画面、测试分母、CI 和实机未测项。
+
 <a id="motion-v7"></a>
 
 ### 2026-12-18 · 动态精修及照片 V7

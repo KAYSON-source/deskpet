@@ -333,12 +333,19 @@ import PetUI
         check("本机模型的状态有说明", !model.state.voice.appleWhy.isEmpty, model.state.voice.appleWhy)
         let spent0 = saved.voiceSpend.requestsToday(now: Date())
         let pet = app.voiceActor()
+        if let pet { pet.handle(.userBack); pet.recall(to: pet.feet) }
+        _ = await waitUntil(3) { pet?.mode == .idle }
         model.send(.tryVoice)
         check("试一试：马上显示在等", model.state.voice.trying)
         var ok = await waitUntil(5) { !model.state.voice.trying && model.state.voice.tryResult != nil }
         var r = model.state.voice.tryResult
         check("本机模型（假）回了一句", ok && r?.ok == true && r?.text.contains("（假模型）收到：") == true, "\(String(describing: r))")
         check("桌宠说出来了（不加口头禅）", pet?.lastSaid.hasPrefix("（假模型）收到：") == true, pet?.lastSaid ?? "")
+        let reply = pet?.lastSaid
+        pet?.handle(.userAway)
+        let asleep = await waitUntil(3) { pet?.mode == .sleeping }
+        check("离开入睡保留试说气泡", asleep && pet?.lastSaid == reply && pet?.desktopBubbleVisible == true)
+        pet?.handle(.userBack)
         check("本机模型免费：不记账", r?.detail.contains("免费") == true && saved.voiceSpend.requestsToday(now: Date()) == spent0)
         await tallShot("会说话-本机", at: .voice, height: 1400)
 

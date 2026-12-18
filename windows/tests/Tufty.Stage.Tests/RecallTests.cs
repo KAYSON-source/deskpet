@@ -78,6 +78,60 @@ public class RecallTests
         }
     }
 
+    [Theory]
+    [InlineData(96, .7)]
+    [InlineData(144, 1)]
+    [InlineData(192, 1.5)]
+    public void RecallAllowsRoomForPaperPartyHat(int dpi, double scale)
+    {
+        var target = left with { Dpi = dpi };
+        var desk = new FakeDesktop(main, target);
+        using var stage = new Stage(new Tufty.Core.EventBus(), desk) { PetScale = scale };
+        using var surface = SkiaSharp.SKSurface.Create(new SkiaSharp.SKImageInfo(140, 200));
+        surface.Canvas.Clear(SkiaSharp.SKColors.Transparent);
+        using var paint = new SkiaSharp.SKPaint { Color = SkiaSharp.SKColors.Teal };
+        surface.Canvas.DrawRect(40, 5, 60, 75, paint);
+        surface.Canvas.DrawRect(10, 80, 120, 115, paint);
+        using var image = surface.Snapshot();
+        var a = stage.Add(Guid.NewGuid(), "A", image, Tufty.Core.PetStyle.Paper, body: image);
+        a.SetOutfit(new Tufty.Core.Outfit(Tufty.Core.HatKind.Party));
+        a.Recall(RecallTarget.Resolve(desk.Screens, 0, 1, new(-1000, -1), true, scale)!.Value);
+        a.Hush();
+        desk.Run(stage, 1.0 / 60);
+        using var frame = desk.Created.Single(w => w.Handle == a.WindowHandle).Snapshot()!;
+        using var pixels = SkiaSharp.SKBitmap.FromImage(frame);
+        int outside = Math.Clamp((int)a.WindowFrame.MaxY, 0, pixels.Height);
+        var span = pixels.GetPixelSpan();
+        for (int i = 3; i < outside * pixels.RowBytes; i += 4)
+            if (span[i] > 8) Assert.Fail($"party hat clipped at {dpi} dpi, scale {scale}");
+        desk.Run(stage, 4, () => Math.Abs(a.Feet.Y - target.Floor) <= 1);
+        Assert.InRange(Math.Abs(a.Feet.Y - target.Floor), 0, 1);
+        Assert.Equal(target.Handle, Screens.At(desk.Screens, a.Feet).Handle);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void UpperFloorHoldsAfterLandingInEitherScreenOrder(bool upperFirst)
+    {
+        var upper = top with { Visible = top.Frame };
+        var desk = upperFirst ? new FakeDesktop(upper, main) : new FakeDesktop(main, upper);
+        using var stage = new Stage(new Tufty.Core.EventBus(), desk);
+        var actor = stage.Add(null, "A", null, Tufty.Core.PetStyle.Hoodie);
+        var p = RecallTarget.Resolve(desk.Screens, 0, main.Handle, new(450, 1080), true)!.Value;
+        actor.Recall(p);
+        actor.Hush();
+        desk.Run(stage, 4, () => Math.Abs(actor.Feet.Y - upper.Floor) <= 1);
+        Assert.InRange(Math.Abs(actor.Feet.Y - upper.Floor), 0, 1);
+        desk.Run(stage, 1);
+        Assert.InRange(Math.Abs(actor.Feet.Y - upper.Floor), 0, 1);
+        Assert.Equal(upper.Handle, Screens.AtFeet(desk.Screens, actor.Feet).Handle);
+        Assert.Equal(upper.Handle, Screens.AtFeet(desk.Screens, new(450, .25)).Handle);
+        Assert.Equal(main.Handle, Screens.AtFeet(desk.Screens, new(450, -.25)).Handle);
+        // 同一条接缝上的指针仍属于下屏。
+        Assert.True(RecallTarget.Resolve(desk.Screens, 0, upper.Handle, new(450, 0), true)!.Value.Y < 0);
+    }
+
     [Fact]
     public void PriorityAndDisconnect()
     {

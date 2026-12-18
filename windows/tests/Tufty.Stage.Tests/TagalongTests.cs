@@ -50,6 +50,110 @@ public class TagalongTests
     static List<TagEvent> Events(List<(double T, TagEvent E)> list) => list.Select(x => x.E).ToList();
     static bool IsTeleport(TagEvent e) => e is TagEvent.Teleported;
 
+    // 实窗曾在绕行矩形的左上角停留五秒。起点和终点分居箭头两侧。
+    [Theory]
+    [InlineData(1, 60)]
+    [InlineData(1.25, 30)]
+    [InlineData(1.5, 120)]
+    [InlineData(2, 60)]
+    public void CanLeaveOppositeDetourCorner(double scale, int fps)
+    {
+        var tip = new Vec(600, 500);
+        var t = new Tagalong(new Vec(34.8, 60.9) * scale) { Unit = scale, CursorSize = new Vec(17, 24) * scale };
+        t.Place(tip + new Vec(-33.4, 16) * scale, 0);
+        for (int i = 1; i <= 5 * fps; i++)
+        {
+            t.Step(1.0 / fps, (double)i / fps, new PointerInput(tip), [Screen]);
+            TipFree(t, tip, (double)i / fps);
+        }
+        Assert.Equal(TagPose.Sit, t.Pose);
+        Assert.True((t.Feet - t.Spot(tip)).Length < 1);
+    }
+
+    // 在目标屏的物理像素中逐帧检查。左屏负坐标，右屏和左屏共用一条边。
+    [Theory]
+    [InlineData(30)]
+    [InlineData(60)]
+    [InlineData(120)]
+    public void OppositeCornerMakesProgress(int fps)
+    {
+        foreach (double u in new[] { 1, 1.25, 1.5, 2 })
+        foreach (double extra in new[] { 0, 16 * (u - 1), 40, 100 })
+        {
+            double pad = Tagalong.TipMargin + 6 + extra;
+            CheckRoute(u, fps, new(600, 500), new(600 - 17.4 - pad, 500 + pad), extra == 40);
+        }
+    }
+
+    [Theory]
+    [InlineData(30)]
+    [InlineData(60)]
+    [InlineData(120)]
+    public void ClippedCornerStillReachesPointer(int fps)
+    {
+        foreach (double u in new[] { 1, 1.25, 1.5, 2 })
+        foreach (bool reduced in new[] { false, true })
+        {
+            CheckRoute(u, fps, new(62, 78), new(50, 15), reduced);
+            CheckRoute(u, fps, new(1380, 812), new(1400, 830), reduced);
+            CheckRoute(u, fps, new(1350, 500), new(1480, 540), reduced);
+        }
+    }
+
+    [Theory]
+    [InlineData(30)]
+    [InlineData(60)]
+    [InlineData(120)]
+    public void DetourGridSettles(int fps)
+    {
+        Vec[] starts = [new(50, 15), new(1390, 15), new(50, 820), new(1390, 820), new(720, 450)];
+        foreach (double x in new double[] { 1, 24, 48, 62, 72, 90, 720, 1350, 1368, 1378, 1392, 1416, 1439 })
+        foreach (double y in new double[] { 1, 24, 60, 78, 90, 450, 810, 822, 840, 876, 899 })
+        foreach (var start in starts)
+            CheckRoute(1, fps, new(x, y), start, false);
+    }
+
+    // 起点已贴住左边界。即使最后能坐下，也不应先朝不可达的屏外拐角加速。
+    [Theory]
+    [InlineData(1)]
+    [InlineData(1.25)]
+    [InlineData(1.5)]
+    [InlineData(2)]
+    public void ClippedCornerDoesNotSteerIntoLeftEdge(double u)
+    {
+        var t = new Tagalong(new Vec(34.8, 60.9) * u) { Unit = u, CursorSize = new Vec(17, 24) * u };
+        t.Place(new Vec(21.4, 4) * u, 0);
+        var tip = new Vec(49, 75) * u;
+        t.Step(Frame, Frame, new PointerInput(tip), [Box.FromXYWH(0, 0, 1440 * u, 900 * u)]);
+        Assert.True(t.Vel.X >= 0, $"向屏幕外加速 {t.Vel}");
+        Assert.True(t.Vel.Y > 0);
+        TipFree(t, tip, Frame);
+    }
+
+    static void CheckRoute(double u, int fps, Vec tip, Vec start, bool reduced)
+    {
+        var area = Box.FromXYWH(-1440 * u, 0, 1440 * u, 900 * u);
+        Box[] screens = [area, Box.FromXYWH(0, 0, 1920, 1080)];
+        Vec Pixel(Vec p) => new((p.X - 1440) * u, p.Y * u);
+        var t = new Tagalong(new Vec(34.8, 60.9) * u)
+        {
+            Unit = u, CursorSize = new Vec(17, 24) * u, ReduceMotion = reduced
+        };
+        var input = new PointerInput(Pixel(tip));
+        t.Place(Pixel(start), 0);
+        for (int i = 1; i <= fps * 5; ++i)
+        {
+            double now = (double)i / fps;
+            var events = t.Step(1.0 / fps, now, input, screens);
+            Assert.DoesNotContain(events, IsTeleport);
+            TipFree(t, input.Location, now);
+            Assert.True(Contains(area, t.Box));
+            if (reduced) Assert.Equal(0, t.Lift);
+        }
+        Assert.True(t.Pose == TagPose.Sit && (t.Feet - t.Spot(input.Location)).Length < 1,
+            $"tip={tip} start={start} scale={u} fps={fps} feet={t.Feet} pose={t.Pose}");
+    }
+
     // MARK: 出现、追、坐下
 
     /// 第一帧直接出现在指针右下，挡不住箭头

@@ -253,7 +253,8 @@ sealed partial class TuftyApp
                     if (PetStore.IsTestCopy) detail += Text.One("app.voice.try.test_copy");
                 }
                 else detail += Text.One("app.voice.try.free");
-                if (!Stage.IsConcealed) a.Say(text, 6, flavored: false);
+                // 试说结果是用户请求的回复。允许照常入睡，但不让晚安气泡覆盖它。
+                if (!Stage.IsConcealed) a.SayImportant(text, 6);
                 voiceTry = new VoiceTry(true, Text.One("app.voice.try.reply", ("名字", a.Name), ("话", text)), detail);
             }
             catch (Exception ex)

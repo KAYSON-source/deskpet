@@ -366,3 +366,42 @@ private struct SeededRandom: RandomNumberGenerator {
     let evs = run(t, seconds: 0.2, screens: [screen, right], still(CGPoint(x: 300, y: 500)))
     #expect(events(evs).contains { if case .teleported = $0 { true } else { false } })
 }
+
+/// 从避让区左上方追到右下。只检查不挡箭头会漏掉原地跑步。
+@Test(arguments: [30, 60, 120])
+func oppositeCornerMakesProgress(_ fps: Int) {
+    let tip = CGPoint(x: 600, y: 500)
+    for k: CGFloat in [1, 1.25, 1.5, 2] {
+        let body = CGSize(width: 34.8 * k, height: 60.9 * k)
+        for extra: CGFloat in [0, 16 * (k - 1), 40, 100] {
+            let t = Tagalong(size: body)
+            t.cursorSize = CGSize(width: 17 * k, height: 24 * k)
+            t.reduceMotion = extra == 40
+            let pad = Tagalong.tipMargin + 6 + extra
+            t.place(at: CGPoint(x: tip.x - body.width / 2 - pad, y: tip.y + pad), now: 0)
+            var safe = true
+            for i in 1...(5 * fps) {
+                let events = t.step(dt: 1 / Double(fps), now: Double(i) / Double(fps),
+                                    pointer: PointerInput(tip), screens: [screen])
+                let margin = Tagalong.tipMargin - 0.01
+                if t.box.insetBy(dx: -margin, dy: -margin).contains(tip) ||
+                    !screen.contains(t.box) || events.contains(where: { if case .teleported = $0 { true } else { false } }) { safe = false }
+            }
+            let goal = t.spot(for: tip)
+            #expect(safe)
+            #expect(t.pose == .sit)
+            #expect(hypot(t.feet.x - goal.x, t.feet.y - goal.y) < 1)
+        }
+    }
+}
+
+@Test func clippedCornerStillReachesPointer() {
+    let area = CGRect(x: 0, y: 0, width: 1440, height: 900)
+    let tip = CGPoint(x: 62, y: 78)
+    let t = Tagalong(size: CGSize(width: 34.8, height: 60.9))
+    t.place(at: CGPoint(x: 50, y: 15), now: 0)
+    let events = run(t, seconds: 5, screens: [area], still(tip))
+    #expect(!events.contains { if case .teleported = $0.1 { true } else { false } })
+    #expect(t.pose == .sit)
+    #expect(t.feet == t.spot(for: tip))
+}

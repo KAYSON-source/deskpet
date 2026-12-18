@@ -143,7 +143,18 @@ public sealed class CutoutEditor
         UpdateRemaining();
     }
 
-    void MaskChanged() { maskedCache = null; headCache = null; }
+    // 每个编辑器只对应一张原图和本进程的算法。每次改蒙版都换代，
+    // 已在后台的旧快照即使晚完成，也只会写入它自己持有的旧缓存。
+    PhotoCutter.BodyCache? bodyCache;
+    void MaskChanged() { maskedCache = null; headCache = null; bodyCache = null; }
+
+    public Func<PetAssets> SnapshotRenderer()
+    {
+        var draft = Draft;
+        var edits = Edits;
+        var cache = active == null ? bodyCache ??= new PhotoCutter.BodyCache() : null;
+        return () => PhotoCutter.Render(draft, edits, cache);
+    }
 
     void UpdateRemaining() => RemainingFraction = autoSum > 0 ? Mask.Sum(v => (double)v) / autoSum : 0;
 
@@ -190,6 +201,10 @@ public sealed class CutoutEditor
         if (headBox == null && !HasFace) return null;
         return headCache = PhotoCutter.HeadSticker(Draft, CurrentMasked, headBox);
     }
+
+    /// 没有独立头像时，向导和保存共用全身贴纸尺寸与描边。
+    public Pixels? StickerPreview() => HeadPreview()
+        ?? (ImageKit.Trim(CurrentMasked) is { } body ? PhotoCutter.BodySticker(body) : null);
 
     /// 按当前修改出素材
     public PetAssets MakeAssets() => PhotoCutter.Render(Draft, Edits);

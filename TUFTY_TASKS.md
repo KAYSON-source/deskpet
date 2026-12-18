@@ -1,5 +1,7 @@
 # Tufty 产品、美术与交互改版任务书
 
+**2026-12-18 · 待机与动作衔接**　Mac `54ac6a7` 已实现 B1、B2、B5。[对照与数据](docs/qa/quiet/README.md) · [Windows 执行单](WINDOWS_PLAN_2.md#quiet-motion) · [Codex 提示词](docs/qa/windows-quiet-prompt.txt)。Windows 端待核实在途实现并验收。
+
 **2026-12-18 · 桌宠动作**　Mac `573873e` 的[走路、抬头、拖拽和落地对照](docs/qa/motion/README.md)。Windows 见[动作与 V7 执行单](WINDOWS_PLAN_2.md#motion-v7)。无存档、分享协议或三语键变更。
 
 **2026-12-18 · 照片造型 D**　Mac 产品提交 `528a0a6`，见[六款对照、手型和验证](docs/qa/photo-d/README.md)。沿用合成人像，按[Windows 执行单](WINDOWS_PLAN_2.md#photo-d)处理 D1–D5。Mac 派生图算法升至 v6，存档结构、分享协议和三语键不变。Windows 待实现。

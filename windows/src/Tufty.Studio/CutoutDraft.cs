@@ -52,7 +52,15 @@ public sealed class CutoutDraft
             var b = f.Box;
             float fw = b.Width, fh = b.Height;
             float y0 = b.Top - 0.9f * fh;
-            var r = new SKRect(b.Left - 0.55f * fw, y0, b.Left - 0.55f * fw + fw * 2.1f, b.Bottom + 0.1f * fh);
+            // 侧脸检测框偏向鼻尖时，按超出框的轮廓单侧给后脑留空间。
+            float Extra(float overhang) => Math.Clamp(2.4f * overhang, 0, .55f * fw);
+            float left = b.Left - .55f * fw, right = b.Right + .55f * fw;
+            if (f.Contour is { Length: >= 5 } jaw)
+            {
+                left -= Extra(b.Left - jaw.Min(p => p.X));
+                right += Extra(jaw.Max(p => p.X) - b.Right);
+            }
+            var r = new SKRect(left, y0, right, b.Bottom + .1f * fh);
             return Integral(SKRect.Intersect(r, SKRect.Create(0, 0, W, H)));
         }
     }
