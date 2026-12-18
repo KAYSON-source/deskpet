@@ -33,14 +33,13 @@ sealed class StudioEditor(CutoutEditor e, Func<PetAssets, PetAssets>? finish = n
     readonly SemaphoreSlim renderSlot = new(1);
     public async Task<PetAssets?> MakeAssetsAsync(CancellationToken token)
     {
-        var draft = e.Draft;
-        var edits = e.Edits;
+        var render = e.SnapshotRenderer();
         await renderSlot.WaitAsync(token);
         try
         {
             return await Task.Run(() =>
             {
-                var a = PhotoCutter.Render(draft, edits);
+                var a = render();
                 if (token.IsCancellationRequested)
                 {
                     // 尚未交给绘制器或存档，没有其他使用者。无独立头图时两个字段共用一张图。

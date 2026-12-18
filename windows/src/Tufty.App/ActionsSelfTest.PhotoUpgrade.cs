@@ -60,8 +60,28 @@ sealed partial class ActionsSelfTest
         app.SetFollower(null);
         yield return Until(8, () => actor.OutfitShown.Hat == HatKind.Party && OnFloor(actor));
         r.Check("纸片人戴派对帽解除跟班后回到地面", ok && stage.Follower == null && !actor.IsFollowing);
+        yield return Sleep(1);
+        r.Check("戴帽解除跟班落地一秒后仍接地", OnFloor(actor) && actor.OutfitShown.Hat == HatKind.Party);
         app.DeletePet(old.Id, ask: false);
         app.DeletePet(other.Id, ask: false);
+
+        var batch = Enumerable.Range(1, 3).Select(i =>
+            store.CreatePet($"批量{i}", PetStyle.Hoodie, expected, 1, source, edits: edits)).ToArray();
+        var missing = store.CreatePet("无原图", PetStyle.Cat, expected, 1, null);
+        r.Check("无原图不启动升级", !app.QueueUpgrade(missing));
+        r.Check("批量入队并拒绝重复", batch.All(p => app.QueueUpgrade(p) && !app.QueueUpgrade(p)));
+        yield return Until(90, () => app.UpgradesPending == 0);
+        foreach (var p in batch)
+        {
+            var current = store.Profile(p.Id)!;
+            var assets = store.LoadAssets(current)!;
+            using var h = assets.Head;
+            using var b = assets.Body;
+            r.Check($"批量重开 {p.Name}", ok && current.Algo == PhotoCutter.Version &&
+                SameAlpha(head, h) && SameAlpha(body, b) && store.LoadEdits(p.Id).HeadBox == edits.HeadBox);
+            app.DeletePet(p.Id, ask: false);
+        }
+        app.DeletePet(missing.Id, ask: false);
 
         var unmarked = store.CreatePet("无版本", PetStyle.Paper, expected, null, source);
         var deleted = store.CreatePet("待删除", PetStyle.Paper, expected, 1, source);

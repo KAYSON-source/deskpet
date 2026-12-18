@@ -511,6 +511,17 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         r.Check("换回原来的", app.Store.LoadSettings().ThemeID == (DPTheme.All.Any(x => x.Id == before) ? before : DPTheme.Default.Id));
     }
 
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern nint WindowFromPoint(POINT pt);
+
+    // 只核对本程序的采样行是否被覆盖，不记录其他窗口信息。
+    int PanelHits()
+    {
+        var area = app.Panel.PanelPixels;
+        return new[] { 40 * Px, area.Width / 2, area.Width - 41 * Px }.Count(x =>
+            WindowFromPoint(new POINT((int)(area.Left + x), (int)(area.Top + 8 * Px))) == app.Panel.Hwnd);
+    }
+
     /// 托盘面板（左键）：和 Mac 菜单栏面板一样。只显示不抢焦点，按钮直接调面板自己的「点了什么」，面板自己画图（不截屏）
     IEnumerable<Pause> PanelSection()
     {
@@ -642,6 +653,8 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         bool allowed = PanelWindow.GlassAllowed();
         r.Check(allowed ? "系统开着透明效果：用轻玻璃，玻璃垫在面板正下方" : "当前会话不支持玻璃：使用纯色",
                 app.Panel.UsingGlass == allowed && (!allowed || Native.GetWindow(app.Panel.Hwnd, 2 /* 下一个 */) == app.Panel.GlassHwnd));
+        var glassArea = app.Panel.PanelPixels;
+        r.Note($"玻璃取样 {glassArea}，面板命中 {PanelHits()}/3");
         var shotGlass = ScreenShot.Capture(app.Panel.PanelPixels);
         SavePng(shotGlass, "panel-glass-screen");
         app.Panel.Close();
@@ -650,11 +663,13 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         app.ShowPanel(ax, ay, focus: false);
         yield return Sleep(0.6);
         r.Check("纯色回退：没有玻璃那层", !app.Panel.UsingGlass && (app.Panel.GlassHwnd == 0 || Native.IsWindowVisible(app.Panel.GlassHwnd) == 0));
+        r.Note($"强制纯色取样 {app.Panel.PanelPixels}，面板命中 {PanelHits()}/3");
         var shotSolid = ScreenShot.Capture(app.Panel.PanelPixels);
         SavePng(shotSolid, "panel-solid-screen");
         int ry = (int)(8 * Px), rx0 = (int)(40 * Px), rx1 = (int)(app.Panel.PanelPixels.Width - 40 * Px);
         var gRow = ScreenShot.Row(shotGlass, ry, rx0, rx1);
         var sRow = ScreenShot.Row(shotSolid, ry, rx0, rx1);
+        r.Note($"取样位置一致 {glassArea == app.Panel.PanelPixels}，玻璃起伏 {gRow.Spread:F2}，纯色起伏 {sRow.Spread:F2}");
         r.Check("纯色：面板顶上一整条颜色均匀（后面的壁纸透不过来）", sRow.Spread < 3, $"起伏 {sRow.Spread:0.0}");
         if (allowed)
             r.Check("玻璃：透出后面柔化过的壁纸（和纯色不一样、颜色有起伏）",

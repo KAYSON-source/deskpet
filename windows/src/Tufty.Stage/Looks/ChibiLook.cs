@@ -589,7 +589,7 @@ public sealed class ChibiLook : IPetLook
             var edge = pal.ShoeLine.WithAlpha(82);
             StickerArt.FillRect(c, SKRect.Create(sb.Left, sb.Top, sb.Width, 2.8f), edge);
             foreach (float x in new[] { -2f, 1f })
-                StickerArt.FillRect(c, SKRect.Create(sb.MidX + x, sb.Top, 1.2f, 3.5f), edge);
+                StickerArt.FillRect(c, SKRect.Create(sb.MidX + x, sb.Top + 4.5f, 1.2f, 3.5f), edge);
             c.Restore();
         }
         else if (pal.Outfit == ChibiOutfit.Tracksuit)

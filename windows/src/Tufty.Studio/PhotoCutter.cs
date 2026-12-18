@@ -83,22 +83,31 @@ public sealed class PhotoCutter(string modelsDir) : IDisposable
     }
 
     /// 第二步：按手动修改（擦掉 / 补回、头部框）生成素材。没有修改时和自动抠图结果完全一样
-    public static PetAssets Render(CutoutDraft d, CutoutEdits edits)
+    public static PetAssets Render(CutoutDraft d, CutoutEdits edits) => Render(d, edits, null);
+
+    internal sealed class BodyCache
+    {
+        public Pixels? Sticker;
+    }
+
+    internal static PetAssets Render(CutoutDraft d, CutoutEdits edits, BodyCache? cache)
     {
         var mask = edits.Strokes.Count == 0 ? null : MaskPainter.Replay(edits.Strokes, d.AutoMask, d.W, d.H);
         SKRect? box = edits.HeadBox is { } b ? SKRect.Create((float)b.X, (float)b.Y, (float)b.W, (float)b.H) : null;
-        return Render(d, box, mask);
+        return RenderCore(d, box, mask, cache);
     }
 
     /// 第二步：按头部框生成素材。headBox：手动框的头（归一化）；null = 自动
-    public static PetAssets Render(CutoutDraft d, SKRect? headBox = null, byte[]? mask = null)
+    public static PetAssets Render(CutoutDraft d, SKRect? headBox = null, byte[]? mask = null) =>
+        RenderCore(d, headBox, mask, null);
+
+    static PetAssets RenderCore(CutoutDraft d, SKRect? headBox, byte[]? mask, BodyCache? cache)
     {
         var masked = d.MaskedWith(mask);
         if (ImageKit.AlphaBounds(masked) is not { } bodyBox) throw MattingException.NoSubject;
-        var bodyCrop = ImageKit.Crop(masked, bodyBox);
-
-        // 全身（给纸片人用）
-        var body = BodySticker(bodyCrop);
+        // 只复用托管像素。每次独立生成 SKImage，取消和保存不共享原生所有权。
+        var body = cache?.Sticker ?? BodySticker(ImageKit.Crop(masked, bodyBox));
+        if (cache != null) cache.Sticker = body;
         // 头（给大头 Q 版用）
         var head = HeadSticker(d, masked, headBox) ?? body;
         var skin = PetDefaults.Skin;
@@ -133,7 +142,7 @@ public sealed class PhotoCutter(string modelsDir) : IDisposable
         Pixels cut = hc;
         if (d.Face is { } f)
         {
-            using var clip = HeadClipPath(f, r);
+            using var clip = HeadClipPath(f, r, box == null ? d.Masked : null);
             cut = ImageKit.Render(hc.W, hc.H, c =>
             {
                 c.ClipPath(clip, antialias: true);
@@ -147,7 +156,7 @@ public sealed class PhotoCutter(string modelsDir) : IDisposable
     /// 头部保留区域（裁剪框里的局部坐标，y 向下）：
     /// 下巴轮廓线以上全部保留（脸、耳朵、头发），轮廓线以下切掉。
     /// 从下颌中央平滑延伸到两侧，保留耳下短发
-    internal static SKPath HeadClipPath(CutoutDraft.FaceInfo f, SKRectI crop)
+    internal static SKPath HeadClipPath(CutoutDraft.FaceInfo f, SKRectI crop, Pixels? silhouette = null)
     {
         float w = crop.Width, h = crop.Height;
         float fh = f.Box.Height;
@@ -164,14 +173,44 @@ public sealed class PhotoCutter(string modelsDir) : IDisposable
             int low = 0;
             for (int i = 1; i < pts.Length; i++) if (pts[i].Y > pts[low].Y) low = i;
             float level = pts[low].Y - .08f * fh;
-            int left = low, right = low;
-            while (left > 0 && pts[left - 1].Y >= level) left--;
-            while (right + 1 < pts.Length && pts[right + 1].Y >= level) right++;
-            float edge = level - .10f * fh;
-            path.MoveTo(0, edge);
-            path.QuadTo(pts[left].X * .6f, level, pts[left].X, pts[left].Y);
-            for (int i = left + 1; i <= right; i++) path.LineTo(pts[i]);
-            path.QuadTo(pts[right].X * .6f + w * .4f, level, w, edge);
+            // 只参考原始分割。手选框沿用原曲线，笔刷不改变自动裁颈的形状。
+            (int Index, SKPoint End, SKPoint Control) Side(int step)
+            {
+                int i = low;
+                void Follow(float limit)
+                {
+                    while (i + step >= 0 && i + step < pts.Length && pts[i + step].Y >= limit) i += step;
+                }
+                Follow(level);
+                float outer = step < 0 ? 0 : w;
+                var fallback = (i, new SKPoint(outer, level - .10f * fh),
+                    new SKPoint(pts[i].X * .6f + outer * .4f, level));
+                if (silhouette is not { } px) return fallback;
+
+                // 以脸颊高度的连续前景区分侧发和下方突然伸出的衣领。
+                bool Solid(int x, int y) => x >= 0 && x < px.W && y >= 0 && y < px.H
+                    && px.Data[(y * px.W + x) * 4 + 3] > 64;
+                float chin = crop.Top + pts[low].Y;
+                int row = (int)(chin - .38f * fh), col = (int)f.Box.MidX;
+                if (!Solid(col, row)) return fallback;
+                while (Solid(col, row)) col += step;
+                float temple = (step < 0 ? pts[0] : pts[^1]).X;
+                float breadth = Math.Max(0, (col - crop.Left - temple) * step);
+                float edge = temple + step * breadth;
+                if (breadth < .10f * fh) Follow(level - .17f * fh);
+                else if (!Solid((int)(crop.Left + edge - step * .14f * fh), (int)chin)) return fallback;
+                float cap = Math.Clamp(edge + step * .025f * fh, 0, w);
+                return (i, new(cap, level - .30f * fh), new(cap, Math.Min(level, pts[i].Y)));
+            }
+
+            var left = Side(-1);
+            var right = Side(1);
+            path.MoveTo(0, left.End.Y);
+            path.LineTo(left.End);
+            path.QuadTo(left.Control, pts[left.Index]);
+            for (int i = left.Index + 1; i <= right.Index; i++) path.LineTo(pts[i]);
+            path.QuadTo(right.Control, right.End);
+            path.LineTo(w, right.End.Y);
         }
         else
         {

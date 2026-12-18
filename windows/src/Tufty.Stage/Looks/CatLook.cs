@@ -158,9 +158,9 @@ public sealed class CatLook : IPetLook
         }))
             StickerArt.Stroke(c, stripes, stripe, 2.6f);
         StickerArt.NeckShadow(c, new SKPoint(0, (float)NeckY + 2), 28);
+        PhotoDetails.Bell(c);
         c.Restore();
         StickerArt.Stroke(c, body, line);
-        PhotoDetails.Bell(c);
     }
 
     void DrawPaw(SKPath leg, SKPath foot, SKCanvas c)
