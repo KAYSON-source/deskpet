@@ -75,6 +75,7 @@ sealed class PanelWindow
     public void Close()
     {
         if (win is not { IsVisible: true }) return;
+        if (holder != null && OpenMenu(holder) is { } menu) menu.IsOpen = false;
         win.Hide();
         model.CancelSelection();
         glassWin?.Hide();
@@ -137,10 +138,17 @@ sealed class PanelWindow
             autoClosedAt = DateTime.UtcNow;
             Close();
         };
-        w.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { if (model.Draft != null) model.CancelSelection(); else Close(); e.Handled = true; } };
+        w.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { Escape(); e.Handled = true; } };
         // 内容变了，高度跟着变：底边（贴任务栏那边）不动
         w.SizeChanged += (_, e) => { if (w.IsVisible && e.HeightChanged && lastAnchor is { } a) Place(a.X, a.Y); };
         return w;
+    }
+
+    internal void Escape()
+    {
+        if (holder != null && OpenMenu(holder) is { } menu) menu.IsOpen = false;
+        else if (model.Draft != null) model.CancelSelection();
+        else Close();
     }
 
     ContextMenu? pendingMenu;
@@ -159,7 +167,7 @@ sealed class PanelWindow
         if (pendingMenu == null) return;
         pendingMenu.Closed -= MenuClosed;
         pendingMenu = null;
-        // 让菜单项先完成点击派发。召回已关闭面板时不用再重建。
+        // 让菜单项先完成点击派发。若用户已经离开则不再重建。
         win?.Dispatcher.BeginInvoke(() => { if (IsShown) Rebuild(); });
     }
 

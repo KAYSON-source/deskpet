@@ -26,7 +26,17 @@ public sealed unsafe class Win32Desktop : IDesktop
         return true;
     }
 
-    public Vec Cursor { get { POINT p; Native.GetCursorPos(&p); return Box.FromScreen(p); } }
+    public Vec? Cursor => ReadCursor();
+
+    internal static Vec? DecodeCursor(int result, POINT point) =>
+        result == 0 ? null : Box.FromScreen(point);
+
+    public static Vec? ReadCursor()
+    {
+        POINT point = default;
+        int result = Native.GetCursorPos(&point);
+        return DecodeCursor(result, point);
+    }
 
     public bool MouseButtonDown =>
         (Native.GetAsyncKeyState(Native.VK_LBUTTON) & 0x8000) != 0 || (Native.GetAsyncKeyState(Native.VK_RBUTTON) & 0x8000) != 0;
@@ -65,7 +75,7 @@ public sealed unsafe class Win32PetWindow : IPetWindow
     bool dragging, clickThrough, visible;
     int left, top;
     double lastDown = double.NegativeInfinity;
-    POINT lastDownAt;
+    Vec lastDownAt;
 
     internal Win32PetWindow(IPetWindowEvents events, Win32Desktop desk)
     {
@@ -110,7 +120,7 @@ public sealed unsafe class Win32PetWindow : IPetWindow
     /// 现在这一帧的像素（自测出图用：只截自己画的东西）
     public SKImage? Snapshot() => win.Width > 0 ? win.Snapshot() : null;
 
-    static Vec CursorNow() { POINT p; Native.GetCursorPos(&p); return Box.FromScreen(p); }
+    Vec? CursorNow() => desk.Cursor is { } p && RecallTarget.PointerScreen(desk.Screens, p) != null ? p : null;
 
     nint? OnMessage(nint hwnd, uint msg, nint wp, nint lp)
     {
@@ -120,7 +130,7 @@ public sealed unsafe class Win32PetWindow : IPetWindow
                 return Native.MA_NOACTIVATE;                        // 点它不抢焦点
             case Native.WM_LBUTTONDOWN:
             {
-                POINT p; Native.GetCursorPos(&p);
+                if (CursorNow() is not { } p) { lastDown = double.NegativeInfinity; return 0; }
                 double now = desk.Now;
                 // 双击：两下离得近、间隔在系统设定的双击时间里（第二下不再算拖 / 戳）
                 bool dbl = now - lastDown <= Native.GetDoubleClickTime() / 1000.0
@@ -128,26 +138,27 @@ public sealed unsafe class Win32PetWindow : IPetWindow
                            && Math.Abs(p.Y - lastDownAt.Y) <= Native.GetSystemMetrics(Native.SM_CYDOUBLECLK) / 2;
                 lastDown = dbl ? double.NegativeInfinity : now;
                 lastDownAt = p;
-                if (dbl) { events.DoubleClick(Box.FromScreen(p)); return 0; }
+                if (dbl) { events.DoubleClick(p); return 0; }
                 dragging = true;
                 Native.SetCapture(hwnd);
-                events.MouseDown(Box.FromScreen(p));
+                events.MouseDown(p);
                 return 0;
             }
             case Native.WM_MOUSEMOVE when dragging:
-                events.MouseMoved(CursorNow());
+                if (CursorNow() is { } moved) events.MouseMoved(moved);
                 return 0;
             case Native.WM_LBUTTONUP when dragging:
                 dragging = false;
                 Native.ReleaseCapture();
-                events.MouseUp(CursorNow());
+                if (CursorNow() is { } up) events.MouseUp(up);
+                else { lastDown = double.NegativeInfinity; events.MouseLost(); }
                 return 0;
             case Native.WM_CAPTURECHANGED when dragging:
                 dragging = false;
                 events.MouseLost();
                 return 0;
             case Native.WM_RBUTTONUP:
-                events.RightClick(CursorNow());
+                if (CursorNow() is { } right) events.RightClick(right);
                 return 0;
             case Native.WM_DPICHANGED:
                 return 0;                                           // 大小我们自己管（跟着脚下那块屏幕平滑变），不用系统建议的

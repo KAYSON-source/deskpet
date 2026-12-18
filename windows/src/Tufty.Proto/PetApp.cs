@@ -219,18 +219,19 @@ public sealed unsafe class PetApp : IDisposable
             case Native.WM_MOUSEACTIVATE:
                 return Native.MA_NOACTIVATE;                        // 点它不抢焦点
             case Native.WM_LBUTTONDOWN:
+                if (Win32Desktop.ReadCursor() is not { } start) return 0;
                 dragging = true;
                 Native.SetCapture(hwnd);
-                Body.BeginDrag(Cursor(), Now);
+                Body.BeginDrag(start, Now);
                 SetMode(Mode.Dragging);
                 return 0;
             case Native.WM_MOUSEMOVE when dragging:
-                Body.DragMoved(Cursor(), Now);
+                if (Win32Desktop.ReadCursor() is { } moved) Body.DragMoved(moved, Now);
                 return 0;
             case Native.WM_LBUTTONUP when dragging:
                 dragging = false;
                 Native.ReleaseCapture();
-                bool poke = Body.Release(Cursor(), Now);
+                bool poke = Win32Desktop.ReadCursor() is { } up && Body.Release(up, Now);
                 if (poke) Body.Hop(520);                            // 点一下：开心地蹦一下
                 SetMode(Mode.Falling);
                 return 0;
@@ -250,15 +251,14 @@ public sealed unsafe class PetApp : IDisposable
         return null;
     }
 
-    static Vec Cursor() { POINT p; Native.GetCursorPos(&p); return Box.FromScreen(p); }
 
     void ShowMenu(nint hwnd)
     {
+        if (Win32Desktop.ReadCursor() is not { } at) return;
         var m = Native.CreatePopupMenu();
         Native.AppendMenuW(m, Native.MF_STRING, 1, "退出小样");
-        POINT p; Native.GetCursorPos(&p);
         Native.SetForegroundWindow(hwnd);                            // 你右键点了它才弹菜单；不这样菜单点外面不会消失
-        int cmd = Native.TrackPopupMenu(m, Native.TPM_RETURNCMD | Native.TPM_RIGHTBUTTON | Native.TPM_NONOTIFY, p.X, p.Y, 0, hwnd, 0);
+        int cmd = Native.TrackPopupMenu(m, Native.TPM_RETURNCMD | Native.TPM_RIGHTBUTTON | Native.TPM_NONOTIFY, (int)at.X, (int)-at.Y, 0, hwnd, 0);
         Native.DestroyMenu(m);
         if (cmd == 1) Quit();
     }

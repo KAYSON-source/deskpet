@@ -572,7 +572,7 @@ public sealed class Stage : IDisposable
                 if (live.Count == 0)
                 {
                     // 桌面上没别的了：在跟班旁边冒个气泡
-                    var solo = routing.Plan(h, [new Dispatcher.Pet(0, Tagalong?.Feet.X ?? f.Feet.X, true, true)], desk.Cursor.X, desk.Now,
+                    var solo = routing.Plan(h, [new Dispatcher.Pet(0, Tagalong?.Feet.X ?? f.Feet.X, true, true)], desk.Cursor?.X ?? f.Feet.X, desk.Now,
                                                Quiet.IsQuiet, reminders, Random.Shared.Next(60));
                     if (solo.Count > 0) f.Notice(h, solo[0].Cue);
                     LastDispatch = solo.Take(1).Select(p => (f, p.Cue)).ToList();
@@ -588,7 +588,7 @@ public sealed class Stage : IDisposable
                 return;
             }
             var pets = live.Select((a, i) => new Dispatcher.Pet(i, a.Feet.X, a.CanReact, a.IsAwake)).ToList();
-            var plan = routing.Plan(h, pets, desk.Cursor.X, desk.Now, Quiet.IsQuiet, reminders, Random.Shared.Next(60));
+            var plan = routing.Plan(h, pets, desk.Cursor?.X ?? live[0].Feet.X, desk.Now, Quiet.IsQuiet, reminders, Random.Shared.Next(60));
             // 「歇会儿手吧」让正在敲键盘的那只说（不一定是离鼠标最近的）
             if (h is Happening.TypedLong && plan.Count > 0 && live.FindIndex(a => a.Activity == PetBrain.Activity.Typing) is var ti and >= 0)
                 plan = [(ti, 0, plan[0].Cue)];

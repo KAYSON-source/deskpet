@@ -9,7 +9,7 @@ public interface IDesktop
     /// 现在所有屏幕（主屏第一个）
     IReadOnlyList<ScreenInfo> Screens { get; }
     /// 鼠标在哪（桌面坐标）
-    Vec Cursor { get; }
+    Vec? Cursor { get; }
     /// 鼠标左键 / 右键有没有按着（摸头时不能按着键）
     bool MouseButtonDown { get; }
     /// 别的 App 的普通窗口，从前往后（找能站的窗口顶边）。alsoOwn：自测自己开的测试窗口也算

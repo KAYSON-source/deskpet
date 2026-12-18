@@ -242,7 +242,6 @@ sealed partial class TuftyApp : IDisposable
         {
             case PetAction.Feed f:
                 if (ActorFor(f.Id) is not { IsConcealed: false } target) return;
-                Panel.Close();
                 Stage.SpawnFood(target);
                 break;
             case PetAction.Chat c:
@@ -281,7 +280,6 @@ sealed partial class TuftyApp : IDisposable
                 DeletePet(d.Id);
                 break;
             case PetAction.ToggleConcealed:
-                Panel.Close();
                 ChangeDesk(TogglePetsHidden);
                 break;
             case PetAction.ShowPets sp:
@@ -292,7 +290,7 @@ sealed partial class TuftyApp : IDisposable
                 Rename(r.Id, r.Name);
                 break;
             case PetAction.SetFollower sf:
-                RequestFollower(sf.Id, closePanel: true);
+                RequestFollower(sf.Id);
                 break;
             case PetAction.Pomodoro pc:
                 Pomodoro(pc.Command);
@@ -776,11 +774,10 @@ sealed partial class TuftyApp : IDisposable
     }
 
     /// 明确传入 null 才解除跟班。全隐藏时只唤出选中的那只。
-    void RequestFollower(Guid? id, bool closePanel = false)
+    void RequestFollower(Guid? id)
     {
         var actor = id is Guid key ? ActorFor(key) : null;
         if (actor == Stage.Follower || (id != null && actor == null)) return; // 过期的非空目标不是解除跟班
-        if (closePanel) Panel.Close();
         SetFollower(actor);
     }
 
@@ -1110,7 +1107,7 @@ sealed partial class TuftyApp : IDisposable
         RefreshUI();
     }
 
-    void ShowMenu(PetActor a, Vec at) => RunPet(a, Tray.ShowMenu(PetMenu(a), -1, -1, below: true));
+    void ShowMenu(PetActor a, Vec at) => RunPet(a, Tray.ShowMenu(PetMenu(a), (int)at.X, (int)-at.Y, below: true));
 
     // MARK: 新建 / 重新修图（和 Mac showCreate / showEditCutout / createPet / saveCutout 一样）
 
