@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tufty · 待机与动作衔接</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#253c56;background:linear-gradient(130deg,#fff3d8,#f6f9ff 48%,#d9eafa) fixed;font:16px/1.55 system-ui,sans-serif}
+main{width:min(94%,884px);margin:4vh auto}
+h1{font-size:clamp(23px,5vw,34px);margin:0}
+p{margin:5px 0 19px;color:#526783}
+nav{display:flex;gap:8px;margin:0 0 12px}
+a{color:#245da4;border-radius:18px;padding:7px 14px;background:#ffffffbf;font-weight:600;text-decoration:none}
+a:hover,a:focus-visible{background:#3066ad;color:white}
+figure{margin:0 0 22px;scroll-margin-top:15px;background:white;border-radius:24px;box-shadow:0 8px 26px #395a8314;overflow:hidden}
+img{display:block;width:100%;height:auto}
+figcaption{padding:14px 20px}
+@media(max-width:480px){a{padding:6px 10px}body{font-size:14px}}
+</style>
+<main>
+<h1>Tufty · 待机与动作衔接</h1>
+<p>左边是 Build 412，右边是新版。每段 4.8 秒，循环播放。</p>
+<nav><a href="#idle">待机</a><a href="#rise">起身</a><a href="#repeat">自主选择</a></nav>
+<figure id="idle"><img src="idle.gif" alt="蓝衣团子待机"><figcaption>注意第 2 秒，团子轻轻抬头、打开双手，随后放松。</figcaption></figure>
+<figure id="rise"><img src="rise.gif" alt="照片桌宠从走路到坐下、站起，再入睡和醒来"><figcaption>第 2.32 秒起身，第 3.96 秒醒来。看肩膀和脚之间的距离怎么变化。</figcaption></figure>
+<figure id="repeat"><img src="repeat.gif" alt="活泼性格前三次自主动作选择"><figcaption>相同种子的前三次决定。前两次都去散步，第三次新版停下来。为便于比较，缩短了动作之间的等待。</figcaption></figure>
+<p>两版实际骨架离屏渲染，每秒取样 25 帧。第三段回放行为模型的选择，走路方向和距离统一编排。</p>
+</main>
+</html>

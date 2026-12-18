@@ -42,6 +42,7 @@ enum DangoExpression {
 struct DangoMotion {
     struct Pose {
         var sit, rest, sleep, stride, perch: CGFloat
+        var glance: CGFloat = 0, lift: CGFloat = 0
         static let neutral = Pose(sit: 0, rest: 0, sleep: 0, stride: 0, perch: 0)
     }
     private var previous: PetMode?
@@ -54,14 +55,16 @@ struct DangoMotion {
             previous = s.mode
         }
         switch s.mode {
-        case .idle, .walking, .sitting, .sleeping, .lying:
+        case .idle, .walking, .sitting, .sleeping, .lying, .stretching:
+            let gesture = s.quietGesture
             let blend = s.ease(s.mode == .lying ? 0.42 : s.mode == .sitting ? 0.30 : 0.22)
             func mix(_ from: CGFloat, _ to: CGFloat) -> CGFloat { from + (to - from) * blend }
             current = Pose(sit: mix(start.sit, s.mode == .sitting ? 1 : 0),
                            rest: mix(start.rest, s.mode == .lying ? 1 : 0),
                            sleep: mix(start.sleep, s.mode == .sleeping ? 1 : 0),
                            stride: mix(start.stride, s.mode == .walking ? CGFloat(sin(s.walkPhase)) : 0),
-                           perch: mix(start.perch, s.mode == .sitting && s.perched ? 1 : 0))
+                           perch: mix(start.perch, s.mode == .sitting && s.perched ? 1 : 0),
+                           glance: mix(start.glance, gesture.turn), lift: mix(start.lift, gesture.lift))
         default:
             current = .neutral
         }
@@ -70,11 +73,7 @@ struct DangoMotion {
 
     /// 闲下来才歪头，双耳轻抖两次。说话、等吃和拿道具时让出动作。
     static func attention(_ s: RigState) -> CGFloat {
-        guard s.mode == .idle, !s.hungry, !s.awaitingFood, !s.talking, s.holding == nil else { return 0 }
-        let phase = (s.modeTime + (s.variant == 0 ? 0 : 0.65)).truncatingRemainder(dividingBy: 8)
-        guard phase > 1.6 && phase < 3.2 else { return 0 }
-        let wave = sin((phase - 1.6) * Double.pi / 1.6)
-        return CGFloat(wave * wave)
+        abs(s.quietGesture.turn)
     }
 }
 
@@ -157,8 +156,8 @@ struct DangoMotion {
         }
         let t = CGFloat(s.t), age = CGFloat(s.modeTime)
         let pose = motion.sample(s)
-        let attention = DangoMotion.attention(s)
-        let breath = sin(t * 1.61), step = pose.stride
+        let attention = abs(pose.glance)
+        let breath = sin(CGFloat(s.breathTime) * 1.61), step = pose.stride
         let sit = pose.sit, rest = pose.rest
         let stretch = s.mode == .stretching ? s.stretchAmount : 0
         let chew = s.mode == .eating ? abs(sin(age * 13)) : 0
@@ -188,7 +187,9 @@ struct DangoMotion {
         if !blob && !cat { bob -= 11*sit + 12*pose.perch }
         neck -= (cat || blob ? 43 : 48)*rest
         tilt += (0.045*breath - tilt)*rest
-        tilt += attention * (s.variant == 0 ? 0.105 : -0.105)
+        tilt += pose.glance * 0.125
+        neck += 3.2 * pose.lift
+        squash += 0.026 * pose.lift
         if blob { squash -= 0.047 * attention }
         switch s.mode {
         case .dragging, .falling:
@@ -251,7 +252,7 @@ struct DangoMotion {
                 legs[j].place(CGPoint(x: side*(cat ? 25 : 11), y: 24+lift),
                               CGAffineTransform(scaleX: side,y: length).rotated(by: paper ? 0 : kick))
             }
-            var angle = 0.17 - transfer*side*(style == .uniform ? 0.72 : 0.43) + stretch*2.22 + jump*1.12
+            var angle = 0.17 + pose.lift * 0.35 - transfer*side*(style == .uniform ? 0.72 : 0.43) + stretch*2.22 + jump*1.12
             let waving = (s.mode == .docked && s.reveal > 0.5 && side == s.facing) ? 1 : wave
             if side > 0 || s.mode == .docked { angle += waving*(2.22+0.36*sin(age*15)) }
             switch s.mode {

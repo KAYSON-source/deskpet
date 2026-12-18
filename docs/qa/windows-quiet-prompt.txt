@@ -1,0 +1,13 @@
+你负责 KAYSON-source/deskpet 的 Windows 版。请在现有工作基础上接续 P0-B1、B2、B5，保持 C 版默认团子、照片 D、V7 和 Build 412 的走路、看鼠标、拖拽、落地效果。先读 AGENTS.md、SYNC.md、CLAUDE.md、WINDOWS_PLAN_2.md 第 4 节 quiet-motion、motion-v7 及 windows/MAC_GAPS.md。新基准为 Mac 产品提交 54ac6a770701bbfb975fd19d4437032e49391bce，旧基准 47a019c07dbb94e90f2247a43c3f79b6d70defec。查看 docs/qa/quiet/ 的三段 GIF 和 CSV。
+
+先查 git status、fetch、核对最新 origin/main 和手头分支，不覆盖未提交工作。用独立副本及唯一 codex/win-* 分支。本次 Mac 增量在 origin/codex/mac-idle-1218，尚未进入 main。先 fetch 并确认包含 66cc892a9543f53f3591b142c44bbee11eb678bf，这是 Mac CI 自动生成的三语 brain.txt。先从该 Mac 任务分支最新提交开独立 codex/win-b5-* 子分支，核对与最新 origin/main 的差异。禁止推到 Mac 分支。优先实现 B5，先让共享行为答案对齐，再在单独副本整合你的 M1–M3 工作验证 B1/B2。若本轮 Mac 增量已等效合入主线则从最新 main 开始。核实照片审核分支 e1322fe、交互复验 b314a9e 和后续进度，已完成等效工作只复测。不要整支合并验收分支，不打断在途照片 D/V7。仅改 Windows 产品、测试与脱敏报告，禁止修改 Mac、共享协议、存档和真实数据。每轮独立 DESKPET_DATA_DIR，合成人像，不模拟全局键鼠，不使用付费服务。
+
+首要阻塞：66cc892 的 Windows Release 已通过，单测 741/745。三语 brain 对照各失败一项，另有 MacTestLedgerTests.EveryMacRuleTestIsAccountedFor 失败。按 Tests/PetCoreTests/PetBrainTests.swift 在 Tufty.Core.Tests 真正实现 FreeChoicesBreakRunsAndExpire 和 FreeCooldownSurvivesOtherChoices 两个 xUnit 测试，覆盖 18 秒和 24 秒边界及跨动作冷却。不要加豁免。原 CI 未运行姿势图，修复后补跑。
+
+优先处理共享答案。对照 windows/src/Tufty.Core/Brain/PetBrain.cs 的 DecideNext 和 GetUp。原有靠睡、跳窗、午睡判断保持顺序；先决定候选动作，经过 FreeChoices 后才生成实际目标或抽取时长。冷却回退不重新抽签。躺下起身先判断 Lying，再使用 Rand() < 0.6，最后检查伸展冷却，成功记录后才调用 Stretch。保证随机数消耗顺序一致。先跑 SharedQuestionTests.SameAnswersAsMac 和完整单测，三语 brain 必须逐字一致，禁止手改答案或放宽断言。对照 https://github.com/KAYSON-source/deskpet/actions/runs/50288070298 。返回独立分支 SHA 供 Mac 审查，联合 CI 通过后再合入主线。
+
+1. B1 参考 Sources/PetRender/QuietMotion.swift 和 DangoRig.swift。每只宠物沿用已有动画时钟和独立眨眼相位，错开呼吸、左右歪头和轻舒展。待机期间才出现，给说话、饥饿、持物、看指针等让位。轻舒展不触发完整伸懒腰、台词或统计。禁止每帧分配位图、新定时器、全局输入钩子或改变行为随机序列。
+2. B2 参考 Rigs.swift、CatBody.swift、MochiBody.swift 和 DangoMotion。保存上次实际输出姿势，切换时从该姿势过渡，连续打断也如此。走停、坐站、趴下、侧躺、醒来和伸展都检查。侧躺插值角度并重算接地和命中轮廓。保留脚底、原衣、猫耳、帽尖和窗口沿的脚。拖拽、掉落、翻滚、碰撞和召回立即接管，不延迟用户操作。桌面模式与跟班分别回归。
+3. B5 参考 Sources/PetCore/PetBrain.swift 中 FreeChoices、decideNext、getUp。每只角色独立短期历史，18 秒内第三次连续散步改停留，第三次连续主动发呆改坐下，紧接的同一坐或躺改停留。翻滚和自主伸展分别冷却 24 秒，期间再选则转散步或停留，仍检查连次。躺后起身的随机伸展也遵守冷却。保留性格差异，不拦喂食、呼叫、哄睡、提醒和用户指令。勿把自动到达后的短停计为一次主动发呆。
+4. 验收参照 tools/quiet-check。五种性格各 40 个种子，每次模拟 600 秒，步长 50 ms，每段散步或翻滚 1 秒后到达，统计实际选择总量、第三次及以后连续散步/发呆、连续同坐同躺，说明分母。跨语言随机数不必逐项相等。补短间隔、到期边界、指令优先、多宠独立的单元测试。默认与照片各六款，四种姿势切回待机、两种变体共 96 组，比对切换瞬间身体位置，另测 30/60/120 Hz、0.7/1/1.5 倍、连续打断、双屏边缘及资源释放。
+5. Release、完整单测、空档与合成照动作自测、三语 UI、Windows 与 Windows UI CI。验证语音试说时系统离开睡眠会否覆盖回复。输出同输入的新旧动图、数据、失败和重测。列出物理混合 DPI、热拔插、Narrator、高对比度、睡眠、安装、登录、MSIX 和 Explorer 重启的实际状态。推送独立分支，回复基线、产品和报告 SHA、CI 链接、未测项，保留分支交 Mac 端复核。

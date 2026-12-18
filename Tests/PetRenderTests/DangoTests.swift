@@ -110,3 +110,37 @@ private func pose(_ mode: PetMode, _ age: Double = 1, talking: Bool = false,
     }
     #expect(pixels.count == 6)
 }
+
+@Test func gesturesHaveIndependentClocksAndYield() {
+    var state = pose(.idle, 2.4)
+    state.t = 2.4
+    #expect(state.quietGesture.turn == 1)
+    state.blinkSeed = 6.8
+    #expect(state.quietGesture.lift > 0.99)
+    state.blinkSeed = 15.1
+    #expect(state.quietGesture.turn == -1)
+    state.look.x = 1
+    #expect(state.quietGesture.turn == 0)
+    state.look.x = 0
+    state.holding = .book
+    #expect(state.quietGesture.turn == 0)
+}
+
+@Test func interruptedPoseContinuesFromVisibleFrame() {
+    for hz in [30, 60, 120] {
+        var blend = PoseBlend<CGFloat>()
+        func sample(_ mode: PetMode, _ time: Double, _ value: CGFloat) -> CGFloat {
+            blend.sample(pose(mode, time), value) { old, k in old + (value - old) * k }
+        }
+        #expect(sample(.sitting, 1, -16) == -16)
+        #expect(sample(.idle, 0, 0) == -16)
+        var mid: CGFloat = 0
+        for i in 1...(hz / 10) { mid = sample(.idle, Double(i) / Double(hz), 0) }
+        #expect(mid > -16 && mid < 0)
+        #expect(sample(.walking, 0, 1) == mid)
+        #expect(sample(.walking, 0.16, 1) == 1)
+        #expect(sample(.sleeping, 0, -4) == 1)
+        #expect(sample(.dragging, 0, 12) == 12)
+        #expect(sample(.idle, 0, 0) == 0)
+    }
+}
