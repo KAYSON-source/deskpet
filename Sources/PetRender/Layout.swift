@@ -16,6 +16,7 @@ package struct RigState {
     package var t: Double           // 全局时间
     package var modeTime: Double    // 进入当前状态后的时间
     package var facing: CGFloat     // 1 向右，-1 向左
+    package var look: CGPoint = .zero  // 头部相对指针的水平转向和抬头幅度
     package var walkPhase: Double
     package var squash: CGFloat     // 1 = 正常，<1 = 被压扁
     package var swing: CGFloat      // 被拖拽时的左右甩动 -1...1

@@ -89,12 +89,16 @@ import PetCore
             p.armL = -0.14 - br * 0.05; p.armR = 0.14 + br * 0.05
             tilt = CGFloat(sin(t * 0.9)) * 0.05; p.torsoSY = 1 + br * 0.025; headDY = br * 1.0
         case .walking:
-            let w = CGFloat(sin(s.walkPhase))
+            let w = CGFloat(sin(s.walkPhase)) * s.ease(0.14)
             // 两条腿轮流抬起（正面视角下比剪刀式摆腿自然，不会交叉）
-            p.liftL = max(0, w) * 7; p.liftR = max(0, -w) * 7
+            p.liftL = max(0, w) * abs(w) * 8; p.liftR = max(0, -w) * abs(w) * 8
             walkLean = -s.facing * 0.12
-            p.armL = -0.12 - w * 0.45; p.armR = 0.12 - w * 0.45
-            bob = abs(w) * 3
+            let arm = CGFloat(sin(s.walkPhase - 0.20)) * s.ease(0.14)
+            p.armL = -0.15 + arm * 0.46; p.armR = 0.15 + arm * 0.46
+            lean = -w * 0.055
+            p.torsoSY = 1 + 0.045 * w * w
+            headDY = 2.6 * w * w
+            bob = 0.6 * w * w
             tilt = -s.facing * 0.07 + w * 0.03
         case .sleeping:
             let b2 = CGFloat(sin(t * 1.3))
@@ -104,8 +108,9 @@ import PetCore
             let w = CGFloat(sin(t * 10))
             legA = w * 0.35 + s.swing * 0.5
             p.armL = -2.3 + w * 0.35; p.armR = 2.3 + w * 0.35
-            tilt = -s.swing * 0.35
+            lean = -s.swing * 0.15; tilt = s.swing * 0.09
         case .falling:
+            lean = -s.swing * 0.15; tilt = s.swing * 0.09
             let w = CGFloat(sin(t * 14))
             p.armL = -2.1 + w * 0.2; p.armR = 2.1 - w * 0.2; legA = -0.25
         case .eating:
@@ -217,7 +222,8 @@ import PetCore
         }
         pose(p)
         if legsShown { legL.isHidden = false; legR.isHidden = false }
-        head.position = CGPoint(x: 0, y: neckY + headDY)
+        tilt -= 0.14 * s.look.x
+        head.position = CGPoint(x: 0, y: neckY + headDY + 3.6 * s.look.y)
         head.setAffineTransform(CGAffineTransform(rotationAngle: tilt))
         headL.express(s)
         // 落地挤压：变矮的同时变宽，以脚底为支点
@@ -305,7 +311,7 @@ import PetCore
         case .walking:
             // 一蹦一蹦地走：落地瞬间压扁
             let p = s.walkPhase * 0.5
-            let up = abs(CGFloat(sin(p)))
+            let up = CGFloat(sin(p) * sin(p))
             hop = up * 14
             let contact = 1 - up
             sy = 1 - contact * 0.08; sx = 1 + contact * 0.06
@@ -347,6 +353,8 @@ import PetCore
             rot = CGFloat(sin(s.modeTime * 3)) * 0.05 * k
         }
 
+        rot -= 0.07 * s.look.x
+        sy += 0.022 * s.look.y
         sy *= s.squash
         sx *= 2 - s.squash
         root.setAffineTransform(turn.concatenating(CGAffineTransform(translationX: 0, y: hop)).rotated(by: rot).scaledBy(x: sx, y: sy))
