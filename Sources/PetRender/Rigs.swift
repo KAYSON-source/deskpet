@@ -10,6 +10,14 @@ import PetCore
     /// 白色贴纸底单独一组叠在所有彩色部件下面，这一组带投影，所以描边是一整圈连起来的，和照片头的贴纸风格一致
     private let torso = StickerPart(), legL = StickerPart(), legR = StickerPart(), armL = StickerPart(), armR = StickerPart()
     private let neckY: CGFloat = 50
+    private(set) var arms: [PhotoHand: StickerPair] = [:]
+    private(set) var hands: (PhotoHand, PhotoHand) = (.rest, .rest)
+
+    private func showHands(_ left: PhotoHand, _ right: PhotoHand) {
+        if hands.0 != left, let sprite = arms[left] { armL.set(sprite) }
+        if hands.1 != right, let sprite = arms[right] { armR.set(sprite) }
+        hands = (left, right)
+    }
     private let template: BodyTemplate
 
     /// 整个身体现在的变换（躺下、打滚时转过去了，点击和摸头的范围跟着转）
@@ -45,8 +53,9 @@ import PetCore
         torso.set(StickerPair(color: sp.torso, white: sp.torsoWhite))
         legL.set(StickerPair(color: sp.legL, white: sp.legLWhite))
         legR.set(StickerPair(color: sp.legR, white: sp.legRWhite))
-        armL.set(StickerPair(color: sp.arm, white: sp.armWhite))
-        armR.set(StickerPair(color: sp.arm, white: sp.armWhite))
+        arms = sp.arms
+        armL.set(arms[hands.0]!)
+        armR.set(arms[hands.1]!)
     }
 
     /// 把身体各部件摆成这个姿势
@@ -56,7 +65,7 @@ import PetCore
         legL.place(P.hipPivot(side: -1, lift: p.liftL), CGAffineTransform(rotationAngle: p.legL).scaledBy(x: 1, y: p.legSYL))
         legR.place(P.hipPivot(side: 1, lift: p.liftR), CGAffineTransform(rotationAngle: p.legR).scaledBy(x: 1, y: p.legSYR))
         armL.place(P.shoulderPivot(side: -1, torsoSY: p.torsoSY), CGAffineTransform(rotationAngle: p.armL))
-        armR.place(P.shoulderPivot(side: 1, torsoSY: p.torsoSY), CGAffineTransform(rotationAngle: p.armR))
+        armR.place(P.shoulderPivot(side: 1, torsoSY: p.torsoSY), CGAffineTransform(rotationAngle: p.armR).scaledBy(x: -1, y: 1))
         for part in [torso, legL, legR] { part.isHidden = p.bodyHidden }
     }
 
@@ -102,11 +111,12 @@ import PetCore
         case .eating:
             let c = abs(CGFloat(sin(s.modeTime * 13)))
             headDY = -c * 5
-            p.armL = 1.15 + c * 0.12; p.armR = -1.15 - c * 0.12     // 两只手捧在胸前
+            p.armL = 0.58 + c * 0.09; p.armR = -p.armL     // 两只手捧在胸前
             tilt = CGFloat(sin(s.modeTime * 6)) * 0.05
         case .happy:
             let w = CGFloat(sin(t * 12))
-            p.armL = -2.5 + w * 0.35; p.armR = 2.5 + w * 0.35
+            // 避免大头发型遮住举起的手掌。
+            p.armL = -1.8 + w * 0.18; p.armR = 1.8 + w * 0.18
             tilt = CGFloat(sin(t * 9)) * 0.13
             bob = abs(CGFloat(sin(t * 9))) * 7
         case .excited:
@@ -190,6 +200,20 @@ import PetCore
         case .file?, .book?: p.armL = 1.1; p.armR = -1.1
         case .keyboard?: p.armL = 0.6 + CGFloat(sin(t * 17)) * 0.14; p.armR = -0.6 + CGFloat(sin(t * 17 + 1.7)) * 0.14
         case nil: break
+        }
+        switch s.holding {
+        case .fan?: showHands(.grip, .rest)
+        case .sign?: showHands(.rest, .grip)
+        case .file?, .book?: showHands(.grip, .grip)
+        case .keyboard?: showHands(.open, .open)
+        case nil:
+            switch s.mode {
+            case .eating, .rolling: showHands(.grip, .grip)
+            case .happy, .excited, .stretching, .dragging, .falling: showHands(.open, .open)
+            case .docked where s.reveal > 0.5:
+                showHands(s.facing < 0 ? .open : .rest, s.facing < 0 ? .rest : .open)
+            default: showHands(.rest, .rest)
+            }
         }
         pose(p)
         if legsShown { legL.isHidden = false; legR.isHidden = false }

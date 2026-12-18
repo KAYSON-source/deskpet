@@ -76,7 +76,9 @@ struct ChibiSprites {
     let torso: ChibiSprite, torsoWhite: ChibiSprite
     let legL: ChibiSprite, legLWhite: ChibiSprite
     let legR: ChibiSprite, legRWhite: ChibiSprite
-    let arm: ChibiSprite, armWhite: ChibiSprite     // 左右手臂形状一样，共用一张
+    let arms: [PhotoHand: StickerPair]
+    var arm: ChibiSprite { arms[.rest]!.color }
+    var armWhite: ChibiSprite { arms[.rest]!.white }
 }
 
 /// 大头Q版的身体：圆滚滚的上衣、短手短脚、圆头鞋，外面一圈和照片头一样的白色贴纸描边。
@@ -117,14 +119,17 @@ final class ChibiBodyPainter {
     func sprites() -> ChibiSprites {
         let torso = Self.torsoPath()
         let legs = [-1 as CGFloat, 1].map { Leg(side: $0) }
-        let arm = Arm()
+
         // 身体是按脚底坐标画的，换成以支点（下摆中心）为原点
         let t = StickerArt.pair([torso], scale: StickerArt.photoScale) { c in self.drawTorso(torso, c) }
             .offset(CGPoint(x: -Self.torsoPivot.x, y: -Self.torsoPivot.y))
         let l = legs.map { leg in StickerArt.pair(leg.parts, scale: StickerArt.photoScale) { c in self.drawLeg(leg, c) } }
-        let a = StickerArt.pair(arm.parts, scale: StickerArt.photoScale) { c in self.drawArm(arm, c) }
+        let arms = Dictionary(uniqueKeysWithValues: PhotoHand.allCases.map { gesture in
+            let arm = Arm(gesture)
+            return (gesture, StickerArt.pair(arm.parts, scale: StickerArt.photoScale) { c in self.drawArm(arm, c) })
+        })
         return ChibiSprites(torso: t.color, torsoWhite: t.white, legL: l[0].color, legLWhite: l[0].white,
-                            legR: l[1].color, legRWhite: l[1].white, arm: a.color, armWhite: a.white)
+                            legR: l[1].color, legRWhite: l[1].white, arms: arms)
     }
 
     // MARK: 支点（部件图贴在身体上的位置）
@@ -147,8 +152,10 @@ final class ChibiBodyPainter {
         }
         for (side, angle) in [(-1 as CGFloat, p.armL), (1, p.armR)] {
             let o = shoulderPivot(side: side, torsoSY: p.torsoSY)
-            let t = CGAffineTransform(translationX: o.x, y: o.y).rotated(by: angle)
-            paths += Arm().parts.map { $0.copy(using: [t])! }
+            let t = CGAffineTransform(translationX: o.x, y: o.y).rotated(by: angle).scaledBy(x: -side, y: 1)
+            for hand in PhotoHand.allCases {
+                paths += Arm(hand).parts.map { $0.copy(using: [t])! }
+            }
         }
         return StickerArt.inkBounds(paths)
     }
@@ -190,13 +197,14 @@ final class ChibiBodyPainter {
             // 双层帽沿留在肩部裁切范围内，避免手臂抬起时露出断口。
             let rim = CGMutablePath()
             rim.move(to: CGPoint(x: -21, y: 46))
-            rim.addQuadCurve(to: CGPoint(x: 0, y: 48), control: CGPoint(x: -15, y: 56))
+            rim.addQuadCurve(to: CGPoint(x: 0, y: 46), control: CGPoint(x: -15, y: 57))
             rim.addQuadCurve(to: CGPoint(x: 21, y: 46), control: CGPoint(x: 15, y: 56))
-            StickerArt.stroke(rim, pal.shirtLine, c, width: 6)
-            StickerArt.stroke(rim, pal.shirtTop, c, width: 4)
+            StickerArt.stroke(rim, pal.shirtLine, c, width: 8)
+            StickerArt.stroke(rim, pal.shirtTop, c, width: 6)
+            StickerArt.stroke(rim, CGColor(gray: 1, alpha: 0.28), c, width: 1.6)
         }
         // 头在肩膀上投下的软影子
-        StickerArt.neckShadow(at: CGPoint(x: 0, y: box.maxY + 1), c)
+        StickerArt.photoShadow(at: CGPoint(x: 0, y: Self.shoulderY + 5), c)
         c.restoreGState()
 
         StickerArt.stroke(torso, pal.shirtLine, c)
@@ -223,6 +231,10 @@ final class ChibiBodyPainter {
         c.setLineWidth(1)
         c.move(to: CGPoint(x: box.minX, y: Self.hemY + 5)); c.addLine(to: CGPoint(x: box.maxX, y: Self.hemY + 5))
         c.strokePath()
+        c.setFillColor(pal.shirtLine.copy(alpha: 0.24)!)
+        for x in stride(from: -21, through: 21, by: 3) {
+            c.fill(CGRect(x: x, y: 20, width: 1, height: 4))
+        }
         let pocket = CGMutablePath()
         let py = Self.hemY + 6.5, ph: CGFloat = 11, pw: CGFloat = 15, pt: CGFloat = 11
         pocket.move(to: CGPoint(x: -pw, y: py))
@@ -245,7 +257,16 @@ final class ChibiBodyPainter {
         shirt.closeSubpath()
         StickerArt.fill(shirt, pal.inner, c)
         // 领带：领结 + 往下变宽、尖头
-        let knotY: CGFloat = 49
+        for side: CGFloat in [-1, 1] {
+            let collar = CGMutablePath()
+            collar.move(to: CGPoint(x: 0, y: 50))
+            collar.addLine(to: CGPoint(x: side * 10, y: 56))
+            collar.addLine(to: CGPoint(x: side * 6, y: 44))
+            collar.closeSubpath()
+            StickerArt.fill(collar, CGColor(gray: 1, alpha: 1), c)
+            StickerArt.stroke(collar, pal.innerLine, c, width: 0.65)
+        }
+        let knotY: CGFloat = 46
         let knot = CGMutablePath()
         knot.move(to: CGPoint(x: -2.6, y: knotY + 3.6)); knot.addLine(to: CGPoint(x: 2.6, y: knotY + 3.6))
         knot.addLine(to: CGPoint(x: 1.7, y: knotY)); knot.addLine(to: CGPoint(x: -1.7, y: knotY)); knot.closeSubpath()
@@ -316,6 +337,13 @@ final class ChibiBodyPainter {
         c.setLineWidth(1.1)
         c.move(to: CGPoint(x: 0, y: box.maxY)); c.addLine(to: CGPoint(x: 0, y: box.minY - 1))
         c.strokePath()
+        for side: CGFloat in [-1, 1] {
+            let collar = CGMutablePath()
+            collar.move(to: CGPoint(x: side * 3, y: 48))
+            collar.addQuadCurve(to: CGPoint(x: side * 14, y: 52), control: CGPoint(x: side * 9, y: 48))
+            StickerArt.stroke(collar, pal.accentLine, c, width: 6)
+            StickerArt.stroke(collar, pal.accent, c, width: 4.5)
+        }
         // 拉链头
         let pull = CGPath(roundedRect: CGRect(x: -1.6, y: 40, width: 3.2, height: 5.2), cornerWidth: 1.2, cornerHeight: 1.2, transform: nil)
         StickerArt.fill(pull, CGColor(gray: 0.78, alpha: 1), c)
@@ -383,7 +411,9 @@ final class ChibiBodyPainter {
     private struct Arm {
         let sleeve: CGPath, hand: CGPath
         var parts: [CGPath] { [sleeve, hand] }
-        init() {
+        let gesture: PhotoHand
+        init(_ gesture: PhotoHand = .rest) {
+            self.gesture = gesture
             // 袖子：从肩膀往下，末端稍细
             let s = CGMutablePath()
             s.move(to: CGPoint(x: -6, y: 1))
@@ -392,12 +422,13 @@ final class ChibiBodyPainter {
             s.addQuadCurve(to: CGPoint(x: -5.2, y: -16), control: CGPoint(x: 0, y: -19))
             s.closeSubpath()
             sleeve = s
-            hand = CGPath(ellipseIn: CGRect(x: -6.25, y: -26, width: 12.5, height: 12.5), transform: nil)
+            hand = gesture.path
         }
     }
 
     private func drawArm(_ a: Arm, _ c: CGContext) {
-        StickerArt.fill(a.sleeve, pal.shirtBottom, c)
+        a.gesture.paint(a.hand, skin: pal.skin, line: pal.skinLine, in: c)
+        StickerArt.gradient(a.sleeve, shirtGrad, c)
         switch pal.outfit {
         case .tracksuit:
             // 双白条随袖子整体摆动
@@ -427,9 +458,64 @@ final class ChibiBodyPainter {
             c.restoreGState()
         }
         StickerArt.stroke(a.sleeve, pal.shirtLine, c)
-        StickerArt.fill(a.hand, pal.skin, c)
-        c.setFillColor(CGColor(gray: 1, alpha: 0.19))
-        c.fillEllipse(in: CGRect(x: -4, y: -20, width: 7, height: 5))
-        StickerArt.stroke(a.hand, pal.skinLine, c)
+        if pal.outfit == .hoodie {
+            for x: CGFloat in [-4, -2, 0, 2, 4] {
+                c.setFillColor(pal.shirtLine.copy(alpha: 0.32)!)
+                c.fill(CGRect(x: x, y: -15, width: 0.6, height: 4))
+            }
+        }
+    }
+}
+
+/// 手腕与袖口重叠。左右共用一份矢量原图，随手臂镜像。
+enum PhotoHand: CaseIterable {
+    case rest, grip, open
+
+    var path: CGPath {
+        let p = CGMutablePath()
+        p.move(to: CGPoint(x: -4, y: -14))
+        func curve(_ x: CGFloat, _ y: CGFloat, _ a: CGFloat, _ b: CGFloat) {
+            p.addQuadCurve(to: CGPoint(x: x, y: y), control: CGPoint(x: a, y: b))
+        }
+        switch self {
+        case .rest:
+            curve(-5, -22, -6, -18)
+            curve(4, -23, -3, -29)
+            curve(5, -18, 9, -22)
+        case .grip:
+            curve(-6, -21, -7, -17)
+            curve(1, -25, -5, -26)
+            curve(5, -22, 6, -25)
+            curve(5, -17, 9, -20)
+        case .open:
+            curve(-6, -21, -6, -17)
+            curve(-3, -24, -7, -29)
+            curve(0, -25, -2, -31)
+            curve(3, -24, 2, -30)
+            curve(5, -21, 6, -27)
+            curve(6, -17, 10, -18)
+        }
+        curve(4, -14, 5, -16)
+        p.closeSubpath()
+        return p
+    }
+
+    func paint(_ path: CGPath, skin: CGColor, line: CGColor, in c: CGContext) {
+        StickerArt.fill(path, skin, c)
+        StickerArt.gradient(path, StickerArt.gradient(CGColor(gray: 1, alpha: 0.25),
+                                                     CGColor(red: 1, green: 0.32, blue: 0.2, alpha: 0.13)), c)
+        StickerArt.stroke(path, line, c, width: 1.1)
+        let fold = CGMutablePath()
+        fold.move(to: CGPoint(x: 5, y: -21))
+        fold.addQuadCurve(to: CGPoint(x: self == .grip ? -1 : 3, y: -19), control: CGPoint(x: 2, y: -22))
+        if self == .grip {
+            for x: CGFloat in [-2, 1] {
+                fold.move(to: CGPoint(x: x, y: -24.6))
+                fold.addLine(to: CGPoint(x: x, y: -22.6))
+            }
+        }
+        StickerArt.stroke(fold, line, c, width: 0.85)
+        c.setFillColor(CGColor(gray: 1, alpha: 0.6))
+        c.fillEllipse(in: CGRect(x: -4, y: -21, width: 1.6, height: 2.6))
     }
 }

@@ -11,12 +11,12 @@ enum PhotoDetails {
         let path = CGMutablePath()
         for i in 0..<10 {
             let angle = CGFloat(i) * .pi / 5
-            let r: CGFloat = i.isMultiple(of: 2) ? 4.4 : 2.2
+            let r: CGFloat = i.isMultiple(of: 2) ? 5.1 : 2.65
             let point = CGPoint(x: sin(angle) * r, y: 32.2 + cos(angle) * r)
             if i == 0 { path.move(to: point) } else { path.addLine(to: point) }
         }
         path.closeSubpath()
-        StickerArt.fill(path, gold, c)
+        StickerArt.gradient(path, StickerArt.gradient(RGB(r: 1, g: 0.96, b: 0.58).cg, gold), c)
         StickerArt.stroke(path, cocoa.copy(alpha: 0.5)!, c, width: 0.6)
     }
 
@@ -24,12 +24,13 @@ enum PhotoDetails {
         c.saveGState()
         defer { c.restoreGState() }
         c.translateBy(x: 10, y: 28)
+        c.scaleBy(x: 1.18, y: 1.18)
         c.rotate(by: 0.28)
         let fruit = CGMutablePath()
         fruit.move(to: CGPoint(x: 0, y: -6))
         fruit.addCurve(to: CGPoint(x: 0, y: 4), control1: CGPoint(x: -4, y: -6), control2: CGPoint(x: -10, y: 6))
         fruit.addCurve(to: CGPoint(x: 0, y: -6), control1: CGPoint(x: 10, y: 6), control2: CGPoint(x: 4, y: -6))
-        StickerArt.fill(fruit, coral, c)
+        StickerArt.gradient(fruit, StickerArt.gradient(CGColor(red: 1, green: 0.65, blue: 0.65, alpha: 1), coral), c)
         StickerArt.stroke(fruit, cocoa, c, width: 0.85)
         c.setFillColor(gold)
         for x: CGFloat in [-2.5, 0, 2.5] {
@@ -52,8 +53,9 @@ enum PhotoDetails {
         band.addQuadCurve(to: CGPoint(x: 21, y: 45), control: CGPoint(x: 0, y: 37))
         StickerArt.stroke(band, cocoa, c, width: 5)
         StickerArt.stroke(band, coral, c, width: 3.5)
+        StickerArt.stroke(band, CGColor(gray: 1, alpha: 0.3), c, width: 0.85)
         let ring = CGPath(ellipseIn: CGRect(x: -5, y: 32, width: 10, height: 10), transform: nil)
-        StickerArt.fill(ring, gold, c)
+        StickerArt.gradient(ring, StickerArt.gradient(CGColor(red: 1, green: 0.95, blue: 0.58, alpha: 1), gold), c)
         StickerArt.stroke(ring, cocoa, c, width: 1)
         c.setFillColor(cocoa)
         c.fillEllipse(in: CGRect(x: -1.2, y: 34, width: 2.4, height: 2.4))
@@ -77,11 +79,11 @@ enum PhotoDetails {
                 p.addCurve(to: CGPoint(x: 41, y: 64), control1: CGPoint(x: 46, y: 95), control2: CGPoint(x: 45, y: 76))
                 p.closeSubpath()
                 StickerArt.stroke(p, .white, c, width: 6)
-                StickerArt.fill(p, RGB(r: 1, g: 0.7, b: 0.32).cg, c)
+                StickerArt.gradient(p, StickerArt.gradient(RGB(r: 1, g: 0.83, b: 0.46).cg, RGB(r: 1, g: 0.58, b: 0.19).cg), c)
                 StickerArt.stroke(p, cocoa, c, width: 1.5)
                 c.translateBy(x: 13, y: 31)
                 c.scaleBy(x: 0.60, y: 0.62)
-                StickerArt.fill(p, RGB(r: 1, g: 0.63, b: 0.54).cg, c)
+                StickerArt.gradient(p, StickerArt.gradient(RGB(r: 1, g: 0.48, b: 0.4).cg, RGB(r: 1, g: 0.85, b: 0.67).cg), c)
                 StickerArt.stroke(p, cocoa, c, width: 1.5)
                 c.restoreGState()
             }

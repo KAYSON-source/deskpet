@@ -35,7 +35,7 @@ import PetCore
     }
 }
 
-/// 每种造型动起来的时候都只是转动、移动图层，不重画任何部件图（每帧画图会让 CPU 占用翻几倍）
+/// 每帧只允许复用创建时的图像（含预生成手型），回到待机时每层必须恢复原图。
 @MainActor @Test(arguments: BodyCatalog.all.map(\.id))
 func animatingDoesNotRedraw(_ style: PetStyle) {
     let px = Bitmap.render(8, 8) { $0.setFillColor(.white); $0.fill(CGRect(x: 0, y: 0, width: 8, height: 8)) }
@@ -48,9 +48,15 @@ func animatingDoesNotRedraw(_ style: PetStyle) {
     #expect(before.count >= 1)
     let modes: [PetMode] = [.idle, .walking, .happy, .sleeping, .dragging, .falling, .eating, .excited, .docked,
                             .sitting, .lying, .rolling, .stretching]
-    for (i, m) in modes.enumerated() {
+    let cached = (rig as? ChibiRig)?.arms.values.flatMap { [$0.color.image, $0.white.image] } ?? []
+    for (i, m) in (modes + [.idle]).enumerated() {
         rig.update(RigState(mode: m, t: Double(i) * 0.37, modeTime: 0.2, facing: 1, walkPhase: Double(i), squash: 1, swing: 0.2,
                             reveal: 1, perched: i % 2 == 0, variant: i))
+        let frame = images()
+        #expect(frame.count == before.count)
+        for (base, current) in zip(before, frame) where base !== current {
+            #expect(cached.contains { $0 === current })
+        }
     }
     let after = images()
     #expect(after.count == before.count && zip(before, after).allSatisfy { $0 === $1 })
@@ -123,4 +129,28 @@ func animatingDoesNotRedraw(_ style: PetStyle) {
     let black = ChibiPalette(shirt: RGB(r: 0.1, g: 0.1, b: 0.1), skin: PetDefaults.skin)
     let lineLum = black.shirtLine.components!.prefix(3).reduce(0, +) / 3
     #expect(lineLum > 0.3)                               // 黑衣服的线稿是亮的
+}
+
+@MainActor @Test func photoHandsFollowActionAndReturnToRest() {
+    let px = Bitmap.render(8, 8) { $0.fill(CGRect(x: 0, y: 0, width: 8, height: 8)) }
+    let assets = PetAssets(head: px, body: px, shirt: PetDefaults.shirt, skin: PetDefaults.skin, hasFace: true)
+    for style in [PetStyle.hoodie, .suit, .uniform] {
+        let rig = ChibiRig(assets: assets, template: BodyCatalog.template(style))
+        func check(_ mode: PetMode, _ left: PhotoHand, _ right: PhotoHand, prop: PropKind? = nil, facing: CGFloat = 1) {
+            rig.update(RigState(mode: mode, t: 0.45, modeTime: 0.1, facing: facing, walkPhase: 0,
+                                squash: 1, swing: 0, reveal: 1, holding: prop))
+            #expect(rig.hands.0 == left)
+            #expect(rig.hands.1 == right)
+        }
+        check(.idle, .rest, .rest)
+        check(.happy, .open, .open)
+        check(.eating, .grip, .grip)
+        check(.docked, .open, .rest, facing: -1)
+        check(.docked, .rest, .open)
+        check(.happy, .grip, .rest, prop: .fan)
+        check(.happy, .rest, .grip, prop: .sign)
+        check(.idle, .grip, .grip, prop: .book)
+        check(.idle, .open, .open, prop: .keyboard)
+        check(.idle, .rest, .rest)
+    }
 }

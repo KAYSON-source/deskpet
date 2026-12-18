@@ -149,7 +149,7 @@ final class CatBodyPainter {
             }
         }
         c.strokePath()
-        StickerArt.neckShadow(at: CGPoint(x: 0, y: CatBodyPainter.neckY + 2), radius: 28, c)
+        StickerArt.photoShadow(at: CGPoint(x: 0, y: CatBodyPainter.neckY + 2), radius: 28, c)
         PhotoDetails.bell(c)
         c.restoreGState()
         StickerArt.stroke(body, col.line, c)
@@ -166,19 +166,21 @@ final class CatBodyPainter {
         c.restoreGState()
         StickerArt.stroke(leg, col.line, c)
         // 白爪子 + 两道脚趾缝
-        StickerArt.fill(foot, col.sock, c)
+        StickerArt.gradient(foot, StickerArt.gradient(.white, col.sock), c)
         let fb = foot.boundingBox
         c.setStrokeColor(col.sockLine)
         c.setLineWidth(0.9)
         for dx: CGFloat in [-2.3, 2.3] {
-            c.move(to: CGPoint(x: fb.midX + dx, y: fb.minY + 0.8)); c.addLine(to: CGPoint(x: fb.midX + dx, y: fb.minY + 3.6))
+            c.move(to: CGPoint(x: fb.midX + dx, y: fb.minY + 0.8))
+            c.addQuadCurve(to: CGPoint(x: fb.midX + dx, y: fb.minY + 4.5),
+                           control: CGPoint(x: fb.midX + dx * 0.45, y: fb.minY + 3))
         }
         c.strokePath()
         StickerArt.stroke(foot, col.line, c)
     }
 
     private func drawHind(_ thigh: CGPath, _ foot: CGPath, _ side: CGFloat, _ c: CGContext) {
-        StickerArt.fill(foot, col.sock, c)
+        StickerArt.gradient(foot, StickerArt.gradient(.white, col.sock), c)
         StickerArt.stroke(foot, col.sockLine, c)
         StickerArt.gradient(thigh, furGrad, c)
         c.saveGState()

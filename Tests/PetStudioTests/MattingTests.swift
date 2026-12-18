@@ -109,3 +109,36 @@ private func tempFile(_ name: String) -> URL {
         #expect((rect.midX - 200) * direction > 20)
     }
 }
+
+@Test func paperOnlyRoundsWideTruncatedPortraits() {
+    let image = Bitmap.render(100, 140) { c in
+        c.setFillColor(.white)
+        c.fill(CGRect(x: 0, y: 0, width: 100, height: 140))
+    }
+    let px = ImageKit.pixels(image)
+    let box = CGRect(x: 0, y: 0, width: 100, height: 140)
+    let face = CGRect(x: 0.3, y: 0.5, width: 0.4, height: 0.35)
+    let rounded = Matting.paperBase(image, pixels: px, box: box, face: face, strokes: [])
+    let rgba = ImageKit.pixels(rounded).data
+    func alpha(_ x: Int, _ y: Int) -> UInt8 { rgba[(y * 100 + x) * 4 + 3] }
+    #expect(alpha(1, 139) == 0)
+    #expect(alpha(98, 139) == 0)
+    #expect(alpha(50, 138) == 255)
+    #expect(alpha(1, 1) == 255)
+    #expect(Matting.paperBase(image, pixels: px, box: box, face: nil, strokes: []) === image)
+    #expect(Matting.paperBase(image, pixels: px, box: box.insetBy(dx: 0, dy: 8), face: face, strokes: []) === image)
+    #expect(Matting.paperBase(image, pixels: px, box: box, face: CGRect(x: 0.4, y: 0.8, width: 0.1, height: 0.1), strokes: []) === image)
+    for erase in [true, false] {
+        let edit = CutoutStroke(erase: erase, radius: 0.05, points: [CGPoint(x: 0.2, y: 0.68)])
+        #expect(Matting.paperBase(image, pixels: px, box: box, face: face, strokes: [edit]) === image)
+    }
+}
+
+@Test func paperPreservesSeparatedFeetAtPhotoEdge() {
+    let image = Bitmap.render(100, 140) { c in
+        for x in [0, 70] { c.fill(CGRect(x: x, y: 0, width: 30, height: 140)) }
+    }
+    let px = ImageKit.pixels(image)
+    let face = CGRect(x: 0.3, y: 0.6, width: 0.4, height: 0.25)
+    #expect(Matting.paperBase(image, pixels: px, box: ImageKit.alphaBounds(px)!, face: face, strokes: []) === image)
+}
