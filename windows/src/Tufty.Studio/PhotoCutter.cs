@@ -8,7 +8,7 @@ namespace Tufty.Studio;
 public sealed class PhotoCutter(string modelsDir) : IDisposable
 {
     /// 改了抠图算法就 +1（Windows 独立计数，不套用其他平台版本号）
-    public const int Version = 2;
+    public const int Version = 3;
 
     ModNet? modnet;
     FaceMesh? faces;
@@ -46,10 +46,13 @@ public sealed class PhotoCutter(string modelsDir) : IDisposable
         modnet ??= new ModNet(Path.Combine(modelsDir, "modnet", "model.onnx"));
         faces ??= new FaceMesh(Path.Combine(modelsDir, "mediapipe-face"));
         var person = modnet.Run(src);
-        var face = faces.Find(src);
+        var neighbors = new List<(SKRect Box, float Score)>();
+        var face = faces.Find(src, neighbors);
 
         // 3. 合照里只要「最大那张脸」所在的那个人：先找出和脸连着的那一块，再按 Mac 的规则合成粗蒙版
         var coarse = Matting.CoarseMask(PersonAt(person, face), person);
+        if (face != null && neighbors.Count == 1)
+            PortraitSeam.Separate(src, coarse, face, neighbors[0].Box, neighbors[0].Score);
         var area = coarse.V.Count(v => v >= 0.5f);
         if (area < src.W * src.H * 0.005) throw MattingException.NoSubject;
 
@@ -94,19 +97,26 @@ public sealed class PhotoCutter(string modelsDir) : IDisposable
     {
         var mask = edits.Strokes.Count == 0 ? null : MaskPainter.Replay(edits.Strokes, d.AutoMask, d.W, d.H);
         SKRect? box = edits.HeadBox is { } b ? SKRect.Create((float)b.X, (float)b.Y, (float)b.W, (float)b.H) : null;
-        return RenderCore(d, box, mask, cache);
+        return RenderCore(d, box, mask, cache, edits.Strokes);
     }
 
     /// 第二步：按头部框生成素材。headBox：手动框的头（归一化）；null = 自动
     public static PetAssets Render(CutoutDraft d, SKRect? headBox = null, byte[]? mask = null) =>
-        RenderCore(d, headBox, mask, null);
+        RenderCore(d, headBox, mask, null, mask == null ? [] : null);
 
-    static PetAssets RenderCore(CutoutDraft d, SKRect? headBox, byte[]? mask, BodyCache? cache)
+    static PetAssets RenderCore(CutoutDraft d, SKRect? headBox, byte[]? mask, BodyCache? cache, IReadOnlyList<CutoutStroke>? strokes)
     {
         var masked = d.MaskedWith(mask);
         if (ImageKit.AlphaBounds(masked) is not { } bodyBox) throw MattingException.NoSubject;
         // 只复用托管像素。每次独立生成 SKImage，取消和保存不共享原生所有权。
-        var body = cache?.Sticker ?? BodySticker(ImageKit.Crop(masked, bodyBox));
+        var body = cache?.Sticker;
+        if (body == null)
+        {
+            var scaled = ImageKit.Scaled(ImageKit.Crop(masked, bodyBox), 640);
+            // 裸蒙版缺少笔刷范围，保留原衣。
+            var paper = strokes == null ? scaled : PaperBase(scaled, masked, bodyBox, d.Face?.Box, strokes);
+            body = ImageKit.Sticker(paper, 10);
+        }
         if (cache != null) cache.Sticker = body;
         // 头（给大头 Q 版用）
         var head = HeadSticker(d, masked, headBox) ?? body;
@@ -131,6 +141,71 @@ public sealed class PhotoCutter(string modelsDir) : IDisposable
     }
 
     internal static Pixels BodySticker(Pixels whole) => ImageKit.Sticker(ImageKit.Scaled(whole, 640), 10);
+
+    // 在未描边的主体上只裁一次。Face.Box 已是原图像素，Skia 的 Y 轴向下。
+    internal static Pixels PaperBase(Pixels image, Pixels px, SKRectI box, SKRect? face,
+                                     IReadOnlyList<CutoutStroke> strokes)
+    {
+        if (face is not { } f || box.Bottom < px.H - 2 || box.Width < 32 ||
+            f.Height < box.Height * .2) return image;
+        double room = box.Bottom - f.Bottom;
+        double limit = Math.Min(box.Width * .44, box.Height * .29);
+        // V7 近景收浅，保留原始笔刷保护区，擦除和补回同样处理。
+        double close = Math.Clamp((.65 - room / box.Width) / .29, 0, 1);
+        double depth = Math.Min(limit, room * (.65 - .29 * close));
+        if (depth < 8) return image;
+        double protectedY = box.Bottom - Math.Min(limit, room * .65);
+        foreach (var stroke in strokes)
+        {
+            double radius = stroke.Radius * Math.Max(px.W, px.H);
+            if (stroke.Points.Any(p => p.Y * px.H + radius >= protectedY)) return image;
+        }
+
+        byte Alpha(int x, int y) => px.Data[(y * px.W + x) * 4 + 3];
+        int longest = 0, run = 0;
+        for (int x = box.Left; x < box.Right; x++)
+        {
+            run = Alpha(x, box.Bottom - 1) >= 100 ? run + 1 : 0;
+            longest = Math.Max(longest, run);
+        }
+        if (longest < box.Width * .45) return image;
+
+        // 衣缘比发梢窄时，三行的中位偏移决定各自的弧线起点。
+        float Inset(bool left)
+        {
+            int Offset(double fraction)
+            {
+                int y = (int)(box.Bottom - depth * fraction) - 1;
+                for (int i = 0; i < box.Width; i++)
+                    if (Alpha(left ? box.Left + i : box.Right - 1 - i, y) >= 160) return i;
+                return 0;
+            }
+            Span<int> offsets = [Offset(.55), Offset(.72), Offset(.89)];
+            offsets.Sort();
+            double ratio = (double)offsets[1] / box.Width;
+            return ratio is > .12 and < .36 ? (float)((ratio - .012) * image.W) : 0;
+        }
+
+        float w = image.W, h = image.H, d = (float)(depth * h / box.Height);
+        float l = Inset(true), r = w - Inset(false), span = r - l;
+        float bend = (float)(span * .018 * close), rise = (float)(d * (.18 + .06 * close));
+        using var path = new SKPathBuilder();
+        path.MoveTo(0, 0);
+        path.LineTo(0, h - d);
+        path.LineTo(l, h - d);
+        path.CubicTo(l + bend, h - rise, l + span * .28f, h, (l + r) / 2, h);
+        path.CubicTo(r - span * .28f, h, r - bend, h - rise, r, h - d);
+        path.LineTo(w, h - d);
+        path.LineTo(w, 0);
+        path.Close();
+        using var clip = path.Detach();
+        using var source = image.ToImage();
+        return ImageKit.Render(image.W, image.H, canvas =>
+        {
+            canvas.ClipPath(clip, antialias: true);
+            canvas.DrawImage(source, 0, 0, SKSamplingOptions.Default);
+        });
+    }
 
     /// 头部贴纸。有人脸：只要脸 + 头发，下巴以下（脖子、衣服）全部切掉；
     /// 没人脸：手动框了就按框裁，没框就返回 null（= 整个人当头）
@@ -161,7 +236,7 @@ public sealed class PhotoCutter(string modelsDir) : IDisposable
         float w = crop.Width, h = crop.Height;
         float fh = f.Box.Height;
         SKPoint Local(SKPoint p) => new(p.X - crop.Left, p.Y - crop.Top);
-        var path = new SKPathBuilder();
+        using var path = new SKPathBuilder();
         if (f.Contour is { Length: >= 5 } contour)
         {
             var pts = contour.Select(Local).ToArray();
@@ -198,7 +273,18 @@ public sealed class PhotoCutter(string modelsDir) : IDisposable
                 float breadth = Math.Max(0, (col - crop.Left - temple) * step);
                 float edge = temple + step * breadth;
                 if (breadth < .10f * fh) Follow(level - .17f * fh);
-                else if (!Solid((int)(crop.Left + edge - step * .14f * fh), (int)chin)) return fallback;
+                if (breadth < .04f * fh && i != low)
+                {
+                    float stop = Math.Clamp(temple + step * .03f * fh, 0, w);
+                    return (i, new(stop, level - .41f * fh),
+                        new(pts[i].X * .55f + stop * .45f, Math.Min(level, pts[i].Y)));
+                }
+                if (breadth >= .10f * fh && !Solid((int)(crop.Left + edge - step * .14f * fh), (int)chin))
+                {
+                    if (breadth > .40f * fh && Math.Abs(outer - pts[i].X) > .4f * fh)
+                        return (i, new(outer, level - .32f * fh), new(outer, level + .04f * fh));
+                    return fallback;
+                }
                 float cap = Math.Clamp(edge + step * .025f * fh, 0, w);
                 return (i, new(cap, level - .30f * fh), new(cap, Math.Min(level, pts[i].Y)));
             }

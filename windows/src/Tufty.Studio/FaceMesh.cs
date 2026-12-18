@@ -47,10 +47,10 @@ public sealed class FaceMesh : IDisposable
     public void Dispose() { detector.Dispose(); mesher.Dispose(); }
 
     /// 照片上最大的那张脸（没有 → null）
-    public FaceFound? Find(Pixels src)
+    public FaceFound? Find(Pixels src, List<(SKRect Box, float Score)>? neighbors = null)
     {
         using var img = src.ToImage();
-        var det = Detect(img, src.W, src.H);
+        var det = Detect(img, src.W, src.H, neighbors);
         if (det == null) return null;
         var (box, score, kp) = det.Value;
         // 五官模型要一个「摆正的」方框：以脸框中心为中心、边长 1.5 倍、按两眼连线转正
@@ -74,7 +74,7 @@ public sealed class FaceMesh : IDisposable
     }
 
     /// 找脸（BlazeFace 近距离版）：照片补成正方形缩到 128，896 个预设框各给一个分数和偏移
-    (SKRect box, float score, SKPoint[] kp)? Detect(SKImage img, int W, int H)
+    (SKRect box, float score, SKPoint[] kp)? Detect(SKImage img, int W, int H, List<(SKRect Box, float Score)>? neighbors)
     {
         const int N = 128;
         float side = Math.Max(W, H), k = N / side;
@@ -117,6 +117,9 @@ public sealed class FaceMesh : IDisposable
             float area = faces[i].b.Width * faces[i].b.Height;
             if (area > bestArea) { bestArea = area; best = i; bestScore = faces[i].s; }
         }
+        if (neighbors != null)
+            for (int i = 0; i < faces.Count; i++)
+                if (i != best) neighbors.Add((back.MapRect(faces[i].b), faces[i].s));
         var bf = faces[best];
         return (back.MapRect(bf.b), bestScore, [.. bf.kp.Select(p => back.MapPoint(p))]);
     }

@@ -59,6 +59,7 @@ public sealed class CatLook : IPetLook
             new StickerParts.Part([thighR, hfR], c => DrawHind(thighR, hfR, 1, c)),
             new StickerParts.Part([legL, footL], c => DrawPaw(legL, footL, c)),
             new StickerParts.Part([legR, footR], c => DrawPaw(legR, footR, c))) { Photo = true };
+        parts.PreparePhoto();
         figure = new Figure(head.Image, head.Rect(NeckY), body.Bounds);     // 不算尾巴
         // 透明头像的轮廓不含猫耳。耳尖与 PhotoDetails.Ear 使用同一局部位置。
         float x = (float)(head.Width * .39), y = (float)(NeckY + head.Height * .96);
@@ -157,7 +158,7 @@ public sealed class CatLook : IPetLook
                 }
         }))
             StickerArt.Stroke(c, stripes, stripe, 2.6f);
-        StickerArt.NeckShadow(c, new SKPoint(0, (float)NeckY + 2), 28);
+        StickerArt.NeckShadow(c, new SKPoint(0, (float)NeckY + 2), 28, photo: true);
         PhotoDetails.Bell(c);
         c.Restore();
         StickerArt.Stroke(c, body, line);
@@ -173,17 +174,23 @@ public sealed class CatLook : IPetLook
         c.Restore();
         StickerArt.Stroke(c, leg, line);
         // 白爪子 + 两道脚趾缝
-        StickerArt.Fill(c, foot, sock);
+        StickerArt.Gradient(c, foot, SKColors.White, sock);
         var fb = foot.Bounds;
-        StickerArt.Lines(c, sockLine, 0.9f,
-            (fb.MidX - 2.3f, fb.Top + 0.8f, fb.MidX - 2.3f, fb.Top + 3.6f),
-            (fb.MidX + 2.3f, fb.Top + 0.8f, fb.MidX + 2.3f, fb.Top + 3.6f));
+        using var toes = StickerArt.Path(p =>
+        {
+            foreach (float dx in new[] { -2.3f, 2.3f })
+            {
+                p.MoveTo(fb.MidX + dx, fb.Top + .8f);
+                p.QuadTo(fb.MidX + dx * .45f, fb.Top + 3, fb.MidX + dx, fb.Top + 4.5f);
+            }
+        });
+        StickerArt.Stroke(c, toes, sockLine, .9f);
         StickerArt.Stroke(c, foot, line);
     }
 
     void DrawHind(SKPath thigh, SKPath foot, float side, SKCanvas c)
     {
-        StickerArt.Fill(c, foot, sock);
+        StickerArt.Gradient(c, foot, SKColors.White, sock);
         StickerArt.Stroke(c, foot, sockLine);
         StickerArt.Gradient(c, thigh, furTop, furBottom);
         c.Save();

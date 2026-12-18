@@ -65,7 +65,7 @@ public sealed class MochiPainter : IPetLook
     static readonly SKColor Sky = Rgb(0.79, 0.89, 0.99);
     readonly SKColor top, bottom, line, blush;
 
-    readonly SKPath body = BodyPath(), handL = HandPath(-1), handR = HandPath(1), footL = FootPath(-1), footR = FootPath(1);
+    readonly SKPath body, handL = HandPath(-1), handR = HandPath(1), footL = FootPath(-1), footR = FootPath(1);
     readonly SKPaint whitePaint, linePaint, fillPaint, shadowLayer;
     readonly SKImage head;
     readonly bool ownsHead;
@@ -114,6 +114,7 @@ public sealed class MochiPainter : IPetLook
         fillPaint = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Fill };
         shadowLayer = new SKPaint();
         ownsHead = headImage == null;
+        body = BodyPath(!ownsHead);
         head = headImage ?? DrawHeadImage();
         headSprites = new FaceSprites(head, headImage == null ? null : face);
         faceAnchors = face?.Anchors;
@@ -157,7 +158,7 @@ public sealed class MochiPainter : IPetLook
 
     // MARK: 形状（和 Mac 版一样的贝塞尔曲线）
 
-    static SKPath BodyPath()
+    static SKPath BodyPath(bool photo)
     {
         // 底部压平一点的圆：坐在地上的团子
         float cx = (float)Center.X, cy = (float)Center.Y, rx = (float)RadiusX, ry = (float)RadiusY, flat = 2.5f;
@@ -165,7 +166,8 @@ public sealed class MochiPainter : IPetLook
         p.MoveTo(cx, cy + ry);
         p.CubicTo(cx + rx * 0.56f, cy + ry, cx + rx, cy + ry * 0.56f, cx + rx, cy);
         p.CubicTo(cx + rx, cy - ry * 0.55f, cx + rx * 0.85f, cy - ry + flat, cx + rx * 0.55f, cy - ry + flat);
-        p.LineTo(cx - rx * 0.55f, cy - ry + flat);
+        if (photo) p.QuadTo(cx, cy - ry - 1, cx - rx * .55f, cy - ry + flat);
+        else p.LineTo(cx - rx * .55f, cy - ry + flat);
         p.CubicTo(cx - rx * 0.85f, cy - ry + flat, cx - rx, cy - ry * 0.55f, cx - rx, cy);
         p.CubicTo(cx - rx, cy + ry * 0.56f, cx - rx * 0.56f, cy + ry, cx, cy + ry);
         p.Close();
@@ -595,21 +597,17 @@ public sealed class MochiPainter : IPetLook
             c.DrawOval(SKRect.Create(-22, 30, 13, 8), fillPaint);
             fillPaint.Color = blush;
             foreach (var side in new[] { -1f, 1f }) c.DrawOval(SKRect.Create(side * 16 - 5, 16, 10, 5.5f), fillPaint);
-            if (!ownsHead) PhotoDetails.Berry(c);
             fillPaint.Color = SKColors.Black;
-            // 头在身体上投下的软影子（扁椭圆）
-            c.Save();
-            c.Translate(0, (float)NeckY + 6);
-            c.Scale(1, 0.42f);
-            using (var g = SKShader.CreateRadialGradient(new SKPoint(0, 0), 26, [new SKColor(0, 0, 0, (byte)(0.24 * 255)), SKColors.Transparent], null, SKShaderTileMode.Clamp))
+            if (ownsHead) StickerArt.NeckShadow(c, new SKPoint(0, (float)NeckY + 6), 26);
+            else
             {
-                fillPaint.Shader = g;
-                c.DrawCircle(0, 0, 26, fillPaint);
-                fillPaint.Shader = null;
+                StickerArt.NeckShadow(c, new SKPoint(0, (float)NeckY + 2), 26, photo: true);
+                PhotoDetails.Berry(c);
             }
             c.Restore();
-            c.Restore();
         }
+        else if (!ownsHead)
+            StickerArt.FillOval(c, SKRect.Create(box.MidX - 3.6f, box.MidY + .5f, 3, 1.8f), SKColors.White.WithAlpha(163));
         c.DrawPath(path, linePaint);
     }
 

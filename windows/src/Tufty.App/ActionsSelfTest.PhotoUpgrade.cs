@@ -17,7 +17,7 @@ sealed partial class ActionsSelfTest
 
     IEnumerable<Pause> PhotoUpgradeSection(Guid id, string source, string broken)
     {
-        r.Section("照片 A 素材升级");
+        r.Section("照片 D 素材升级");
         var store = app.Store;
         var edited = store.Profile(id)!;
         var edits = store.LoadEdits(id);
@@ -68,8 +68,8 @@ sealed partial class ActionsSelfTest
         app.DeletePet(other.Id, ask: false);
 
         var batch = Enumerable.Range(1, 3).Select(i =>
-            store.CreatePet($"批量{i}", PetStyle.Hoodie, expected, 1, source, edits: edits)).ToArray();
-        var missing = store.CreatePet("无原图", PetStyle.Cat, expected, 1, null);
+            store.CreatePet($"批量{i}", PetStyle.Hoodie, expected, i == 1 ? 1 : 2, source, edits: edits)).ToArray();
+        var missing = store.CreatePet("无原图", PetStyle.Cat, expected, 2, null);
         r.Check("无原图不启动升级", !app.QueueUpgrade(missing));
         r.Check("批量入队并拒绝重复", batch.All(p => app.QueueUpgrade(p) && !app.QueueUpgrade(p)));
         yield return Until(90, () => app.UpgradesPending == 0);
@@ -83,6 +83,12 @@ sealed partial class ActionsSelfTest
                 SameAlpha(head, h) && SameAlpha(body, b) && store.LoadEdits(p.Id).HeadBox == edits.HeadBox);
             app.DeletePet(p.Id, ask: false);
         }
+        var untouched = store.Profile(missing.Id)!;
+        var previous = store.LoadAssets(untouched)!;
+        using var missingHead = previous.Head;
+        using var missingBody = previous.Body;
+        r.Check("v2 缺原图时保留原贴图和版本", untouched.Algo == 2 &&
+            Pixels.From(missingBody).Data.AsSpan().SequenceEqual(Pixels.From(body).Data));
         app.DeletePet(missing.Id, ask: false);
 
         var unmarked = store.CreatePet("无版本", PetStyle.Paper, expected, null, source);
