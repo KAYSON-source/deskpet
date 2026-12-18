@@ -26,11 +26,12 @@ sealed partial class ActionsSelfTest
         var m = app.PanelModel;
         var dispatch = m.Perform;
         int count = 0, closed = 0;
+        var order = m.Pets.Select(p => p.Id).ToArray();
         void Closed() => closed++;
         panel.OnClose += Closed;
         bool Same(Guid pet) => panel.IsShown && closed == 0 && hwnd == panel.Hwnd &&
             Native.MonitorFromWindow(hwnd, Native.MONITOR_DEFAULTTONEAREST) == source &&
-            m.SelectedId == pet && (!root.IsKeyboardFocusWithin || root.IsActive);
+            m.Pets.Select(p => p.Id).SequenceEqual(order) && m.SelectedId == pet && (!root.IsKeyboardFocusWithin || root.IsActive);
 
         m.Perform = action =>
         {
@@ -64,7 +65,7 @@ sealed partial class ActionsSelfTest
                         r.Check("指定屏目标", Screens.At(app.Desk.Screens, stage.Actor(one)!.Feet).Handle == displays[0].Handle);
                 }
                 yield return Sleep(.1);
-                r.Check($"连续{mode}：同窗同屏同宠，派发一次", Same(one) && count == 1);
+                r.Check($"连续{mode}：同窗同屏同宠同序，派发一次", Same(one) && count == 1);
                 count = 0;
             }
         }
