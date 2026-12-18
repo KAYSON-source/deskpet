@@ -247,7 +247,11 @@ import PetStage
         guard let a = stage.actor(id: p.id) else { check("放到桌面上", false); return }
         let originalStyle = a.style
         defer { a.setStyle(originalStyle) }
-        _ = await waitUntil(4) { a.mode != .falling }
+        // 避免前一组窗口跳跃或刚放到桌面的落地事件覆盖表情。
+        let area = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
+        a.recall(to: CGPoint(x: area.midX, y: area.minY + 80))
+        let grounded = await waitUntil(4) { self.onFloor(a) && a.mode != .falling }
+        if !grounded { check("表情检查前落地", false, "\(a.mode)") }
         func watch(_ seconds: Double) async -> Set<Int> {
             var seen = Set<Int>()
             _ = await waitUntil(seconds) { seen.insert(a.faceShown ?? -1); return false }
@@ -260,18 +264,18 @@ import PetStage
             check("\(name)：照片做出了表情图（后台，几秒内）", made, "照片上没找到眼睛和嘴")
             guard made else { continue }
             here(a); a.force(.sleeping, duration: 60)
-            await wait(400)
-            check("\(name)：睡觉闭着眼", a.faceShown == 6, "\(String(describing: a.faceShown))")
+            let asleep = await waitUntil(2) { a.mode == .sleeping && a.faceShown == 6 }
+            check("\(name)：睡觉闭着眼", asleep, "\(a.mode) \(String(describing: a.faceShown))")
             await shot("表情-\(name)-睡觉闭眼", a)
             here(a); a.force(.happy, duration: 60)
-            await wait(300)
-            check("\(name)：开心时张大嘴笑", (a.faceShown ?? 0) % 3 == 2, "\(String(describing: a.faceShown))")
+            let happy = await waitUntil(2) { a.mode == .happy && (a.faceShown ?? 0) % 3 == 2 }
+            check("\(name)：开心时张大嘴笑", happy, "\(a.mode) \(String(describing: a.faceShown))")
             await shot("表情-\(name)-开心", a)
             guard i == 0 else { continue }       // 眨眼、说话、嚼和造型无关，看一遍就够
             here(a); a.force(.idle, duration: 60)
             let idle = await watch(8)
             check("发呆时会眨眼", idle.contains { $0 / 3 > 0 } && idle.contains(0), "\(idle.sorted())")
-            // 眨眼观察会跨越 8 秒，期间可能收到离开事件。独立建立说话的清醒前提。
+            // 眨眼观察会跨越 8 秒，期间可能切换动作。独立建立说话的清醒前提。
             print("说话前状态：\(a.mode)")
             here(a); a.force(.idle, duration: 60)
             a.say("你好呀，我会说话啦")
