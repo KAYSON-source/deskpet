@@ -222,3 +222,64 @@ private func isSettled(_ e: BodyEvent) -> Bool { if case .landed(_, true) = e { 
     }
     #expect(b.feet.x > 700)
 }
+
+@Test func strideUsesTravelIncludingLastPartialStep() {
+    for scale: CGFloat in [0.7, 1, 1.5] {
+        let b = PetBody()
+        b.scale = scale
+        b.place(at: CGPoint(x: 500, y: 0))
+        _ = b.step(dt: 0.05, now: 1, mode: .walking, goal: .wander(503), walkSpeed: 140,
+                   area: screen, shape: shape)
+        #expect(abs(b.walkPhase - 3 / (14 * scale)) < 1e-8)
+        #expect(b.feet.x == 503)
+    }
+}
+
+@Test func landingSpringMatchesAcrossRefreshRates() {
+    var results: [CGFloat] = []
+    for fps in [30, 60, 120] {
+        let b = PetBody()
+        b.place(at: CGPoint(x: 450, y: 0))
+        b.impulse(-6)
+        for tick in 1...fps {
+            let dt = 1 / Double(fps)
+            _ = b.step(dt: dt, now: Double(tick) * dt, mode: .idle, area: screen, shape: shape)
+            if tick == fps / 10 { results.append(b.squash) }
+            #expect((0.72...1.16).contains(b.squash))
+            #expect(b.feet.y == 0)
+        }
+        #expect(abs(b.squash - 1) < 0.001)
+    }
+    #expect(results[0] < 0.95)
+    #expect(results.max()! - results.min()! < 1e-8)
+}
+
+@Test func swingFollowsDragWithoutMovingGrabPoint() {
+    let b = PetBody()
+    b.place(at: CGPoint(x: 520, y: 100))
+    b.beginDrag(mouse: CGPoint(x: 520, y: 190), now: 0)
+    for tick in 1...12 {
+        let t = Double(tick) / 60
+        let x = 520 + t * 650
+        b.dragMoved(mouse: CGPoint(x: x, y: 190), now: t)
+        _ = b.step(dt: frame, now: t, mode: .dragging, area: screen, shape: shape)
+        #expect(b.feet == CGPoint(x: x, y: 100))
+    }
+    #expect(b.swing > 0.5 && b.swing <= 1)
+    _ = b.release(mouse: CGPoint(x: 650, y: 190), now: 0.2, area: screen, shape: shape) { _ in false }
+    _ = b.step(dt: frame, now: 0.2 + frame, mode: .falling, area: screen, shape: shape)
+    #expect(b.swing > 0)
+    b.place(at: CGPoint(x: 300, y: 0))
+    #expect(b.swing == 0 && b.squash == 1)
+}
+
+@Test func pointerLookEasesOutAndIgnoresInvalidSamples() {
+    var gaze = PointerLook()
+    let near = gaze.sample(dx: 100, dy: 120, dt: frame, enabled: true)
+    #expect(near.x > 0 && near.x < 1 && near.y > 0 && near.y < 1)
+    let far = gaze.sample(dx: -500, dy: 500, dt: frame, enabled: true)
+    #expect(far.x > 0 && far.x < near.x)
+    let invalid = gaze.sample(dx: .nan, dy: .infinity, dt: frame, enabled: true)
+    #expect(invalid.x.isFinite && invalid.y.isFinite)
+    #expect(gaze.sample(dx: 0, dy: 0, dt: 1, enabled: false) == .zero)
+}

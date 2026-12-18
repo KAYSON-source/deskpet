@@ -186,7 +186,7 @@ final class MochiBodyPainter {
         case .walking:
             // 一蹦一蹦：离地时拉长，落地时压扁
             let ph = s.walkPhase * 0.5
-            let up = abs(CGFloat(sin(ph)))
+            let up = CGFloat(sin(ph) * sin(ph))
             hop = up * 11
             let contact = max(0, 1 - up * 2.2)
             p.sy = 1 - contact * 0.12 + up * 0.05; p.sx = 1 + contact * 0.1 - up * 0.03
@@ -204,8 +204,9 @@ final class MochiBodyPainter {
             p.sy = 1.12; p.sx = 0.9
             p.handL = 0.9 + w * 0.3; p.handR = 0.9 - w * 0.3
             p.footL = -2 + w; p.footR = -2 - w
-            tilt = -s.swing * 0.35
+            lean = -s.swing * 0.14; tilt = s.swing * 0.08
         case .falling:
+            lean = -s.swing * 0.14; tilt = s.swing * 0.08
             let w = CGFloat(sin(t * 14))
             p.sy = 1.08; p.sx = 0.94
             p.handL = 1.6 + w * 0.2; p.handR = 1.6 - w * 0.2
@@ -274,6 +275,8 @@ final class MochiBodyPainter {
         case nil: break
         }
         pose(p)
+        tilt -= 0.13 * s.look.x
+        headDY += 3.2 * s.look.y
         head.layer.position = CGPoint(x: 0, y: neck(p) + headDY)
         head.layer.setAffineTransform(CGAffineTransform(rotationAngle: tilt))
         head.express(s)

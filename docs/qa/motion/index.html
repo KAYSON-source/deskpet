@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tufty · 动作对照</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#253c56;background:linear-gradient(130deg,#fff3d8,#f6f9ff 48%,#d9eafa) fixed;font:16px/1.55 system-ui,sans-serif}
+main{width:min(94%,884px);margin:4vh auto}
+h1{font-size:clamp(23px,5vw,34px);margin:0}
+p{margin:5px 0 19px;color:#526783}
+nav{display:flex;gap:8px;margin:0 0 12px}
+a{color:#245da4;border-radius:18px;padding:7px 14px;background:#ffffffbf;font-weight:600;text-decoration:none}
+a:hover,a:focus-visible{background:#3066ad;color:white}
+figure{margin:0 0 22px;scroll-margin-top:15px;background:white;border-radius:24px;box-shadow:0 8px 26px #395a8314;overflow:hidden}
+img{display:block;width:100%;height:auto}
+figcaption{padding:14px 20px}
+@media(max-width:480px){a{padding:6px 10px}body{font-size:14px}}
+</style>
+<main>
+<h1>Tufty · 动作对照</h1>
+<p>左边是 Build 409，右边是新版。每段 3.2 秒，循环播放。</p>
+<nav><a href="#walk">走路</a><a href="#look">看鼠标</a><a href="#drag">拖拽与落地</a></nav>
+<figure id="walk"><img src="walk.gif" alt="蓝衣团子在水平地面行走"><figcaption>看哪只脚踩实了地面，再看肩膀和另一侧的手怎么摆。</figcaption></figure>
+<figure id="look"><img src="look.gif" alt="照片桌宠抬头看向蓝点"><figcaption>蓝点代表鼠标。看它经过头顶时，桌宠怎样抬头、侧倾。</figcaption></figure>
+<figure id="drag"><img src="drag.gif" alt="团子被提起、晃动再落下"><figcaption>第 1.76 秒松手。留意转向时的余摆，还有脚碰到地面后身体压下和回正的幅度。</figcaption></figure>
+<p>使用两版应用的动画代码离屏渲染。每秒取样 25 帧，实际桌面刷新率取决于设备和运行状态。</p>
+</main>
+</html>
