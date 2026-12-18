@@ -19,7 +19,7 @@ public sealed class PetBody
     public double Facing { get; private set; } = 1;
     public double WalkPhase { get; private set; }
     public double Squash { get; private set; } = 1;
-    double squashV;
+    double squashV, swingV;
     public double Swing { get; private set; }
 
     // 躲边
@@ -125,7 +125,7 @@ public sealed class PetBody
         {
             Feet = Feet with { Y = y };
             double impact = -Vel.Y / px;
-            squashV -= Math.Min(impact, 2200) * 0.0035;
+            squashV -= Math.Min(impact, 1850) * 0.0048;
             if (impact > 450)
             {
                 Vel = new Vec(Vel.X * 0.6, impact * 0.32 * px);       // 弹一下
@@ -143,11 +143,7 @@ public sealed class PetBody
         switch (mode)
         {
             case PetMode.Dragging:
-            {
-                var v = DragVelocity(now);
-                Swing += (Math.Clamp(v.X / px / 1200, -1, 1) - Swing) * Math.Min(1, dt * 10);
                 break;
-            }
 
             case PetMode.Falling when SnapSide != 0:
                 // 被甩向边上：重力很小、横向保持高速，像被「吸」过去；撞到边就贴住
@@ -221,8 +217,9 @@ public sealed class PetBody
                 else
                 {
                     Facing = dx > 0 ? 1 : -1;
-                    Feet = Feet with { X = Feet.X + Facing * Math.Min(Math.Abs(dx), walkSpeed * px * dt) };
-                    WalkPhase += dt * walkSpeed / 16;
+                    double distance = Math.Min(Math.Abs(dx), walkSpeed * px * dt);
+                    Feet = Feet with { X = Feet.X + Facing * distance };
+                    WalkPhase += distance / (14 * Math.Max(0.1, s));
                 }
                 break;
             }
@@ -273,11 +270,26 @@ public sealed class PetBody
             }
         }
 
-        // 挤压弹簧
-        squashV += (-(Squash - 1) * 320 - squashV * 13) * dt;
-        Squash = Math.Clamp(Squash + squashV * dt, 0.62, 1.35);
-        if (mode != PetMode.Dragging) Swing *= Math.Max(0, 1 - dt * 4);
+        // 只改变渲染量，不把视觉余摆写回抓取点和抛出速度。
+        if (Squash != 1 || squashV != 0)
+            Squash = Math.Clamp(Spring(Squash, ref squashV, 1, 10, 18, dt), 0.72, 1.16);
+        if (mode == PetMode.Dragging || Swing != 0 || swingV != 0)
+        {
+            double target = mode == PetMode.Dragging ? Math.Clamp(DragVelocity(now).X / px / 850, -1, 1) : 0;
+            Swing = Math.Clamp(Spring(Swing, ref swingV, target, 12, 15, dt), -1, 1);
+        }
         return events;
+    }
+
+    static double Spring(double value, ref double speed, double target, double decay, double frequency, double dt)
+    {
+        double offset = value - target, damp = Math.Exp(-decay * dt);
+        var (sin, cos) = Math.SinCos(frequency * dt);
+        double b = (speed + decay * offset) / frequency;
+        value = target + damp * (offset * cos + b * sin);
+        speed = damp * (speed * cos - (frequency * offset + decay * b) * sin);
+        if (Math.Abs(value - target) < .0001 && Math.Abs(speed) < .001) { speed = 0; return target; }
+        return value;
     }
 
     // MARK: 大脑的指令
@@ -286,6 +298,8 @@ public sealed class PetBody
     public void Place(Vec p, ScreenInfo screen)
     {
         Feet = p;
+        Swing = swingV = 0;
+        dragSamples.Clear();
         StandingOn = null; Perch = null;
         Vel = default;
         SnapSide = 0;

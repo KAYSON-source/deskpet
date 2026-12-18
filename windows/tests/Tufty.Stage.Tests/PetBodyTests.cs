@@ -11,6 +11,77 @@ public class PetBodyTests
     static readonly ScreenInfo Screen = new(1, "TEST", ScreenBox, ScreenBox, 96, true, 60);
     static readonly Box Shape = new(-50, 0, 50, 150);      // 身体外形，相对脚底
 
+    [Fact]
+    public void StrideUsesTravelIncludingLastPartialStep()
+    {
+        foreach (double size in new[] { .7, 1, 1.5 })
+        {
+            var b = new PetBody();
+            b.SetPetSize(size, Screen);
+            b.Place(new(500, 0), Screen);
+            b.Step(.05, 1, PetMode.Walking, new WalkGoal.Wander(503), Screen, Shape, walkSpeed: 140);
+            Assert.Equal(503, b.Feet.X);
+            Assert.Equal(3 / (14 * size), b.WalkPhase, 8);
+        }
+    }
+
+    [Fact]
+    public void LandingSpringMatchesAcrossRefreshRates()
+    {
+        var values = new List<double>();
+        foreach (int hz in new[] { 30, 60, 120 })
+        {
+            var b = new PetBody();
+            b.Place(new(450, 0), Screen);
+            b.Impulse(-6);
+            for (int i = 1; i <= hz; i++)
+            {
+                b.Step(1d / hz, (double)i / hz, PetMode.Idle, null, Screen, Shape);
+                if (i == hz / 10) values.Add(b.Squash);
+                Assert.InRange(b.Squash, .72, 1.16);
+                Assert.Equal(0, b.Feet.Y);
+            }
+            Assert.InRange(b.Squash, .999, 1.001);
+        }
+        Assert.True(values[0] < .95 && values.Max() - values.Min() < 1e-8);
+    }
+
+    [Fact]
+    public void SwingFollowsDragWithoutMovingGrabPoint()
+    {
+        var b = new PetBody();
+        b.Place(new(520, 100), Screen);
+        b.BeginDrag(new(520, 190), 0);
+        for (int i = 1; i <= 12; i++)
+        {
+            double t = i * Frame, x = 520 + t * 650;
+            b.DragMoved(new(x, 190), t);
+            b.Step(Frame, t, PetMode.Dragging, null, Screen, Shape);
+            Assert.Equal(new Vec(x, 100), b.Feet);
+        }
+        Assert.InRange(b.Swing, .5, 1);
+        b.Release(new(650, 190), .2, Screen, Shape, _ => false);
+        b.Step(Frame, .2 + Frame, PetMode.Falling, null, Screen, Shape);
+        Assert.True(b.Swing > 0);
+        b.Place(new(300, 0), Screen);
+        Assert.Equal(0, b.Swing);
+        Assert.Equal(1, b.Squash);
+    }
+
+    [Fact]
+    public void PointerLookEasesOutAndIgnoresInvalidSamples()
+    {
+        var gaze = new PointerLook();
+        var near = gaze.Sample(100, 120, Frame, true);
+        Assert.True(near.X is > 0 and < 1 && near.Y is > 0 and < 1);
+        Assert.Equal(-near.X, new PointerLook().Sample(-100, 120, Frame, true).X);
+        var far = gaze.Sample(-500, 500, Frame, true);
+        Assert.True(far.X > 0 && far.X < near.X);
+        var invalid = gaze.Sample(double.NaN, double.PositiveInfinity, Frame, true);
+        Assert.True(double.IsFinite(invalid.X) && double.IsFinite(invalid.Y));
+        Assert.Equal(default, gaze.Sample(0, 0, 1, false));
+    }
+
     /// 按某个状态连续跑，直到出现想要的事件（或超时）。返回期间所有事件
     static List<BodyEvent> Simulate(PetBody b, PetMode mode, double seconds, WalkGoal? goal = null, bool wantsReveal = false,
                                     ScreenInfo? screen = null, Box? shape = null, Func<BodyEvent, bool>? until = null)

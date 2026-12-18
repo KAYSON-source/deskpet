@@ -55,7 +55,7 @@ public sealed class PaperLook : IPetLook
             {
                 // 一蹦一蹦地走：落地瞬间压扁
                 double p = s.WalkPhase * 0.5;
-                double up = Math.Abs(Math.Sin(p));
+                double up = Math.Pow(Math.Sin(p), 2);
                 hop = up * 14;
                 double contact = 1 - up;
                 sy = 1 - contact * 0.08; sx = 1 + contact * 0.06;
@@ -117,6 +117,8 @@ public sealed class PaperLook : IPetLook
                 break;
             }
         }
+        rot -= .07 * s.Look.X;
+        sy += .022 * s.Look.Y;
         sy *= s.Squash;
         sx *= 2 - s.Squash;
 

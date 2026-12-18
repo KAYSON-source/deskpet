@@ -13,6 +13,7 @@ public struct RigState
     public double Facing;
     public double Squash;
     public double Swing;
+    public Vec Look;
     public bool Perched;        // 坐在窗口顶边上
     public double Reveal;       // 躲边时探出来的程度 0…1
     public PropKind? Holding;   // 手里拿着什么（扇扇子、举牌、捧着、敲键盘）；拿不住的姿势下是 null
@@ -183,7 +184,7 @@ public sealed class MochiPainter : IPetLook
             case PetMode.Walking:
             {
                 // 一蹦一蹦：离地时拉长，落地时压扁
-                double ph = s.WalkPhase * 0.5, up = Math.Abs(Math.Sin(ph));
+                double ph = s.WalkPhase * 0.5, up = Math.Pow(Math.Sin(ph), 2);
                 hop = up * 11;
                 double contact = Math.Max(0, 1 - up * 2.2);
                 p.Sy = 1 - contact * 0.12 + up * 0.05; p.Sx = 1 + contact * 0.1 - up * 0.03;
@@ -207,12 +208,13 @@ public sealed class MochiPainter : IPetLook
                 p.Sy = 1.12; p.Sx = 0.9;
                 p.HandL = 0.9 + w * 0.3; p.HandR = 0.9 - w * 0.3;
                 p.FootL = -2 + w; p.FootR = -2 - w;
-                tilt = -s.Swing * 0.35;
+                lean = -s.Swing * 0.14; tilt = s.Swing * 0.08;
                 break;
             }
             case PetMode.Falling:
             {
                 double w = Math.Sin(t * 14);
+                lean = -s.Swing * 0.14; tilt = s.Swing * 0.08;
                 p.Sy = 1.08; p.Sx = 0.94;
                 p.HandL = 1.6 + w * 0.2; p.HandR = 1.6 - w * 0.2;
                 break;
@@ -300,6 +302,8 @@ public sealed class MochiPainter : IPetLook
             case PropKind.File or PropKind.Book: p.HandL = 0.8; p.HandR = 0.8; break;
             case PropKind.Keyboard: p.HandL = 0.25 + Math.Sin(t * 17) * 0.15; p.HandR = 0.25 + Math.Sin(t * 17 + 1.7) * 0.15; break;
         }
+        tilt -= .13 * s.Look.X;
+        headDY += 3.2 * s.Look.Y;
         return (p, tilt, hop, headDY, lean);
     }
 
