@@ -189,25 +189,34 @@ public sealed class DangoLook : IPetLook
         double jumpPhase = Math.Min(1, Math.Max(0, (age - 0.61) / 0.63));
         double jump = happy ? 4 * jumpPhase * (1 - jumpPhase) : 0;
         double brace = happy ? Math.Max(0, Math.Max(1 - Math.Abs(age - 0.6) * 7, 1 - Math.Abs(age - 1.25) * 7)) : 0;
-        double bob = jump * 21 + Math.Abs(step) * (blob ? 9 : 3);
+        double bounce = step * step, transfer = step * (1.5 - .5 * bounce);
+        double bob = jump * 21 + bounce * (blob ? 10 : .65);
         double tilt = (cat ? 0.08 : 0) + breath * 0.035 + sit * 0.15 + wave * 0.12;
-        double lean = -step * 0.04, neck = (cat || blob ? 56 : 61) + breath - 2 * chew + 4 * stretch;
+        double lean = transfer * .052, neck = (cat || blob ? 56 : 61) + breath - 2 * chew + 4 * stretch;
         var turn = SKMatrix.Identity;
         double squash = s.Squash - 0.075 * brace;
-        if (blob) squash += 0.035 * breath - 0.06 * Math.Abs(step) - 0.09 * sit;
+        if (blob) squash += 0.035 * breath + .045 * bounce - 0.09 * sit;
         tilt += (0.24 + 0.03 * breath - tilt) * pose.Sleep;
         neck -= 4 * pose.Sleep;
         squash -= 0.035 * pose.Sleep;
         if (!blob && !cat) bob -= 11 * sit + 12 * pose.Perch;
         neck -= (cat || blob ? 43 : 48) * rest;
         tilt += (0.045 * breath - tilt) * rest;
+        if (!paper)
+        {
+            neck += 2.6 * bounce + 3.8 * s.Look.Y;
+            double lag = s.Mode == PetMode.Walking ? Math.Sin(s.WalkPhase - .24) * s.Ease(.22) : step;
+            tilt -= .038 * lag + .135 * s.Look.X;
+            squash += .012 * bounce;
+        }
         tilt += attention * (s.Variant == 0 ? 0.105 : -0.105);
         if (blob) squash -= 0.047 * attention;
         switch (s.Mode)
         {
             case PetMode.Dragging:
-                lean = -0.23 * s.Swing;
-                tilt -= 0.16 * s.Swing;
+            case PetMode.Falling:
+                lean = -.18 * s.Swing;
+                tilt += .11 * s.Swing;
                 break;
             case PetMode.Excited:
                 bob += 4 * Math.Abs(Math.Sin(t * 7));
@@ -226,7 +235,7 @@ public sealed class DangoLook : IPetLook
         if (s.Talking) tilt += 0.035 * Math.Sin(t * 6);
         if (paper)
         {
-            lean += tilt * 0.65 + step * 0.1 + rest * 0.9 - stretch * 0.15;
+            lean += tilt * 0.65 - .07 * s.Look.X + step * .025 + rest * 0.9 - stretch * 0.15;
             neck = 61;
             tilt = 0;
             if (rest > 0)
@@ -238,7 +247,7 @@ public sealed class DangoLook : IPetLook
             place[fold] = SKMatrix.Identity;
         }
 
-        var headT = Rot(tilt);
+        var headT = Rot(tilt).PreConcat(Scale(1, 1 + (paper ? 0 : .022 * s.Look.Y)));
         place[head] = At(0, neck, headT);
         var hb = headT.MapRect(SKRect.Create(-68, 0, 136, 117));
         headBox = new Box(hb.Left, hb.Top + neck, hb.Right, hb.Bottom + neck);
@@ -254,8 +263,8 @@ public sealed class DangoLook : IPetLook
                 place[j == 0 ? earL : earR] = At(ear.X, ear.Y + neck,
                     headT.PreConcat(Rot(side * (0.045 * Math.Sin(t * 3) + 0.16 * attention * Math.Sin(age * 8)))).PreConcat(Scale(side, 1)));
             }
-            double stride = Math.Max(0, step * side);
-            double lift = paper ? 0 : stride * (cat ? 3 : 6);
+            double stride = Math.Max(0, step * side) * Math.Abs(step);
+            double lift = paper ? 0 : stride * (cat ? 4 : 8);
             double kick = stride * (style == PetStyle.Uniform ? 0.76 : 0.4) + jump * 0.43;
             if (s.Mode == PetMode.Dragging) kick += 0.35 * Math.Sin(t * 10) * side + s.Swing * 0.4;
             if (s.Mode == PetMode.Falling) kick += 0.25;
@@ -272,12 +281,12 @@ public sealed class DangoLook : IPetLook
                 shown[leg] = !(rest > 0.55 && !paper);
                 place[leg] = At(side * (cat ? 25 : 11), 24 + lift, Scale(side, length).PreConcat(Rot(paper ? 0 : kick)));
             }
-            double angle = 0.17 - step * side * (style == PetStyle.Uniform ? 0.72 : 0.43) + stretch * 2.22 + jump * 1.12;
+            double angle = 0.17 - transfer * side * (style == PetStyle.Uniform ? 0.72 : 0.43) + stretch * 2.22 + jump * 1.12;
             double waving = s.Mode == PetMode.Docked && s.Reveal > 0.5 && side == s.Facing ? 1 : wave;
             if (side > 0 || s.Mode == PetMode.Docked) angle += waving * (2.22 + 0.36 * Math.Sin(age * 15));
             switch (s.Mode)
             {
-                case PetMode.Dragging: angle = 0.42 + side * 0.43 * Math.Sin(t * 9); break;
+                case PetMode.Dragging: angle = 0.42 + side * (.26 * Math.Sin(t * 9) - s.Swing * .35); break;
                 case PetMode.Falling: angle = 1.7 + 0.15 * Math.Sin(t * 11); break;
                 case PetMode.Eating: angle = -1.08 - chew * 0.16; break;
                 case PetMode.Excited: angle = 1.02 + 0.17 * breath; break;

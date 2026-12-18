@@ -44,6 +44,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
     readonly double blinkSeed = Random.Shared.NextDouble() * 100;
     /// 鼠标在它附近（要摸头、要拖了）：这时保持满帧率，手感不打折
     bool mouseNear;
+    PointerLook gaze;
     /// 说话时嘴动到什么时候（气泡刚冒出来那一会儿）
     double talkUntil = -1;
     ScreenInfo? dockScreen;
@@ -112,6 +113,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
 
     internal void Start(Vec p)
     {
+        gaze = default;
         body.Place(p, ScreenAt(p));
         brain.Start();
         if (!IsConcealed && !IsFollowing) window.Show();
@@ -365,6 +367,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
     public void Recall(Vec p)
     {
         if (IsFollowing) return;
+        gaze = default;
         var screen = Screens.AtFeet(stage.Ground, p);
         if (look is PaperLook paper)
         {
@@ -502,6 +505,14 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
         Flush();
         bubble.Tick(desk.Now, dt);
         TickParticles(dt);
+        if (brain.Mode is PetMode.Idle or PetMode.Sitting or PetMode.Walking && Rig.Holding == null)
+        {
+            var head = HeadPx;
+            var pos = mouse.GetValueOrDefault();
+            gaze.Sample((pos.X - Feet.X - head.MidX) / body.Unit,
+                        (pos.Y - Feet.Y - head.MidY) / body.Unit, dt, valid && mouseNear);
+        }
+        else gaze = default;
         Render();
     }
 
@@ -788,7 +799,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
         Squash = body.Squash, Swing = body.Swing, Perched = body.Perch != null, Reveal = body.Reveal,
         Holding = brain.Prop is { } p && p.Kind.Shown(brain.Mode) ? p.Kind : null,
         Variant = brain.Variant,
-        Talking = brain.T < talkUntil, BlinkSeed = blinkSeed,
+        Talking = brain.T < talkUntil, BlinkSeed = blinkSeed, Look = gaze.Value,
         Hungry = brain.Hunger < 25, AwaitingFood = brain.Mode == PetMode.Walking && brain.Goal is WalkGoal.Food,
     };
 

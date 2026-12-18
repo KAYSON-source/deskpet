@@ -235,9 +235,11 @@ public sealed class CatLook : IPetLook
                 double w = Math.Sin(s.WalkPhase);
                 p.LiftL = Math.Max(0, w) * 5; p.LiftR = Math.Max(0, -w) * 5;
                 p.HindR = Math.Max(0, w) * 3; p.HindL = Math.Max(0, -w) * 3;
-                bob = Math.Abs(w) * 2.4;
+                bob = w * w * .6;
+                headDY = w * w * 2.1;
+                p.BodySY = 1 + w * w * .035;
                 tilt = -s.Facing * 0.07 + w * 0.03;
-                lean = -s.Facing * 0.04;
+                lean = -s.Facing * .025 - w * .04;
                 p.Tail = Math.Sin(s.WalkPhase * 0.5) * 0.3 + 0.1;
                 break;
             }
@@ -255,7 +257,7 @@ public sealed class CatLook : IPetLook
                 p.PawL = -0.5 + w * 0.3 + s.Swing * 0.4; p.PawR = 0.5 + w * 0.3 + s.Swing * 0.4;
                 p.HindL = -3; p.HindR = -3;
                 p.Tail = -0.6 + w * 0.15 - s.Swing * 0.15;     // 尾巴垂下来晃（再往下会被窗口底边切掉）
-                tilt = -s.Swing * 0.35;
+                lean = -s.Swing * .14; tilt = s.Swing * .08;
                 break;
             }
             case PetMode.Falling:
@@ -263,6 +265,7 @@ public sealed class CatLook : IPetLook
                 double w = Math.Sin(t * 14);
                 p.PawL = -2.3 + w * 0.2; p.PawR = 2.3 - w * 0.2;
                 p.Tail = 0.5 + w * 0.15;
+                lean = -s.Swing * .14; tilt = s.Swing * .08;
                 break;
             }
             case PetMode.Eating:
@@ -357,6 +360,8 @@ public sealed class CatLook : IPetLook
             case PropKind.File or PropKind.Book: p.PawL = 0.42; p.PawR = -0.42; p.LiftL = 7; p.LiftR = 7; break;
             case PropKind.Keyboard: p.PawL = 0.3 + Math.Sin(t * 17) * 0.12; p.PawR = -0.3 + Math.Sin(t * 17 + 1.7) * 0.12; break;
         }
+        tilt -= .13 * s.Look.X;
+        headDY += 3.2 * s.Look.Y;
         Pose(p);
 
         float u = (float)unit;

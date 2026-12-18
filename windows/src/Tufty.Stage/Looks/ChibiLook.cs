@@ -216,12 +216,16 @@ public sealed class ChibiLook : IPetLook
                 break;
             case PetMode.Walking:
             {
-                double w = Math.Sin(s.WalkPhase);
+                double w = Math.Sin(s.WalkPhase) * s.Ease(.14);
                 // 两条腿轮流抬起（正面视角下比剪刀式摆腿自然，不会交叉）
-                p.LiftL = Math.Max(0, w) * 7; p.LiftR = Math.Max(0, -w) * 7;
+                p.LiftL = Math.Max(0, w) * Math.Abs(w) * 8; p.LiftR = Math.Max(0, -w) * Math.Abs(w) * 8;
                 walkLean = -s.Facing * 0.12;
-                p.ArmL = -0.12 - w * 0.45; p.ArmR = 0.12 - w * 0.45;
-                bob = Math.Abs(w) * 3;
+                double arm = Math.Sin(s.WalkPhase - .20) * s.Ease(.14);
+                p.ArmL = -.15 + arm * .46; p.ArmR = .15 + arm * .46;
+                lean = -w * .055;
+                p.TorsoSY = 1 + .045 * w * w;
+                headDY = 2.6 * w * w;
+                bob = .6 * w * w;
                 tilt = -s.Facing * 0.07 + w * 0.03;
                 break;
             }
@@ -237,13 +241,14 @@ public sealed class ChibiLook : IPetLook
                 double w = Math.Sin(t * 10);
                 legA = w * 0.35 + s.Swing * 0.5;
                 p.ArmL = -2.3 + w * 0.35; p.ArmR = 2.3 + w * 0.35;
-                tilt = -s.Swing * 0.35;
+                lean = -s.Swing * .15; tilt = s.Swing * .09;
                 break;
             }
             case PetMode.Falling:
             {
                 double w = Math.Sin(t * 14);
                 p.ArmL = -2.1 + w * 0.2; p.ArmR = 2.1 - w * 0.2; legA = -0.25;
+                lean = -s.Swing * .15; tilt = s.Swing * .09;
                 break;
             }
             case PetMode.Eating:
@@ -356,6 +361,8 @@ public sealed class ChibiLook : IPetLook
             }
         }
 
+        tilt -= .14 * s.Look.X;
+        headDY += 3.6 * s.Look.Y;
         p.LegL += legA + walkLean; p.LegR += -legA + walkLean;
         // 拿着道具：左手扇扇子、右手举牌、两只手捧着文件 / 书、敲键盘
         switch (s.Holding)
