@@ -1065,6 +1065,8 @@ public sealed class PetBrain
         Mode = m; ModeTime = 0; ModeDuration = duration;
     }
 
+    readonly FreeChoices recent = new();
+
     void DecideNext(BrainInput i)
     {
         var p = Personality;
@@ -1086,9 +1088,7 @@ public sealed class PetBrain
                 if (Rand() < 0.4) Say(Pick(Text.Lines("pet.climb")), 1.4);
                 return;
             }
-            bool rolling = Rand() < p.RollChance();
-            Goal = new WalkGoal.Wander(WanderTarget(i, rolling ? (140, 300) : (60, 380), stayOnSpan: rolling));
-            SetMode(rolling ? PetMode.Rolling : PetMode.Walking);
+            PerformFreeChoice(Rand() < p.RollChance() ? PetMode.Rolling : PetMode.Walking, i);
         }
         else if (r < p.WanderChance() + p.NapChance())
         {
@@ -1099,11 +1099,31 @@ public sealed class PetBrain
         else
         {
             double q = Rand();
-            if (q < p.SitChance()) SetMode(PetMode.Sitting, Rand(p.RestRange()));
-            else if (q < p.SitChance() + p.LieChance()) SetMode(PetMode.Lying, Rand(p.RestRange()) * 1.3);
-            else if (q < p.SitChance() + p.LieChance() + p.StretchChance()) Stretch();
-            else SetMode(PetMode.Idle, Rand(p.IdleRange()));
+            var choice = q < p.SitChance() ? PetMode.Sitting
+                : q < p.SitChance() + p.LieChance() ? PetMode.Lying
+                : q < p.SitChance() + p.LieChance() + p.StretchChance() ? PetMode.Stretching
+                : PetMode.Idle;
+            PerformFreeChoice(choice, i);
             if (r > 1 - p.ChatChance()) Say(Pick(p.IdleLines()));
+        }
+    }
+
+    // 回退不重新抽签。确定实际动作后才消耗目标或时长的随机数。
+    void PerformFreeChoice(PetMode proposed, BrainInput i)
+    {
+        var action = recent.Accept(proposed, T);
+        switch (action)
+        {
+            case PetMode.Walking:
+            case PetMode.Rolling:
+                bool rolling = action == PetMode.Rolling;
+                Goal = new WalkGoal.Wander(WanderTarget(i, rolling ? (140, 300) : (60, 380), stayOnSpan: rolling));
+                SetMode(action);
+                break;
+            case PetMode.Sitting: SetMode(action, Rand(Personality.RestRange())); break;
+            case PetMode.Lying: SetMode(action, Rand(Personality.RestRange()) * 1.3); break;
+            case PetMode.Stretching: Stretch(); break;
+            default: SetMode(PetMode.Idle, Rand(Personality.IdleRange())); break;
         }
     }
 
@@ -1125,7 +1145,12 @@ public sealed class PetBrain
     /// 坐够了 / 躺够了：起来，躺久了伸个懒腰
     void GetUp()
     {
-        if (Mode == PetMode.Lying && Rand() < 0.6) Stretch(); else SetMode(PetMode.Idle, Rand(1, 2.5));
+        if (Mode == PetMode.Lying && Rand() < 0.6 && recent.CanStretch(T))
+        {
+            recent.Accept(PetMode.Stretching, T);
+            Stretch();
+        }
+        else SetMode(PetMode.Idle, Rand(1, 2.5));
     }
 
     void StretchNow() => SetMode(PetMode.Stretching, StretchLength);
