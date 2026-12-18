@@ -6,6 +6,7 @@ namespace Tufty.Stage;
 /// 纸片人（Mac PaperRig）：整张抠图，靠挤压拉伸、弹跳、摇摆动起来。最大 150×190 点等比放，脚底在图的底边正中
 public sealed class PaperLook : IPetLook
 {
+    PoseBlend<(double hop, double rot, double sx, double sy, double sideAngle)> transition;
     readonly SKImage image;
     readonly bool owns;
     readonly double w, h;
@@ -56,8 +57,9 @@ public sealed class PaperLook : IPetLook
     public void Draw(SKCanvas c, SKPoint feet, double unit, in RigState s)
     {
         double t = s.T;
-        double br = Math.Sin(t * 2.4);
+        double br = Math.Sin(s.BreathTime * 2.4);
         double hop = 0, rot = 0, sx = 1, sy = 1;
+        double sideAngle = 0;
         var turn = SKMatrix.Identity;
 
         switch (s.Mode)
@@ -116,7 +118,7 @@ public sealed class PaperLook : IPetLook
             {
                 // 整张纸往脸朝的那边倒下，平躺着一起一伏
                 double e = s.Ease(0.45);
-                turn = figure.Grounded(s.Facing * (Math.PI / 2) * e);
+                sideAngle = s.Facing * (Math.PI / 2) * e;
                 sy = 1 + Math.Sin(t * 1.4) * 0.015;
                 break;
             }
@@ -133,6 +135,19 @@ public sealed class PaperLook : IPetLook
         }
         rot -= .07 * s.Look.X;
         sy += .022 * s.Look.Y;
+        var gesture = s.QuietGesture;
+        rot += .052 * gesture.Turn;
+        sy += .032 * gesture.Lift;
+        (hop, rot, sx, sy, sideAngle) = transition.Sample(s, (hop, rot, sx, sy, sideAngle), static (a, b, k) =>
+        {
+            double Mix(double x, double y) => x + (y - x) * k;
+            return (Mix(a.hop, b.hop),
+                    Mix(a.rot, b.rot),
+                    Mix(a.sx, b.sx),
+                    Mix(a.sy, b.sy),
+                    Mix(a.sideAngle, b.sideAngle));
+        });
+        if (sideAngle != 0) turn = figure.Grounded(sideAngle);
         sy *= s.Squash;
         sx *= 2 - s.Squash;
 
@@ -155,7 +170,7 @@ public sealed class PaperLook : IPetLook
         // 装扮：整张照片左下角为原点
         dressing.Draw(c, Root.PreConcat(SKMatrix.CreateTranslation((float)(-w / 2), 0)), image, w / image.Width, anchors, Outfit, unit);
         c.Restore();
-        tilted = s.Mode is PetMode.Lying or PetMode.Rolling ? turn : SKMatrix.Identity;
+        tilted = sideAngle != 0 || s.Mode is PetMode.Lying or PetMode.Rolling ? turn : SKMatrix.Identity;
     }
 
     public void Dispose()

@@ -82,6 +82,7 @@ public sealed class ChibiPalette
 /// 圆滚滚的上衣、短手短脚、圆头鞋，外面一圈和照片头一样的白色贴纸描边。身材、关节位置都一样，所以动作通用
 public sealed class ChibiLook : IPetLook
 {
+    PoseBlend<(ChibiPose body, double tilt, double bob, double headDY, double lean, double sideAngle)> transition;
     // 尺寸
     public const float HemY = 20;            // 衣服下摆（下面露出一截裤腿）
     public const float TopY = 57;            // 领口（会被头挡住）
@@ -202,9 +203,10 @@ public sealed class ChibiLook : IPetLook
     public void Draw(SKCanvas c, SKPoint feet, double unit, in RigState s)
     {
         double t = s.T;
-        double br = Math.Sin(t * 2.4);   // 呼吸
+        double br = Math.Sin(s.BreathTime * 2.4);   // 呼吸
         var p = new ChibiPose();
         double legA = 0, tilt = 0, bob = 0, headDY = 0, walkLean = 0, lean = 0;
+        double sideAngle = 0;
         var turn = SKMatrix.Identity;      // 侧躺 / 打滚：整个身体绕中心转
         bool legsShown = false;            // 身子藏起来时腿还要露出来（趴着翘脚）
 
@@ -332,7 +334,7 @@ public sealed class ChibiLook : IPetLook
                 else
                 {
                     // 侧躺：整个人往脸朝的那边倒下，两条腿轮流蹬一蹬
-                    turn = figure.Grounded(s.Facing * (Math.PI / 2) * e);
+                    sideAngle = s.Facing * (Math.PI / 2) * e;
                     double k = Math.Sin(t * 2.6);
                     legA = k * 0.25 * e;
                     p.ArmL = -0.5 - br * 0.05; p.ArmR = 0.9;
@@ -372,6 +374,33 @@ public sealed class ChibiLook : IPetLook
             case PropKind.File or PropKind.Book: p.ArmL = 1.1; p.ArmR = -1.1; break;
             case PropKind.Keyboard: p.ArmL = 0.6 + Math.Sin(t * 17) * 0.14; p.ArmR = -0.6 + Math.Sin(t * 17 + 1.7) * 0.14; break;
         }
+        var gesture = s.QuietGesture;
+        tilt += .115 * gesture.Turn;
+        headDY += 3.5 * gesture.Lift;
+        p.ArmL -= .26 * gesture.Lift;
+        p.ArmR += .26 * gesture.Lift;
+        (p, tilt, bob, headDY, lean, sideAngle) = transition.Sample(s, (p, tilt, bob, headDY, lean, sideAngle), static (a, b, k) =>
+        {
+            double Mix(double x, double y) => x + (y - x) * k;
+            var body = b.body;
+            body.LegL = Mix(a.body.LegL, b.body.LegL);
+            body.LegR = Mix(a.body.LegR, b.body.LegR);
+            body.LiftL = Mix(a.body.LiftL, b.body.LiftL);
+            body.LiftR = Mix(a.body.LiftR, b.body.LiftR);
+            body.ArmL = Mix(a.body.ArmL, b.body.ArmL);
+            body.ArmR = Mix(a.body.ArmR, b.body.ArmR);
+            body.TorsoSY = Mix(a.body.TorsoSY, b.body.TorsoSY);
+            body.LegSYL = Mix(a.body.LegSYL, b.body.LegSYL);
+            body.LegSYR = Mix(a.body.LegSYR, b.body.LegSYR);
+            if (k < .4) body.BodyHidden = a.body.BodyHidden;
+            return (body, Mix(a.tilt, b.tilt),
+                    Mix(a.bob, b.bob),
+                    Mix(a.headDY, b.headDY),
+                    Mix(a.lean, b.lean),
+                    Mix(a.sideAngle, b.sideAngle));
+        });
+        if (sideAngle != 0) turn = figure.Grounded(sideAngle);
+        if (p.BodyHidden) legsShown = true;
         Pose(p);
         if (legsShown) shown[0] = shown[1] = true;
 
@@ -390,7 +419,7 @@ public sealed class ChibiLook : IPetLook
         sources[4] = 3 + (int)right;
         parts.Draw(c, root, place, shown, unit, sources: sources);
         head.Draw(c, root, NeckY + headDY, tilt, unit, s);
-        tilted = s.Mode is PetMode.Lying or PetMode.Rolling ? SKMatrix.CreateTranslation(0, (float)bob).PreConcat(turn) : SKMatrix.Identity;
+        tilted = sideAngle != 0 || s.Mode is PetMode.Lying or PetMode.Rolling ? SKMatrix.CreateTranslation(0, (float)bob).PreConcat(turn) : SKMatrix.Identity;
     }
 
     // MARK: 上衣

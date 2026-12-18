@@ -119,10 +119,10 @@ public class DangoTests
         var holding = Pose(PetMode.Idle, 2.4);
         holding.Holding = PropKind.Fan;
         Assert.Equal(0, DangoMotion.Attention(holding));
-        // 几只错开：Variant 不同的晚 0.65 秒
+        // 沿用眨眼偏移错开，不能让动作变体重置个体相位。
         var other = Pose(PetMode.Idle, 1.2);
-        other.Variant = 1;
-        Assert.True(DangoMotion.Attention(other) > 0);
+        other.BlinkSeed = 1.2;
+        Assert.True(DangoMotion.Attention(other) > .99);
         Assert.Equal(0, DangoMotion.Attention(Pose(PetMode.Idle, 1.2)));
     }
 

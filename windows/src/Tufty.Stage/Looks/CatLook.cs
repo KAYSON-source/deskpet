@@ -19,6 +19,7 @@ public struct CatPose
 /// 两只前爪、坐着鼓起来的后腿、一条会摇的尾巴。贴纸风（白色描边 + 投影），坐标原点 = 脚底中心，y 向上
 public sealed class CatLook : IPetLook
 {
+    PoseBlend<(CatPose body, double tilt, double bob, double headDY, double lean)> transition;
     public const double NeckY = 46;
     static readonly SKPoint BodyPivot = new(0, 3), TailPivot = new(17, 12);
     static SKPoint PawPivot(double side, double lift, double bodySY) =>
@@ -217,7 +218,7 @@ public sealed class CatLook : IPetLook
     public void Draw(SKCanvas c, SKPoint feet, double unit, in RigState s)
     {
         double t = s.T;
-        double br = Math.Sin(t * 2.4);
+        double br = Math.Sin(s.BreathTime * 2.4);
         var p = new CatPose();
         double tilt = 0, bob = 0, headDY = 0, lean = 0;
         var turn = SKMatrix.Identity;
@@ -362,6 +363,29 @@ public sealed class CatLook : IPetLook
         }
         tilt -= .13 * s.Look.X;
         headDY += 3.2 * s.Look.Y;
+        var gesture = s.QuietGesture;
+        tilt += .115 * gesture.Turn;
+        headDY += 3.5 * gesture.Lift;
+        p.Tail += .24 * gesture.Turn;
+        p.BodySY += .045 * gesture.Lift;
+        (p, tilt, bob, headDY, lean) = transition.Sample(s, (p, tilt, bob, headDY, lean), static (a, b, k) =>
+        {
+            double Mix(double x, double y) => x + (y - x) * k;
+            var body = b.body;
+            body.PawL = Mix(a.body.PawL, b.body.PawL);
+            body.PawR = Mix(a.body.PawR, b.body.PawR);
+            body.LiftL = Mix(a.body.LiftL, b.body.LiftL);
+            body.LiftR = Mix(a.body.LiftR, b.body.LiftR);
+            body.HindL = Mix(a.body.HindL, b.body.HindL);
+            body.HindR = Mix(a.body.HindR, b.body.HindR);
+            body.Tail = Mix(a.body.Tail, b.body.Tail);
+            body.BodySY = Mix(a.body.BodySY, b.body.BodySY);
+            body.PawSY = Mix(a.body.PawSY, b.body.PawSY);
+            return (body, Mix(a.tilt, b.tilt),
+                    Mix(a.bob, b.bob),
+                    Mix(a.headDY, b.headDY),
+                    Mix(a.lean, b.lean));
+        });
         Pose(p);
 
         float u = (float)unit;

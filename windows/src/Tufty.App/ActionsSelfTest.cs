@@ -51,6 +51,18 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
     double FloorY => Main.Visible.MinY;
     bool OnFloor(PetActor a) => Math.Abs(a.Feet.Y - Screens.AtFeet(app.Desk.Screens, a.Feet).Floor) <= 1;
     /// 自测跑的时候你可能正好不在电脑前（离开的感官会让它去睡觉），每次摆姿势前告诉它你在
+    IEnumerable<Pause> CheckAwayDuringReply(PetActor a)
+    {
+        string reply = a.LastSaid;
+        r.Check("试说完成后气泡显示实际回复", reply.Contains("（假模型）收到") && a.BubbleText == reply);
+        a.Force(PetMode.Idle);
+        a.Handle(new PetEvent.UserAway());
+        yield return Until(2, () => a.Mode == PetMode.Sleeping);
+        r.Check("离开后照常入睡，晚安不盖掉试说回复", ok && a.BubbleText == reply);
+        Here(a);
+        a.Hush();
+    }
+
     static void Here(PetActor a) => a.Handle(new PetEvent.UserBack());
     /// 测试窗口看得见的外框（桌面坐标，y 朝上）
     Box FakeFrame => Box.FromScreen(fake!.Visible);

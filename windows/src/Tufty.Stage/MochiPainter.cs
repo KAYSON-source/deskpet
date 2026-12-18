@@ -4,7 +4,7 @@ using SkiaSharp;
 namespace Tufty.Stage;
 
 /// 画一帧需要知道的状态（Mac 版 RigState 里团子用得到的那些）
-public struct RigState
+public partial struct RigState
 {
     public double T;            // 一直在走的时钟（秒）
     public PetMode Mode;
@@ -55,6 +55,7 @@ public struct MochiPose
 /// 坐标原点 = 脚底中心，y 朝上，单位是「点」；画的时候乘上缩放
 public sealed class MochiPainter : IPetLook
 {
+    PoseBlend<(MochiPose body, double tilt, double hop, double headDY, double lean)> transition;
     public const double NeckY = 34, RadiusX = 29, RadiusY = 25;
     static readonly (double X, double Y) Center = (0, 27), BodyPivot = (0, 3);
     const float Outline = 3.2f, Line = 1.3f;
@@ -188,7 +189,7 @@ public sealed class MochiPainter : IPetLook
 
     public static (MochiPose pose, double tilt, double hop, double headDY, double lean) Pose(in RigState s)
     {
-        double t = s.T, br = Math.Sin(t * 2.4);
+        double t = s.T, br = Math.Sin(s.BreathTime * 2.4);
         var p = new MochiPose();
         double tilt = 0, hop = 0, headDY = 0, lean = 0;
         switch (s.Mode)
@@ -401,6 +402,26 @@ public sealed class MochiPainter : IPetLook
     public void Draw(SKCanvas c, SKPoint feet, double unit, in RigState s)
     {
         var (p, tilt, hop, headDY, lean) = Pose(s);
+        var gesture = s.QuietGesture;
+        tilt += .115 * gesture.Turn;
+        headDY += 3.5 * gesture.Lift;
+        p.HandL += .36 * gesture.Lift;
+        p.HandR += .36 * gesture.Lift;
+        (p, tilt, hop, headDY, lean) = transition.Sample(s, (p, tilt, hop, headDY, lean), static (a, b, k) =>
+        {
+            double Mix(double x, double y) => x + (y - x) * k;
+            var body = b.body;
+            body.Sx = Mix(a.body.Sx, b.body.Sx);
+            body.Sy = Mix(a.body.Sy, b.body.Sy);
+            body.HandL = Mix(a.body.HandL, b.body.HandL);
+            body.HandR = Mix(a.body.HandR, b.body.HandR);
+            body.FootL = Mix(a.body.FootL, b.body.FootL);
+            body.FootR = Mix(a.body.FootR, b.body.FootR);
+            return (body, Mix(a.tilt, b.tilt),
+                    Mix(a.hop, b.hop),
+                    Mix(a.headDY, b.headDY),
+                    Mix(a.lean, b.lean));
+        });
         float u = (float)unit;
 
         c.Save();
