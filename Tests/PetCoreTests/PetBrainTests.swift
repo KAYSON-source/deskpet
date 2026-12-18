@@ -591,3 +591,24 @@ private func dockedBrain() -> PetBrain {
     b.stopListening()
     #expect(lines(run(b, seconds: 2)).contains(where: isNag))         // 关了以后该催的接着催
 }
+
+@Test func freeChoicesBreakRunsAndExpire() {
+    var history = FreeChoices()
+    #expect([0.0, 4, 8].map { history.accept(.walking, at: $0) } == [.walking, .walking, .idle])
+    #expect(history.accept(.idle, at: 10) == .idle)
+    #expect(history.accept(.idle, at: 12) == .sitting)
+    #expect(history.accept(.sitting, at: 17) == .idle)
+    #expect(history.accept(.lying, at: 20) == .lying)
+    #expect(history.accept(.lying, at: 38) == .lying)
+    #expect(history.accept(.lying, at: 46) == .idle)
+}
+
+@Test func freeCooldownSurvivesOtherChoices() {
+    var history = FreeChoices()
+    #expect(history.accept(.rolling, at: 0) == .rolling)
+    #expect(history.accept(.stretching, at: 4) == .stretching)
+    #expect(history.accept(.rolling, at: 23.99) == .walking)
+    #expect(history.accept(.rolling, at: 24) == .rolling)
+    #expect(history.accept(.stretching, at: 27.99) == .idle)
+    #expect(history.accept(.stretching, at: 28) == .stretching)
+}

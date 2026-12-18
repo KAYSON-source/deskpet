@@ -221,6 +221,7 @@ final class CatBodyPainter {
     private let template: BodyTemplate
     private var neckY: CGFloat { CatBodyPainter.neckY }
 
+    private var transition = PoseBlend<(p: CatPose, tilt: CGFloat, bob: CGFloat, headDY: CGFloat, lean: CGFloat)>()
     private var tilted = CGAffineTransform.identity
     var headRect: CGRect { head.rect(neckY: neckY).applying(tilted) }
     var faceShown: Int? { head.faceShown }
@@ -273,7 +274,7 @@ final class CatBodyPainter {
         CATransaction.begin(); CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
         let t = s.t
-        let br = CGFloat(sin(t * 2.4))
+        let br = CGFloat(sin(s.breathTime * 2.4))
         var p = CatPose()
         var tilt: CGFloat = 0, bob: CGFloat = 0, headDY: CGFloat = 0, lean: CGFloat = 0
         var turn = CGAffineTransform.identity
@@ -370,6 +371,28 @@ final class CatBodyPainter {
             headDY = 3 * k
             p.tail = 0.55 * k + CGFloat(sin(s.modeTime * 5)) * 0.1 * k
             tilt = CGFloat(sin(s.modeTime * 3)) * 0.06 * k
+        }
+
+        let gesture = s.quietGesture
+        tilt += 0.115 * gesture.turn
+        headDY += 3.5 * gesture.lift
+        p.tail += 0.24 * gesture.turn; p.bodySY += 0.045 * gesture.lift
+        (p, tilt, bob, headDY, lean) = transition.sample(s, (p, tilt, bob, headDY, lean)) { old, k in
+            func blend(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * k }
+            var body = p
+            body.pawL = blend(old.p.pawL, p.pawL)
+            body.pawR = blend(old.p.pawR, p.pawR)
+            body.liftL = blend(old.p.liftL, p.liftL)
+            body.liftR = blend(old.p.liftR, p.liftR)
+            body.hindL = blend(old.p.hindL, p.hindL)
+            body.hindR = blend(old.p.hindR, p.hindR)
+            body.tail = blend(old.p.tail, p.tail)
+            body.bodySY = blend(old.p.bodySY, p.bodySY)
+            body.pawSY = blend(old.p.pawSY, p.pawSY)
+            return (body, blend(old.tilt, tilt),
+                    blend(old.bob, bob),
+                    blend(old.headDY, headDY),
+                    blend(old.lean, lean))
         }
 
         // 拿着道具：左爪扇扇子、右爪举牌、两只前爪捧着、敲键盘

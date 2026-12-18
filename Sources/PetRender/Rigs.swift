@@ -21,6 +21,7 @@ import PetCore
     private let template: BodyTemplate
 
     /// 整个身体现在的变换（躺下、打滚时转过去了，点击和摸头的范围跟着转）
+    private var transition = PoseBlend<(p: ChibiPose, tilt: CGFloat, bob: CGFloat, headDY: CGFloat, lean: CGFloat, angle: CGFloat)>()
     private var tilted = CGAffineTransform.identity
     var headRect: CGRect { headL.rect(neckY: neckY).applying(tilted) }
     var faceShown: Int? { headL.faceShown }
@@ -76,11 +77,12 @@ import PetCore
         CATransaction.begin(); CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
         let t = s.t
-        let br = CGFloat(sin(t * 2.4))   // 呼吸
+        let br = CGFloat(sin(s.breathTime * 2.4))   // 呼吸
         var p = ChibiPose()
         var legA: CGFloat = 0
         var tilt: CGFloat = 0, bob: CGFloat = 0, headDY: CGFloat = 0
         var walkLean: CGFloat = 0, lean: CGFloat = 0
+        var angle: CGFloat = 0
         var turn = CGAffineTransform.identity     // 侧躺 / 打滚：整个身体绕中心转
         var legsShown = false                     // 身子藏起来时腿还要露出来（趴着翘脚）
 
@@ -174,7 +176,7 @@ import PetCore
                 legsShown = true
             } else {
                 // 侧躺：整个人往脸朝的那边倒下，两条腿轮流蹬一蹬
-                turn = figure.grounded(s.facing * (.pi / 2) * e)
+                angle = s.facing * (.pi / 2) * e
                 let k = CGFloat(sin(t * 2.6))
                 legA = k * 0.25 * e
                 p.armL = -0.5 - br * 0.05; p.armR = 0.9
@@ -198,6 +200,32 @@ import PetCore
         }
 
         p.legL += legA + walkLean; p.legR += -legA + walkLean
+        let gesture = s.quietGesture
+        tilt += 0.115 * gesture.turn
+        headDY += 3.5 * gesture.lift
+        p.armL -= 0.26 * gesture.lift; p.armR += 0.26 * gesture.lift
+        (p, tilt, bob, headDY, lean, angle) = transition.sample(s, (p, tilt, bob, headDY, lean, angle)) { old, k in
+            func blend(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * k }
+            var body = p
+            body.legL = blend(old.p.legL, p.legL)
+            body.legR = blend(old.p.legR, p.legR)
+            body.liftL = blend(old.p.liftL, p.liftL)
+            body.liftR = blend(old.p.liftR, p.liftR)
+            body.armL = blend(old.p.armL, p.armL)
+            body.armR = blend(old.p.armR, p.armR)
+            body.torsoSY = blend(old.p.torsoSY, p.torsoSY)
+            body.legSYL = blend(old.p.legSYL, p.legSYL)
+            body.legSYR = blend(old.p.legSYR, p.legSYR)
+            if k < 0.4 { body.bodyHidden = old.p.bodyHidden }
+            return (body, blend(old.tilt, tilt),
+                    blend(old.bob, bob),
+                    blend(old.headDY, headDY),
+                    blend(old.lean, lean),
+                    blend(old.angle, angle))
+        }
+        if angle != 0 { turn = figure.grounded(angle) }
+        if p.bodyHidden { legsShown = true }
+
         // 拿着道具：左手扇扇子、右手举牌、两只手捧着文件 / 书、敲键盘
         switch s.holding {
         case .fan?: p.armL = -1.75 + CGFloat(sin(t * 11)) * 0.25
@@ -229,7 +257,7 @@ import PetCore
         // 落地挤压：变矮的同时变宽，以脚底为支点
         root.setAffineTransform(turn.concatenating(CGAffineTransform(translationX: 0, y: bob)).rotated(by: lean)
             .scaledBy(x: 2 - s.squash, y: s.squash))
-        tilted = s.mode == .lying || s.mode == .rolling ? turn.concatenating(CGAffineTransform(translationX: 0, y: bob)) : .identity
+        tilted = angle != 0 || s.mode == .lying || s.mode == .rolling ? turn.concatenating(CGAffineTransform(translationX: 0, y: bob)) : .identity
     }
 }
 
@@ -239,6 +267,7 @@ import PetCore
     private let img = CALayer()
     private var size = CGSize(width: 150, height: 190)
 
+    private var transition = PoseBlend<(hop: CGFloat, rot: CGFloat, sx: CGFloat, sy: CGFloat, angle: CGFloat)>()
     private var tilted = CGAffineTransform.identity
     var headRect: CGRect {
         CGRect(x: -size.width * 0.4, y: size.height * 0.6, width: size.width * 0.8, height: size.height * 0.4).applying(tilted)
@@ -301,8 +330,9 @@ import PetCore
         CATransaction.begin(); CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
         let t = s.t
-        let br = CGFloat(sin(t * 2.4))
+        let br = CGFloat(sin(s.breathTime * 2.4))
         var hop: CGFloat = 0, rot: CGFloat = 0, sx: CGFloat = 1, sy: CGFloat = 1
+        var angle: CGFloat = 0
         var turn = CGAffineTransform.identity
 
         switch s.mode {
@@ -343,7 +373,7 @@ import PetCore
         case .lying:
             // 整张纸往脸朝的那边倒下，平躺着一起一伏
             let e = s.ease(0.45)
-            turn = figure.grounded(s.facing * (.pi / 2) * e)
+            angle = s.facing * (.pi / 2) * e
             sy = 1 + CGFloat(sin(t * 1.4)) * 0.015
         case .rolling:
             turn = figure.grounded(s.rollAngle(radius: (size.width + size.height) / 4))
@@ -353,12 +383,24 @@ import PetCore
             rot = CGFloat(sin(s.modeTime * 3)) * 0.05 * k
         }
 
+        let gesture = s.quietGesture
+        rot += 0.052 * gesture.turn; sy += 0.032 * gesture.lift
+        (hop, rot, sx, sy, angle) = transition.sample(s, (hop, rot, sx, sy, angle)) { old, k in
+            func blend(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * k }
+            return (blend(old.hop, hop),
+                    blend(old.rot, rot),
+                    blend(old.sx, sx),
+                    blend(old.sy, sy),
+                    blend(old.angle, angle))
+        }
+        if angle != 0 { turn = figure.grounded(angle) }
+
         rot -= 0.07 * s.look.x
         sy += 0.022 * s.look.y
         sy *= s.squash
         sx *= 2 - s.squash
         root.setAffineTransform(turn.concatenating(CGAffineTransform(translationX: 0, y: hop)).rotated(by: rot).scaledBy(x: sx, y: sy))
-        tilted = s.mode == .lying || s.mode == .rolling ? turn : .identity
+        tilted = angle != 0 || s.mode == .lying || s.mode == .rolling ? turn : .identity
         // 整张照片换表情
         if let face {
             let (e, m) = Expression.pick(s)
