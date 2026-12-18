@@ -142,3 +142,40 @@ private func tempFile(_ name: String) -> URL {
     let face = CGRect(x: 0.3, y: 0.6, width: 0.4, height: 0.25)
     #expect(Matting.paperBase(image, pixels: px, box: ImageKit.alphaBounds(px)!, face: face, strokes: []) === image)
 }
+
+@Test func paperCloseUpKeepsShouldersAndExistingBrushProtection() {
+    let image = Bitmap.render(200, 200) { $0.fill(CGRect(x: 0, y: 0, width: 200, height: 200)) }
+    let px = ImageKit.pixels(image)
+    let box = CGRect(x: 0, y: 0, width: 200, height: 200)
+    let face = CGRect(x: 0.3, y: 0.3, width: 0.4, height: 0.45)
+    let base = Matting.paperBase(image, pixels: px, box: box, face: face, strokes: [])
+    let data = ImageKit.pixels(base).data
+    for x in [0, 199] {
+        #expect(data[(175 * 200 + x) * 4 + 3] == 255)
+        #expect(data[(199 * 200 + x) * 4 + 3] == 0)
+    }
+    let stroke = CutoutStroke(erase: false, radius: 0.01, points: [CGPoint(x: 0.1, y: 0.84)])
+    #expect(Matting.paperBase(image, pixels: px, box: box, face: face, strokes: [stroke]) === image)
+}
+
+@Test func paperBaseFollowsEachShoulderIndependently() {
+    for mirrored in [true, false] {
+        let image = Bitmap.render(200, 320) { c in
+            c.fill(CGRect(x: 0, y: 200, width: 200, height: 120))
+            c.fill(CGRect(x: mirrored ? 50 : 0, y: 0, width: 150, height: 220))
+            // 合照侧面残留一小块相邻的衣服。
+            c.fill(CGRect(x: 0, y: 0, width: 200, height: 30))
+        }
+        let px = ImageKit.pixels(image)
+        let box = CGRect(x: 0, y: 0, width: 200, height: 320)
+        let face = CGRect(x: 0.3, y: 0.5, width: 0.4, height: 0.32)
+        let base = Matting.paperBase(image, pixels: px, box: box, face: face, strokes: [])
+        let data = ImageKit.pixels(base).data
+        func alpha(_ x: Int, _ y: Int) -> UInt8 {
+            data[(y * 200 + (mirrored ? 199 - x : x)) * 4 + 3]
+        }
+        #expect(alpha(155, 293) == 0)
+        #expect(alpha(75, 317) == 255)
+        #expect(alpha(190, 60) == 255)
+    }
+}

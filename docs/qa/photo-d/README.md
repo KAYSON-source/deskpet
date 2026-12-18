@@ -1,5 +1,7 @@
 # Tufty 照片 D · Mac 实渲对照
 
+后续的 [V7 压力测试与同图对照](../photo-d-stress/README.md) 更新了头发、耳下和肩部收边。下方保留 D 首版的验证记录。
+
 [产品提交](https://github.com/KAYSON-source/deskpet/commit/528a0a668b919373a57a1e558af472d0e718b71f) · [合成人像](../photo-a/source.png) · [Windows 对齐计划](../../../WINDOWS_PLAN_2.md#photo-d) · [Windows Codex 提示词](../windows-photo-d-prompt.txt)
 
 每组左侧为 Build 398（219c4ea），右侧为 D。两边使用同一张合成人像，待机时间 0.45 秒，同姿势、同尺度、同脚底位置。下载 [index.html](index.html) 后可离线打开，切换底色和 120 px 预览，点击查看 780 × 780 透明图。
