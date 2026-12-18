@@ -1,6 +1,8 @@
 # Tufty · Windows 与 Mac 对齐计划
 
-**最新增量**　[动作与照片 V7](WINDOWS_PLAN_2.md#motion-v7) · [Windows Codex 提示词](docs/qa/windows-motion-v7-prompt.txt)。先核实在途工作，分开验证动作和照片。
+**2026-12-18 · 待机与动作衔接**　Mac `54ac6a7` 已实现 B1、B2、B5。[对照与数据](docs/qa/quiet/README.md) · [Windows 执行单](WINDOWS_PLAN_2.md#quiet-motion) · [Codex 提示词](docs/qa/windows-quiet-prompt.txt)。Windows 端待核实在途实现并验收。
+
+**前置工作**　[动作与照片 V7](WINDOWS_PLAN_2.md#motion-v7) · [Windows Codex 提示词](docs/qa/windows-motion-v7-prompt.txt)。先核实在途工作，分开验证动作和照片。
 
 **当前优先项**　[照片 A 补修和交互验收](WINDOWS_PLAN_2.md#photo-review-1218) · [Windows Codex 提示词](docs/qa/windows-photo-d-prompt.txt)。两条分支分别验证，共同美术已定稿，按[照片 D](WINDOWS_PLAN_2.md#photo-d)在 Windows 照片子分支实现。
 
