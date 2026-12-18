@@ -142,6 +142,8 @@ Mac 的界面（`PetUI` 约 7400 行 + App 里的窗口）是最大的一块。�
 
 [Mac 实现](https://github.com/KAYSON-source/deskpet/commit/54ac6a770701bbfb975fd19d4437032e49391bce) · [对照动图和统计](docs/qa/quiet/README.md) · [发给 Windows Codex](docs/qa/windows-quiet-prompt.txt)
 
+**合并前先完成 B5。** Mac 任务分支 `codex/mac-idle-1218` 的 [Mac CI](https://github.com/KAYSON-source/deskpet/actions/runs/50287806081) 已生成三语答案 `66cc892`。[Windows CI](https://github.com/KAYSON-source/deskpet/actions/runs/50288070298) 编译通过，单测 741/745。请从该任务分支开独立 Windows 子分支，补齐 PetBrain.DecideNext、GetUp 和两条真实单测 FreeChoicesBreakRunsAndExpire、FreeCooldownSurvivesOtherChoices。三语 brain、MacTestLedger 和全量 CI 通过前暂缓合并。禁止修改预期输出规避差异。
+
 先核实下方 M1–M3 及 D/V7 所在分支。保全进度，在具备动作基础的独立分支上接续。沿用贴纸造型、物理和行为时钟，禁止增加系统监听或修改存档。
 
 | 项目 | 实现 | 检查 |
