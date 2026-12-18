@@ -121,8 +121,11 @@ public static class StickerArt
     public static SKPath RoundRect(float x, float y, float w, float h, float r) =>
         Path(b => b.AddRoundRect(new SKRoundRect(SKRect.Create(x, y, w, h), r, r)));
 
-    static readonly SKPaint fill = new() { IsAntialias = true, Style = SKPaintStyle.Fill };
-    static readonly SKPaint stroke = new() { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeJoin = SKStrokeJoin.Round, StrokeCap = SKStrokeCap.Round };
+    // 后台生成贴纸与舞台渲染可能同时修改颜色、笔宽和着色器，画笔只在本线程复用。
+    [ThreadStatic] static SKPaint? localFill;
+    static SKPaint fill => localFill ??= new() { IsAntialias = true, Style = SKPaintStyle.Fill };
+    [ThreadStatic] static SKPaint? localStroke;
+    static SKPaint stroke => localStroke ??= new() { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeJoin = SKStrokeJoin.Round, StrokeCap = SKStrokeCap.Round };
 
     public static void Fill(SKCanvas c, SKPath p, SKColor color) { fill.Color = color; c.DrawPath(p, fill); }
     public static void FillRect(SKCanvas c, SKRect r, SKColor color) { fill.Color = color; c.DrawRect(r, fill); }
@@ -165,12 +168,13 @@ public static class StickerArt
     }
 
     /// 头在身体上投下的软影子（以 center 为中心的扁椭圆）
-    public static void NeckShadow(SKCanvas c, SKPoint center, float radius = 30)
+    public static void NeckShadow(SKCanvas c, SKPoint center, float radius = 30, bool photo = false)
     {
         c.Save();
         c.Translate(center.X, center.Y);
-        c.Scale(1, 0.42f);
-        using var g = SKShader.CreateRadialGradient(new SKPoint(0, 0), radius, [new SKColor(0, 0, 0, 61), SKColors.Transparent], null, SKShaderTileMode.Clamp);
+        c.Scale(1, photo ? .5f : .42f);
+        var shade = photo ? new SKColor(82, 36, 28, 89) : new SKColor(0, 0, 0, 61);
+        using var g = SKShader.CreateRadialGradient(new SKPoint(0, 0), radius, [shade, photo ? shade.WithAlpha(0) : SKColors.Transparent], null, SKShaderTileMode.Clamp);
         fill.Color = SKColors.Black;
         fill.Shader = g;
         c.DrawCircle(0, 0, radius, fill);
@@ -205,7 +209,8 @@ public sealed class StickerParts : IDisposable
     readonly Sprite?[][] colors;
     readonly int[] drawOrder;
     double spriteUnit = -1;
-    const float Supersample = 2;
+    public bool Photo { get; init; }
+    float TextureScale(double unit) => Math.Max(Photo ? 3 : 0, (float)unit * 2);
     static readonly SKSamplingOptions Sampling = new(SKFilterMode.Linear, SKMipmapMode.None);
     readonly SKPaint spritePaint = new() { IsAntialias = true };
     readonly SKPaint shadeLayer = new() { Color = SKColors.Black.WithAlpha((byte)Math.Round(StickerArt.ShadowOpacity * 255)) };
@@ -231,16 +236,18 @@ public sealed class StickerParts : IDisposable
     /// variant[i] = 部件 i 用第几种画法；z[i] 小的彩色图先画（Mac zPosition，相同时按原顺序）；
     /// after(i, 部件 i 的变换)：画完部件 i 的彩色图以后接着画（戴在头上的装扮）
     public void Draw(SKCanvas c, SKMatrix root, SKMatrix[] place, bool[] shown, double unit,
-                     int[]? variant = null, int[]? z = null, Action<int, SKMatrix>? after = null)
+                     int[]? variant = null, int[]? z = null, Action<int, SKMatrix>? after = null, int[]? sources = null)
     {
         Ensure(unit);
+        // 左右臂各占一个关节，共享同一组三种手型的白底、投影和彩色图。
+        int count = sources?.Length ?? parts.Length;
         float u = (float)unit;
         // 投影只在身子这一块上算
         SKRect layer = SKRect.Empty; bool any = false;
-        for (int i = 0; i < parts.Length; i++)
+        for (int i = 0; i < count; i++)
         {
             if (!shown[i]) continue;
-            var r = root.PreConcat(place[i]).MapRect(whites[i]!.Rect);
+            var r = root.PreConcat(place[i]).MapRect(whites[sources?[i] ?? i]!.Rect);
             if (!any) { layer = r; any = true; } else layer.Union(r);
         }
         if (!any) return;
@@ -251,26 +258,26 @@ public sealed class StickerParts : IDisposable
         // ① 投影：每个部件的投影事先模糊好，叠在一层里统一淡到 22%（和「整组白底一起投影」一样）
         c.SaveLayer(layer, shadeLayer);
         var down = SKMatrix.CreateTranslation(0, (float)(StickerArt.ShadowDown * u)).PreConcat(root);
-        for (int i = 0; i < parts.Length; i++)
-            if (shown[i]) Blit(c, down.PreConcat(place[i]), shades[i]!);
+        for (int i = 0; i < count; i++)
+            if (shown[i]) Blit(c, down.PreConcat(place[i]), shades[sources?[i] ?? i]!);
         c.Restore();
         // ② 白色贴纸底一组
-        for (int i = 0; i < parts.Length; i++)
-            if (shown[i]) Blit(c, root.PreConcat(place[i]), whites[i]!);
+        for (int i = 0; i < count; i++)
+            if (shown[i]) Blit(c, root.PreConcat(place[i]), whites[sources?[i] ?? i]!);
         // ③ 上色的本体
-        for (int i = 0; i < parts.Length; i++) drawOrder[i] = i;
+        for (int i = 0; i < count; i++) drawOrder[i] = i;
         if (z != null)
         {
             // 插入排序：稳定，部件只有十来个
-            for (int i = 1; i < drawOrder.Length; i++)
+            for (int i = 1; i < count; i++)
                 for (int j = i; j > 0 && z[drawOrder[j]] < z[drawOrder[j - 1]]; j--)
                     (drawOrder[j], drawOrder[j - 1]) = (drawOrder[j - 1], drawOrder[j]);
         }
-        foreach (int i in drawOrder)
+        foreach (int i in drawOrder.AsSpan(0, count))
         {
             if (!shown[i]) continue;
             var m = root.PreConcat(place[i]);
-            Blit(c, m, Color(i, variant == null ? 0 : variant[i]));
+            Blit(c, m, Color(sources?[i] ?? i, variant == null ? 0 : variant[i]));
             if (after != null)
             {
                 c.ResetMatrix();
@@ -286,7 +293,7 @@ public sealed class StickerParts : IDisposable
         v = Math.Clamp(v, 0, set.Length - 1);
         if (set[v] is { } done) return done;
         var p = parts[i];
-        float k = (float)spriteUnit * Supersample;
+        float k = TextureScale(spriteUnit);
         return set[v] = Make(p.Paths, p.Pad, k, c =>
         {
             c.Save();
@@ -302,15 +309,18 @@ public sealed class StickerParts : IDisposable
         c.DrawImage(sp.Image, new SKRect(r.Left, -r.Bottom, r.Right, -r.Top), Sampling, spritePaint);
     }
 
+    internal void PreparePhoto() => Ensure(1);
+
     void Ensure(double unit)
     {
-        if (unit == spriteUnit) return;
+        if (spriteUnit >= 0 && TextureScale(unit) == TextureScale(spriteUnit)) return;
         Free();
         spriteUnit = unit;
-        float k = (float)unit * Supersample;
+        float k = TextureScale(unit);
         for (int i = 0; i < parts.Length; i++)
         {
             var p = parts[i];
+            if (Photo) Color(i, 0);
             whites[i] = Make(p.Paths, StickerArt.Outline, k, c => { foreach (var path in p.Paths) c.DrawPath(path, whitePaint); });
             // 投影：白底的形状涂黑、模糊 0.7 点（Mac 投影半径 1.4 ≈ 高斯 σ 0.7）
             shades[i] = Make(p.Paths, StickerArt.Outline + 2.5f, k, c =>
@@ -375,15 +385,17 @@ public sealed class HeadArt : IDisposable
     public Outfit OutfitShown => dressing.Shown;
 
     /// image = null：画出来的蘑菇头（默认团子）；face = 照片头的 9 张表情图
-    public HeadArt(SKImage? image, FaceFrames? face = null, double maxW = 128, double maxH = 124)
+    public HeadArt(SKImage? image, FaceFrames? face = null, double maxW = 128, double maxH = 124, bool cat = false)
     {
         owns = image == null;
+        if (cat && !owns) ear = PhotoDetails.Ears();
         this.image = image ?? MochiPainter.DefaultHead();
         Scale = Math.Min(maxW / this.image.Width, maxH / this.image.Height);
         sprites = new FaceSprites(this.image, image == null ? null : face);
         anchors = sprites.HasFace ? face!.Anchors : null;
     }
 
+    readonly SKImage? ear;
     public SKImage Image => image;
     /// 上一帧画的是第几张表情（Mac HeadLayer.faceShown）
     public int? FaceShown { get; private set; }
@@ -396,12 +408,15 @@ public sealed class HeadArt : IDisposable
     {
         int k = sprites.HasFace ? Expression.Index(s) : 0;
         FaceShown = sprites.HasFace ? k : null;
-        // 大图先高质量缩到「屏幕大小 × 2」，每帧再画就便宜了
-        double px = Scale * unit * 2;
+        // 照片至少三倍逻辑尺寸，高 DPI 保留原有超采样。
+        double px = Scale * Math.Max(owns ? 0 : 3, unit * 2);
         var sprite = sprites.Get(k, (int)Math.Ceiling(image.Width * px), (int)Math.Ceiling(image.Height * px));
         c.Save();
         c.SetMatrix(root.PreConcat(SKMatrix.CreateTranslation(0, (float)neckY)).PreConcat(SKMatrix.CreateRotation((float)tilt)).PreConcat(SKMatrix.CreateScale(1, -1)));
         float w = (float)Width, h = (float)Height;
+        if (ear != null && Outfit.Hat == null)
+            c.DrawImage(ear, SKRect.Create(-w / 2, -1.04f * h, w, .48f * h),
+                new SKSamplingOptions(SKFilterMode.Linear), paint);
         c.DrawImage(sprite, SKRect.Create(-w / 2, -h, w, h), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None), paint);
         c.Restore();
         // 装扮：照片左下角为原点，y 向上
@@ -414,6 +429,7 @@ public sealed class HeadArt : IDisposable
         sprites.Dispose();
         dressing.Dispose();
         paint.Dispose();
+        ear?.Dispose();
         if (owns) image.Dispose();
     }
 }
@@ -426,9 +442,15 @@ public sealed class Figure
     public readonly float Center;
 
     /// head：头图和它摆在哪（用图里不透明的部分当轮廓）；body：身子的范围（脚底在 y = 0）
-    public Figure(SKImage? head, Box headRect, SKRect body)
+    public Figure(SKImage? head, Box headRect, SKRect body, float? feetHalfWidth = null)
     {
-        var pts = new List<SKPoint> { new(body.Left, 0), new(body.Right, 0), new(body.Left, body.Bottom), new(body.Right, body.Bottom) };
+        var pts = new List<SKPoint> { new(-feetHalfWidth ?? body.Left, 0), new(feetHalfWidth ?? body.Right, 0),
+            new(body.Left, body.Bottom), new(body.Right, body.Bottom) };
+        if (feetHalfWidth.HasValue)
+        {
+            pts.Add(new(body.Left, body.MidY));
+            pts.Add(new(body.Right, body.MidY));
+        }
         if (head != null) pts.AddRange(Outline(head, headRect));
         points = [.. pts];
         Center = (points.Min(q => q.Y) + points.Max(q => q.Y)) / 2;
@@ -467,11 +489,12 @@ public sealed class Figure
     }
 
     /// 绕中心转 angle，再上下挪一挪让最低点刚好贴地。angle = 0 时就是原样
-    public SKMatrix Grounded(double angle)
+    public SKMatrix Grounded(double angle, ReadOnlySpan<SKPoint> extra = default)
     {
         if (angle == 0) return SKMatrix.Identity;
         var turn = SKMatrix.CreateRotation((float)angle).PreConcat(SKMatrix.CreateTranslation(0, -Center));
         float low = points.Min(q => turn.MapPoint(q).Y);
+        foreach (var q in extra) low = Math.Min(low, turn.MapPoint(q).Y);
         return SKMatrix.CreateTranslation(0, -low).PreConcat(turn);
     }
 }
@@ -498,7 +521,7 @@ public static class PetLooks
         if (s == PetStyle.Hoodie || s == PetStyle.Suit || s == PetStyle.Uniform) return ChibiLook.Make(head, s, shirt, skin, face);
         if (s == PetStyle.Cat) return CatLook.Make(head, face);
         if (s == PetStyle.Paper) return body != null ? new PaperLook(body, bodyFace) : new PaperLook(head, face);
-        return new MochiPainter(head, face);
+        return new MochiPainter(head, face, shirt);
     }
 }
 

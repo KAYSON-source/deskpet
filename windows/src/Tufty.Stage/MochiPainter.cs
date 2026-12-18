@@ -4,7 +4,7 @@ using SkiaSharp;
 namespace Tufty.Stage;
 
 /// 画一帧需要知道的状态（Mac 版 RigState 里团子用得到的那些）
-public struct RigState
+public partial struct RigState
 {
     public double T;            // 一直在走的时钟（秒）
     public PetMode Mode;
@@ -13,6 +13,7 @@ public struct RigState
     public double Facing;
     public double Squash;
     public double Swing;
+    public Vec Look;
     public bool Perched;        // 坐在窗口顶边上
     public double Reveal;       // 躲边时探出来的程度 0…1
     public PropKind? Holding;   // 手里拿着什么（扇扇子、举牌、捧着、敲键盘）；拿不住的姿势下是 null
@@ -54,6 +55,7 @@ public struct MochiPose
 /// 坐标原点 = 脚底中心，y 朝上，单位是「点」；画的时候乘上缩放
 public sealed class MochiPainter : IPetLook
 {
+    PoseBlend<(MochiPose body, double tilt, double hop, double headDY, double lean)> transition;
     public const double NeckY = 34, RadiusX = 29, RadiusY = 25;
     static readonly (double X, double Y) Center = (0, 27), BodyPivot = (0, 3);
     const float Outline = 3.2f, Line = 1.3f;
@@ -65,13 +67,13 @@ public sealed class MochiPainter : IPetLook
     static readonly SKColor Sky = Rgb(0.79, 0.89, 0.99);
     readonly SKColor top, bottom, line, blush;
 
-    readonly SKPath body = BodyPath(), handL = HandPath(-1), handR = HandPath(1), footL = FootPath(-1), footR = FootPath(1);
+    readonly SKPath body, handL = HandPath(-1), handR = HandPath(1), footL = FootPath(-1), footR = FootPath(1);
     readonly SKPaint whitePaint, linePaint, fillPaint, shadowLayer;
     readonly SKImage head;
     readonly bool ownsHead;
     /// 头图的大小（画出来的蘑菇头，或者照片抠出来的头）
     readonly float HeadImgW, HeadImgH;
-    /// 头按最大 128×124 等比放（Mac HeadLayer.set）
+    /// 照片头按最大 100×96，默认头按 128×124 等比放（Mac HeadLayer.set）
     public readonly double HeadScale;
 
     /// headImage：照片抠出来的头（带贴纸边）；null = 画出来的蘑菇头（默认团子）。头图归调用的人管，这里不释放
@@ -88,23 +90,39 @@ public sealed class MochiPainter : IPetLook
         return surface.Snapshot();
     }
 
-    public MochiPainter(SKImage? headImage = null, FaceFrames? face = null)
+    static SKColor Pastel(Tufty.Core.Rgb shirt)
     {
-        top = Mix(Sky, SKColors.White, 0.25);
-        bottom = Scale(Sky, 0.94);
-        line = LineFor(Sky);
+        SKColor pink = Rgb(1, .84, .87), lemon = Rgb(1, .93, .68);
+        if (Tone.IsNeutral(shirt)) return pink;
+        shirt.Sk().ToHsv(out float degrees, out _, out _);
+        double h = degrees / 360;
+        if (h is >= .02 and < .11)
+            return Tone.Saturation(shirt) > .6 && Math.Max(shirt.R, Math.Max(shirt.G, shirt.B)) > .75
+                ? lemon : Rgb(1, .96, .89);
+        (double Hue, SKColor Color)[] tones = [(0, pink), (.95, pink), (.14, lemon),
+            (.30, Rgb(.81, .92, .72)), (.56, Sky), (.74, Rgb(.88, .83, .98))];
+        return tones.MinBy(t => Math.Abs(t.Hue - h)).Color;
+    }
+
+    public MochiPainter(SKImage? headImage = null, FaceFrames? face = null, Tufty.Core.Rgb? shirt = null)
+    {
+        var main = headImage != null && shirt.HasValue ? Pastel(shirt.Value) : Sky;
+        top = Mix(main, SKColors.White, 0.25);
+        bottom = Scale(main, 0.94);
+        line = LineFor(main);
         blush = new SKColor(255, 140, 140, (byte)(0.35 * 255));
         whitePaint = new SKPaint { Color = SKColors.White, IsAntialias = true, Style = SKPaintStyle.StrokeAndFill, StrokeWidth = Outline * 2, StrokeJoin = SKStrokeJoin.Round, StrokeCap = SKStrokeCap.Round };
         linePaint = new SKPaint { Color = line, IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = Line, StrokeJoin = SKStrokeJoin.Round, StrokeCap = SKStrokeCap.Round };
         fillPaint = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Fill };
         shadowLayer = new SKPaint();
         ownsHead = headImage == null;
+        body = BodyPath(!ownsHead);
         head = headImage ?? DrawHeadImage();
         headSprites = new FaceSprites(head, headImage == null ? null : face);
         faceAnchors = face?.Anchors;
         HeadImgW = head.Width;
         HeadImgH = head.Height;
-        HeadScale = Math.Min(128 / HeadImgW, 124 / HeadImgH);
+        HeadScale = ownsHead ? Math.Min(128 / HeadImgW, 124 / HeadImgH) : Math.Min(100 / HeadImgW, 96 / HeadImgH);
     }
 
     /// 头占的地方（点，相对脚底，y 朝上；Mac HeadLayer.rect）：摸头、点头用
@@ -142,7 +160,7 @@ public sealed class MochiPainter : IPetLook
 
     // MARK: 形状（和 Mac 版一样的贝塞尔曲线）
 
-    static SKPath BodyPath()
+    static SKPath BodyPath(bool photo)
     {
         // 底部压平一点的圆：坐在地上的团子
         float cx = (float)Center.X, cy = (float)Center.Y, rx = (float)RadiusX, ry = (float)RadiusY, flat = 2.5f;
@@ -150,7 +168,8 @@ public sealed class MochiPainter : IPetLook
         p.MoveTo(cx, cy + ry);
         p.CubicTo(cx + rx * 0.56f, cy + ry, cx + rx, cy + ry * 0.56f, cx + rx, cy);
         p.CubicTo(cx + rx, cy - ry * 0.55f, cx + rx * 0.85f, cy - ry + flat, cx + rx * 0.55f, cy - ry + flat);
-        p.LineTo(cx - rx * 0.55f, cy - ry + flat);
+        if (photo) p.QuadTo(cx, cy - ry - 1, cx - rx * .55f, cy - ry + flat);
+        else p.LineTo(cx - rx * .55f, cy - ry + flat);
         p.CubicTo(cx - rx * 0.85f, cy - ry + flat, cx - rx, cy - ry * 0.55f, cx - rx, cy);
         p.CubicTo(cx - rx, cy + ry * 0.56f, cx - rx * 0.56f, cy + ry, cx, cy + ry);
         p.Close();
@@ -170,7 +189,7 @@ public sealed class MochiPainter : IPetLook
 
     public static (MochiPose pose, double tilt, double hop, double headDY, double lean) Pose(in RigState s)
     {
-        double t = s.T, br = Math.Sin(t * 2.4);
+        double t = s.T, br = Math.Sin(s.BreathTime * 2.4);
         var p = new MochiPose();
         double tilt = 0, hop = 0, headDY = 0, lean = 0;
         switch (s.Mode)
@@ -183,7 +202,7 @@ public sealed class MochiPainter : IPetLook
             case PetMode.Walking:
             {
                 // 一蹦一蹦：离地时拉长，落地时压扁
-                double ph = s.WalkPhase * 0.5, up = Math.Abs(Math.Sin(ph));
+                double ph = s.WalkPhase * 0.5, up = Math.Pow(Math.Sin(ph), 2);
                 hop = up * 11;
                 double contact = Math.Max(0, 1 - up * 2.2);
                 p.Sy = 1 - contact * 0.12 + up * 0.05; p.Sx = 1 + contact * 0.1 - up * 0.03;
@@ -207,12 +226,13 @@ public sealed class MochiPainter : IPetLook
                 p.Sy = 1.12; p.Sx = 0.9;
                 p.HandL = 0.9 + w * 0.3; p.HandR = 0.9 - w * 0.3;
                 p.FootL = -2 + w; p.FootR = -2 - w;
-                tilt = -s.Swing * 0.35;
+                lean = -s.Swing * 0.14; tilt = s.Swing * 0.08;
                 break;
             }
             case PetMode.Falling:
             {
                 double w = Math.Sin(t * 14);
+                lean = -s.Swing * 0.14; tilt = s.Swing * 0.08;
                 p.Sy = 1.08; p.Sx = 0.94;
                 p.HandL = 1.6 + w * 0.2; p.HandR = 1.6 - w * 0.2;
                 break;
@@ -300,6 +320,8 @@ public sealed class MochiPainter : IPetLook
             case PropKind.File or PropKind.Book: p.HandL = 0.8; p.HandR = 0.8; break;
             case PropKind.Keyboard: p.HandL = 0.25 + Math.Sin(t * 17) * 0.15; p.HandR = 0.25 + Math.Sin(t * 17 + 1.7) * 0.15; break;
         }
+        tilt -= .13 * s.Look.X;
+        headDY += 3.2 * s.Look.Y;
         return (p, tilt, hop, headDY, lean);
     }
 
@@ -313,7 +335,9 @@ public sealed class MochiPainter : IPetLook
         if (figure is { } f) return f;
         var b = BodyInk(new MochiPose());
         b.Inflate(-5, -5);
-        var pts = new List<SKPoint> { new(b.Left, 0), new(b.Right, 0), new(b.Left, b.Bottom), new(b.Right, b.Bottom) };
+        var pts = new List<SKPoint> { new(ownsHead ? b.Left : -17, 0), new(ownsHead ? b.Right : 17, 0),
+            new(b.Left, b.Bottom), new(b.Right, b.Bottom) };
+        if (!ownsHead) { pts.Add(new(b.Left, b.MidY)); pts.Add(new(b.Right, b.MidY)); }
         var hr = UprightHead;
         const int n = 48;
         int w = Math.Max(1, Math.Min(n, head.Width)), h = Math.Max(1, Math.Min(n, head.Height));
@@ -378,6 +402,26 @@ public sealed class MochiPainter : IPetLook
     public void Draw(SKCanvas c, SKPoint feet, double unit, in RigState s)
     {
         var (p, tilt, hop, headDY, lean) = Pose(s);
+        var gesture = s.QuietGesture;
+        tilt += .115 * gesture.Turn;
+        headDY += 3.5 * gesture.Lift;
+        p.HandL += .36 * gesture.Lift;
+        p.HandR += .36 * gesture.Lift;
+        (p, tilt, hop, headDY, lean) = transition.Sample(s, (p, tilt, hop, headDY, lean), static (a, b, k) =>
+        {
+            double Mix(double x, double y) => x + (y - x) * k;
+            var body = b.body;
+            body.Sx = Mix(a.body.Sx, b.body.Sx);
+            body.Sy = Mix(a.body.Sy, b.body.Sy);
+            body.HandL = Mix(a.body.HandL, b.body.HandL);
+            body.HandR = Mix(a.body.HandR, b.body.HandR);
+            body.FootL = Mix(a.body.FootL, b.body.FootL);
+            body.FootR = Mix(a.body.FootR, b.body.FootR);
+            return (body, Mix(a.tilt, b.tilt),
+                    Mix(a.hop, b.hop),
+                    Mix(a.headDY, b.headDY),
+                    Mix(a.lean, b.lean));
+        });
         float u = (float)unit;
 
         c.Save();
@@ -507,7 +551,7 @@ public sealed class MochiPainter : IPetLook
         if (unit == spriteUnit) return;
         FreeSprites();
         spriteUnit = unit;
-        float k = (float)unit * Supersample;
+        float k = Math.Max(ownsHead ? 0 : 3, (float)unit * Supersample);
         for (int i = 0; i < 5; i++)
         {
             var path = parts[i];
@@ -579,19 +623,16 @@ public sealed class MochiPainter : IPetLook
             fillPaint.Color = blush;
             foreach (var side in new[] { -1f, 1f }) c.DrawOval(SKRect.Create(side * 16 - 5, 16, 10, 5.5f), fillPaint);
             fillPaint.Color = SKColors.Black;
-            // 头在身体上投下的软影子（扁椭圆）
-            c.Save();
-            c.Translate(0, (float)NeckY + 6);
-            c.Scale(1, 0.42f);
-            using (var g = SKShader.CreateRadialGradient(new SKPoint(0, 0), 26, [new SKColor(0, 0, 0, (byte)(0.24 * 255)), SKColors.Transparent], null, SKShaderTileMode.Clamp))
+            if (ownsHead) StickerArt.NeckShadow(c, new SKPoint(0, (float)NeckY + 6), 26);
+            else
             {
-                fillPaint.Shader = g;
-                c.DrawCircle(0, 0, 26, fillPaint);
-                fillPaint.Shader = null;
+                StickerArt.NeckShadow(c, new SKPoint(0, (float)NeckY + 2), 26, photo: true);
+                PhotoDetails.Berry(c);
             }
             c.Restore();
-            c.Restore();
         }
+        else if (!ownsHead)
+            StickerArt.FillOval(c, SKRect.Create(box.MidX - 3.6f, box.MidY + .5f, 3, 1.8f), SKColors.White.WithAlpha(163));
         c.DrawPath(path, linePaint);
     }
 

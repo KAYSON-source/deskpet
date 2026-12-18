@@ -289,7 +289,17 @@ public sealed class PetStore
     }
 
     /// 手动修图记录。没修过 = 空
-    public CutoutEdits LoadEdits(Guid id) => Load(FileOf(id, "edits.json"), CutoutEdits.From) ?? new CutoutEdits();
+    public CutoutEdits LoadEdits(Guid id) => ReadEdits(id) ?? new CutoutEdits();
+
+    /// 自动升级时必须区分「从未修图」和「修图文件不可读」。
+    public CutoutEdits? ReadEdits(Guid id)
+    {
+        string path = FileOf(id, "edits.json");
+        try { _ = File.GetAttributes(path); }
+        catch (FileNotFoundException) { return new CutoutEdits(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+        return Load(path, CutoutEdits.From);
+    }
 
     /// 存修图记录；空的就删掉文件
     public void SaveEdits(Guid id, CutoutEdits e)

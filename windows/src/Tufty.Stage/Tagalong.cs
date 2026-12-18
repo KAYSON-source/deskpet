@@ -270,7 +270,7 @@ public sealed class Tagalong
         }
 
         // 追：直线会挡住箭头尖就先绕到箭头旁边。离得远冲刺；快到了匀减速刹住（不磨蹭）。加速度有上限，不会一下子掉头
-        var aim = Detour(Feet, target, pointer.Location);
+        var aim = Detour(Feet, target, pointer.Location, area);
         double ax = aim.X - Feet.X, ay = aim.Y - Feet.Y;
         double toAim = Math.Max(Math.Sqrt(ax * ax + ay * ay), 0.001);
         double left = toAim + (target - aim).Length;      // 还要跑多远
@@ -345,15 +345,33 @@ public sealed class Tagalong
     }
 
     /// 从 a 跑到 b 的直线会挡住箭头尖：先去箭头旁边的一个角（绕最近的那个）；不挡就直接去 b
-    Vec Detour(Vec a, Vec b, Vec tip)
+    Vec Detour(Vec a, Vec b, Vec tip, Box area)
     {
         var zone = TipZone(tip);
         if (Inside(zone, a) || !Segment(a, b, zone)) return b;
         var r = zone.Inset(-6 * U, -6 * U);
         Vec[] corners = [new(r.MinX, r.MinY), new(r.MaxX, r.MinY), new(r.MinX, r.MaxY), new(r.MaxX, r.MaxY)];
+        // 用实际能到达的脚底位置检查每段路径，避免贴边后仍朝屏外加速。
+        for (int i = 0; i < corners.Length; ++i) corners[i] = Clamp(corners[i], area);
         double Len(Vec c) => (c - a).Length + (b - c).Length;
         var open = corners.Where(c => !Segment(a, c, zone)).ToArray();
-        return (open.Length == 0 ? corners : open).MinBy(Len);
+        // 只按两段直线长度排序会反复选中脚下的角，即使它到终点仍穿过箭头。
+        // 优先走两段都畅通的拐点。必须绕两个角时，先到能看见下一角的最近入口。
+        var through = open.Where(c => !Segment(c, b, zone)).ToArray();
+        if (through.Length > 0) return through.MinBy(Len);
+        if (open.Length == 0) return b;
+        var exits = corners.Where(c => !Segment(c, b, zone)).ToArray();
+        double Route(Vec c) => (c - a).Length + exits.Where(e => !Segment(c, e, zone))
+            .Select(e => (e - c).Length + (b - e).Length).DefaultIfEmpty(double.PositiveInfinity).Min();
+        // 极窄屏没有可行路线时交给 Bump 兜底，不能反复追逐不可达的角。
+        Vec best = b;
+        double shortest = double.PositiveInfinity;
+        foreach (var entry in open)
+        {
+            double distance = Route(entry);
+            if (distance < shortest) { shortest = distance; best = entry; }
+        }
+        return best;
     }
 
     /// CGRect.contains 的样子：左、下边算在里面，右、上边不算

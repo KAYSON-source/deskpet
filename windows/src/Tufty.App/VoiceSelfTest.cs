@@ -73,6 +73,7 @@ sealed partial class ActionsSelfTest
             && t1.Detail.Contains(Text.One("app.voice.engine.fake")) && t1.Detail.Contains("token"), v.TryResult?.Detail ?? "");
         r.Check("记账了（测试副本只记不花）", app.Settings.VoiceSpend.RequestsToday(DateTimeOffset.Now) == before + 1);
         r.Check("桌宠头上说了这句", a.RecentSaid.Any(x => x.Contains("（假模型）收到")), a.LastSaid);
+        foreach (var pause in CheckAwayDuringReply(a)) yield return pause;
         app.PerformSetting(new SettingsAction.ToggleVoicePreview());
         v = app.SettingsModel.State.Voice;
         r.Check("看看会发什么：发给谁、人设、聊天，没有照片", v.Preview is { } pv && pv.Contains("claude-") == false && pv.Contains("Claude")

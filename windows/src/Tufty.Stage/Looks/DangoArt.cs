@@ -13,8 +13,11 @@ public sealed class DangoArt
     public const int Cocoa = 0x502318;
 
     readonly SKCanvas c;
-    static readonly SKPaint fill = new() { IsAntialias = true, Style = SKPaintStyle.Fill };
-    static readonly SKPaint pen = new() { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeCap = SKStrokeCap.Round, StrokeJoin = SKStrokeJoin.Round };
+    // 后台生成贴纸与舞台渲染可能同时修改颜色、笔宽和着色器，画笔只在本线程复用。
+    [ThreadStatic] static SKPaint? localFill;
+    static SKPaint fill => localFill ??= new() { IsAntialias = true, Style = SKPaintStyle.Fill };
+    [ThreadStatic] static SKPaint? localPen;
+    static SKPaint pen => localPen ??= new() { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeCap = SKStrokeCap.Round, StrokeJoin = SKStrokeJoin.Round };
 
     public DangoArt(SKCanvas c) { this.c = c; }
 

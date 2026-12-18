@@ -49,8 +49,20 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
     double Px => Main.Scale;
     /// 地面高度（任务栏大小会变，每次现查）
     double FloorY => Main.Visible.MinY;
-    bool OnFloor(PetActor a) => Math.Abs(a.Feet.Y - Screens.At(app.Desk.Screens, a.Feet).Floor) <= 1;
+    bool OnFloor(PetActor a) => Math.Abs(a.Feet.Y - Screens.AtFeet(app.Desk.Screens, a.Feet).Floor) <= 1;
     /// 自测跑的时候你可能正好不在电脑前（离开的感官会让它去睡觉），每次摆姿势前告诉它你在
+    IEnumerable<Pause> CheckAwayDuringReply(PetActor a)
+    {
+        string reply = a.LastSaid;
+        r.Check("试说完成后气泡显示实际回复", reply.Contains("（假模型）收到") && a.BubbleText == reply);
+        a.Force(PetMode.Idle);
+        a.Handle(new PetEvent.UserAway());
+        yield return Until(2, () => a.Mode == PetMode.Sleeping);
+        r.Check("离开后照常入睡，晚安不盖掉试说回复", ok && a.BubbleText == reply);
+        Here(a);
+        a.Hush();
+    }
+
     static void Here(PetActor a) => a.Handle(new PetEvent.UserBack());
     /// 测试窗口看得见的外框（桌面坐标，y 朝上）
     Box FakeFrame => Box.FromScreen(fake!.Visible);
@@ -511,6 +523,17 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         r.Check("换回原来的", app.Store.LoadSettings().ThemeID == (DPTheme.All.Any(x => x.Id == before) ? before : DPTheme.Default.Id));
     }
 
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern nint WindowFromPoint(POINT pt);
+
+    // 只核对本程序的采样行是否被覆盖，不记录其他窗口信息。
+    int PanelHits()
+    {
+        var area = app.Panel.PanelPixels;
+        return new[] { 40 * Px, area.Width / 2, area.Width - 41 * Px }.Count(x =>
+            WindowFromPoint(new POINT((int)(area.Left + x), (int)(area.Top + 8 * Px))) == app.Panel.Hwnd);
+    }
+
     /// 托盘面板（左键）：和 Mac 菜单栏面板一样。只显示不抢焦点，按钮直接调面板自己的「点了什么」，面板自己画图（不截屏）
     IEnumerable<Pause> PanelSection()
     {
@@ -642,6 +665,8 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         bool allowed = PanelWindow.GlassAllowed();
         r.Check(allowed ? "系统开着透明效果：用轻玻璃，玻璃垫在面板正下方" : "当前会话不支持玻璃：使用纯色",
                 app.Panel.UsingGlass == allowed && (!allowed || Native.GetWindow(app.Panel.Hwnd, 2 /* 下一个 */) == app.Panel.GlassHwnd));
+        var glassArea = app.Panel.PanelPixels;
+        r.Note($"玻璃取样 {glassArea}，面板命中 {PanelHits()}/3");
         var shotGlass = ScreenShot.Capture(app.Panel.PanelPixels);
         SavePng(shotGlass, "panel-glass-screen");
         app.Panel.Close();
@@ -650,11 +675,13 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         app.ShowPanel(ax, ay, focus: false);
         yield return Sleep(0.6);
         r.Check("纯色回退：没有玻璃那层", !app.Panel.UsingGlass && (app.Panel.GlassHwnd == 0 || Native.IsWindowVisible(app.Panel.GlassHwnd) == 0));
+        r.Note($"强制纯色取样 {app.Panel.PanelPixels}，面板命中 {PanelHits()}/3");
         var shotSolid = ScreenShot.Capture(app.Panel.PanelPixels);
         SavePng(shotSolid, "panel-solid-screen");
         int ry = (int)(8 * Px), rx0 = (int)(40 * Px), rx1 = (int)(app.Panel.PanelPixels.Width - 40 * Px);
         var gRow = ScreenShot.Row(shotGlass, ry, rx0, rx1);
         var sRow = ScreenShot.Row(shotSolid, ry, rx0, rx1);
+        r.Note($"取样位置一致 {glassArea == app.Panel.PanelPixels}，玻璃起伏 {gRow.Spread:F2}，纯色起伏 {sRow.Spread:F2}");
         r.Check("纯色：面板顶上一整条颜色均匀（后面的壁纸透不过来）", sRow.Spread < 3, $"起伏 {sRow.Spread:0.0}");
         if (allowed)
             r.Check("玻璃：透出后面柔化过的壁纸（和纯色不一样、颜色有起伏）",
@@ -685,12 +712,12 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         m.Perform(new PetAction.Recall(two.Id));
         r.Check("跟班不召回", stage.Follower?.PetID == two.Id && stage.Follower.Feet == followerFeet && app.Panel.IsShown);
         m.Perform(new PetAction.Recall(one.Id));
-        r.Check("召回到面板所在屏幕", app.Panel.IsShown && retained != null && Screens.At(app.Desk.Screens, retained.Feet).Handle == source);
+        r.Check("召回到面板所在屏幕", app.Panel.IsShown && retained != null && Screens.AtFeet(app.Desk.Screens, retained.Feet).Handle == source);
         foreach (var step in ContinuousPanel(one.Id, two.Id, source)) yield return step;
         app.Panel.Escape();
         r.Check("再次 Esc 关闭面板", !app.Panel.IsShown);
         app.PetsModel.Perform(new PetAction.Recall(one.Id, source));
-        r.Check("详情召回不弹主面板", !app.Panel.IsShown && retained != null && Screens.At(app.Desk.Screens, retained.Feet).Handle == source);
+        r.Check("详情召回不弹主面板", !app.Panel.IsShown && retained != null && Screens.AtFeet(app.Desk.Screens, retained.Feet).Handle == source);
         app.ShowPanel(ax, ay, focus: false);
         m.BeginSelection();
         m.Check(two.Id, false);
@@ -874,7 +901,9 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         page.CommitName("  小橘子\n", m.Opened!);
         yield return Sleep(0.3);
         r.Check("改名：存进档案，桌面上那只也改了，说「以后叫我……」", app.Store.Profile(one.Id)?.Name == "小橘子" && a1.Name == "小橘子"
-                && a1.LastSaid == Text.One("app.say.renamed", ("名字", "小橘子")) && !page.IsEditing, app.Store.Profile(one.Id)?.Name ?? "");
+                && a1.LastSaid == Text.One("app.say.renamed", ("名字", "小橘子")) && !page.IsEditing,
+                $"存档匹配={app.Store.Profile(one.Id)?.Name == "小橘子"} 桌面匹配={a1.Name == "小橘子"} 编辑中={page.IsEditing} 状态={a1.Mode}");
+        r.Check("改名确认仍显示在气泡中", a1.BubbleText == Text.One("app.say.renamed", ("名字", "小橘子")));
         r.Check("刷新后详情里是新名字", m.Opened?.Name == "小橘子");
         page.BeginRename(one.Id);
         page.CommitName(" \n ", m.Opened!);
@@ -1136,8 +1165,11 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
             app.PetsWin.Close();
         }
 
+        foreach (var pause in PhotoUpgradeSection(made.Id, photo, bad)) yield return pause;
+
         // 没有原图的老桌宠：不能重新修图
         var legacy = Make("老桌宠", new SKColor(0x90, 0xC0, 0x90));
+        r.Check("无本机原图不升级", !app.QueueUpgrade(legacy));
         r.Check("没有原图的：不显示「调整抠图」，点了也不开", app.PetInfos().First(i => i.Id == legacy.Id).CanEditCutout == false);
         app.PetsModel.Perform(new PetAction.EditCutout(legacy.Id));
         r.Check("（不开向导）", app.CreateWin == null);
@@ -1793,6 +1825,12 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         yield return Until(4, () => t.BubbleText == null);
         yield return Sleep(0.4);
         TagShot("跟班-坐着", t, home);
+
+        // 重现起点正好在指针避让矩形左上角的情况。只移动自测角色。
+        double clearance = (Tagalong.TipMargin + 6) * t.Motion.Unit;
+        t.Motion.Place(home + new Vec(-t.Motion.Size.X / 2 - clearance, clearance), app.Now);
+        yield return Until(5, () => t.Motion.Pose == TagPose.Sit && (t.Feet - t.Motion.Spot(home)).Length < 1);
+        r.Check("从左上绕行拐角追到右下并坐稳", ok && !t.BodyRect.Inset(-9 * Px, -9 * Px).Contains(home));
 
         // 指针划过去：跑（远了冲刺）
         var to = new Vec(vf.MinX + vf.Width * 0.25, vf.MidY);

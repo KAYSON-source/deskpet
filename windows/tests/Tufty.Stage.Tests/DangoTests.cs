@@ -119,10 +119,10 @@ public class DangoTests
         var holding = Pose(PetMode.Idle, 2.4);
         holding.Holding = PropKind.Fan;
         Assert.Equal(0, DangoMotion.Attention(holding));
-        // 几只错开：Variant 不同的晚 0.65 秒
+        // 沿用眨眼偏移错开，不能让动作变体重置个体相位。
         var other = Pose(PetMode.Idle, 1.2);
-        other.Variant = 1;
-        Assert.True(DangoMotion.Attention(other) > 0);
+        other.BlinkSeed = 1.2;
+        Assert.True(DangoMotion.Attention(other) > .99);
         Assert.Equal(0, DangoMotion.Attention(Pose(PetMode.Idle, 1.2)));
     }
 
@@ -187,6 +187,27 @@ public class DangoTests
                 Assert.True(left < maxX && right > minX && top < maxY && bottom > minY, $"{raw} {mode} {frame}：点得到的地方和画的不重叠");
             }
         }
+    }
+
+    [Fact]
+    public void ParallelRenderMatchesSerialPixels()
+    {
+        static byte[] Render(PetStyle style)
+        {
+            using var look = new DangoLook(style);
+            using var s = SKSurface.Create(new SKImageInfo(400, 400));
+            s.Canvas.Clear(SKColors.Transparent);
+            look.Draw(s.Canvas, new SKPoint(200, 350), 1, Pose(PetMode.Idle, 5));
+            using var img = s.Snapshot();
+            using var data = img.Encode(SKEncodedImageFormat.Png, 100);
+            return System.Security.Cryptography.SHA256.HashData(data.AsSpan());
+        }
+        var expected = Styles.Select(Render).ToArray();
+        Parallel.For(0, 24, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i =>
+        {
+            int index = i % Styles.Length;
+            Assert.Equal(expected[index], Render(Styles[index]));
+        });
     }
 
     /// 不同缩放（屏幕 DPI）重画时换一套贴图，旧的释放；换回来画得一样

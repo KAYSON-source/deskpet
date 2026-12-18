@@ -65,7 +65,7 @@ public sealed class ChibiPalette
             case ChibiOutfit.Tracksuit:   // 小白鞋
                 Shoe = new Rgb(0.97, 0.97, 0.96).Sk(); ShoeLine = new Rgb(0.58, 0.60, 0.64).Sk(); break;
             default:
-                Shoe = new Rgb(0.32, 0.26, 0.27).Sk(); ShoeLine = new Rgb(0.2, 0.16, 0.17).Sk(); break;
+                Shoe = new Rgb(1, .96, .89).Sk(); ShoeLine = new Rgb(.53, .38, .29).Sk(); break;
         }
         Cord = lum > 0.78 ? shirt.Scaled(0.55).Sk() : Tone.Gray(0.97);
         // 领带和外套颜色太接近（藏青衬衫配藏青西装）就把领带调亮，免得看不见
@@ -82,6 +82,7 @@ public sealed class ChibiPalette
 /// 圆滚滚的上衣、短手短脚、圆头鞋，外面一圈和照片头一样的白色贴纸描边。身材、关节位置都一样，所以动作通用
 public sealed class ChibiLook : IPetLook
 {
+    PoseBlend<(ChibiPose body, double tilt, double bob, double headDY, double lean, double sideAngle, double hitOffset)> transition;
     // 尺寸
     public const float HemY = 20;            // 衣服下摆（下面露出一截裤腿）
     public const float TopY = 57;            // 领口（会被头挡住）
@@ -92,7 +93,9 @@ public sealed class ChibiLook : IPetLook
     public const double NeckY = 50;
 
     readonly ChibiPalette pal;
+    readonly SKPath torso = TorsoPath();
     readonly HeadArt head;
+    readonly int[] sources = [0, 1, 2, 3, 3];
     readonly StickerParts parts;          // 从后往前：左腿、右腿、身体、左手、右手
     readonly Figure figure;
     readonly SKMatrix[] place = new SKMatrix[5];
@@ -101,21 +104,19 @@ public sealed class ChibiLook : IPetLook
     public ChibiLook(SKImage? headImage, ChibiPalette palette, FaceFrames? face = null)
     {
         pal = palette;
-        head = new HeadArt(headImage, face);
-        var torso = TorsoPath();
+        head = new HeadArt(headImage, face, 98, 96);
         var legL = new Leg(-1); var legR = new Leg(1);
-        var armL = new Arm(); var armR = new Arm();
         // 身体是按脚底坐标画的，换成以支点（下摆中心）为原点
         var torsoAtPivot = Shift(torso, 0, -HemY);
         parts = new StickerParts(
             new StickerParts.Part(legL.Parts, c => DrawLeg(legL, c)),
             new StickerParts.Part(legR.Parts, c => DrawLeg(legR, c)),
             new StickerParts.Part([torsoAtPivot], c => { c.Translate(0, -HemY); DrawTorso(torso, c); }),
-            new StickerParts.Part(armL.Parts, c => DrawArm(armL, c)),
-            new StickerParts.Part(armR.Parts, c => DrawArm(armR, c)));
+            ArmPart(Hand.Rest), ArmPart(Hand.Grip), ArmPart(Hand.Open)) { Photo = true };
+        parts.PreparePhoto();
         var ink = InkBounds(new ChibiPose());
         ink.Inflate(-5, -5);
-        figure = new Figure(head.Image, head.Rect(NeckY), ink);
+        figure = new Figure(head.Image, head.Rect(NeckY), ink, 17);
     }
 
     /// 某种 Q版造型、某张照片的颜色
@@ -125,6 +126,8 @@ public sealed class ChibiLook : IPetLook
             return new(headImage, new ChibiPalette(ChibiOutfit.Suit, new Rgb(0.20, 0.23, 0.31), Tone.IsNeutral(shirt) ? new Rgb(0.80, 0.25, 0.27) : shirt, skin), face);
         if (style == PetStyle.Uniform)
             return new(headImage, new ChibiPalette(ChibiOutfit.Tracksuit, new Rgb(0.97, 0.97, 0.96), new Rgb(0.20, 0.36, 0.72), skin), face);
+        double spread = Math.Max(shirt.R, Math.Max(shirt.G, shirt.B)) - Math.Min(shirt.R, Math.Min(shirt.G, shirt.B));
+        if (spread < .13) shirt = Tone.Mix(shirt, new Rgb(.57, .71, .87), .84);
         return new(headImage, new ChibiPalette(ChibiOutfit.Hoodie, shirt, shirt, skin), face);
     }
 
@@ -140,6 +143,7 @@ public sealed class ChibiLook : IPetLook
     public void Dispose()
     {
         parts.Dispose();
+        torso.Dispose();
         head.Dispose();
     }
 
@@ -155,7 +159,7 @@ public sealed class ChibiLook : IPetLook
         place[0] = Rot(HipPivot(-1, p.LiftL), p.LegL).PreConcat(SKMatrix.CreateScale(1, (float)p.LegSYL));
         place[1] = Rot(HipPivot(1, p.LiftR), p.LegR).PreConcat(SKMatrix.CreateScale(1, (float)p.LegSYR));
         place[3] = Rot(ShoulderPivot(-1, p.TorsoSY), p.ArmL);
-        place[4] = Rot(ShoulderPivot(1, p.TorsoSY), p.ArmR);
+        place[4] = Rot(ShoulderPivot(1, p.TorsoSY), p.ArmR).PreConcat(SKMatrix.CreateScale(-1, 1));
         shown[0] = shown[1] = shown[2] = !p.BodyHidden;
         shown[3] = shown[4] = true;
     }
@@ -175,9 +179,10 @@ public sealed class ChibiLook : IPetLook
             foreach (var q in leg.Parts) { r.Union(t.MapRect(q.Bounds)); q.Dispose(); }
         }
         foreach (var (side, angle) in new[] { (-1.0, p.ArmL), (1.0, p.ArmR) })
+        foreach (var shape in Enum.GetValues<Hand>())
         {
-            var arm = new Arm();
-            var t = Rot(ShoulderPivot(side, p.TorsoSY), angle);
+            var arm = new Arm(shape);
+            var t = Rot(ShoulderPivot(side, p.TorsoSY), angle).PreConcat(SKMatrix.CreateScale((float)-side, 1));
             foreach (var q in arm.Parts) { r.Union(t.MapRect(q.Bounds)); q.Dispose(); }
         }
         float grow = (float)(StickerArt.Outline + StickerArt.ShadowRadius * 2);
@@ -198,9 +203,10 @@ public sealed class ChibiLook : IPetLook
     public void Draw(SKCanvas c, SKPoint feet, double unit, in RigState s)
     {
         double t = s.T;
-        double br = Math.Sin(t * 2.4);   // 呼吸
+        double br = Math.Sin(s.BreathTime * 2.4);   // 呼吸
         var p = new ChibiPose();
         double legA = 0, tilt = 0, bob = 0, headDY = 0, walkLean = 0, lean = 0;
+        double sideAngle = 0;
         var turn = SKMatrix.Identity;      // 侧躺 / 打滚：整个身体绕中心转
         bool legsShown = false;            // 身子藏起来时腿还要露出来（趴着翘脚）
 
@@ -212,12 +218,16 @@ public sealed class ChibiLook : IPetLook
                 break;
             case PetMode.Walking:
             {
-                double w = Math.Sin(s.WalkPhase);
+                double w = Math.Sin(s.WalkPhase) * s.Ease(.14);
                 // 两条腿轮流抬起（正面视角下比剪刀式摆腿自然，不会交叉）
-                p.LiftL = Math.Max(0, w) * 7; p.LiftR = Math.Max(0, -w) * 7;
+                p.LiftL = Math.Max(0, w) * Math.Abs(w) * 8; p.LiftR = Math.Max(0, -w) * Math.Abs(w) * 8;
                 walkLean = -s.Facing * 0.12;
-                p.ArmL = -0.12 - w * 0.45; p.ArmR = 0.12 - w * 0.45;
-                bob = Math.Abs(w) * 3;
+                double arm = Math.Sin(s.WalkPhase - .20) * s.Ease(.14);
+                p.ArmL = -.15 + arm * .46; p.ArmR = .15 + arm * .46;
+                lean = -w * .055;
+                p.TorsoSY = 1 + .045 * w * w;
+                headDY = 2.6 * w * w;
+                bob = .6 * w * w;
                 tilt = -s.Facing * 0.07 + w * 0.03;
                 break;
             }
@@ -233,27 +243,28 @@ public sealed class ChibiLook : IPetLook
                 double w = Math.Sin(t * 10);
                 legA = w * 0.35 + s.Swing * 0.5;
                 p.ArmL = -2.3 + w * 0.35; p.ArmR = 2.3 + w * 0.35;
-                tilt = -s.Swing * 0.35;
+                lean = -s.Swing * .15; tilt = s.Swing * .09;
                 break;
             }
             case PetMode.Falling:
             {
                 double w = Math.Sin(t * 14);
                 p.ArmL = -2.1 + w * 0.2; p.ArmR = 2.1 - w * 0.2; legA = -0.25;
+                lean = -s.Swing * .15; tilt = s.Swing * .09;
                 break;
             }
             case PetMode.Eating:
             {
                 double k = Math.Abs(Math.Sin(s.ModeTime * 13));
                 headDY = -k * 5;
-                p.ArmL = 1.15 + k * 0.12; p.ArmR = -1.15 - k * 0.12;     // 两只手捧在胸前
+                p.ArmL = EatingAngle(k); p.ArmR = -p.ArmL;     // 两只手捧在胸前
                 tilt = Math.Sin(s.ModeTime * 6) * 0.05;
                 break;
             }
             case PetMode.Happy:
             {
                 double w = Math.Sin(t * 12);
-                p.ArmL = -2.5 + w * 0.35; p.ArmR = 2.5 + w * 0.35;
+                p.ArmL = -1.8 + w * .18; p.ArmR = 1.8 + w * .18;
                 tilt = Math.Sin(t * 9) * 0.13;
                 bob = Math.Abs(Math.Sin(t * 9)) * 7;
                 break;
@@ -323,7 +334,7 @@ public sealed class ChibiLook : IPetLook
                 else
                 {
                     // 侧躺：整个人往脸朝的那边倒下，两条腿轮流蹬一蹬
-                    turn = figure.Grounded(s.Facing * (Math.PI / 2) * e);
+                    sideAngle = s.Facing * (Math.PI / 2) * e;
                     double k = Math.Sin(t * 2.6);
                     legA = k * 0.25 * e;
                     p.ArmL = -0.5 - br * 0.05; p.ArmR = 0.9;
@@ -352,6 +363,8 @@ public sealed class ChibiLook : IPetLook
             }
         }
 
+        tilt -= .14 * s.Look.X;
+        headDY += 3.6 * s.Look.Y;
         p.LegL += legA + walkLean; p.LegR += -legA + walkLean;
         // 拿着道具：左手扇扇子、右手举牌、两只手捧着文件 / 书、敲键盘
         switch (s.Holding)
@@ -361,6 +374,36 @@ public sealed class ChibiLook : IPetLook
             case PropKind.File or PropKind.Book: p.ArmL = 1.1; p.ArmR = -1.1; break;
             case PropKind.Keyboard: p.ArmL = 0.6 + Math.Sin(t * 17) * 0.14; p.ArmR = -0.6 + Math.Sin(t * 17 + 1.7) * 0.14; break;
         }
+        var gesture = s.QuietGesture;
+        tilt += .115 * gesture.Turn;
+        headDY += 3.5 * gesture.Lift;
+        p.ArmL -= .26 * gesture.Lift;
+        p.ArmR += .26 * gesture.Lift;
+        // 命中区只跟随趴下时的下移，不能在换状态时突然套用坐姿或步态的位移。
+        double hitOffset = s.Mode is PetMode.Lying or PetMode.Rolling ? bob : 0;
+        (p, tilt, bob, headDY, lean, sideAngle, hitOffset) = transition.Sample(s,
+            (p, tilt, bob, headDY, lean, sideAngle, hitOffset), static (a, b, k) =>
+        {
+            double Mix(double x, double y) => x + (y - x) * k;
+            var body = b.body;
+            body.LegL = Mix(a.body.LegL, b.body.LegL);
+            body.LegR = Mix(a.body.LegR, b.body.LegR);
+            body.LiftL = Mix(a.body.LiftL, b.body.LiftL);
+            body.LiftR = Mix(a.body.LiftR, b.body.LiftR);
+            body.ArmL = Mix(a.body.ArmL, b.body.ArmL);
+            body.ArmR = Mix(a.body.ArmR, b.body.ArmR);
+            body.TorsoSY = Mix(a.body.TorsoSY, b.body.TorsoSY);
+            body.LegSYL = Mix(a.body.LegSYL, b.body.LegSYL);
+            body.LegSYR = Mix(a.body.LegSYR, b.body.LegSYR);
+            if (k < .4) body.BodyHidden = a.body.BodyHidden;
+            return (body, Mix(a.tilt, b.tilt),
+                    Mix(a.bob, b.bob),
+                    Mix(a.headDY, b.headDY),
+                    Mix(a.lean, b.lean),
+                    Mix(a.sideAngle, b.sideAngle), Mix(a.hitOffset, b.hitOffset));
+        });
+        if (sideAngle != 0) turn = figure.Grounded(sideAngle);
+        if (p.BodyHidden) legsShown = true;
         Pose(p);
         if (legsShown) shown[0] = shown[1] = true;
 
@@ -374,9 +417,12 @@ public sealed class ChibiLook : IPetLook
             .PreConcat(SKMatrix.CreateRotation((float)lean))
             .PreConcat(SKMatrix.CreateScale((float)(2 - s.Squash), (float)s.Squash));
         Root = root;
-        parts.Draw(c, root, place, shown, unit);
+        var (left, right) = Hands(s);
+        sources[3] = 3 + (int)left;
+        sources[4] = 3 + (int)right;
+        parts.Draw(c, root, place, shown, unit, sources: sources);
         head.Draw(c, root, NeckY + headDY, tilt, unit, s);
-        tilted = s.Mode is PetMode.Lying or PetMode.Rolling ? SKMatrix.CreateTranslation(0, (float)bob).PreConcat(turn) : SKMatrix.Identity;
+        tilted = SKMatrix.CreateTranslation(0, (float)hitOffset).PreConcat(turn);
     }
 
     // MARK: 上衣
@@ -414,13 +460,16 @@ public sealed class ChibiLook : IPetLook
             default: DrawHoodieFront(box, c); break;
         }
         // 头在肩膀上投下的软影子
-        StickerArt.NeckShadow(c, new SKPoint(0, maxY + 1));
+        StickerArt.NeckShadow(c, new SKPoint(0, ShoulderY + 5), photo: true);
         c.Restore();
 
         StickerArt.Stroke(c, torso, pal.ShirtLine);
 
+        if (pal.Outfit == ChibiOutfit.Suit)
+            StickerArt.FillOval(c, SKRect.Create(2.6f, 25.5f, 3.1f, 3.1f), new SKColor(237, 189, 115));
         if (pal.Outfit == ChibiOutfit.Hoodie)
         {
+            PhotoDetails.Star(c);
             // 两根帽绳，从下巴底下垂下来
             foreach (float x in new[] { -5.5f, 5.5f })
             {
@@ -433,9 +482,20 @@ public sealed class ChibiLook : IPetLook
     /// 卫衣：罗纹下摆 + 袋鼠口袋
     void DrawHoodieFront(SKRect box, SKCanvas c)
     {
+        using var rim = StickerArt.Path(p =>
+        {
+            p.MoveTo(-21, 46);
+            p.QuadTo(-15, 57, 0, 46);
+            p.QuadTo(15, 56, 21, 46);
+        });
+        StickerArt.Stroke(c, rim, pal.ShirtLine, 8);
+        StickerArt.Stroke(c, rim, pal.ShirtTop, 6);
+        StickerArt.Stroke(c, rim, SKColors.White.WithAlpha(71), 1.6f);
         float minY = box.Top;
         StickerArt.FillRect(c, SKRect.Create(box.Left, minY - 1, box.Width, HemY + 5 - minY + 1), pal.ShirtRib);
         StickerArt.Lines(c, pal.ShirtLine.WithAlpha(A(0.55)), 1, (box.Left, HemY + 5, box.Right, HemY + 5));
+        for (int x = -21; x <= 21; x += 3)
+            StickerArt.FillRect(c, SKRect.Create(x, 20, 1, 4), pal.ShirtLine.WithAlpha(61));
         float py = HemY + 6.5f, ph = 11, pw = 15, pt = 11;
         using var pocket = StickerArt.Path(b =>
         {
@@ -457,7 +517,16 @@ public sealed class ChibiLook : IPetLook
         using (var shirt = StickerArt.Path(b => { b.MoveTo(-12, top); b.LineTo(0, vBottom); b.LineTo(12, top); b.Close(); }))
             StickerArt.Fill(c, shirt, pal.Inner);
         // 领带：领结 + 往下变宽、尖头
-        const float knotY = 49;
+        foreach (int side in new[] { -1, 1 })
+        {
+            using var collar = StickerArt.Path(b =>
+            {
+                b.MoveTo(0, 50); b.LineTo(side * 10, 56); b.LineTo(side * 6, 44); b.Close();
+            });
+            StickerArt.Fill(c, collar, SKColors.White);
+            StickerArt.Stroke(c, collar, pal.InnerLine, .65f);
+        }
+        const float knotY = 46;
         using var knot = StickerArt.Path(b =>
         {
             b.MoveTo(-2.6f, knotY + 3.6f); b.LineTo(2.6f, knotY + 3.6f);
@@ -528,6 +597,16 @@ public sealed class ChibiLook : IPetLook
         StickerArt.FillRect(c, SKRect.Create(minX, minY - 1, box.Width, HemY + 4.5f - minY + 1), pal.Accent);
         // 拉链
         StickerArt.Lines(c, pal.ShirtLine, 1.1f, (0, maxY, 0, minY - 1));
+        foreach (int side in new[] { -1, 1 })
+        {
+            using var collar = StickerArt.Path(b =>
+            {
+                b.MoveTo(side * 3, 48);
+                b.QuadTo(side * 9, 48, side * 14, 52);
+            });
+            StickerArt.Stroke(c, collar, pal.AccentLine, 6);
+            StickerArt.Stroke(c, collar, pal.Accent, 4.5f);
+        }
         // 拉链头
         using var pull = StickerArt.RoundRect(-1.6f, 40, 3.2f, 5.2f, 1.2f);
         StickerArt.Fill(c, pull, Tone.Gray(0.78));
@@ -569,7 +648,17 @@ public sealed class ChibiLook : IPetLook
 
         StickerArt.Fill(c, l.Shoe, pal.Shoe);
         var sb = l.Shoe.Bounds;
-        if (pal.Outfit == ChibiOutfit.Tracksuit)
+        if (pal.Outfit == ChibiOutfit.Hoodie)
+        {
+            c.Save();
+            c.ClipPath(l.Shoe, antialias: true);
+            var edge = pal.ShoeLine.WithAlpha(82);
+            StickerArt.FillRect(c, SKRect.Create(sb.Left, sb.Top, sb.Width, 2.8f), edge);
+            foreach (float x in new[] { -2f, 1f })
+                StickerArt.FillRect(c, SKRect.Create(sb.MidX + x, sb.Top + 4.5f, 1.2f, 3.5f), edge);
+            c.Restore();
+        }
+        else if (pal.Outfit == ChibiOutfit.Tracksuit)
         {
             // 小白鞋：鞋底一道色边
             c.Save();
@@ -588,11 +677,85 @@ public sealed class ChibiLook : IPetLook
     // MARK: 手臂
 
     /// 一只手臂，原点 = 肩膀
+    internal enum Hand { Rest, Grip, Open }
+
+    internal static (Hand Left, Hand Right) Hands(in RigState s) => s.Holding switch
+    {
+        PropKind.Fan => (Hand.Grip, Hand.Rest),
+        PropKind.Sign => (Hand.Rest, Hand.Grip),
+        PropKind.Book or PropKind.File => (Hand.Grip, Hand.Grip),
+        PropKind.Keyboard => (Hand.Open, Hand.Open),
+        _ => s.Mode switch
+        {
+            PetMode.Eating or PetMode.Rolling => (Hand.Grip, Hand.Grip),
+            PetMode.Happy or PetMode.Excited or PetMode.Stretching or PetMode.Dragging or PetMode.Falling
+                => (Hand.Open, Hand.Open),
+            PetMode.Docked when s.Reveal > .5 => s.Facing < 0 ? (Hand.Open, Hand.Rest) : (Hand.Rest, Hand.Open),
+            _ => (Hand.Rest, Hand.Rest)
+        }
+    };
+
+    // 保留咀嚼摆幅，在最高点也给镜像双拳和轮廓线留出间距。
+    internal static double EatingAngle(double chew) => .49 + chew * .09;
+    internal const float HandLineWidth = 1.1f;
+
+    internal static SKPath HandPath(Hand shape) => StickerArt.Path(b =>
+    {
+        b.MoveTo(-4, -14);
+        switch (shape)
+        {
+            case Hand.Rest:
+                b.QuadTo(-6, -18, -5, -22);
+                b.QuadTo(-3, -29, 4, -23);
+                b.QuadTo(9, -22, 5, -18);
+                break;
+            case Hand.Grip:
+                b.QuadTo(-7, -17, -6, -21);
+                b.QuadTo(-5, -26, 1, -25);
+                b.QuadTo(6, -25, 5, -22);
+                b.QuadTo(9, -20, 5, -17);
+                break;
+            case Hand.Open:
+                b.QuadTo(-6, -17, -6, -21);
+                b.QuadTo(-7, -29, -3, -24);
+                b.QuadTo(-2, -31, 0, -25);
+                b.QuadTo(2, -30, 3, -24);
+                b.QuadTo(6, -27, 5, -21);
+                b.QuadTo(10, -18, 6, -17);
+                break;
+        }
+        b.QuadTo(5, -16, 4, -14);
+        b.Close();
+    });
+
+    StickerParts.Part ArmPart(Hand shape)
+    {
+        var arm = new Arm(shape);
+        return new(arm.Parts, c => DrawArm(arm, shape, c));
+    }
+
+    void DrawHand(SKCanvas c, SKPath hand, Hand shape)
+    {
+        StickerArt.Fill(c, hand, pal.Skin);
+        StickerArt.Gradient(c, hand, SKColors.White.WithAlpha(64), new SKColor(255, 82, 51, 33));
+        StickerArt.Stroke(c, hand, pal.SkinLine, HandLineWidth);
+        using var fold = StickerArt.Path(b =>
+        {
+            b.MoveTo(5, -21);
+            b.QuadTo(2, -22, shape == Hand.Grip ? -1 : 3, -19);
+            if (shape != Hand.Grip) return;
+            b.MoveTo(-2, -24.6f); b.LineTo(-2, -22.6f);
+            b.MoveTo(1, -24.6f); b.LineTo(1, -22.6f);
+        });
+        StickerArt.Stroke(c, fold, pal.SkinLine, .85f);
+        StickerArt.FillOval(c, SKRect.Create(-4, -21, 1.6f, 2.6f), SKColors.White.WithAlpha(153));
+    }
+
     sealed class Arm
     {
         public readonly SKPath Sleeve, Hand;
         public SKPath[] Parts => [Sleeve, Hand];
-        public Arm()
+        public Arm(Hand shape)
         {
             // 袖子：从肩膀往下，末端稍细
             Sleeve = StickerArt.Path(b =>
@@ -603,33 +766,40 @@ public sealed class ChibiLook : IPetLook
                 b.QuadTo(0, -19, -5.2f, -16);
                 b.Close();
             });
-            Hand = StickerArt.Oval(-6.25f, -26, 12.5f, 12.5f);
+            Hand = HandPath(shape);
         }
     }
 
-    void DrawArm(Arm a, SKCanvas c)
+    void DrawArm(Arm a, Hand shape, SKCanvas c)
     {
-        StickerArt.Fill(c, a.Sleeve, pal.ShirtBottom);
+        DrawHand(c, a.Hand, shape);
+        StickerArt.Gradient(c, a.Sleeve, pal.ShirtTop, pal.ShirtBottom);
         switch (pal.Outfit)
         {
             case ChibiOutfit.Tracksuit:
-                // 袖子上半截是色块，中间一道白条
+                // 袖子上半截是色块，中间两道白条
                 c.Save();
                 c.ClipPath(a.Sleeve, antialias: true);
-                StickerArt.FillRect(c, SKRect.Create(-8, -9, 16, 18), pal.Accent);
-                StickerArt.Lines(c, pal.Inner, 1.6f, (0, 6, 0, -18));
+                StickerArt.FillRect(c, SKRect.Create(-8, -13, 16, 22), pal.Accent);
+                StickerArt.Lines(c, pal.Inner, 1.6f, (-1.8f, 6, -1.8f, -13), (1.8f, 6, 1.8f, -13));
                 c.Restore();
                 break;
             case ChibiOutfit.Suit:
                 // 袖口露一点白衬衫
                 c.Save();
                 c.ClipPath(a.Sleeve, antialias: true);
-                StickerArt.FillRect(c, SKRect.Create(-8, -20, 16, 5.2f), pal.Inner);
+                StickerArt.FillRect(c, SKRect.Create(-8, -19, 16, 7), pal.Inner);
+                c.Restore();
+                break;
+            default:
+                c.Save();
+                c.ClipPath(a.Sleeve, antialias: true);
+                StickerArt.FillRect(c, SKRect.Create(-9, -17, 18, 6), pal.ShirtRib);
+                for (int x = -4; x <= 4; x += 2)
+                    StickerArt.FillRect(c, SKRect.Create(x, -15, .6f, 4), pal.ShirtLine.WithAlpha(82));
                 c.Restore();
                 break;
         }
         StickerArt.Stroke(c, a.Sleeve, pal.ShirtLine);
-        StickerArt.Fill(c, a.Hand, pal.Skin);
-        StickerArt.Stroke(c, a.Hand, pal.SkinLine);
     }
 }
