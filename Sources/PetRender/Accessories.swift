@@ -444,6 +444,9 @@ package struct AccessoryFit: Equatable {
         }
     }
 
+    // 父图层坐标，包含佩戴角度，不能用未旋转的 bounds 代替。
+    var hatFrame: CGRect? { hat.isHidden ? nil : hat.frame }
+
     var shown: Outfit {
         Outfit(hat: hat.isHidden ? nil : key?.2.hat, glasses: glasses.isHidden ? nil : key?.2.glasses,
                neck: neck.isHidden ? nil : key?.2.neck)

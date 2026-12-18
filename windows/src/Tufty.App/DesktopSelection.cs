@@ -109,7 +109,6 @@ sealed partial class TuftyApp
         if (Desk.RefreshScreens(out bool available)) Stage.ScreensChanged();
         if (!available) return;
         if (RecallTarget.Resolve(Desk.Screens, request.Display, source, Desk.Cursor, request.Pointer, actor.Scale) is not { } point) return;
-        Panel.Close();
         actor.Recall(point);
     }
 }

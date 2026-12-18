@@ -15,6 +15,7 @@ public interface IPointerSource
 {
     /// 这一帧的指针。按了什么只给一次
     PointerInput Read(double now);
+    void Interrupt() { }
     /// 不用了
     void Stop();
 }
@@ -23,18 +24,40 @@ public interface IPointerSource
 /// 一帧之间按下又松开的那种快速点击，靠系统记的「上次读之后按过」补上
 public sealed class SystemPointer : IPointerSource
 {
-    bool leftWas, rightWas;
+    bool leftWas, rightWas, resync;
+    public void Interrupt()
+    {
+        resync = true;
+        lastDown = double.NegativeInfinity;
+    }
     double lastDown = double.NegativeInfinity;
     Vec lastDownAt;
     readonly List<PointerClick> pending = [];
 
     public PointerInput Read(double now)
     {
-        var at = Cursor();
+        var cursor = Win32Desktop.ReadCursor();
         bool swap = Native.GetSystemMetrics(Native.SM_SWAPBUTTON) != 0;      // 左撇子把左右键对调了
         short l = Native.GetAsyncKeyState(swap ? Native.VK_RBUTTON : Native.VK_LBUTTON);
         short r = Native.GetAsyncKeyState(swap ? Native.VK_LBUTTON : Native.VK_RBUTTON);
+        return Sample(now, cursor, l, r);
+    }
+
+    internal PointerInput Sample(double now, Vec? cursor, short l, short r)
+    {
+        if (cursor is not { } at)
+        {
+            Interrupt();
+            return PointerInput.Missing;
+        }
         bool left = (l & 0x8000) != 0, right = (r & 0x8000) != 0;
+        // 丢弃间隔内 GetAsyncKeyState 的低位和仍按住的键，直到全部松开。
+        if (resync)
+        {
+            resync = left || right;
+            leftWas = left; rightWas = right;
+            return new PointerInput(at);
+        }
         pending.Clear();
         if (!leftWas && (left || (l & 1) != 0))
         {
@@ -50,8 +73,6 @@ public sealed class SystemPointer : IPointerSource
         leftWas = left; rightWas = right;
         return new PointerInput(at, pending.ToArray(), left);
     }
-
-    static unsafe Vec Cursor() { POINT p; Native.GetCursorPos(&p); return Box.FromScreen(p); }
 
     public void Stop() { }
 }
@@ -71,6 +92,14 @@ public sealed class TagalongActor : IPetWindowEvents, IDisposable
     IPointerSource pointer;
     /// 这一帧指针尖在哪（气泡要让开箭头）
     Vec? tip;
+    bool interrupted;
+    void Interrupt()
+    {
+        interrupted = true;
+        tip = null;
+        Motion.Interrupt();
+        pointer.Interrupt();
+    }
     /// 缩小到多少（相对团子原大小 = 桌宠大小 × 跟班大小的系数）
     public double Scale { get; private set; }
     /// 这块屏幕的缩放（一个点几个像素）
@@ -172,6 +201,7 @@ public sealed class TagalongActor : IPetWindowEvents, IDisposable
 
     public void Hide()
     {
+        Interrupt();
         if (!Shown) return;
         Shown = false;
         Hush();
@@ -200,13 +230,23 @@ public sealed class TagalongActor : IPetWindowEvents, IDisposable
     {
         PollSettings(now);
         var input = pointer.Read(now);
+        if (!input.Valid || RecallTarget.PointerScreen(ground, input.Location) is not { } screen)
+        {
+            Interrupt();
+            return;
+        }
+        if (interrupted)
+        {
+            interrupted = input.ButtonDown;
+            input = new PointerInput(input.Location);
+        }
         tip = input.Location;
         // 长度按指针所在那块屏幕的缩放算（跨屏幕时跟着变）
-        px = Screens.At(ground, input.Location).Scale;
+        px = screen.Scale;
         Motion.Unit = px;
         Motion.CursorSize = new Vec(17 * px * cursorK, 24 * px * cursorK);
         UpdateSize();
-        var events = Motion.Step(dt, now, input, ground.Select(s => s.Visible).ToList());
+        var events = Motion.Step(dt, now, input, ground.Select(s => s.Visible).ToList(), screen.Visible);
         foreach (var e in events) React(e, now);
         bubble.Tick(desk.Now, dt);
         foreach (var p in particles) p.Age += dt;

@@ -128,7 +128,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
     /// 去当跟班：拿走桌面上的窗口。拖着的时候先松手
     internal void StartFollowing(TagalongActor t)
     {
-        if (brain.Mode == PetMode.Dragging) EndDrag(desk.Cursor);
+        if (brain.Mode == PetMode.Dragging) CancelDrag();
         tagalong = t;
         IsFollowing = true;
         bubble.Hide();
@@ -188,7 +188,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
     internal void Conceal()
     {
         if (IsConcealed) return;
-        if (brain.Mode == PetMode.Dragging) EndDrag(desk.Cursor);   // 拖着的时候被隐藏：先松手
+        if (brain.Mode == PetMode.Dragging) CancelDrag();   // 拖着的时候被隐藏：先松手
         IsConcealed = true;
         bubble.Hide();
         window.Hide();
@@ -463,7 +463,14 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
         if (IsConcealed) return;
         if (IsFollowing) { FollowTick(dt, now); return; }
         var mouse = desk.Cursor;
-        bool over = UpdateMouse(mouse, dt);
+        bool valid = RecallTarget.PointerScreen(stage.Ground, mouse) != null;
+        bool over = valid && UpdateMouse(mouse.GetValueOrDefault(), dt);
+        if (!valid)
+        {
+            mouseNear = false;
+            window.ClickThrough = brain.Mode != PetMode.Dragging;
+            rub.Update(default, false, dt);
+        }
 
         var screen = CurrentScreen();
         var vf = screen.Visible;
@@ -474,7 +481,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
             Area = new RectD(vf.MinX, vf.MinY, vf.Width, vf.Height),
             FoodAvailable = food != null,
             MouseOverPet = over,
-            MouseNearPet = brain.Mode == PetMode.Docked && MouseNearDocked(mouse),
+            MouseNearPet = valid && brain.Mode == PetMode.Docked && MouseNearDocked(mouse.GetValueOrDefault()),
             Span = body.Perch is { } p ? (p.MinX, p.MaxX) : null,
             JumpTarget = brain.Mode == PetMode.Idle && body.JumpTarget(platforms, screen) is { } jt ? new PointD(jt.X, jt.Y) : null,
             SleepSpot = SleepSpot,
@@ -565,7 +572,7 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
     void IPetWindowEvents.MouseDown(Vec at) => BeginDrag(at);
     void IPetWindowEvents.MouseMoved(Vec at) => DragMoved(at);
     void IPetWindowEvents.MouseUp(Vec at) => EndDrag(at);
-    void IPetWindowEvents.MouseLost() => EndDrag(desk.Cursor);
+    void IPetWindowEvents.MouseLost() => CancelDrag();
     void IPetWindowEvents.RightClick(Vec at) => stage.ShowMenu(this, at);
     void IPetWindowEvents.DoubleClick(Vec at) => stage.OpenChat(this);
 
@@ -581,6 +588,15 @@ public sealed class PetActor : IPetWindowEvents, IFileDrops, IDisposable
         if (brain.Mode != PetMode.Dragging) return;
         body.DragMoved(m, desk.Now);
         Render();
+    }
+
+    // 丢失捕获时没有可靠的松手坐标，不补采样，不触发戳、甩或吸附。
+    void CancelDrag()
+    {
+        if (brain.Mode != PetMode.Dragging) return;
+        body.Place(body.Feet, CurrentScreen());
+        brain.Released(new ReleaseOutcome.Thrown(0));
+        Flush();
     }
 
     internal void EndDrag(Vec m)

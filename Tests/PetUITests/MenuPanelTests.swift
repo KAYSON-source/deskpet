@@ -172,3 +172,18 @@ private func pet(_ name: String, _ s: DPPetStatus, id: UUID = UUID()) -> DPPetIn
     #expect(DeskChange.preview(onDesk: true, concealed: true, selected: false, empty: true) == nil)
     #expect(DeskChange.preview(onDesk: false, concealed: false, selected: false, empty: true) == nil)
 }
+
+@Test func invalidPointerUsesSafeSourceRatherThanClampingToItsCorner() {
+    let work = CGRect(x: 0, y: 0, width: 1920, height: 1080)
+    let left = work.offsetBy(dx: -1920, dy: 0)
+    let screens = [(id: UInt32(1), frame: work, work: work), (id: UInt32(2), frame: left, work: left)]
+    for p in [CGPoint(x: 3000, y: 2000), CGPoint(x: -4000, y: -100),
+              CGPoint(x: CGFloat.nan, y: 0), CGPoint(x: 0, y: CGFloat.infinity)] {
+        for source: UInt32 in [1, 2, 99] {
+            let point = RecallTarget.pointer.point(in: screens, source: source, pointer: p, scale: 0.7)
+            #expect(point == CGPoint(x: source == 2 ? -960 : 960, y: 860))
+        }
+    }
+    let origin = RecallTarget.pointer.point(in: screens, source: 2, pointer: .zero, scale: 1)
+    #expect(origin == CGPoint(x: 90, y: 12))
+}

@@ -359,3 +359,103 @@ import PetCore
     pet.recoverOnScreen(at: home)
     #expect(abs(pet.windowFrame.minX - original.x) < 1)
 }
+
+@MainActor @Test func displaySleepDoesNotOverrideConcealmentOrSystemSleep() {
+    _ = NSApplication.shared
+    let stage = Stage(bus: EventBus())
+    let ws = NSWorkspace.shared.notificationCenter
+    func screen(_ asleep: Bool) {
+        ws.post(name: asleep ? NSWorkspace.screensDidSleepNotification : NSWorkspace.screensDidWakeNotification,
+                object: NSWorkspace.shared)
+    }
+    screen(true)
+    #expect(stage.renderingPaused && !stage.systemAsleep)
+    stage.screensDidChange()
+    #expect(stage.renderingPaused)
+    stage.setConcealed(true)
+    screen(false)
+    #expect(stage.renderingPaused && stage.isConcealed)
+    stage.setConcealed(false)
+    #expect(!stage.renderingPaused)
+
+    stage.willSleep()
+    screen(true)
+    stage.didWake()
+    #expect(stage.renderingPaused)
+    screen(false)
+    #expect(!stage.renderingPaused)
+    screen(true)
+    stage.willSleep()
+    screen(false)
+    #expect(stage.renderingPaused)
+    stage.didWake()
+    #expect(!stage.renderingPaused)
+}
+
+@MainActor @Test func calmPetStillRespondsToMotion() throws {
+    _ = NSApplication.shared
+    let stage = Stage(bus: EventBus())
+    let pet = stage.add(id: nil, name: "QA", assets: tinyAssets(), style: .hoodie)
+    defer { stage.remove(pet) }
+    let area = try #require(NSScreen.screens.first?.visibleFrame)
+    let origin = CGPoint(x: area.midX, y: area.minY)
+    pet.recoverOnScreen(at: origin)
+    pet.force(.idle)
+    pet.update(1.0/30, now: 1, pointer: .init(x: area.maxX, y: area.maxY))
+    #expect(pet.isCalm)
+    pet.force(.walking, walkTo: area.maxX - 70)
+    pet.update(1.0/60, now: 1.017, pointer: .init(x: area.maxX, y: area.maxY))
+    #expect(!pet.isCalm && pet.feet.x > origin.x)
+    stage.setConcealed(true)
+    stage.requestMotion()
+    #expect(stage.renderingPaused)
+}
+
+@Test func upperScreenOwnsLandedFeetRegardlessOfOrder() throws {
+    let lower = CGRect(x: 0, y: 0, width: 1920, height: 1080)
+    let upper = lower.offsetBy(dx: 0, dy: lower.height)
+    for screens in [[lower, upper], [upper, lower]] {
+        for scale in [0.7, 1, 1.5] {
+            let body = PetBody()
+            body.scale = scale
+            body.place(at: CGPoint(x: upper.midX, y: upper.maxY - 220 * scale))
+            var mode = PetMode.falling
+            let shape = CGRect(x: -50, y: 0, width: 100, height: 150)
+            for frame in 1...300 {
+                let area = try #require(screenAtPoint(body.feet, on: screens, frame: { $0 }))
+                let events = body.step(dt: 1.0/60, now: Double(frame)/60, mode: mode, area: area, shape: shape)
+                for event in events {
+                    if case .landed(_, true) = event { mode = .idle }
+                    if case .lostGround = event { mode = .falling }
+                }
+                if body.feet.y < upper.minY { Issue.record("穿过接缝"); break }
+                if frame >= 240 { #expect(body.feet.y == upper.minY) }
+            }
+            #expect(mode == .idle)
+        }
+    }
+}
+
+@MainActor @Test func paperHatFitsOnRecallAndWhenLeavingFollower() throws {
+    _ = NSApplication.shared
+    let stage = Stage(bus: EventBus())
+    let pet = stage.add(id: nil, name: "QA", assets: tinyAssets(), style: .paper)
+    defer { stage.remove(pet) }
+    let area = try #require(NSScreen.screens.first?.visibleFrame)
+    for k in [0.7, 1.0, 1.5] {
+        pet.setScale(k)
+        let p = CGPoint(x: area.midX, y: area.maxY - 220 * k)
+        pet.setOutfit(Outfit(hat: .party))
+        let height = try #require(pet.rig.fallingHeight) * k
+        pet.recall(to: p)
+        #expect(pet.feet.y + height <= area.maxY)
+        #expect(pet.windowFrame.height >= height + 44)
+        stage.setFollower(pet)
+        stage.tagalong?.place(at: p)
+        stage.setFollower(nil)
+        #expect(pet.feet.y + height <= area.maxY)
+        pet.setOutfit(Outfit())
+        pet.recall(to: p)
+        #expect(pet.feet == p)
+    }
+}

@@ -588,11 +588,10 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         int foods = stage.FoodCount;
         m.Perform(new PetAction.Feed(one.Id));
         yield return Sleep(0.2);
-        r.Check("投喂：面板收起，掉下一份吃的", !app.Panel.IsShown && stage.FoodCount == foods + 1);
+        r.Check("投喂：面板保持打开，掉下一份吃的", app.Panel.IsShown && stage.FoodCount == foods + 1);
         yield return Until(8, () => stage.FoodCount == 0);
 
         // 换风格：开着的面板跟着换
-        app.ShowPanel(ax, ay, focus: false);
         yield return Sleep(0.2);
         var b1 = app.Panel.Render();
         string themeBefore = ThemeStore.Shared.Theme.Id;
@@ -603,14 +602,13 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         r.Check("换风格：开着的面板跟着换颜色", b1 != null && b2 != null && Differs(b1, b2));
         ThemeStore.Shared.Select(themeBefore);
 
-        // 全部隐藏：面板收起；再打开按钮都灰掉
+        // 全部隐藏：保留面板，按钮灰掉
         m.Perform(new PetAction.ToggleConcealed());
         yield return Sleep(0.3);
-        r.Check("隐藏全部：面板收起、桌宠都藏起来", !app.Panel.IsShown && stage.IsConcealed);
-        app.ShowPanel(ax, ay, focus: false);
+        r.Check("隐藏全部：面板保留、桌宠都藏起来", app.Panel.IsShown && stage.IsConcealed);
         m.Select(one.Id);
         yield return Sleep(0.2);
-        r.Check("藏着时打开：都是「隐藏中」，按钮灰掉", m.Pets.Where(i => i.Status != PetStatus.Stored).All(i => i.Status == PetStatus.Hidden)
+        r.Check("藏着时：都是「隐藏中」，按钮灰掉", m.Pets.Where(i => i.Status != PetStatus.Stored).All(i => i.Status == PetStatus.Hidden)
                 && PanelModel.BodyFor(m.Selected, m.Concealed) == PanelModel.Body.Concealed);
         Save("hidden");
         app.SetPetsHidden(false);
@@ -683,10 +681,16 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         var retained = stage.Actor(one.Id);
         app.ShowPanel(ax, ay, focus: false);
         var source = Native.MonitorFromWindow(app.Panel.Hwnd, Native.MONITOR_DEFAULTTONEAREST);
+        var followerFeet = stage.Follower!.Feet;
         m.Perform(new PetAction.Recall(two.Id));
-        r.Check("跟班不召回", stage.Follower?.PetID == two.Id && app.Panel.IsShown);
+        r.Check("跟班不召回", stage.Follower?.PetID == two.Id && stage.Follower.Feet == followerFeet && app.Panel.IsShown);
         m.Perform(new PetAction.Recall(one.Id));
-        r.Check("召回到面板所在屏幕", !app.Panel.IsShown && retained != null && Screens.AtFeet(app.Desk.Screens, retained.Feet).Handle == source);
+        r.Check("召回到面板所在屏幕", app.Panel.IsShown && retained != null && Screens.AtFeet(app.Desk.Screens, retained.Feet).Handle == source);
+        foreach (var step in ContinuousPanel(one.Id, two.Id, source)) yield return step;
+        app.Panel.Escape();
+        r.Check("再次 Esc 关闭面板", !app.Panel.IsShown);
+        app.PetsModel.Perform(new PetAction.Recall(one.Id, source));
+        r.Check("详情召回不弹主面板", !app.Panel.IsShown && retained != null && Screens.AtFeet(app.Desk.Screens, retained.Feet).Handle == source);
         app.ShowPanel(ax, ay, focus: false);
         m.BeginSelection();
         m.Check(two.Id, false);
@@ -1961,7 +1965,9 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
 
         // 真鼠标：只读位置（不按、不挪）
         var real = new SystemPointer().Read(app.Now);
-        r.Check("真鼠标读得到位置（和系统说的一样）", (real.Location - app.Desk.Cursor).Length < 2, $"{real.Location} / {app.Desk.Cursor}");
+        var desktopCursor = app.Desk.Cursor;
+        r.Check("真鼠标读得到位置（和系统说的一样）", real.Valid && desktopCursor is { } cursor
+            && (real.Location - cursor).Length < 2, $"{real.Location} / {desktopCursor}");
 
         // 托盘菜单「不要跟班」：从跟班那儿掉回桌面
         var at = t.Feet;

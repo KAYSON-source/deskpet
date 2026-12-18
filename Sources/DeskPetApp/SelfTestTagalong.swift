@@ -42,6 +42,9 @@ import PetStage
             print("自测会修改数据，只能在数据副本上跑：DESKPET_DATA_DIR=<副本目录> Tufty --self-test-tagalong")
             exit(2)
         }
+        // 固定路线只验证跟班动作，避免真实前台窗口暂停舞台。全屏切换另见 FollowSelfTest。
+        app.stage.testFullscreen = false
+        app.stage.checkFullscreenNow()
         SelfTestWatchdog.arm("tagalong", seconds: 220)
         Task { @MainActor in
             await wait(1500)

@@ -16,7 +16,7 @@ enum MattingError: LocalizedError {
 /// 本地抠图：macOS 自带的 Vision 框架找人，再按照片颜色精修头发边缘（MatteRefine），照片不会离开这台电脑
 package enum Matting {
     /// 改了抠图算法就 +1，已上传的照片会在启动时自动重新抠
-    package static let version = 5
+    package static let version = 6
 
     /// 自动抠图，不做任何手动修改（= analyze + render）
     package static func process(url: URL) throws -> PetAssets {
@@ -91,7 +91,9 @@ package enum Matting {
 
         try Task.checkCancellation()
         // 4. 全身（给 B 纸片人用）
-        let body = ImageKit.sticker(ImageKit.scaled(bodyCrop, maxSide: 640), outline: 10)
+        let scaled = ImageKit.scaled(bodyCrop, maxSide: 640)
+        let paper = paperBase(scaled, pixels: px, box: bodyBox, face: d.face?.box, strokes: edits.strokes)
+        let body = ImageKit.sticker(paper, outline: 10)
         try Task.checkCancellation()
         // 5. 头（给 A 大头Q版用）
         let head = headSticker(d, masked: masked, box: edits.headBox) ?? body
@@ -276,5 +278,46 @@ package enum Matting {
         let x = min(w - 1, max(0, Int(nx * CGFloat(w))))
         let y = min(h - 1, max(0, Int((1 - ny) * CGFloat(h))))
         return Int(base.load(fromByteOffset: y * bpr + x, as: UInt8.self))
+    }
+}
+
+extension Matting {
+    /// 仅处理照片底边截断的半身像。保留原图和编辑蒙版，最后再统一生成白边。
+    static func paperBase(_ image: CGImage, pixels px: ImageKit.Pixels, box: CGRect,
+                          face: CGRect?, strokes: [CutoutStroke]) -> CGImage {
+        let height = CGFloat(px.h)
+        guard let face, box.maxY >= height - 2, box.width >= 32,
+              face.height * height >= box.height * 0.2 else { return image }
+        let room = box.maxY - (1 - face.minY) * height
+        let depth = min(box.width * 0.44, box.height * 0.29, room * 0.65)
+        guard depth >= 8 else { return image }
+        for stroke in strokes {
+            let radius = stroke.radius * Double(max(px.w, px.h))
+            if stroke.points.contains(where: { $0.y * height + radius >= box.maxY - depth }) {
+                return image
+            }
+        }
+        // 两只脚、衣角等不连续的触底区域不算平切。
+        let row = (Int(box.maxY) - 1) * px.w
+        var run = 0, longest = 0
+        for x in Int(box.minX)..<Int(box.maxX) {
+            run = px.data[(row + x) * 4 + 3] >= 100 ? run + 1 : 0
+            longest = max(longest, run)
+        }
+        guard CGFloat(longest) >= box.width * 0.45 else { return image }
+        let w = CGFloat(image.width), h = CGFloat(image.height)
+        let d = depth * h / box.height
+        return Bitmap.render(image.width, image.height) { c in
+            c.move(to: CGPoint(x: 0, y: h))
+            c.addLine(to: CGPoint(x: 0, y: d))
+            c.addCurve(to: CGPoint(x: w / 2, y: 0), control1: CGPoint(x: 0, y: d * 0.18),
+                       control2: CGPoint(x: w * 0.28, y: 0))
+            c.addCurve(to: CGPoint(x: w, y: d), control1: CGPoint(x: w * 0.72, y: 0),
+                       control2: CGPoint(x: w, y: d * 0.18))
+            c.addLine(to: CGPoint(x: w, y: h))
+            c.closePath()
+            c.clip()
+            c.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        }
     }
 }

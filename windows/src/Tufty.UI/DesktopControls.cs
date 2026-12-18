@@ -156,8 +156,15 @@ public static partial class StickerPanelView
         var menu = new ContextMenu();
         void Add(string label, PetAction.Recall action)
         {
-            var item = new MenuItem { Header = label };
-            item.Click += (_, _) => send(action);
+            var item = new MenuItem { Header = label, StaysOpenOnClick = true };
+            item.Click += (_, e) =>
+            {
+                e.Handled = true;
+                // 只接受这一轮打开的菜单项。先收起菜单，再让命令刷新面板内容。
+                if (!menu.IsOpen || !menu.Items.Contains(item)) return;
+                menu.IsOpen = false;
+                send(action);
+            };
             menu.Items.Add(item);
         }
         menu.Opened += (_, _) =>

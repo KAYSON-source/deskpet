@@ -7,7 +7,7 @@ public sealed class FakeDesktop : IDesktop
 {
     public List<ScreenInfo> ScreenList = [];
     public IReadOnlyList<ScreenInfo> Screens => ScreenList;
-    public Vec Cursor { get; set; } = new(-10_000, -10_000);
+    public Vec? Cursor { get; set; } = new(-10_000, -10_000);
     public bool MouseButtonDown { get; set; }
     /// 别的 App 的窗口（从前往后）
     public List<PlatformFinder.Win> OtherWindows = [];

@@ -30,6 +30,9 @@ import PetUI
             print("自测会修改数据，只能在数据副本上跑：DESKPET_DATA_DIR=<副本目录> Tufty --self-test-follow")
             exit(2)
         }
+        // 全屏由下面的脚本控制，避免真实前台窗口干扰联动及重启检查。
+        app.stage.testFullscreen = false
+        app.stage.checkFullscreenNow()
         SelfTestWatchdog.arm("follow", seconds: 200)
         Task { @MainActor in
             await wait(1800)
@@ -258,7 +261,6 @@ import PetUI
         stage.checkFullscreenNow()
         await wait(400)
         check("退出全屏：回来", t.shown)
-        stage.testFullscreen = nil
         notStealing("全屏")
 
         section("开视频会议")
