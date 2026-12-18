@@ -262,7 +262,7 @@ package final class Tagalong {
         }
 
         // 追：直线会挡住箭头尖就先绕到箭头旁边。离得远冲刺；快到了匀减速刹住（不磨蹭）。加速度有上限，不会一下子掉头
-        let aim = detour(from: feet, to: target, tip: pointer.location)
+        let aim = detour(from: feet, to: target, tip: pointer.location, area: area)
         let ax = aim.x - feet.x, ay = aim.y - feet.y
         let toAim = max(hypot(ax, ay), 0.001)
         let left = toAim + hypot(target.x - aim.x, target.y - aim.y)     // 还要跑多远
@@ -328,16 +328,33 @@ package final class Tagalong {
                       width: size.width + 2 * m, height: size.height + 2 * m)
     }
 
-    /// 从 a 跑到 b 的直线会挡住箭头尖：先去箭头旁边的一个角（绕最近的那个）；不挡就直接去 b
-    private func detour(from a: CGPoint, to b: CGPoint, tip: CGPoint) -> CGPoint {
+    /// 先确认拐角能通往终点，否则脚下的角会一直被当成最短路线。
+    private func detour(from a: CGPoint, to b: CGPoint, tip: CGPoint, area: CGRect) -> CGPoint {
         let zone = tipZone(tip)
         guard !zone.contains(a), Self.segment(a, b, hits: zone) else { return b }
         let r = zone.insetBy(dx: -6, dy: -6)
         let corners = [CGPoint(x: r.minX, y: r.minY), CGPoint(x: r.maxX, y: r.minY),
                        CGPoint(x: r.minX, y: r.maxY), CGPoint(x: r.maxX, y: r.maxY)]
-        func len(_ c: CGPoint) -> CGFloat { hypot(c.x - a.x, c.y - a.y) + hypot(b.x - c.x, b.y - c.y) }
-        let open = corners.filter { !Self.segment(a, $0, hits: zone) }
-        return (open.isEmpty ? corners : open).min { len($0) < len($1) } ?? b
+            .map { clamp($0, in: area) }
+        func clear(_ p: CGPoint, _ q: CGPoint) -> Bool { !Self.segment(p, q, hits: zone) }
+        func length(_ p: CGPoint, _ q: CGPoint) -> CGFloat { hypot(p.x - q.x, p.y - q.y) }
+        let entries = corners.filter { clear(a, $0) }
+        let exits = corners.filter { clear($0, b) }
+        var best = b, shortest = CGFloat.infinity
+        for entry in entries where clear(entry, b) {
+            let distance = length(a, entry) + length(entry, b)
+            if distance < shortest { best = entry; shortest = distance }
+        }
+        if shortest.isFinite { return best }
+
+        // 必须绕过两个角时，连同中间一段一起判断。极窄屏幕无可行路线时由 bump 保底。
+        for entry in entries {
+            for exit in exits where clear(entry, exit) {
+                let distance = length(a, entry) + length(entry, exit) + length(exit, b)
+                if distance < shortest { best = entry; shortest = distance }
+            }
+        }
+        return best
     }
 
     /// 线段 a→b 穿过 r 吗（Liang–Barsky）
