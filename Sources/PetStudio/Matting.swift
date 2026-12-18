@@ -16,7 +16,7 @@ enum MattingError: LocalizedError {
 /// 本地抠图：macOS 自带的 Vision 框架找人，再按照片颜色精修头发边缘（MatteRefine），照片不会离开这台电脑
 package enum Matting {
     /// 改了抠图算法就 +1，已上传的照片会在启动时自动重新抠
-    package static let version = 6
+    package static let version = 7
 
     /// 自动抠图，不做任何手动修改（= analyze + render）
     package static func process(url: URL) throws -> PetAssets {
@@ -229,7 +229,18 @@ package enum Matting {
                 // 无侧发时多沿下颌走一段。有侧发但发梢已经悬空时保留完整发梢。
                 if breadth < 0.10 * fh {
                     followJaw(until: floor + 0.17 * fh)
-                } else if !solid(Int(crop.minX + edge - direction * 0.14 * fh), Int(chinY)) {
+                }
+                if breadth < 0.04 * fh, index != chin {
+                    // 贴耳短发下方常有高衣领。向下颌收拢，避免把肩线带进头像。
+                    let stop = min(w, max(0, temple + direction * 0.03 * fh))
+                    return (index, CGPoint(x: stop, y: floor + 0.41 * fh),
+                            CGPoint(x: pts[index].x * 0.55 + stop * 0.45, y: max(floor, pts[index].y)))
+                } else if breadth >= 0.10 * fh, !solid(Int(crop.minX + edge - direction * 0.14 * fh), Int(chinY)) {
+                    // 蓬松的悬空发梢按弧线收口，窄发和手动框沿用原曲线。
+                    if breadth > fh * 0.40, abs(outer - pts[index].x) > 0.4 * fh {
+                        return (index, CGPoint(x: outer, y: floor + 0.32 * fh),
+                                CGPoint(x: outer, y: floor - 0.04 * fh))
+                    }
                     return fallback
                 }
                 let cap = min(w, max(0, edge + direction * fh * 0.025))
@@ -289,11 +300,15 @@ extension Matting {
         guard let face, box.maxY >= height - 2, box.width >= 32,
               face.height * height >= box.height * 0.2 else { return image }
         let room = box.maxY - (1 - face.minY) * height
-        let depth = min(box.width * 0.44, box.height * 0.29, room * 0.65)
+        // 近景只露出很少的衣服。弧线过深会和肩线相交，形成尖角。
+        let closeUp = min(1, max(0, (0.65 - room / box.width) / 0.29))
+        let depth = min(box.width * 0.44, box.height * 0.29, room * (0.65 - 0.29 * closeUp))
         guard depth >= 8 else { return image }
+        // 原有笔刷保护区不能随弧线变浅而缩小。
+        let protectedDepth = min(box.width * 0.44, box.height * 0.29, room * 0.65)
         for stroke in strokes {
             let radius = stroke.radius * Double(max(px.w, px.h))
-            if stroke.points.contains(where: { $0.y * height + radius >= box.maxY - depth }) {
+            if stroke.points.contains(where: { $0.y * height + radius >= box.maxY - protectedDepth }) {
                 return image
             }
         }
@@ -307,13 +322,35 @@ extension Matting {
         guard CGFloat(longest) >= box.width * 0.45 else { return image }
         let w = CGFloat(image.width), h = CGFloat(image.height)
         let d = depth * h / box.height
+        // 头发宽于肩膀或合照局部串色时，按衣服的连续轮廓定位弧底。
+        // 只收明显外突的一侧，左右可独立；完整半身像沿用原弧度。
+        func inset(_ left: Bool) -> CGFloat {
+            let offsets = [0.55, 0.72, 0.89].map { fraction -> Int in
+                let y = Int(box.maxY - depth * fraction) - 1
+                let start = left ? Int(box.minX) : Int(box.maxX) - 1
+                for i in 0..<Int(box.width) {
+                    let x = start + (left ? i : -i)
+                    if px.data[(y * px.w + x) * 4 + 3] >= 160 { return i }
+                }
+                return 0
+            }
+            let fraction = CGFloat(offsets.sorted()[1]) / box.width
+            guard fraction > 0.12, fraction < 0.36 else { return 0 }
+            return (fraction - 0.012) * w
+        }
+        let l = inset(true), r = w - inset(false)
+        let span = r - l
+        let bend = span * 0.018 * closeUp
+        let rise = d * (0.18 + 0.06 * closeUp)
         return Bitmap.render(image.width, image.height) { c in
             c.move(to: CGPoint(x: 0, y: h))
             c.addLine(to: CGPoint(x: 0, y: d))
-            c.addCurve(to: CGPoint(x: w / 2, y: 0), control1: CGPoint(x: 0, y: d * 0.18),
-                       control2: CGPoint(x: w * 0.28, y: 0))
-            c.addCurve(to: CGPoint(x: w, y: d), control1: CGPoint(x: w * 0.72, y: 0),
-                       control2: CGPoint(x: w, y: d * 0.18))
+            c.addLine(to: CGPoint(x: l, y: d))
+            c.addCurve(to: CGPoint(x: (l + r) / 2, y: 0), control1: CGPoint(x: l + bend, y: rise),
+                       control2: CGPoint(x: l + span * 0.28, y: 0))
+            c.addCurve(to: CGPoint(x: r, y: d), control1: CGPoint(x: r - span * 0.28, y: 0),
+                       control2: CGPoint(x: r - bend, y: rise))
+            c.addLine(to: CGPoint(x: w, y: d))
             c.addLine(to: CGPoint(x: w, y: h))
             c.closePath()
             c.clip()
