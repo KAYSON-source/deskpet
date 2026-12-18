@@ -20,8 +20,11 @@ import PetCore
     }
     private let template: BodyTemplate
 
+    // 最高点仍留出双拳描边的间距，保持原咀嚼摆幅。
+    static func eatingAngle(_ chew: CGFloat) -> CGFloat { 0.49 + chew * 0.09 }
+
+    private var transition = PoseBlend<(p: ChibiPose, tilt: CGFloat, bob: CGFloat, headDY: CGFloat, lean: CGFloat, angle: CGFloat, hitOffset: CGFloat)>()
     /// 整个身体现在的变换（躺下、打滚时转过去了，点击和摸头的范围跟着转）
-    private var transition = PoseBlend<(p: ChibiPose, tilt: CGFloat, bob: CGFloat, headDY: CGFloat, lean: CGFloat, angle: CGFloat)>()
     private var tilted = CGAffineTransform.identity
     var headRect: CGRect { headL.rect(neckY: neckY).applying(tilted) }
     var faceShown: Int? { headL.faceShown }
@@ -118,7 +121,7 @@ import PetCore
         case .eating:
             let c = abs(CGFloat(sin(s.modeTime * 13)))
             headDY = -c * 5
-            p.armL = 0.58 + c * 0.09; p.armR = -p.armL     // 两只手捧在胸前
+            p.armL = Self.eatingAngle(c); p.armR = -p.armL     // 两只手捧在胸前
             tilt = CGFloat(sin(s.modeTime * 6)) * 0.05
         case .happy:
             let w = CGFloat(sin(t * 12))
@@ -204,7 +207,10 @@ import PetCore
         tilt += 0.115 * gesture.turn
         headDY += 3.5 * gesture.lift
         p.armL -= 0.26 * gesture.lift; p.armR += 0.26 * gesture.lift
-        (p, tilt, bob, headDY, lean, angle) = transition.sample(s, (p, tilt, bob, headDY, lean, angle)) { old, k in
+        // 坐姿、步态的起伏不改变点击框。单独插值趴下的偏移，打断时也从当前值接续。
+        var hitOffset: CGFloat = s.mode == .lying || s.mode == .rolling ? bob : 0
+        (p, tilt, bob, headDY, lean, angle, hitOffset) = transition.sample(s,
+            (p, tilt, bob, headDY, lean, angle, hitOffset)) { old, k in
             func blend(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * k }
             var body = p
             body.legL = blend(old.p.legL, p.legL)
@@ -221,7 +227,7 @@ import PetCore
                     blend(old.bob, bob),
                     blend(old.headDY, headDY),
                     blend(old.lean, lean),
-                    blend(old.angle, angle))
+                    blend(old.angle, angle), blend(old.hitOffset, hitOffset))
         }
         if angle != 0 { turn = figure.grounded(angle) }
         if p.bodyHidden { legsShown = true }
@@ -257,7 +263,7 @@ import PetCore
         // 落地挤压：变矮的同时变宽，以脚底为支点
         root.setAffineTransform(turn.concatenating(CGAffineTransform(translationX: 0, y: bob)).rotated(by: lean)
             .scaledBy(x: 2 - s.squash, y: s.squash))
-        tilted = angle != 0 || s.mode == .lying || s.mode == .rolling ? turn.concatenating(CGAffineTransform(translationX: 0, y: bob)) : .identity
+        tilted = turn.concatenating(CGAffineTransform(translationX: 0, y: hitOffset))
     }
 }
 

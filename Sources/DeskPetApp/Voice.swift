@@ -262,7 +262,7 @@ extension AppDelegate {
                 } else {
                     detail += Tr.s("app.voice.try.free")
                 }
-                if !self.stage.isConcealed { a.say(text, duration: 6, flavored: false) }
+                if !self.stage.isConcealed { a.sayImportant(text, duration: 6) }
                 self.voiceTry = DPVoiceTry(ok: true, text: Tr.s("app.voice.try.reply", ["名字": a.name, "话": text]), detail: detail)
             } catch {
                 guard let self, !Task.isCancelled else { return }

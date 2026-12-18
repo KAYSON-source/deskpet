@@ -170,3 +170,38 @@ func dangoMotionFitsWindow(_ style: PetStyle) {
     }
     #expect(low > -12)
 }
+
+@MainActor @Test func interruptedChibiPoseKeepsHitRegions() {
+    for style: PetStyle in [.hoodie, .suit, .uniform] {
+        let rig = RigFactory.make(style, bigAssets())
+        for variant in 0...1 {
+            for facing: CGFloat in [-1, 1] {
+                var s = RigState(mode: .sitting, t: 4, modeTime: 1, facing: facing,
+                                 walkPhase: 0, squash: 1, swing: 0, variant: variant)
+                rig.update(s)
+                for mode: PetMode in [.lying, .idle, .sitting] {
+                    let body = rig.hitRect, head = rig.headRect
+                    s.mode = mode
+                    s.modeTime = 0
+                    rig.update(s)
+                    #expect(rig.hitRect == body)
+                    #expect(rig.headRect == head)
+                    s.modeTime = 0.1
+                    rig.update(s)
+                }
+            }
+        }
+    }
+}
+
+@MainActor @Test func eatingFistsStayApartThroughoutChew() {
+    let fist = PhotoHand.grip.path
+    let pivot = ChibiBodyPainter.shoulderPivot(side: -1, torsoSY: 1)
+    for i in 0...100 {
+        let angle = ChibiRig.eatingAngle(CGFloat(i) / 100)
+        var transform = CGAffineTransform(translationX: pivot.x, y: pivot.y).rotated(by: angle)
+        let left = fist.copy(using: &transform)!
+        // 右手为镜像，两侧描边各占半个线宽。
+        #expect(-2 * left.boundingBoxOfPath.maxX > 1.1)
+    }
+}

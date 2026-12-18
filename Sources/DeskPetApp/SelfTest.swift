@@ -282,7 +282,16 @@ import PetUI
         check("收起来的改名后存档里是新名字", app.store.profile(stored.id)?.name == "小胖墩", app.store.profile(stored.id)?.name ?? "nil")
         check("详情页马上显示新名字", model.opened?.name == "小胖墩", model.opened?.name ?? "nil")
         shot("改名后")
+        let renamed = app.stage.actor(id: deskPet.id)
+        if let renamed { renamed.handle(.userBack); renamed.recall(to: renamed.feet) }
+        await waitLanded(deskPet.id)
         app.perform(.rename(deskPet.id, "阿呆"))
+        let confirmation = renamed?.lastSaid
+        renamed?.handle(.userAway)
+        for _ in 0..<25 where renamed?.mode != .sleeping { await wait(60) }
+        check("离开入睡保留改名确认", renamed?.mode == .sleeping && confirmation?.contains("阿呆") == true
+              && renamed?.lastSaid == confirmation && renamed?.desktopBubbleVisible == true)
+        renamed?.handle(.userBack)
         await wait()
         check("桌面上的改名：存档", app.store.profile(deskPet.id)?.name == "阿呆")
         check("桌面上的改名：桌面上那只也改了", app.stage.actor(id: deskPet.id)?.name == "阿呆")

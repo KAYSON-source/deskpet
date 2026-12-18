@@ -62,6 +62,7 @@ import PetRender
     var waitForBuddy = false
     /// 最后说的一句话（自测用）
     package private(set) var lastSaid = ""
+    package var desktopBubbleVisible: Bool { view.bubble.container.opacity > 0 }
 
     package var mode: PetMode { brain.mode }
     package var hunger: Double { brain.hunger }
