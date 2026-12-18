@@ -103,6 +103,16 @@ enum StickerArt {
         c.drawRadialGradient(g, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: radius, options: [])
         c.restoreGState()
     }
+
+    static func photoShadow(at center: CGPoint, radius: CGFloat = 30, _ c: CGContext) {
+        let g = CGGradient(colorsSpace: Bitmap.sRGB, colors: [CGColor(red: 0.32, green: 0.14, blue: 0.11, alpha: 0.35), CGColor(red: 0.32, green: 0.14, blue: 0.11, alpha: 0)] as CFArray,
+                           locations: [0, 1])!
+        c.saveGState()
+        c.translateBy(x: center.x, y: center.y)
+        c.scaleBy(x: 1, y: 0.5)
+        c.drawRadialGradient(g, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: radius, options: [])
+        c.restoreGState()
+    }
 }
 
 /// 颜色小工具

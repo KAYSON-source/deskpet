@@ -60,7 +60,7 @@ final class MochiBodyPainter {
         p.move(to: CGPoint(x: cx, y: cy + ry))
         p.addCurve(to: CGPoint(x: cx + rx, y: cy), control1: CGPoint(x: cx + rx * 0.56, y: cy + ry), control2: CGPoint(x: cx + rx, y: cy + ry * 0.56))
         p.addCurve(to: CGPoint(x: cx + rx * 0.55, y: cy - ry + flat), control1: CGPoint(x: cx + rx, y: cy - ry * 0.55), control2: CGPoint(x: cx + rx * 0.85, y: cy - ry + flat))
-        p.addLine(to: CGPoint(x: cx - rx * 0.55, y: cy - ry + flat))
+        p.addQuadCurve(to: CGPoint(x: cx - rx * 0.55, y: cy - ry + flat), control: CGPoint(x: cx, y: cy - ry - 1))
         p.addCurve(to: CGPoint(x: cx - rx, y: cy), control1: CGPoint(x: cx - rx * 0.85, y: cy - ry + flat), control2: CGPoint(x: cx - rx, y: cy - ry * 0.55))
         p.addCurve(to: CGPoint(x: cx, y: cy + ry), control1: CGPoint(x: cx - rx, y: cy + ry * 0.56), control2: CGPoint(x: cx - rx * 0.56, y: cy + ry))
         p.closeSubpath()
@@ -82,6 +82,8 @@ final class MochiBodyPainter {
         func blob(_ p: CGPath) -> StickerPair {
             StickerArt.pair([p], scale: StickerArt.photoScale) { c in
                 StickerArt.gradient(p, self.grad, c)
+                c.setFillColor(CGColor(gray: 1, alpha: 0.64))
+                c.fillEllipse(in: CGRect(x: p.boundingBox.midX - 3.6, y: p.boundingBox.midY + 0.5, width: 3, height: 1.8))
                 StickerArt.stroke(p, self.line, c)
             }
         }
@@ -114,7 +116,7 @@ final class MochiBodyPainter {
         c.fillEllipse(in: CGRect(x: -22, y: 30, width: 13, height: 8))
         c.setFillColor(blush)
         for side: CGFloat in [-1, 1] { c.fillEllipse(in: CGRect(x: side * 16 - 5, y: 16, width: 10, height: 5.5)) }
-        StickerArt.neckShadow(at: CGPoint(x: 0, y: Self.neckY + 6), radius: 26, c)
+        StickerArt.photoShadow(at: CGPoint(x: 0, y: Self.neckY + 2), radius: 26, c)
         PhotoDetails.berry(c)
         c.restoreGState()
         StickerArt.stroke(body, line, c)
