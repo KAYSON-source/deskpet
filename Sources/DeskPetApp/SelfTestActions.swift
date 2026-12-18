@@ -271,9 +271,12 @@ import PetStage
             here(a); a.force(.idle, duration: 60)
             let idle = await watch(8)
             check("发呆时会眨眼", idle.contains { $0 / 3 > 0 } && idle.contains(0), "\(idle.sorted())")
+            // 眨眼观察会跨越 8 秒，期间可能收到离开事件。独立建立说话的清醒前提。
+            print("说话前状态：\(a.mode)")
+            here(a); a.force(.idle, duration: 60)
             a.say("你好呀，我会说话啦")
             let talk = await watch(1.2)
-            check("说话时嘴一张一合", talk.contains { $0 % 3 == 1 } && talk.contains { $0 % 3 == 0 }, "\(talk.sorted())")
+            check("说话时嘴一张一合", talk.contains { $0 % 3 == 1 } && talk.contains { $0 % 3 == 0 }, "\(talk.sorted())，结束状态：\(a.mode)")
             here(a); a.force(.eating, duration: 60)
             let chew = await watch(1.2)
             check("吃东西时在嚼", chew.contains { $0 % 3 == 1 } && chew.contains { $0 % 3 == 0 }, "\(chew.sorted())")
