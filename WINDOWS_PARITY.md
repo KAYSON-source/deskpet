@@ -1,5 +1,7 @@
 # Tufty · Windows 与 Mac 对齐计划
 
+**当前优先项**　[照片 A 补修和交互验收](WINDOWS_PLAN_2.md#photo-review-1218) · [Windows Codex 提示词](docs/qa/windows-photo-review-prompt.txt)。两条分支分别验证，共同美术方案待选。
+
 2026-12-17　｜　负责人 Codex　｜　对照主线 [d88ee48](https://github.com/KAYSON-source/deskpet/commit/d88ee48)　｜　[Windows 执行单](WINDOWS_PLAN_2.md#4-codex-执行单) · [历史差异表](windows/MAC_GAPS.md) · [产品任务书](TUFTY_TASKS.md)
 
 **先解决差异，再开发新功能。** 当前保持六套默认造型和「奶油贴纸 + 轻液态玻璃」。T01、T02 暂缓。任务分支 `codex/win-parity-1217` 从 `529c2d3` 出发，以下记录覆盖 Windows 源码与隔离测试环境，不代表安装包已经发布。
