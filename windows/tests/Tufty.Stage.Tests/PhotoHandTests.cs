@@ -7,6 +7,20 @@ namespace Tufty.Stage.Tests;
 public class PhotoHandTests
 {
     [Fact]
+    public void EatingFistsStayApartThroughTheEntireChew()
+    {
+        // 左拳最靠中线的轮廓加半个手部线宽。右拳为关于身体中线的镜像。
+        for (int i = 100; i >= 0; i--)
+        {
+            using var fist = ChibiLook.HandPath(Grip);
+            var angle = (float)ChibiLook.EatingAngle(i / 100.0);
+            fist.Transform(SKMatrix.CreateRotation(angle));
+            float gap = 2 * (ChibiLook.ShoulderX - fist.TightBounds.Right - ChibiLook.HandLineWidth / 2);
+            Assert.True(gap > 0, $"chew={i}% gap={gap}");
+        }
+    }
+
+    [Fact]
     public void IndependentGesturesAndPropPrecedence()
     {
         var s = new RigState { Mode = PetMode.Docked, Reveal = .5, Facing = -1 };

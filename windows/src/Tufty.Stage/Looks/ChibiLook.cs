@@ -250,7 +250,7 @@ public sealed class ChibiLook : IPetLook
             {
                 double k = Math.Abs(Math.Sin(s.ModeTime * 13));
                 headDY = -k * 5;
-                p.ArmL = .58 + k * .09; p.ArmR = -p.ArmL;     // 两只手捧在胸前
+                p.ArmL = EatingAngle(k); p.ArmR = -p.ArmL;     // 两只手捧在胸前
                 tilt = Math.Sin(s.ModeTime * 6) * 0.05;
                 break;
             }
@@ -656,7 +656,11 @@ public sealed class ChibiLook : IPetLook
         }
     };
 
-    static SKPath HandPath(Hand shape) => StickerArt.Path(b =>
+    // 保留咀嚼摆幅，在最高点也给镜像双拳和轮廓线留出间距。
+    internal static double EatingAngle(double chew) => .49 + chew * .09;
+    internal const float HandLineWidth = 1.1f;
+
+    internal static SKPath HandPath(Hand shape) => StickerArt.Path(b =>
     {
         b.MoveTo(-4, -14);
         switch (shape)
@@ -695,7 +699,7 @@ public sealed class ChibiLook : IPetLook
     {
         StickerArt.Fill(c, hand, pal.Skin);
         StickerArt.Gradient(c, hand, SKColors.White.WithAlpha(64), new SKColor(255, 82, 51, 33));
-        StickerArt.Stroke(c, hand, pal.SkinLine, 1.1f);
+        StickerArt.Stroke(c, hand, pal.SkinLine, HandLineWidth);
         using var fold = StickerArt.Path(b =>
         {
             b.MoveTo(5, -21);
