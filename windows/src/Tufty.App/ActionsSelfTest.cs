@@ -1812,6 +1812,12 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         yield return Sleep(0.4);
         TagShot("跟班-坐着", t, home);
 
+        // 重现起点正好在指针避让矩形左上角的情况。只移动自测角色。
+        double clearance = (Tagalong.TipMargin + 6) * t.Motion.Unit;
+        t.Motion.Place(home + new Vec(-t.Motion.Size.X / 2 - clearance, clearance), app.Now);
+        yield return Until(5, () => t.Motion.Pose == TagPose.Sit && (t.Feet - t.Motion.Spot(home)).Length < 1);
+        r.Check("从左上绕行拐角追到右下并坐稳", ok && !t.BodyRect.Inset(-9 * Px, -9 * Px).Contains(home));
+
         // 指针划过去：跑（远了冲刺）
         var to = new Vec(vf.MinX + vf.Width * 0.25, vf.MidY);
         double t0 = app.Now;

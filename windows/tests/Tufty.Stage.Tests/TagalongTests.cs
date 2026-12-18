@@ -50,6 +50,26 @@ public class TagalongTests
     static List<TagEvent> Events(List<(double T, TagEvent E)> list) => list.Select(x => x.E).ToList();
     static bool IsTeleport(TagEvent e) => e is TagEvent.Teleported;
 
+    // 实窗曾在绕行矩形的左上角停留五秒。起点和终点分居箭头两侧。
+    [Theory]
+    [InlineData(1, 60)]
+    [InlineData(1.25, 30)]
+    [InlineData(1.5, 120)]
+    [InlineData(2, 60)]
+    public void CanLeaveOppositeDetourCorner(double scale, int fps)
+    {
+        var tip = new Vec(600, 500);
+        var t = new Tagalong(new Vec(34.8, 60.9) * scale) { Unit = scale, CursorSize = new Vec(17, 24) * scale };
+        t.Place(tip + new Vec(-33.4, 16) * scale, 0);
+        for (int i = 1; i <= 5 * fps; i++)
+        {
+            t.Step(1.0 / fps, (double)i / fps, new PointerInput(tip), [Screen]);
+            TipFree(t, tip, (double)i / fps);
+        }
+        Assert.Equal(TagPose.Sit, t.Pose);
+        Assert.True((t.Feet - t.Spot(tip)).Length < 1);
+    }
+
     // MARK: 出现、追、坐下
 
     /// 第一帧直接出现在指针右下，挡不住箭头

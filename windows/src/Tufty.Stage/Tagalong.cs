@@ -353,7 +353,15 @@ public sealed class Tagalong
         Vec[] corners = [new(r.MinX, r.MinY), new(r.MaxX, r.MinY), new(r.MinX, r.MaxY), new(r.MaxX, r.MaxY)];
         double Len(Vec c) => (c - a).Length + (b - c).Length;
         var open = corners.Where(c => !Segment(a, c, zone)).ToArray();
-        return (open.Length == 0 ? corners : open).MinBy(Len);
+        // 只按两段直线长度排序会反复选中脚下的角，即使它到终点仍穿过箭头。
+        // 优先走两段都畅通的拐点。必须绕两个角时，先到能看见下一角的最近入口。
+        var through = open.Where(c => !Segment(c, b, zone)).ToArray();
+        if (through.Length > 0) return through.MinBy(Len);
+        if (open.Length == 0) return corners.MinBy(Len);
+        var exits = corners.Where(c => !Segment(c, b, zone)).ToArray();
+        double Route(Vec c) => (c - a).Length + exits.Where(e => !Segment(c, e, zone))
+            .Select(e => (e - c).Length + (b - e).Length).DefaultIfEmpty(double.PositiveInfinity).Min();
+        return open.MinBy(Route);
     }
 
     /// CGRect.contains 的样子：左、下边算在里面，右、上边不算
