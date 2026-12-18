@@ -288,9 +288,11 @@ final class CatBodyPainter {
             let w = CGFloat(sin(s.walkPhase))
             p.liftL = max(0, w) * 5; p.liftR = max(0, -w) * 5
             p.hindR = max(0, w) * 3; p.hindL = max(0, -w) * 3
-            bob = abs(w) * 2.4
+            bob = w * w * 0.6
+            headDY = w * w * 2.1
+            p.bodySY = 1 + w * w * 0.035
             tilt = -s.facing * 0.07 + w * 0.03
-            lean = -s.facing * 0.04
+            lean = -s.facing * 0.025 - w * 0.04
             p.tail = CGFloat(sin(s.walkPhase * 0.5)) * 0.3 + 0.1
         case .sleeping:
             let b2 = CGFloat(sin(t * 1.3))
@@ -302,8 +304,9 @@ final class CatBodyPainter {
             p.pawL = -0.5 + w * 0.3 + s.swing * 0.4; p.pawR = 0.5 + w * 0.3 + s.swing * 0.4
             p.hindL = -3; p.hindR = -3
             p.tail = -0.6 + w * 0.15 - s.swing * 0.15     // 尾巴垂下来晃（再往下会被窗口底边切掉）
-            tilt = -s.swing * 0.35
+            lean = -s.swing * 0.14; tilt = s.swing * 0.08
         case .falling:
+            lean = -s.swing * 0.14; tilt = s.swing * 0.08
             let w = CGFloat(sin(t * 14))
             p.pawL = -2.3 + w * 0.2; p.pawR = 2.3 - w * 0.2
             p.tail = 0.5 + w * 0.15
@@ -378,6 +381,8 @@ final class CatBodyPainter {
         case nil: break
         }
         pose(p)
+        tilt -= 0.13 * s.look.x
+        headDY += 3.2 * s.look.y
         head.layer.position = CGPoint(x: 0, y: neckY + headDY)
         head.layer.setAffineTransform(CGAffineTransform(rotationAngle: tilt))
         ears.position = head.layer.position

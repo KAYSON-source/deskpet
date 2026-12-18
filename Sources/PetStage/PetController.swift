@@ -37,6 +37,7 @@ import PetRender
     private var rub = RubDetector()
     /// 鼠标在它附近（要摸头、要拖了）：这时保持满帧率，手感不打折
     private var mouseNear = false
+    private var gaze = PointerLook()
     private var lastOrigin: NSPoint?
     // NSScreen 对象可能在布局更新时被替换，另存显示器编号以识别原来的躲边屏。
     private(set) var dockDisplayID: NSNumber?
@@ -349,6 +350,7 @@ import PetRender
         if let height = rig.fallingHeight, let area = screen(containing: p)?.visibleFrame {
             target.y = max(area.minY, min(p.y, area.maxY - height * scale))
         }
+        gaze = PointerLook()
         body.place(at: target)
         brain.recall()
         flush()
@@ -460,11 +462,21 @@ import PetRender
 
         let prop = brain.prop
         let holding = prop.flatMap { $0.kind.shown(in: brain.mode) ? $0.kind : nil }
-        rig.update(RigState(mode: brain.mode, t: brain.t, modeTime: brain.modeTime, facing: body.facing,
+        var state = RigState(mode: brain.mode, t: brain.t, modeTime: brain.modeTime, facing: body.facing,
                             walkPhase: body.walkPhase, squash: body.squash, swing: body.swing, reveal: body.reveal,
                             perched: body.perch != nil, variant: brain.variant,
                             talking: brain.t < talkUntil, blinkSeed: blinkSeed, holding: holding,
-                            hungry: brain.hunger < 25, awaitingFood: brain.mode == .walking && brain.goal == .food))
+                            hungry: brain.hunger < 25, awaitingFood: brain.mode == .walking && brain.goal == .food)
+        let receptive = brain.mode == .idle || brain.mode == .sitting || brain.mode == .walking
+        if !scripted && receptive && holding == nil {
+            let center = headRect
+            state.look = gaze.sample(dx: (mouse.x - feet.x - center.midX) / scale,
+                                     dy: (mouse.y - feet.y - center.midY) / scale,
+                                     dt: dt, enabled: mouseNear)
+        } else {
+            gaze = PointerLook()
+        }
+        rig.update(state)
         props.update(prop, mode: brain.mode, t: brain.t)
         view.updateShadow(visible: body.onSurface(area: area), scale: 2 - body.squash)
         view.bubble.tick(brain.t)
@@ -734,5 +746,27 @@ extension CGRect {
     /// 以原点（脚底中心）为中心缩放
     func scaled(_ s: CGFloat) -> CGRect {
         s == 1 ? self : CGRect(x: minX * s, y: minY * s, width: width * s, height: height * s)
+    }
+}
+
+/// 只处理当前帧传入的相对坐标。指针离开后平滑回正，无额外监听器或计时器。
+package struct PointerLook {
+    private var value = CGPoint.zero
+    package init() {}
+
+    package mutating func sample(dx: CGFloat, dy: CGFloat, dt: Double, enabled: Bool) -> CGPoint {
+        guard dt.isFinite, dt > 0 else { return value }
+        var target = CGPoint.zero
+        if enabled && dx.isFinite && dy.isFinite {
+            let weight = max(0, min(1, (235 - hypot(dx, dy)) / 65))
+            target.x = min(1, max(-1, dx / 112)) * weight
+            target.y = min(1, max(-0.3, dy / 104)) * weight
+        }
+        if value == target { return value }
+        let blend = 1 - exp(-dt * 10)
+        value.x += (target.x - value.x) * blend
+        value.y += (target.y - value.y) * blend
+        if hypot(value.x - target.x, value.y - target.y) < 0.001 { value = target }
+        return value
     }
 }

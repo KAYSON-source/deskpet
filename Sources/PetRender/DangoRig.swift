@@ -167,12 +167,21 @@ struct DangoMotion {
         let jumpPhase = min(1, max(0,(age-0.61)/0.63))
         let jump = happy ? 4 * jumpPhase * (1-jumpPhase) : 0
         let brace = happy ? max(0,1-abs(age-0.6)*7,1-abs(age-1.25)*7) : 0
-        var bob = jump*21 + abs(step)*(blob ? 9 : 3)
+        let lift = step * step
+        let transfer = step * (1.5 - 0.5 * lift)
+        var bob = jump*21 + lift*(blob ? 10 : 0.65)
         var tilt = (cat ? 0.08 : 0) + breath*0.035 + sit*0.15 + wave*0.12
-        var lean = -step*0.04, neck: CGFloat = (cat || blob ? 56 : 61) + breath - 2*chew + 4*stretch
+        var lean = transfer*0.052, neck: CGFloat = (cat || blob ? 56 : 61) + breath - 2*chew + 4*stretch
         var turn = CGAffineTransform.identity
         var squash = s.squash - 0.075*brace
-        if blob { squash += 0.035*breath - 0.06*abs(step) - 0.09*sit }
+        if blob { squash += 0.035*breath + 0.045*lift - 0.09*sit }
+        if !paper {
+            neck += 2.6*lift + 3.8*s.look.y
+            // 右脚抬起时重心向左，头部略晚反向平衡。
+            let lag = s.mode == .walking ? CGFloat(sin(s.walkPhase - 0.24)) * s.ease(0.22) : step
+            tilt -= 0.038*lag + 0.135*s.look.x
+            squash += 0.012*lift
+        }
         tilt += (0.24 + 0.03*breath - tilt) * pose.sleep
         neck -= 4 * pose.sleep
         squash -= 0.035 * pose.sleep
@@ -182,9 +191,9 @@ struct DangoMotion {
         tilt += attention * (s.variant == 0 ? 0.105 : -0.105)
         if blob { squash -= 0.047 * attention }
         switch s.mode {
-        case .dragging:
-            lean = -0.23*s.swing
-            tilt -= 0.16*s.swing
+        case .dragging, .falling:
+            lean = -0.18*s.swing
+            tilt += 0.11*s.swing
         case .excited:
             bob += 4*abs(sin(t*7))
             tilt += 0.1*sin(t*5)
@@ -199,7 +208,7 @@ struct DangoMotion {
         }
         if s.talking { tilt += 0.035*sin(t*6) }
         if paper {
-            lean += tilt*0.65 + step*0.1 + rest*0.9 - stretch*0.15
+            lean += tilt*0.65 - 0.07*s.look.x + step*0.025 + rest*0.9 - stretch*0.15
             neck = 61
             tilt = 0
             if rest > 0 {
@@ -211,7 +220,7 @@ struct DangoMotion {
             fold.place(.zero, .identity)
         }
 
-        let headTransform = CGAffineTransform(rotationAngle: tilt)
+        let headTransform = CGAffineTransform(rotationAngle: tilt).scaledBy(x: 1, y: 1 + (paper ? 0 : 0.022*s.look.y))
         head.place(CGPoint(x: 0, y: neck), headTransform)
         headBox = CGRect(x: -68, y: 0, width: 136, height: 117).applying(headTransform).offsetBy(dx: 0, dy: neck)
         let bodyScale: CGFloat = paper ? 1.07 : (cat || blob ? 1 : 1.07) + breath*0.015 + stretch*0.055 - rest*0.78
@@ -226,8 +235,8 @@ struct DangoMotion {
                 ear.y += neck
                 ears[j].place(ear, headTransform.rotated(by: side*(0.045*sin(t*3) + 0.16*attention*sin(age*8))).scaledBy(x: side,y: 1))
             }
-            let stride = max(0,step*side)
-            let lift = paper ? 0 : stride*(cat ? 3 : 6)
+            let stride = max(0,step*side) * abs(step)
+            let lift = paper ? 0 : stride*(cat ? 4 : 8)
             var kick = stride*(style == .uniform ? 0.76 : 0.4) + jump*0.43
             if s.mode == .dragging { kick += 0.35*sin(t*10)*side + s.swing*0.4 }
             if s.mode == .falling { kick += 0.25 }
@@ -242,11 +251,11 @@ struct DangoMotion {
                 legs[j].place(CGPoint(x: side*(cat ? 25 : 11), y: 24+lift),
                               CGAffineTransform(scaleX: side,y: length).rotated(by: paper ? 0 : kick))
             }
-            var angle = 0.17 - step*side*(style == .uniform ? 0.72 : 0.43) + stretch*2.22 + jump*1.12
+            var angle = 0.17 - transfer*side*(style == .uniform ? 0.72 : 0.43) + stretch*2.22 + jump*1.12
             let waving = (s.mode == .docked && s.reveal > 0.5 && side == s.facing) ? 1 : wave
             if side > 0 || s.mode == .docked { angle += waving*(2.22+0.36*sin(age*15)) }
             switch s.mode {
-            case .dragging: angle = 0.42 + side*0.43*sin(t*9)
+            case .dragging: angle = 0.42 + side*(0.26*sin(t*9) - s.swing*0.35)
             case .falling: angle = 1.7 + 0.15*sin(t*11)
             case .eating: angle = -1.08 - chew*0.16
             case .excited: angle = 1.02 + 0.17*breath

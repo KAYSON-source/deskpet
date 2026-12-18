@@ -1,5 +1,7 @@
 # Tufty · Windows 与 Mac 对齐计划
 
+**最新增量**　[动作与照片 V7](WINDOWS_PLAN_2.md#motion-v7) · [Windows Codex 提示词](docs/qa/windows-motion-v7-prompt.txt)。先核实在途工作，分开验证动作和照片。
+
 **当前优先项**　[照片 A 补修和交互验收](WINDOWS_PLAN_2.md#photo-review-1218) · [Windows Codex 提示词](docs/qa/windows-photo-d-prompt.txt)。两条分支分别验证，共同美术已定稿，按[照片 D](WINDOWS_PLAN_2.md#photo-d)在 Windows 照片子分支实现。
 
 2026-12-17　｜　负责人 Codex　｜　对照主线 [d88ee48](https://github.com/KAYSON-source/deskpet/commit/d88ee48)　｜　[Windows 执行单](WINDOWS_PLAN_2.md#4-codex-执行单) · [历史差异表](windows/MAC_GAPS.md) · [产品任务书](TUFTY_TASKS.md)
