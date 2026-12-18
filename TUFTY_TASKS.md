@@ -1,5 +1,7 @@
 # Tufty 产品、美术与交互改版任务书
 
+**2026-12-18 · 桌宠动作**　Mac `573873e` 的[走路、抬头、拖拽和落地对照](docs/qa/motion/README.md)。Windows 见[动作与 V7 执行单](WINDOWS_PLAN_2.md#motion-v7)。无存档、分享协议或三语键变更。
+
 **2026-12-18 · 照片造型 D**　Mac 产品提交 `528a0a6`，见[六款对照、手型和验证](docs/qa/photo-d/README.md)。沿用合成人像，按[Windows 执行单](WINDOWS_PLAN_2.md#photo-d)处理 D1–D5。Mac 派生图算法升至 v6，存档结构、分享协议和三语键不变。Windows 待实现。
 
 **2026-12-17 · 双端对齐**　Mac 和 Windows 都已实现主动打开与登录分流、隐藏提示、按钮反馈和 [T07](WINDOWS_PLAN_2.md#t07)。Windows 的托盘联动、设置导航、详情背景和读屏状态已补齐。先按[实施记录](WINDOWS_PARITY.md#2026-12-17-实施记录)完成剩余实机验收，再推进 T01 和 T02。历史稿和测试报告见[档案](docs/archive/README.md)。

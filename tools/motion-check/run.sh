@@ -19,6 +19,8 @@ compile_probe() {
     b="$checkout/.build/out/Products/Release"
     identity=$(basename "$checkout" | LC_ALL=C tr '[:upper:]' '[:lower:]' | LC_ALL=C sed -E 's/[^a-z0-9_]/_/g; s/^([0-9])/_\1/')
     swiftc -swift-version 6 -O "$@" -package-name "$identity" -I "$b" tools/motion-check/main.swift "$b"/Pet*.o -o "$tmp/$out"
+    swiftc -swift-version 6 -O -parse-as-library -package-name "$identity" -I "$b" tools/motion-check/metrics.swift "$b"/Pet*.o -o "$tmp/measure"
+    "$tmp/measure" > "$dest/$out.csv"
 }
 compile_probe "$old" baseline
 "$tmp/baseline" "$tmp/old"
