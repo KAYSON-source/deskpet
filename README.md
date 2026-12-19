@@ -1,85 +1,102 @@
 <p align="center">
-  <img src="docs/design/dango-c/banner.png" width="100%" alt="Tufty · 让照片里的朋友，住进桌面。支持 macOS 和 Windows">
+  <img src="docs/design/readme/hero.png" width="100%" alt="Tufty · 让照片里的朋友，住进桌面。支持 macOS 和 Windows">
 </p>
 
 <p align="center">
-  <strong>把一张照片变成会散步、会打盹、会跟着鼠标跑的桌宠。</strong><br>
-  Turn a photo into a little desktop companion. Start with Tufty, no photo needed.
+  <strong>一张照片，六种造型。没有照片？团子已经在等你了。</strong><br>
+  A little desktop companion for macOS and Windows. Start with Tufty or bring a photo.
 </p>
 
 <p align="center">
-  <a href="#快速开始">快速开始</a>　·　<a href="#玩法">玩法</a>　·　<a href="#造型">六种造型</a>　·　<a href="windows/MAC_GAPS.md">Windows 进度</a>　·　<a href="ARCHITECTURE.md">开发文档</a>
+  <a href="#快速开始"><strong>快速开始</strong></a> · <a href="#造型">六种造型</a> · <a href="#玩法">桌面玩法</a> · <a href="#开发">开发指南</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/KAYSON-source/deskpet/actions/workflows/windows.yml"><img alt="Windows 构建与测试" src="https://github.com/KAYSON-source/deskpet/actions/workflows/windows.yml/badge.svg?branch=main"></a>
-  <a href="https://github.com/KAYSON-source/deskpet/actions/workflows/shared-answers.yml"><img alt="跨平台规则校验" src="https://github.com/KAYSON-source/deskpet/actions/workflows/shared-answers.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/KAYSON-source/deskpet/releases"><img src="https://img.shields.io/badge/Tufty-1.0%20RC1-ffdf9c?labelColor=273e57" alt="Tufty 1.0 RC1 验收中"></a>
+  <a href="https://github.com/KAYSON-source/deskpet/actions/workflows/windows.yml"><img src="https://github.com/KAYSON-source/deskpet/actions/workflows/windows.yml/badge.svg?branch=main" alt="Windows 构建与测试"></a>
+  <a href="https://github.com/KAYSON-source/deskpet/actions/workflows/windows-ui.yml"><img src="https://github.com/KAYSON-source/deskpet/actions/workflows/windows-ui.yml/badge.svg?branch=main" alt="Windows 界面与动作"></a>
+  <a href="https://github.com/KAYSON-source/deskpet/actions/workflows/shared-answers.yml"><img src="https://github.com/KAYSON-source/deskpet/actions/workflows/shared-answers.yml/badge.svg?branch=main" alt="Mac 跨平台规则校验"></a>
 </p>
-
-## 认识团子
-
-第一次打开，团子就住在桌面上了。拖起它轻轻一甩，看看落地时会弹几下。等你忙起来，它会躲到屏幕边上，留半个脑袋等你回来。
-
-<p align="center">
-  <img width="22%" src="site/img/typing.png" alt="团子坐下敲键盘">　　<img width="22%" src="site/img/sleep.png" alt="团子闭眼打盹">　　<img width="22%" src="site/img/perched.png" alt="团子坐在窗边晃脚">
-</p>
-<p align="center"><strong>陪你敲键盘　 ·　 打个盹　 ·　 坐在窗边晃晃脚</strong></p>
-
-界面支持简体中文、英语和韩语。照片抠图在本机完成。可选的联网 AI 对话会向所配置的服务发送对话内容。
 
 ## 快速开始
 
-当前提供源码构建。下方玩法和快捷键以 macOS 为例，Windows 版仍在补齐部分操作，详见[双端差异](windows/MAC_GAPS.md)。
+**1.0 RC1 正在验收，双端安装包尚未公开。** [GitHub Releases](https://github.com/KAYSON-source/deskpet/releases) 中的 Windows 1.0.0 预览版使用本机签名，早于本次候选版本。
 
-### macOS 14 及以上
+| 平台 | 系统要求 | 从源码运行 |
+| --- | --- | --- |
+| macOS | macOS 14 起，Apple 芯片或 Intel | [使用 Xcode 命令行工具](#mac-build) |
+| Windows | Windows 10 22H2 或 Windows 11，x64 | [使用 .NET 10 SDK](#win-build) |
 
-安装 Xcode 命令行工具后，在仓库根目录运行以下命令。生成的应用留在本地构建目录，已有安装保持不变。
+第一次打开，试着摸摸团子的头，或者把它拖到窗口边上。点菜单栏或系统托盘里的**爪印**，就能投喂、聊天、哄睡。找不到它时，再次打开 Tufty 就能唤出面板。
 
-```bash
-DESKPET_NO_INSTALL=1 ./build_app.sh
-open build/Tufty.app
-```
+## 造型
 
-点菜单栏的爪印就能投喂。想让桌面安静下来，按 **⌃⌥P** 隐藏全部桌宠，再按一次就能找回来。
+点 **新建一只**，选一张照片，修整轮廓、调整头框，再挑一套衣服、起个名字。下面六只都来自同一张合成示例照。
 
-### Windows 10 22H2 或 Windows 11 · x64
+[![同一张示例照生成的卫衣、西装、校服、猫猫、团子和纸片人](docs/design/readme/looks.png)](docs/qa/photo-d-stress/after/sheet.png)
 
-安装 .NET 10 SDK 后，在仓库根目录打开 PowerShell。
-
-```powershell
-dotnet build windows/Tufty.slnx -c Release
-dotnet run --project windows/src/Tufty.App/Tufty.App.csproj -c Release
-```
+卫衣会借用照片里衣服的颜色，纸片人保留原来的穿搭。想换个样子，打开宠物详情就能重新选择。
 
 <details>
-<summary>macOS 安装、打包与签名说明</summary>
+<summary>查看六种造型的配色细节</summary>
 
-```bash
-./build_app.sh          # 生成 build/Tufty.app，并装一份到 /Applications/Tufty.app（改名前装的 DeskPet.app 挪到废纸篓）
-open /Applications/Tufty.app
-./make_dmg.sh           # 出安装包 build/Tufty-1.0.dmg（拖到「应用程序」的那种；通用版，Apple 芯片和 Intel 都能跑）
-```
-
-只要 build/ 里那份、不装到「应用程序」：`DESKPET_NO_INSTALL=1 ./build_app.sh`。
-
-需要 macOS 14+。菜单栏出现爪印图标即运行成功。
-
-App 叫 Tufty（2026-12-08 定名；之前临时叫 DeskPet / 桌宠），标识 `io.github.kayson-source.tufty`，版本号在 `build_app.sh` 里（内部版本号 = 提交次数）。打包时打开「加固运行时」（公证必须开），要额外声明的权限在 `Resources/Tufty.entitlements`（只有日历）。现在用本机证书「DeskPet Local Signing」签名，别人下载后打开会被系统拦，等开发者账号（7.3）。
-
-App 图标是用代码画的（现在用的是 `Sources/DeskPetApp/AppIconFlat.swift` 里平面风格的「探头」D 白底黑标，`AppIconFlat.chosen`），改了画法后运行 `./make_icon.sh` 重新生成 `Resources/AppIcon.icns`（打包时会带上）。
+| 造型 | 样子 | 颜色 |
+|---|---|---|
+| 卫衣 | 大头 + 圆滚滚的小卫衣（口袋、帽绳） | 取自照片里的衣服 |
+| 西装 | 小西装、白衬衫、领带、皮鞋 | 外套藏青；领带取自照片（照片衣服是黑白灰时用红色） |
+| 校服 | 蓝白运动校服（肩膀色块、拉链、裤子侧边白条、小白鞋） | 固定蓝白 |
+| 猫猫 | 正面坐着的橘猫身子、白爪子、会摇的尾巴 | 固定橘猫 |
+| 团子 | 没有手脚的软团子，一蹦一蹦地走 | 按照片衣服的色相挑一种粉彩色（樱花粉、柠檬、抹茶、天蓝、薰衣草、糯米白） |
+| 纸片人 | 整个人一张纸片，一弹一弹 | 照片原样 |
 
 </details>
 
+**不用照片也可以玩。** 默认团子会伸懒腰、打盹，还会在你拖动它时晃晃手脚。
+
+<p align="center">
+  <img src="docs/design/dango-c/motion.gif" width="100%" alt="团子的六个造型动作演示，上排为卫衣、西装和校服，下排为猫猫、团子和纸片人">
+</p>
+
+<p align="center">
+  <a href="docs/design/dango-c/looks.png">静态造型</a> · <a href="docs/design/dango-c/faces.png">十二种表情</a> · <a href="docs/design/dango-c/windows-actions.png">Windows 动作图鉴</a>
+</p>
+
 ## 玩法
+
+<p align="center">
+  <img width="36%" src="docs/design/mac-panel-light.png" alt="Mac 菜单栏面板，查看状态、投喂、聊天和开启番茄钟">　<img width="57%" src="docs/qa/mac-hybrid/pets.png" alt="Mac 我的桌宠卡片墙，分别管理六只桌宠">
+</p>
+
+<p align="center">
+  macOS · <a href="docs/qa/mac-hybrid/detail.png">宠物详情</a> · <a href="docs/qa/mac-hybrid/create.png">创建向导</a> · <a href="docs/qa/mac-hybrid/settings.png">设置</a>
+</p>
+
+| 想做什么 | 试试这样做 |
+| --- | --- |
+| 让它跟着鼠标 | 选中一只，切到「跟班」。指针停下，它也会在旁边坐下。 |
+| 只留下喜欢的几只 | 在「我的桌宠」里逐只选择。误收起来时，5 秒内可以撤销。 |
+| 把它叫回另一块屏幕 | 打开「找到它」，选目标显示器，或让它回到指针附近。 |
+| 陪你专注一会儿 | 在面板开启 25 分钟番茄钟。还可以让桌宠在全屏时保持安静。 |
+
+**Windows · 浅色与深色**
+
+[![Windows 宠物详情页的浅色与深色界面](docs/design/windows/pets-detail.png)](docs/design/windows/pets-detail.png)
+
+<p align="center">
+  <a href="docs/design/windows/panel-all.png">托盘面板</a> · <a href="docs/design/windows/pets-stored.png">收起状态</a> · <a href="docs/design/windows/settings-default.png">设置</a>
+</p>
+
+<details>
+<summary>macOS 完整操作表与快捷键</summary>
 
 | 操作 | 效果 |
 |---|---|
 | 单击菜单栏的爪印图标 | 看位置、饱食与亲密度。点「投喂」「聊天」「哄睡 / 叫醒」「找到它」操作当前宠物。下方分别切换这只的跟班模式和全部宠物的可见性。点头像切宠，超过四只时点「+数量」选择其余宠物。点外面或按 Esc 关闭。 |
 | 面板右上角网格 / 点面板里的头像和名字 | 打开「我的桌宠」：所有桌宠的卡片墙，点一张看详情——改名、换造型、亲密等级、认识第几天、小档案、放上桌面 / 收起、删除。Esc 返回，⌘W 关窗口 |
 | 面板里右键顶部或底部头像 | 默认小团子可以「换成朋友」。其他桌宠可以放到桌面上 / 收起、换造型（卫衣 / 西装 / 校服 / 猫猫 / 团子 / 纸片人）、删除（收起来的也能删） |
-| 右键（或 ⌃ 单击）菜单栏的爪印 | 老的完整菜单，所有功能都在里面 |
+| 右键（或 ⌃ 单击）菜单栏的爪印 | 打开完整菜单 |
 | 面板「新建一只」/ 右键桌宠 → 上传朋友照片 | 自动抠图，新建一只桌宠 |
-| **⌃⌥P**（任何时候）/ 面板、我的桌宠、右键菜单里的「显示 \| 隐藏」 | 全部桌宠和食物一下子消失，菜单栏的爪印变成带斜线的眼睛；再按一次就回来。藏着时不动、不说话、不占 CPU，饿得和关掉 App 时一样慢；登录自启动时保留隐藏状态 |
+| **⌃⌥P**（任何时候）/ 面板、我的桌宠、右键菜单里的「显示 \| 隐藏」 | 全部桌宠和食物一下子消失，菜单栏的爪印变成带斜线的眼睛；再按一次就回来。藏着时不动、不说话、暂停动画，饿得和关掉 App 时一样慢；登录自启动时保留隐藏状态 |
 | 双击 Tufty 应用图标 | 正在运行时打开控制面板。全部隐藏时会恢复显示，全部躲在屏幕边时也会出来。菜单栏图标不可见时，面板会在当前屏幕顶部打开 |
 | 面板头像 → 放到桌面上 / 右键菜单栏爪印 → 桌面上的桌宠 | 好几只同时在桌面上玩（它们会抢食物） |
 | 右键某一只 | 单独给它换造型（卫衣 / 西装 / 校服 / 猫猫 / 团子 / 纸片人）、投喂、哄睡、收起、删除（移到废纸篓） |
@@ -98,30 +115,63 @@ App 图标是用代码画的（现在用的是 `Sources/DeskPetApp/AppIconFlat.s
 | 别的窗口顶上 | 会跳上去走走、坐在边上晃腿，走过头就掉下来；拖着它放到窗口顶上也行；窗口挪了它跟着走。设置 → 桌宠行为「在窗口上玩」可以关（只读窗口位置，不需要权限） |
 | 右键某一只 → 当鼠标跟班（或菜单栏爪印 → 鼠标跟班、面板「在桌面 \| 跟鼠标」、设置 → 鼠标跟班） | 它缩小到三分之一左右跟着鼠标跑（设置里可以选小 / 中 / 大）：停下坐在指针旁边，停久了趴下、睡着；单击蹦、双击转圈、右键歪头，拖东西时帮忙搬，晃指针会晕。点不到、不挡箭头；全屏、开视频会议、隐藏全部时先不跟。右键别的桌宠「让「某某」回到桌面」或菜单栏「不要跟班」就掉回桌面。重启后还记得 |
 
-## 造型
+</details>
 
-在 Mac 上，默认团子有六套造型。右键点它，选「造型」就能换装，下次打开还会穿着你选的那套。
+## 语言与隐私
 
-<p align="center">
-  <img src="docs/design/dango-c/motion.gif" width="100%" alt="Mac 版团子的六套造型。上排是蓝卫衣、西装、校服，下排是橘猫、糯米团子、纸片人。">
-</p>
+- 界面支持**简体中文、English、한국어**。
+- 照片抠图在本机完成。原图保存在本地，方便以后重新修整。
+- 使用可选的联网 AI 聊天时，对话内容会发送给你配置的服务。日常桌宠互动无需配置 AI。
 
-[静态造型图](docs/design/dango-c/looks.png) · [十二种表情](docs/design/dango-c/faces.png) · [Windows 版移植进度](WINDOWS_PLAN_2.md#dango-c) · [设计和验收档案](docs/archive/README.md)
+## 开发
 
-用自己的照片创建桌宠时，也可以从这六种造型中选。下面是照片版的配色规则。
+在仓库根目录执行对应平台的命令。
 
-| 造型 | 样子 | 颜色 |
-|---|---|---|
-| 卫衣 | 大头 + 圆滚滚的小卫衣（口袋、帽绳） | 取自照片里的衣服 |
-| 西装 | 小西装、白衬衫、领带、皮鞋 | 外套藏青；领带取自照片（照片衣服是黑白灰时用红色） |
-| 校服 | 蓝白运动校服（肩膀色块、拉链、裤子侧边白条、小白鞋） | 固定蓝白 |
-| 猫猫 | 正面坐着的橘猫身子、白爪子、会摇的尾巴 | 固定橘猫 |
-| 团子 | 没有手脚的软团子，一蹦一蹦地走 | 按照片衣服的色相挑一种粉彩色（樱花粉、柠檬、抹茶、天蓝、薰衣草、糯米白） |
-| 纸片人 | 整个人一张纸片，一弹一弹 | 照片原样 |
+<a id="mac-build"></a>
 
-造型是一张表（`PetCore/Bodies.swift` 的 `BodyCatalog`）：每一种 = 用哪副骨架 + 穿哪套衣服 + 颜色从哪来。加一种只用现成骨架和衣服的新造型，只要在表里加一行。
+### macOS 14 及以上
 
-## 代码结构
+安装 Xcode 命令行工具后运行以下命令。生成的应用留在本地构建目录，已有安装保持不变。
+
+```bash
+DESKPET_NO_INSTALL=1 ./build_app.sh
+open build/Tufty.app
+```
+
+<details>
+<summary>macOS 安装、打包与签名说明</summary>
+
+```bash
+./build_app.sh          # 生成 build/Tufty.app，并装一份到 /Applications/Tufty.app（改名前装的 DeskPet.app 挪到废纸篓）
+open /Applications/Tufty.app
+LC_ALL=C ./make_dmg.sh           # 出安装包 build/Tufty-1.0.dmg（拖到「应用程序」的那种；通用版，Apple 芯片和 Intel 都能跑）
+```
+
+只要 build/ 里那份、不装到「应用程序」：`DESKPET_NO_INSTALL=1 ./build_app.sh`。
+
+需要 macOS 14+。菜单栏出现爪印图标即运行成功。
+
+应用标识为 `io.github.kayson-source.tufty`。本地构建优先使用本机签名证书，缺少证书时使用临时签名。其他 Mac 可能会拦截未经 Apple 公证的安装包。
+
+</details>
+
+<a id="win-build"></a>
+
+### Windows 10 22H2 或 Windows 11 · x64
+
+安装 .NET 10 SDK 后，在 PowerShell 中运行以下命令。
+
+```powershell
+dotnet build windows/Tufty.slnx -c Release
+dotnet run --project windows/src/Tufty.App/Tufty.App.csproj -c Release
+```
+
+### 项目资料
+
+[架构设计](ARCHITECTURE.md) · [Windows 源码](windows/src) · [双端对齐记录](WINDOWS_PARITY.md) · [三语资源](text/README.md) · [验收记录](docs/qa)
+
+<details>
+<summary>macOS 源码模块</summary>
 
 按模块拆分，设计思路见 [ARCHITECTURE.md](ARCHITECTURE.md)。依赖只能从上往下：
 
@@ -135,17 +185,21 @@ App 图标是用代码画的（现在用的是 `Sources/DeskPetApp/AppIconFlat.s
 | `PetUI` | 界面（SwiftUI）：设计基础（颜色、字体、间距）、5 套界面风格、液态玻璃 / 磨砂玻璃、组件库、菜单栏面板、「我的桌宠」、新建向导、设置、新手介绍、界面样板页（开发用） |
 | `DeskPetApp` | 可执行程序 Tufty：菜单栏、全局快捷键、组装、「关于 Tufty」、安装包窗口布局、调试命令 |
 
-## 数据
+</details>
+
+<details>
+<summary>macOS 存档、迁移与诊断</summary>
+
 
 存在 `~/Library/Application Support/Tufty/`：`settings.json` + 每只桌宠一个文件夹 `pets/<id>/`（档案、属性 `stats.json`、图片、原图）。属性每 30 秒、退出时、Mac 睡眠前保存；App 关着、隐藏着或者 Mac 睡着的时候它也会慢慢饿（每小时 25），但最多饿到 20。旧版数据会在第一次启动时自动迁移，旧文件备份在 `legacy-backup/`。
 
 文字：给用户看的文字都在 `text/zh-Hans/*.json`（Mac 和 Windows 共用，格式见 `text/README.md`），代码里用 `Tr.s("键")` 取，不直接写中文。
 
-出问题时：运行记录在 `Tufty/logs/tufty.log`；崩溃用系统自己写的记录；菜单「导出诊断报告…」存成文本文件（名字、用户名都换掉）。下载页在 `site/`。
+出问题时：运行记录在 `Tufty/logs/tufty.log`；崩溃用系统自己写的记录；菜单「导出诊断报告…」存成文本文件（名字、用户名都换掉）。
 
 改名搬家：第一次以 Tufty 打开时，`Tufty/` 还没有、`DeskPet/` 在，就把 `DeskPet/` 整个复制成 `Tufty/`（先复制到临时文件夹，完整了再改名）；`DeskPet/` 原样留着当备份。复制失败就继续用 `DeskPet/`，下次再试。桌宠包也改成 `.tufty`，以前的 `.deskpet` 照样能打开。
 
-## 开发
+</details>
 
 <details>
 <summary>展开 macOS 开发、自测和诊断命令</summary>
