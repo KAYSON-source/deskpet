@@ -29,6 +29,26 @@ static class ScreenShot
         }
     }
 
+    /// 同一测试壁纸上，面板外的四个圆角只能留下阴影，不能带上底窗的颜色。
+    public static int CornerDifference(BitmapSource a, BitmapSource b, double scale)
+    {
+        if (a.PixelWidth != b.PixelWidth || a.PixelHeight != b.PixelHeight) return 255;
+        int n = Math.Max(2, (int)Math.Round(4 * scale));
+        int w = a.PixelWidth, h = a.PixelHeight;
+        var left = new byte[n * n * 4];
+        var right = new byte[left.Length];
+        int worst = 0;
+        foreach (var (x, y) in new[] { (0, 0), (w - n, 0), (0, h - n), (w - n, h - n) })
+        {
+            var rect = new Int32Rect(x, y, n, n);
+            a.CopyPixels(rect, left, n * 4, 0);
+            b.CopyPixels(rect, right, n * 4, 0);
+            for (int i = 0; i < left.Length; i++)
+                if (i % 4 != 3) worst = Math.Max(worst, Math.Abs(left[i] - right[i]));
+        }
+        return worst;
+    }
+
     /// 一横条像素的颜色起伏（各通道标准差的平均）和平均颜色：纯色纸面起伏很小，透出壁纸的玻璃起伏大
     public static (double Spread, (double R, double G, double B) Mean) Row(BitmapSource b, int y, int x0, int x1)
     {

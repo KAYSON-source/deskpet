@@ -1779,7 +1779,7 @@ sealed partial class TuftyApp : IDisposable
         cutter?.Dispose();
         if (faceGate.Wait(0)) faceCutter?.Dispose();      // 后台还在找五官就不拆（马上退出了）
         ThemeStore.Shared.Changed -= ThemeChanged;
-        Panel.Close();
+        Panel.Dispose();
         PetsWin.Close();
         Tray.Dispose();
         Stage.Dispose();
