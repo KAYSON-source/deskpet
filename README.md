@@ -8,24 +8,21 @@
 </p>
 
 <p align="center">
-  <a href="#快速开始"><strong>快速开始</strong></a> · <a href="#造型">六种造型</a> · <a href="#玩法">桌面玩法</a> · <a href="#开发">开发指南</a>
+  <a href="https://github.com/KAYSON-source/deskpet/releases/tag/windows-v1.0.0-rc1"><img width="30%" src="docs/design/readme/windows.svg" alt="Windows 下载 · 版本页与使用说明"></a>
+  <a href="https://github.com/KAYSON-source/deskpet/releases/download/macos-v1.0.0-rc1/Tufty-1.0.0-RC1-macOS-universal.dmg"><img width="30%" src="docs/design/readme/mac.svg" alt="macOS 下载 · 通用 DMG"></a>
+  <a href="https://github.com/KAYSON-source/deskpet/releases/download/windows-v1.0.0-rc1/Tufty-1.0.0-RC1-Windows-x64-Portable.zip"><img width="30%" src="docs/design/readme/portable.svg" alt="便携版下载 · Windows x64 ZIP"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/KAYSON-source/deskpet/releases"><img src="https://img.shields.io/badge/Tufty-1.0%20RC1-ffdf9c?labelColor=273e57" alt="Tufty 1.0 RC1 验收中"></a>
-  <a href="https://github.com/KAYSON-source/deskpet/actions/workflows/windows.yml"><img src="https://github.com/KAYSON-source/deskpet/actions/workflows/windows.yml/badge.svg?branch=main" alt="Windows 构建与测试"></a>
-  <a href="https://github.com/KAYSON-source/deskpet/actions/workflows/windows-ui.yml"><img src="https://github.com/KAYSON-source/deskpet/actions/workflows/windows-ui.yml/badge.svg?branch=main" alt="Windows 界面与动作"></a>
-  <a href="https://github.com/KAYSON-source/deskpet/actions/workflows/shared-answers.yml"><img src="https://github.com/KAYSON-source/deskpet/actions/workflows/shared-answers.yml/badge.svg?branch=main" alt="Mac 跨平台规则校验"></a>
+  <a href="#快速开始">安装说明</a> · <a href="#造型">六种造型</a> · <a href="#玩法">桌面玩法</a> · <a href="#开发">开发指南</a>
 </p>
 
 ## 快速开始
 
-**1.0 RC1 正在验收，双端安装包尚未公开。** [GitHub Releases](https://github.com/KAYSON-source/deskpet/releases) 中的 Windows 1.0.0 预览版使用本机签名，早于本次候选版本。
+**Tufty 1.0 RC1 公开预览** · 请先备份已有存档。遇到系统拦截时，请保留安全防护。
 
-| 平台 | 系统要求 | 从源码运行 |
-| --- | --- | --- |
-| macOS | macOS 14 起，Apple 芯片或 Intel | [使用 Xcode 命令行工具](#mac-build) |
-| Windows | Windows 10 22H2 或 Windows 11，x64 | [使用 .NET 10 SDK](#win-build) |
+- **[Windows 下载与说明](https://github.com/KAYSON-source/deskpet/releases/tag/windows-v1.0.0-rc1)** · Windows 10 22H2 或 Windows 11，x64。当前只提供未签名的便携 ZIP。完整解压后运行 `Tufty.exe`，无需另装 .NET。存档默认保存在 `%LOCALAPPDATA%\Tufty`。
+- **[macOS 安装与校验](https://github.com/KAYSON-source/deskpet/releases/tag/macos-v1.0.0-rc1)** · macOS 14 起，支持 Apple 芯片和 Intel。打开 DMG，将 Tufty 拖入「应用程序」。本版使用本地签名，未经 Apple 公证，系统可能阻止打开。
 
 第一次打开，试着摸摸团子的头，或者把它拖到窗口边上。点菜单栏或系统托盘里的**爪印**，就能投喂、聊天、哄睡。找不到它时，再次打开 Tufty 就能唤出面板。
 
@@ -124,6 +121,13 @@
 - 使用可选的联网 AI 聊天时，对话内容会发送给你配置的服务。日常桌宠互动无需配置 AI。
 
 ## 开发
+
+<p align="center">
+  <a href="https://github.com/KAYSON-source/deskpet/releases"><img src="https://img.shields.io/badge/Tufty-1.0%20RC1-ffdf9c?labelColor=273e57" alt="Tufty 1.0 RC1 公开预览"></a>
+  <a href="https://github.com/KAYSON-source/deskpet/actions/workflows/windows.yml"><img src="https://github.com/KAYSON-source/deskpet/actions/workflows/windows.yml/badge.svg?branch=main" alt="Windows 构建与测试"></a>
+  <a href="https://github.com/KAYSON-source/deskpet/actions/workflows/windows-ui.yml"><img src="https://github.com/KAYSON-source/deskpet/actions/workflows/windows-ui.yml/badge.svg?branch=main" alt="Windows 界面与动作"></a>
+  <a href="https://github.com/KAYSON-source/deskpet/actions/workflows/shared-answers.yml"><img src="https://github.com/KAYSON-source/deskpet/actions/workflows/shared-answers.yml/badge.svg?branch=main" alt="Mac 跨平台规则校验"></a>
+</p>
 
 在仓库根目录执行对应平台的命令。
 
