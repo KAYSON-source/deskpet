@@ -8,10 +8,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/KAYSON-source/deskpet/releases/download/windows-v1.0.0-rc1/Tufty-1.0.0-RC1-Windows-x64-Setup.exe"><img width="184" src="docs/design/readme/windows.svg" alt="Windows 下载 · x64 EXE 安装版"></a>
+  <a href="https://github.com/KAYSON-source/deskpet/releases/download/windows-v1.0.0-rc1/Tufty-1.0.1-preview.1-Windows-x64-Setup.exe"><img width="184" src="docs/design/readme/windows.svg" alt="Windows 下载 · x64 EXE 安装版"></a>
   <a href="https://github.com/KAYSON-source/deskpet/releases/download/macos-v1.0.0-rc1/Tufty-1.0.0-RC1-macOS-universal.dmg"><img width="184" src="docs/design/readme/mac.svg" alt="macOS 下载 · 通用 DMG"></a>
-  <a href="https://github.com/KAYSON-source/deskpet/releases/download/windows-v1.0.0-rc1/Tufty-1.0.0-RC1-Windows-x64-Portable.zip"><img width="184" src="docs/design/readme/portable.svg" alt="便携版下载 · Windows x64 ZIP"></a>
-  <a href="https://github.com/KAYSON-source/deskpet/releases/download/windows-v1.0.0-rc1/Tufty-1.0.0-RC1-Windows-x64.msix"><img width="184" src="docs/design/readme/msix.svg" alt="Windows MSIX 下载 · 未签名，仅供部署测试"></a>
+  <a href="https://github.com/KAYSON-source/deskpet/releases/download/windows-v1.0.0-rc1/Tufty-1.0.1-preview.1-Windows-x64-Portable.zip"><img width="184" src="docs/design/readme/portable.svg" alt="便携版下载 · Windows x64 ZIP"></a>
+  <a href="https://github.com/KAYSON-source/deskpet/releases/download/windows-v1.0.0-rc1/Tufty-1.0.1-preview.1-Windows-x64.msix"><img width="184" src="docs/design/readme/msix.svg" alt="Windows MSIX 下载 · 未签名，仅供部署测试"></a>
 </p>
 
 <p align="center">
@@ -20,11 +20,11 @@
 
 ## 快速开始
 
-**Tufty 1.0 RC1 公开预览** · 请先备份已有存档。遇到系统拦截时，请保留安全防护。
+**Tufty 公开预览 · Windows 1.0.1-preview.1 / macOS 1.0 RC1** · 请先备份已有存档。遇到系统拦截时，请保留安全防护。
 
 **[Windows 版本说明与校验](https://github.com/KAYSON-source/deskpet/releases/tag/windows-v1.0.0-rc1)** · Windows 10 22H2 或 Windows 11，x64。三个包均未签名。
 
-- **EXE 安装版** · 退出 Tufty 后运行安装程序，安装到当前用户目录。
+- **EXE 安装版** · 退出 Tufty 后运行安装程序，安装到当前用户目录，默认创建桌面和开始菜单快捷方式。
 - **ZIP 便携版** · 想直接试用，选这个。完整解压后运行 `Tufty.exe`，无需另装 .NET。EXE 和 ZIP 默认共用 `%LOCALAPPDATA%\Tufty` 存档，请勿同时运行。
 - **MSIX 部署测试包** · 仅供部署测试，无法常规双击安装。
 
