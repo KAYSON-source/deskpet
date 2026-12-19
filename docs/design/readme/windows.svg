@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 272 88" width="272" height="88">
-  <title>Windows 下载 · x64  ·  版本页</title>
+  <title>Windows 下载 · x64  ·  EXE 安装版</title>
   <rect width="272" height="88" rx="20" fill="#deedff"/>
   <g fill="#24548c" font-family="system-ui, sans-serif">
     <path transform="translate(22 28)" fill-rule="evenodd" d="M1 5L13 3.4V15H1ZM16 3L31 1V15H16ZM1 18H13V29.5L1 28ZM16 18H31V32L16 30Z"/>
     <text x="158" y="41" font-size="25" font-weight="700" text-anchor="middle">Windows 下载</text>
-    <text x="158" y="65" font-size="16" font-weight="500" text-anchor="middle">x64  ·  版本页</text>
+    <text x="158" y="65" font-size="16" font-weight="500" text-anchor="middle">x64  ·  EXE 安装版</text>
   </g>
 </svg>
