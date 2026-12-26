@@ -8,7 +8,7 @@ namespace Tufty.Studio;
 public sealed class PhotoCutter(string modelsDir) : IDisposable
 {
     /// 改了抠图算法就 +1（Windows 独立计数，不套用其他平台版本号）
-    public const int Version = 3;
+    public const int Version = 4;
 
     ModNet? modnet;
     FaceMesh? faces;
@@ -127,7 +127,8 @@ public sealed class PhotoCutter(string modelsDir) : IDisposable
             var b = f.Box;
             float fw = b.Width, fh = b.Height;
             var skinC = ImageKit.AverageColor(masked, SKRect.Create(b.Left + 0.3f * fw, b.Top + 0.45f * fh, 0.4f * fw, 0.25f * fh));
-            skin = skinC ?? skin;
+            // 手和脖子的颜色：取整张脸的受光面。skinC 那一小块盖着鼻影和嘴唇，偏红偏暗，只留给下面排除皮肤用
+            skin = ImageKit.SkinColor(masked, SKRect.Create(b.Left + 0.12f * fw, b.Top + 0.28f * fh, 0.76f * fw, 0.55f * fh)) ?? skinC ?? skin;
             // 衣服颜色：取肩膀一带，跳过和肤色接近的像素（脖子、手臂）
             shirt = ImageKit.AverageColor(masked, SKRect.Create(b.Left - 0.8f * fw, b.Bottom + 0.6f * fh, 2.6f * fw, 1.2f * fh), skinC, 0.16) ?? shirt;
         }

@@ -9,7 +9,7 @@ import PetCore
     /// 身体：每个部件一张图层，由 Core Animation 转动 / 移动（每帧不画图）。
     /// 白色贴纸底单独一组叠在所有彩色部件下面，这一组带投影，所以描边是一整圈连起来的，和照片头的贴纸风格一致
     private let torso = StickerPart(), legL = StickerPart(), legR = StickerPart(), armL = StickerPart(), armR = StickerPart()
-    private let neckY: CGFloat = 50
+    private let neckY = ChibiBodyPainter.neckY
     private(set) var arms: [PhotoHand: StickerPair] = [:]
     private(set) var hands: (PhotoHand, PhotoHand) = (.rest, .rest)
 

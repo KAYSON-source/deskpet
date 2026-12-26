@@ -104,6 +104,18 @@ enum StickerArt {
         c.restoreGState()
     }
 
+    /// 一小块柔和的暖色影子（下巴落在脖子上、袖口落在手背上）
+    static func softShadow(at center: CGPoint, width: CGFloat, height: CGFloat, alpha: CGFloat, _ c: CGContext) {
+        let shade = CGColor(red: 0.24, green: 0.09, blue: 0.08, alpha: alpha)
+        let g = CGGradient(colorsSpace: Bitmap.sRGB, colors: [shade, shade.copy(alpha: alpha * 0.55)!, shade.copy(alpha: 0)!] as CFArray,
+                           locations: [0, 0.55, 1])!
+        c.saveGState()
+        c.translateBy(x: center.x, y: center.y)
+        c.scaleBy(x: 1, y: height / width)
+        c.drawRadialGradient(g, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: width, options: [])
+        c.restoreGState()
+    }
+
     static func photoShadow(at center: CGPoint, radius: CGFloat = 30, _ c: CGContext) {
         let g = CGGradient(colorsSpace: Bitmap.sRGB, colors: [CGColor(red: 0.32, green: 0.14, blue: 0.11, alpha: 0.35), CGColor(red: 0.32, green: 0.14, blue: 0.11, alpha: 0)] as CFArray,
                            locations: [0, 1])!
@@ -126,6 +138,12 @@ enum Tone {
     }
     static func mix(_ a: RGB, _ b: RGB, _ t: Double) -> RGB {
         RGB(r: a.r + (b.r - a.r) * t, g: a.g + (b.g - a.g) * t, b: a.b + (b.b - a.b) * t)
+    }
+    /// 加（k > 1）减饱和度，明暗不变
+    static func vivid(_ c: RGB, _ k: Double) -> RGB {
+        let l = luminance(c)
+        func f(_ v: Double) -> Double { min(1, max(0, l + (v - l) * k)) }
+        return RGB(r: f(c.r), g: f(c.g), b: f(c.b))
     }
     /// 线稿颜色：深色用偏亮的线，浅色用加深的线
     static func line(for c: RGB) -> RGB {

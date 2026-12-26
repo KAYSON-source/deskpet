@@ -154,3 +154,32 @@ func animatingDoesNotRedraw(_ style: PetStyle) {
         check(.idle, .rest, .rest)
     }
 }
+
+/// 头和领口之间露出的是脖子（皮肤色），不是空的，也没有衣服轮廓线横穿过去
+@Test func neckFillsGapBetweenHeadAndCollar() {
+    for (outfit, main) in [(BodyOutfit.hoodie, RGB(r: 0.3, g: 0.4, b: 0.6)), (.suit, RGB(r: 0.2, g: 0.23, b: 0.31)), (.tracksuit, RGB(r: 0.97, g: 0.97, b: 0.96))] {
+        let pal = ChibiPalette(outfit: outfit, main: main, accent: RGB(r: 0.2, g: 0.36, b: 0.72), skin: PetDefaults.skin)
+        let torso = ChibiBodyPainter(pal).sprites().torso
+        let k = ChibiBodyPainter.scale
+        let px = Bitmap.render(torso.image.width, torso.image.height) {
+            $0.draw(torso.image, in: CGRect(x: 0, y: 0, width: torso.image.width, height: torso.image.height))
+        }
+        let data = px.dataProvider!.data! as Data
+        for y: CGFloat in stride(from: 53, through: 62, by: 0.5) {
+            let row = px.height - 1 - Int((y - ChibiBodyPainter.hemY - torso.rect.minY) * k), col = Int(-torso.rect.minX * k)
+            let i = row * px.bytesPerRow + col * 4
+            let (a, b, c, d) = (data[i], data[i + 1], data[i + 2], data[i + 3])
+            #expect(max(a, d) > 250)                                  // 不透明
+            #expect(max(a, b, c) > 90 && a != c, "\(outfit) y=\(y)")   // 有颜色，不是黑线
+        }
+    }
+}
+
+/// 三种手型都有拇指（比拳头本身宽），张手时拇指在外侧朝上
+@Test func photoHandsKeepReadableThumb() {
+    #expect(PhotoHand.rest.path.boundingBoxOfPath.maxX > 5.2)
+    #expect(PhotoHand.grip.path.boundingBoxOfPath.maxX > 5)
+    var out = CGAffineTransform(rotationAngle: -1.6)                  // 左手往外抬平
+    let open = PhotoHand.open.path.copy(using: &out)!.boundingBoxOfPath
+    #expect(open.maxY > 7)
+}

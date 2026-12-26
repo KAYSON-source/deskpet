@@ -42,6 +42,9 @@ jobs:
       - name: 画姿势图（不开窗口，只画在内存里），顺便核对贴图画法和直接画曲线一致
         run: src/Tufty.Proto/bin/Release/net10.0-windows10.0.19041.0/win-x64/TuftyProto.exe --render-poses "${{ runner.temp }}/poses"
 
+      - name: 画照片造型图（合成人像的头 × 每套衣服 × 每个姿势）
+        run: src/Tufty.Proto/bin/Release/net10.0-windows10.0.19041.0/win-x64/TuftyProto.exe --render-looks "${{ runner.temp }}/poses/looks" "${{ github.workspace }}/docs/qa/photo-final/head.png"
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:

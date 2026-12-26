@@ -58,3 +58,24 @@ private func alpha(_ px: ImageKit.Pixels, _ x: Int, _ y: Int) -> UInt8 { px.data
     #expect(abs(got.r - shirt.r) < 0.03 && abs(got.g - shirt.g) < 0.03)
     #expect(ImageKit.averageColor(ImageKit.pixels(Bitmap.render(20, 20) { _ in }), in: CGRect(x: 0, y: 0, width: 20, height: 20)) == nil)
 }
+
+/// 手的颜色取自脸的受光面：鼻影、嘴唇、镜片反光、高光都不能把它带偏；没有皮肤的地方返回 nil
+@Test func skinColorIgnoresShadowLipsAndGlare() throws {
+    let skin = RGB(r: 0.88, g: 0.69, b: 0.60)
+    let img = Bitmap.render(100, 100) { c in
+        func box(_ r: Double, _ g: Double, _ b: Double, _ rect: CGRect) {
+            c.setFillColor(RGB(r: r, g: g, b: b).cg); c.fill(rect)
+        }
+        box(skin.r, skin.g, skin.b, CGRect(x: 0, y: 0, width: 100, height: 100))
+        box(0.62, 0.40, 0.33, CGRect(x: 0, y: 0, width: 100, height: 25))      // 阴影
+        box(0.75, 0.30, 0.30, CGRect(x: 0, y: 25, width: 100, height: 15))     // 嘴唇
+        box(0.85, 0.90, 0.98, CGRect(x: 0, y: 40, width: 100, height: 10))     // 镜片反光（偏蓝）
+        box(1.0, 0.95, 0.90, CGRect(x: 0, y: 95, width: 100, height: 5))       // 高光
+    }
+    let all = CGRect(x: 0, y: 0, width: 100, height: 100)
+    let got = try #require(ImageKit.skinColor(ImageKit.pixels(img), in: all))
+    #expect(abs(got.r - skin.r) < 0.02 && abs(got.g - skin.g) < 0.02 && abs(got.b - skin.b) < 0.02)
+    let gray = Bitmap.render(100, 100) { c in c.setFillColor(CGColor(gray: 0.5, alpha: 1)); c.fill(all) }
+    #expect(ImageKit.skinColor(ImageKit.pixels(gray), in: all) == nil)
+    #expect(ImageKit.skinColor(ImageKit.pixels(img), in: CGRect(x: 500, y: 500, width: 50, height: 50)) == nil)
+}

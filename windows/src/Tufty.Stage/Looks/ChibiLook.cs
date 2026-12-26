@@ -24,7 +24,8 @@ public sealed class ChibiPalette
     public readonly ChibiOutfit Outfit;
     public readonly SKColor ShirtTop, ShirtBottom, ShirtRib, ShirtLine;
     public readonly SKColor PantsTop, PantsBottom, PantsLine;
-    public readonly SKColor Skin, SkinLine, Shoe, ShoeLine;
+    public readonly SKColor Skin, SkinTop, SkinBottom, SkinLine, Shoe, ShoeLine;
+    public readonly SKColor Hood, HoodLine, HoodInside;         // 领口：帽圈、线、开口里面的暗面
     public readonly SKColor Cord;                               // 帽绳：衣服很浅时用深色，否则用白色
     public readonly SKColor Accent, AccentDark, AccentLine;     // 领带 / 校服色块
     public readonly SKColor Inner, InnerLine;                   // 西装里面的白衬衫
@@ -56,8 +57,17 @@ public sealed class ChibiPalette
         PantsBottom = pants.Scaled(0.88).Sk();
         PantsLine = (outfit == ChibiOutfit.Hoodie ? pants.Scaled(0.62) : Tone.Line(pants)).Sk();
 
-        Skin = s.Sk();
-        SkinLine = Tone.Mix(s.Scaled(0.72), new Rgb(0.55, 0.25, 0.2), 0.25).Sk();
+        // 照片平均出来的肤色偏灰，提一点饱和度再上色
+        Rgb warm = new(0.62, 0.24, 0.16);
+        Rgb tone = Tone.Vivid(s, 1.12);
+        Skin = tone.Sk();
+        SkinTop = Tone.Mix(tone, Tone.White, 0.07).Sk();
+        SkinBottom = Tone.Mix(tone, warm, 0.06).Sk();
+        SkinLine = Tone.Mix(tone.Scaled(0.66), warm, 0.22).Sk();
+        Rgb collar = outfit == ChibiOutfit.Tracksuit ? a : shirt;
+        Hood = Tone.Mix(collar, Tone.White, 0.09).Sk();
+        HoodLine = Tone.Line(collar).Sk();
+        HoodInside = Tone.Mix(collar.Scaled(0.5), warm.Scaled(0.5), 0.25).Sk();
         switch (outfit)
         {
             case ChibiOutfit.Suit:        // 深棕皮鞋
@@ -90,10 +100,10 @@ public sealed class ChibiLook : IPetLook
     public const float ShoulderHalf = 20;    // 肩膀半宽
     public const float HipX = 8, HipY = 24;
     public const float ShoulderX = 18, ShoulderY = 46;
-    public const double NeckY = 50;
+    public const double NeckY = 52;          // 头图的下沿（下巴在它上面约 5 点，中间露出脖子）
 
     readonly ChibiPalette pal;
-    readonly SKPath torso = TorsoPath();
+    readonly SKPath torso = TorsoPath(), neck = NeckPath();
     readonly HeadArt head;
     readonly int[] sources = [0, 1, 2, 3, 3];
     readonly StickerParts parts;          // 从后往前：左腿、右腿、身体、左手、右手
@@ -107,11 +117,11 @@ public sealed class ChibiLook : IPetLook
         head = new HeadArt(headImage, face, 98, 96);
         var legL = new Leg(-1); var legR = new Leg(1);
         // 身体是按脚底坐标画的，换成以支点（下摆中心）为原点
-        var torsoAtPivot = Shift(torso, 0, -HemY);
+        var torsoAtPivot = Shift(torso, 0, -HemY); var neckAtPivot = Shift(neck, 0, -HemY);
         parts = new StickerParts(
             new StickerParts.Part(legL.Parts, c => DrawLeg(legL, c)),
             new StickerParts.Part(legR.Parts, c => DrawLeg(legR, c)),
-            new StickerParts.Part([torsoAtPivot], c => { c.Translate(0, -HemY); DrawTorso(torso, c); }),
+            new StickerParts.Part([torsoAtPivot, neckAtPivot], c => { c.Translate(0, -HemY); DrawTorso(torso, c); }),
             ArmPart(Hand.Rest), ArmPart(Hand.Grip), ArmPart(Hand.Open)) { Photo = true };
         parts.PreparePhoto();
         var ink = InkBounds(new ChibiPose());
@@ -144,6 +154,7 @@ public sealed class ChibiLook : IPetLook
     {
         parts.Dispose();
         torso.Dispose();
+        neck.Dispose();
         head.Dispose();
     }
 
@@ -171,7 +182,9 @@ public sealed class ChibiLook : IPetLook
     {
         var torsoT = SKMatrix.CreateTranslation(0, HemY).PreConcat(SKMatrix.CreateScale(1, (float)p.TorsoSY)).PreConcat(SKMatrix.CreateTranslation(0, -HemY));
         using var torso = TorsoPath();
+        using var neck = NeckPath();
         var r = torsoT.MapRect(torso.Bounds);
+        r.Union(torsoT.MapRect(neck.Bounds));
         foreach (var (side, angle, lift) in new[] { (-1.0, p.LegL, p.LiftL), (1.0, p.LegR, p.LiftR) })
         {
             var leg = new Leg(side);
@@ -446,10 +459,39 @@ public sealed class ChibiLook : IPetLook
         });
     }
 
+    /// 脖子：上端伸进头后面（抬头、点头时不断开），下端收在领口里
+    static SKPath NeckPath() => StickerArt.Path(b =>
+    {
+        b.MoveTo(-7.4f, 66);
+        b.QuadTo(-7, 54, -9, 50);
+        b.QuadTo(0, 44.5f, 9, 50);
+        b.QuadTo(7, 54, 7.4f, 66);
+        b.Close();
+    });
+
+    void DrawNeck(SKCanvas c)
+    {
+        StickerArt.Gradient(c, neck, pal.SkinBottom, pal.Skin);
+        c.Save();
+        c.ClipPath(neck, antialias: true);
+        StickerArt.SoftShadow(c, new SKPoint(0, 59), 17, 8.5f, 0.5);     // 下巴的影子
+        c.Restore();
+        StickerArt.Stroke(c, neck, pal.SkinLine, 0.9f);
+    }
+
+    /// 领口开口：里面是衣服内侧的暗面，脖子从里面伸出来
+    void DrawOpening(SKPath hole, SKCanvas c)
+    {
+        StickerArt.Fill(c, hole, pal.HoodInside);
+        c.Save();
+        c.ClipPath(hole, antialias: true);
+        DrawNeck(c);
+        c.Restore();
+    }
+
     void DrawTorso(SKPath torso, SKCanvas c)
     {
         var box = torso.Bounds;          // y 朝上：Top 是最低处，Bottom 是最高处
-        float minY = box.Top, maxY = box.Bottom;
         c.Save();
         c.ClipPath(torso, antialias: true);
         StickerArt.LinearDown(c, box, pal.ShirtTop, pal.ShirtBottom);
@@ -459,158 +501,137 @@ public sealed class ChibiLook : IPetLook
             case ChibiOutfit.Tracksuit: DrawTracksuitFront(box, c); break;
             default: DrawHoodieFront(box, c); break;
         }
-        // 头在肩膀上投下的软影子
-        StickerArt.NeckShadow(c, new SKPoint(0, ShoulderY + 5), photo: true);
         c.Restore();
-
         StickerArt.Stroke(c, torso, pal.ShirtLine);
-
-        if (pal.Outfit == ChibiOutfit.Suit)
-            StickerArt.FillOval(c, SKRect.Create(2.6f, 25.5f, 3.1f, 3.1f), new SKColor(237, 189, 115));
-        if (pal.Outfit == ChibiOutfit.Hoodie)
-        {
-            PhotoDetails.Star(c);
-            // 两根帽绳，从下巴底下垂下来
-            foreach (float x in new[] { -5.5f, 5.5f })
-            {
-                StickerArt.Lines(c, pal.Cord, 1.8f, (x, maxY - 6, x * 1.1f, maxY - 17));
-                StickerArt.FillOval(c, SKRect.Create(x * 1.1f - 1.8f, maxY - 19.5f, 3.6f, 3.6f), pal.Cord);
-            }
-        }
+        // 衣服轮廓线压过了脖子，把领口以上那一截补回来
+        c.Save();
+        c.ClipRect(SKRect.Create(-20, TopY - 1.4f, 40, 20), antialias: true);
+        DrawNeck(c);
+        c.Restore();
     }
 
-    /// 卫衣：罗纹下摆 + 袋鼠口袋
+    static SKPath Polygon(params (float x, float y)[] points) => StickerArt.Path(b =>
+    {
+        b.MoveTo(points[0].x, points[0].y);
+        foreach (var (x, y) in points.Skip(1)) b.LineTo(x, y);
+        b.Close();
+    });
+
+    static void Shape(SKCanvas c, SKPath path, SKColor color, SKColor line, float width)
+    {
+        StickerArt.Fill(c, path, color);
+        StickerArt.Stroke(c, path, line, width);
+    }
+
+    static void Shape(SKCanvas c, SKPath path, SKColor top, SKColor bottom, SKColor line, float width)
+    {
+        StickerArt.Gradient(c, path, top, bottom);
+        StickerArt.Stroke(c, path, line, width);
+    }
+
+    /// 卫衣：罗纹下摆 + 袋鼠口袋 + 一圈软帽领，正面兜住脖子
     void DrawHoodieFront(SKRect box, SKCanvas c)
     {
-        using var rim = StickerArt.Path(p =>
-        {
-            p.MoveTo(-21, 46);
-            p.QuadTo(-15, 57, 0, 46);
-            p.QuadTo(15, 56, 21, 46);
-        });
-        StickerArt.Stroke(c, rim, pal.ShirtLine, 8);
-        StickerArt.Stroke(c, rim, pal.ShirtTop, 6);
-        StickerArt.Stroke(c, rim, SKColors.White.WithAlpha(71), 1.6f);
         float minY = box.Top;
-        StickerArt.FillRect(c, SKRect.Create(box.Left, minY - 1, box.Width, HemY + 5 - minY + 1), pal.ShirtRib);
-        StickerArt.Lines(c, pal.ShirtLine.WithAlpha(A(0.55)), 1, (box.Left, HemY + 5, box.Right, HemY + 5));
-        for (int x = -21; x <= 21; x += 3)
-            StickerArt.FillRect(c, SKRect.Create(x, 20, 1, 4), pal.ShirtLine.WithAlpha(61));
-        float py = HemY + 6.5f, ph = 11, pw = 15, pt = 11;
+        StickerArt.FillRect(c, SKRect.Create(box.Left, minY - 1, box.Width, HemY + 4.5f - minY + 1), pal.ShirtRib.WithAlpha(A(0.8)));
         using var pocket = StickerArt.Path(b =>
         {
-            b.MoveTo(-pw, py);
-            b.LineTo(pw, py);
-            b.QuadTo(pw - 1, py + ph * 0.7f, pt, py + ph);
-            b.LineTo(-pt, py + ph);
-            b.QuadTo(-(pw - 1), py + ph * 0.7f, -pw, py);
-        });
-        StickerArt.Fill(c, pocket, pal.ShirtBottom);
-        StickerArt.Stroke(c, pocket, pal.ShirtLine.WithAlpha(A(0.7)), 1);
-    }
-
-    /// 西装：V 领里露出白衬衫和领带，翻领，一颗扣子，两个口袋盖
-    void DrawSuitFront(SKRect box, SKCanvas c)
-    {
-        float top = box.Bottom + 2, vBottom = 31, minY = box.Top;
-        // 白衬衫（V 领开口）
-        using (var shirt = StickerArt.Path(b => { b.MoveTo(-12, top); b.LineTo(0, vBottom); b.LineTo(12, top); b.Close(); }))
-            StickerArt.Fill(c, shirt, pal.Inner);
-        // 领带：领结 + 往下变宽、尖头
-        foreach (int side in new[] { -1, 1 })
-        {
-            using var collar = StickerArt.Path(b =>
-            {
-                b.MoveTo(0, 50); b.LineTo(side * 10, 56); b.LineTo(side * 6, 44); b.Close();
-            });
-            StickerArt.Fill(c, collar, SKColors.White);
-            StickerArt.Stroke(c, collar, pal.InnerLine, .65f);
-        }
-        const float knotY = 46;
-        using var knot = StickerArt.Path(b =>
-        {
-            b.MoveTo(-2.6f, knotY + 3.6f); b.LineTo(2.6f, knotY + 3.6f);
-            b.LineTo(1.7f, knotY); b.LineTo(-1.7f, knotY); b.Close();
-        });
-        using var blade = StickerArt.Path(b =>
-        {
-            b.MoveTo(-1.7f, knotY);
-            b.LineTo(1.7f, knotY);
-            b.LineTo(3.4f, 29.5f);
-            b.LineTo(0, 26);
-            b.LineTo(-3.4f, 29.5f);
+            b.MoveTo(-15.5f, 25.5f);
+            b.LineTo(15.5f, 25.5f);
+            b.QuadTo(14.5f, 33.5f, 11, 37);
+            b.LineTo(-11, 37);
+            b.QuadTo(-14.5f, 33.5f, -15.5f, 25.5f);
             b.Close();
         });
-        StickerArt.Fill(c, blade, pal.Accent);
-        StickerArt.Fill(c, knot, pal.AccentDark);
-        StickerArt.Stroke(c, blade, pal.AccentLine, 0.8f);
-        StickerArt.Stroke(c, knot, pal.AccentLine, 0.8f);
+        Shape(c, pocket, pal.ShirtTop, pal.ShirtBottom, pal.ShirtLine, 0.9f);
+
+        using var hood = StickerArt.Path(b =>
+        {
+            b.MoveTo(-23, 60);
+            b.CubicTo(-25, 48, -13, 41.5f, 0, 41.5f);
+            b.CubicTo(13, 41.5f, 25, 48, 23, 60);
+            b.Close();
+        });
+        Shape(c, hood, pal.Hood, pal.ShirtBottom, pal.HoodLine, 1.1f);
+        using var hole = StickerArt.Oval(-13, 47.2f, 26, 17.6f);
+        DrawOpening(hole, c);
+        StickerArt.Stroke(c, hole, pal.HoodLine, 1);
+
+        // 两根帽绳，从帽圈里垂到口袋上沿
+        foreach (float x in new[] { -6.5f, 6.5f })
+        {
+            StickerArt.Lines(c, pal.Cord, 2, (x, 44, x * 1.04f, 38.5f));
+            StickerArt.FillOval(c, SKRect.Create(x * 1.04f - 1.9f, 35.5f, 3.8f, 4.2f), pal.Cord);
+        }
+        PhotoDetails.Star(c);
+    }
+
+    /// 西装：V 领里露出脖子、白衬衫和领带，翻领，一颗扣子，两个口袋盖
+    void DrawSuitFront(SKRect box, SKCanvas c)
+    {
+        using (var shirt = Polygon((-13, 60), (0, 30), (13, 60))) StickerArt.Fill(c, shirt, pal.Inner);
+        DrawNeck(c);
+        // 领带：往下变宽、尖头，上面压一个领结
+        using (var blade = Polygon((-1.8f, 45), (1.8f, 45), (3.8f, 33), (0, 29), (-3.8f, 33)))
+            Shape(c, blade, pal.Accent, pal.AccentLine, 0.8f);
+        using (var knot = Polygon((-3, 48.6f), (3, 48.6f), (2, 44.6f), (-2, 44.6f)))
+            Shape(c, knot, pal.AccentDark, pal.AccentLine, 0.8f);
+        // 衬衫领尖压在脖子两侧
+        foreach (float side in new[] { -1f, 1f })
+        {
+            using var collar = Polygon((side * 1.2f, 48.8f), (side * 8.4f, 56), (side * 12.5f, 54), (side * 7, 43.6f));
+            Shape(c, collar, pal.Inner, pal.InnerLine, 0.7f);
+        }
         // 翻领：V 领两边各一片，颜色比外套亮一点
         foreach (float side in new[] { -1f, 1f })
         {
-            using var lapel = StickerArt.Path(b =>
-            {
-                b.MoveTo(side * 12, top);
-                b.LineTo(side * 0.8f, vBottom - 0.5f);
-                b.LineTo(side * 7, 40);
-                b.LineTo(side * 12.5f, 44);
-                b.LineTo(side * 16, top - 6);
-                b.Close();
-            });
-            StickerArt.Fill(c, lapel, pal.ShirtTop);
-            StickerArt.Stroke(c, lapel, pal.ShirtLine.WithAlpha(A(0.85)), 1);
+            using var lapel = Polygon((side * 12, 60), (side * 0.4f, 29.5f), (side * 9, 38), (side * 14, 42),
+                                      (side * 11.6f, 44.6f), (side * 18, 50), (side * 19, 60));
+            Shape(c, lapel, pal.Hood, pal.ShirtTop, pal.ShirtLine, 0.9f);
         }
         // 门襟：V 领底部到下摆，下摆处微微分开
-        StickerArt.StrokePolyline(c, pal.ShirtLine.WithAlpha(A(0.8)), 1, new(0.8f, vBottom), new(0.8f, HemY + 3), new(4, minY - 1));
+        StickerArt.StrokePolyline(c, pal.ShirtLine.WithAlpha(A(0.85)), 1, new(0.4f, 29.5f), new(0.8f, 22), new(3.5f, box.Top - 1));
         // 扣子
-        StickerArt.FillOval(c, SKRect.Create(2.6f, 25.5f, 2.8f, 2.8f), pal.ShirtLine);
+        using (var button = StickerArt.Oval(2, 23.6f, 3.6f, 3.6f))
+            Shape(c, button, new Rgb(0.95, 0.75, 0.42).Sk(), new Rgb(0.54, 0.42, 0.24).Sk(), 0.7f);
         // 口袋盖
-        StickerArt.Lines(c, pal.ShirtLine.WithAlpha(A(0.7)), StickerArt.Line, (-9, 26, -19, 26.5f), (9, 26, 19, 26.5f));
+        StickerArt.Lines(c, pal.ShirtLine.WithAlpha(A(0.7)), 1.1f, (-9.5f, 26, -19, 26.5f), (9.5f, 26, 19, 26.5f));
     }
 
-    /// 运动校服：白色衣身，肩膀和领子是色块，中间一条拉链，下摆一圈色块罗纹
+    /// 运动校服：白色衣身，肩膀是色块，翻开的立领，中间一条拉链，下摆一圈色块罗纹
     void DrawTracksuitFront(SKRect box, SKCanvas c)
     {
-        float minX = box.Left, maxX = box.Right, minY = box.Top, maxY = box.Bottom;
-        // 肩膀色块：从腋下斜着往领口收
+        float minY = box.Top;
         using (var yoke = StickerArt.Path(b =>
         {
-            b.MoveTo(minX - 2, 40);
-            b.CubicTo(-16, 41, -9, 47, -7, maxY + 2);
-            b.LineTo(7, maxY + 2);
-            b.CubicTo(9, 47, 16, 41, maxX + 2, 40);
-            b.LineTo(maxX + 2, maxY + 2);
-            b.LineTo(minX - 2, maxY + 2);
+            b.MoveTo(-32, 39);
+            b.CubicTo(-18, 41, -10, 45, 0, 41);
+            b.CubicTo(10, 45, 18, 41, 32, 39);
+            b.LineTo(32, 64);
+            b.LineTo(-32, 64);
             b.Close();
         }))
-            StickerArt.Fill(c, yoke, pal.Accent);
-        // 色块下面一道白色细边（校服上常见的白滚边）
-        using (var piping = StickerArt.Path(b =>
-        {
-            b.MoveTo(minX - 2, 38.6f);
-            b.CubicTo(-16.6f, 39.6f, -9.8f, 46, -7.6f, maxY + 2);
-            b.MoveTo(maxX + 2, 38.6f);
-            b.CubicTo(16.6f, 39.6f, 9.8f, 46, 7.6f, maxY + 2);
-        }))
-            StickerArt.Stroke(c, piping, pal.AccentDark, 0.9f);
+            Shape(c, yoke, pal.Hood, pal.Accent, pal.AccentLine, 0.9f);
         // 下摆罗纹
-        StickerArt.FillRect(c, SKRect.Create(minX, minY - 1, box.Width, HemY + 4.5f - minY + 1), pal.Accent);
+        StickerArt.FillRect(c, SKRect.Create(box.Left, minY - 1, box.Width, HemY + 4 - minY + 1), pal.Accent);
         // 拉链
-        StickerArt.Lines(c, pal.ShirtLine, 1.1f, (0, maxY, 0, minY - 1));
-        foreach (int side in new[] { -1, 1 })
+        StickerArt.Lines(c, pal.InnerLine, 1.1f, (0, 46, 0, minY - 1));
+        using (var hole = StickerArt.Oval(-11.5f, 47.5f, 23, 17)) DrawOpening(hole, c);
+        foreach (float side in new[] { -1f, 1f })
         {
             using var collar = StickerArt.Path(b =>
             {
-                b.MoveTo(side * 3, 48);
-                b.QuadTo(side * 9, 48, side * 14, 52);
+                b.MoveTo(side * 0.4f, 45.5f);
+                b.QuadTo(side * 9, 48, side * 13.5f, 58);
+                b.LineTo(side * 18.5f, 54);
+                b.QuadTo(side * 13, 42, side * 0.4f, 40.5f);
+                b.Close();
             });
-            StickerArt.Stroke(c, collar, pal.AccentLine, 6);
-            StickerArt.Stroke(c, collar, pal.Accent, 4.5f);
+            Shape(c, collar, pal.Hood, pal.Accent, pal.AccentLine, 0.9f);
         }
         // 拉链头
-        using var pull = StickerArt.RoundRect(-1.6f, 40, 3.2f, 5.2f, 1.2f);
-        StickerArt.Fill(c, pull, Tone.Gray(0.78));
-        StickerArt.Stroke(c, pull, pal.ShirtLine, 0.7f);
+        using var pull = StickerArt.RoundRect(-1.6f, 35.5f, 3.2f, 5.4f, 1.4f);
+        Shape(c, pull, new Rgb(0.86, 0.88, 0.92).Sk(), pal.AccentLine, 0.8f);
     }
 
     static byte A(double a) => (byte)Math.Round(a * 255);
@@ -652,11 +673,9 @@ public sealed class ChibiLook : IPetLook
         {
             c.Save();
             c.ClipPath(l.Shoe, antialias: true);
-            var edge = pal.ShoeLine.WithAlpha(82);
-            StickerArt.FillRect(c, SKRect.Create(sb.Left, sb.Top, sb.Width, 2.8f), edge);
-            foreach (float x in new[] { -2f, 1f })
-                StickerArt.FillRect(c, SKRect.Create(sb.MidX + x, sb.Top + 4.5f, 1.2f, 3.5f), edge);
+            StickerArt.FillRect(c, SKRect.Create(sb.Left, sb.Top, sb.Width, 2.8f), pal.ShoeLine.WithAlpha(A(0.18)));
             c.Restore();
+            StickerArt.FillOval(c, SKRect.Create(sb.MidX - 0.3f, sb.Bottom - 3.6f, 5.6f, 2), Tone.Gray(1, 0.9));
         }
         else if (pal.Outfit == ChibiOutfit.Tracksuit)
         {
@@ -699,56 +718,43 @@ public sealed class ChibiLook : IPetLook
     internal static double EatingAngle(double chew) => .49 + chew * .09;
     internal const float HandLineWidth = 1.1f;
 
-    internal static SKPath HandPath(Hand shape) => StickerArt.Path(b =>
+    /// 圆手：一颗圆拳头加一个小拇指包，和默认团子、猫爪是一个画法。手腕藏在袖口里
+    internal static SKPath HandPath(Hand shape)
     {
-        b.MoveTo(-4, -14);
-        switch (shape)
+        static SKPath Oval(float x, float y, float rx, float ry, float angle = 0)
         {
-            case Hand.Rest:
-                b.QuadTo(-6, -18, -5, -22);
-                b.QuadTo(-3, -29, 4, -23);
-                b.QuadTo(9, -22, 5, -18);
-                break;
-            case Hand.Grip:
-                b.QuadTo(-7, -17, -6, -21);
-                b.QuadTo(-5, -26, 1, -25);
-                b.QuadTo(6, -25, 5, -22);
-                b.QuadTo(9, -20, 5, -17);
-                break;
-            case Hand.Open:
-                b.QuadTo(-6, -17, -6, -21);
-                b.QuadTo(-7, -29, -3, -24);
-                b.QuadTo(-2, -31, 0, -25);
-                b.QuadTo(2, -30, 3, -24);
-                b.QuadTo(6, -27, 5, -21);
-                b.QuadTo(10, -18, 6, -17);
-                break;
+            using var b = new SKPathBuilder();
+            using var o = StickerArt.Oval(-rx, -ry, rx * 2, ry * 2);
+            b.AddPath(o, SKMatrix.CreateTranslation(x, y).PreConcat(SKMatrix.CreateRotation(angle)));
+            return b.Detach();
         }
-        b.QuadTo(5, -16, 4, -14);
-        b.Close();
-    });
+        var (palm, thumb) = shape switch
+        {
+            Hand.Grip => (Oval(-0.4f, -20.2f, 5.4f, 5.4f), Oval(3.4f, -18, 2, 2.8f, 0.9f)),
+            // 张手时手臂往外抬，拇指长在外侧才会朝上（长在内侧就成了「点踩」）
+            Hand.Open => (Oval(0.6f, -21.2f, 5.7f, 6.3f), Oval(-5.2f, -18.8f, 2.1f, 3.9f, -0.95f)),
+            _ => (Oval(-0.6f, -20.6f, 5.5f, 5.8f), Oval(4.3f, -19.4f, 2, 3.5f, 0.45f)),
+        };
+        using (palm)
+        using (thumb)
+            return palm.Op(thumb, SKPathOp.Union) ?? throw new InvalidOperationException("手的轮廓合不起来");
+    }
 
     StickerParts.Part ArmPart(Hand shape)
     {
         var arm = new Arm(shape);
-        return new(arm.Parts, c => DrawArm(arm, shape, c));
+        return new(arm.Parts, c => DrawArm(arm, c));
     }
 
-    void DrawHand(SKCanvas c, SKPath hand, Hand shape)
+    void DrawHand(SKCanvas c, SKPath hand)
     {
-        StickerArt.Fill(c, hand, pal.Skin);
-        StickerArt.Gradient(c, hand, SKColors.White.WithAlpha(64), new SKColor(255, 82, 51, 33));
+        StickerArt.Gradient(c, hand, pal.SkinTop, pal.SkinBottom);
+        // 袖口落在手背上的影子
+        c.Save();
+        c.ClipPath(hand, antialias: true);
+        StickerArt.SoftShadow(c, new SKPoint(0, -15.2f), 8, 3.4f, 0.3);
+        c.Restore();
         StickerArt.Stroke(c, hand, pal.SkinLine, HandLineWidth);
-        using var fold = StickerArt.Path(b =>
-        {
-            b.MoveTo(5, -21);
-            b.QuadTo(2, -22, shape == Hand.Grip ? -1 : 3, -19);
-            if (shape != Hand.Grip) return;
-            b.MoveTo(-2, -24.6f); b.LineTo(-2, -22.6f);
-            b.MoveTo(1, -24.6f); b.LineTo(1, -22.6f);
-        });
-        StickerArt.Stroke(c, fold, pal.SkinLine, .85f);
-        StickerArt.FillOval(c, SKRect.Create(-4, -21, 1.6f, 2.6f), SKColors.White.WithAlpha(153));
     }
 
     sealed class Arm
@@ -757,49 +763,43 @@ public sealed class ChibiLook : IPetLook
         public SKPath[] Parts => [Sleeve, Hand];
         public Arm(Hand shape)
         {
-            // 袖子：从肩膀往下，末端稍细
+            // 袖子：从肩膀往下，粗细差不多，袖口圆
             Sleeve = StickerArt.Path(b =>
             {
                 b.MoveTo(-6, 1);
                 b.QuadTo(0, 7.5f, 6, 1);
-                b.LineTo(5.2f, -16);
-                b.QuadTo(0, -19, -5.2f, -16);
+                b.CubicTo(6.6f, -5, 6.6f, -10, 6.2f, -15);
+                b.QuadTo(0, -18.5f, -6.2f, -15);
+                b.CubicTo(-6.6f, -10, -6.6f, -5, -6, 1);
                 b.Close();
             });
             Hand = HandPath(shape);
         }
     }
 
-    void DrawArm(Arm a, Hand shape, SKCanvas c)
+    void DrawArm(Arm a, SKCanvas c)
     {
-        DrawHand(c, a.Hand, shape);
+        DrawHand(c, a.Hand);
         StickerArt.Gradient(c, a.Sleeve, pal.ShirtTop, pal.ShirtBottom);
+        c.Save();
+        c.ClipPath(a.Sleeve, antialias: true);
         switch (pal.Outfit)
         {
             case ChibiOutfit.Tracksuit:
-                // 袖子上半截是色块，中间两道白条
-                c.Save();
-                c.ClipPath(a.Sleeve, antialias: true);
-                StickerArt.FillRect(c, SKRect.Create(-8, -13, 16, 22), pal.Accent);
-                StickerArt.Lines(c, pal.Inner, 1.6f, (-1.8f, 6, -1.8f, -13), (1.8f, 6, 1.8f, -13));
-                c.Restore();
+                // 双白条随袖子整体摆动
+                StickerArt.FillRect(c, SKRect.Create(-9, -12.5f, 18, 22), pal.Accent);
+                foreach (float x in new[] { -3f, 1.2f })
+                    StickerArt.FillRect(c, SKRect.Create(x, -12.5f, 1.8f, 22), pal.Inner);
                 break;
             case ChibiOutfit.Suit:
                 // 袖口露一点白衬衫
-                c.Save();
-                c.ClipPath(a.Sleeve, antialias: true);
-                StickerArt.FillRect(c, SKRect.Create(-8, -19, 16, 7), pal.Inner);
-                c.Restore();
+                StickerArt.FillRect(c, SKRect.Create(-9, -20, 18, 6.2f), pal.Inner);
                 break;
             default:
-                c.Save();
-                c.ClipPath(a.Sleeve, antialias: true);
-                StickerArt.FillRect(c, SKRect.Create(-9, -17, 18, 6), pal.ShirtRib);
-                for (int x = -4; x <= 4; x += 2)
-                    StickerArt.FillRect(c, SKRect.Create(x, -15, .6f, 4), pal.ShirtLine.WithAlpha(82));
-                c.Restore();
+                StickerArt.FillRect(c, SKRect.Create(-9, -20, 18, 7.6f), pal.ShirtRib.WithAlpha(A(0.6)));
                 break;
         }
+        c.Restore();
         StickerArt.Stroke(c, a.Sleeve, pal.ShirtLine);
     }
 }

@@ -119,6 +119,42 @@ public static class ImageKit
         return n > 20 ? new Rgb(sr / n / 255, sg / n / 255, sb / n / 255) : null;
     }
 
+    /// 脸部受光面的肤色（Mac ImageKit.skinColor）：按亮度排序，取 60%–85% 这一段的平均。
+    /// 阴影、嘴唇、眉眼、胡子落在前面，高光落在后面
+    public static Rgb? SkinColor(Pixels px, SKRect rect)
+    {
+        var r = SKRect.Intersect(rect, SKRect.Create(0, 0, px.W, px.H));
+        if (r.IsEmpty || r.Width < 4 || r.Height < 4) return null;
+        int x0 = (int)Math.Floor(r.Left), y0 = (int)Math.Floor(r.Top), x1 = (int)Math.Ceiling(r.Right), y1 = (int)Math.Ceiling(r.Bottom);
+        // 每种亮度（0–255）记一格：个数和三个颜色的总和，省得排序几十万个像素
+        var count = new long[256];
+        double[] sr = new double[256], sg = new double[256], sb = new double[256];
+        long total = 0;
+        var d = px.Data;
+        for (int y = y0; y < Math.Min(px.H, y1); y += 2)
+            for (int x = x0; x < Math.Min(px.W, x1); x += 2)
+            {
+                int i = (y * px.W + x) * 4;
+                if (d[i + 3] <= 220) continue;
+                double cr = d[i], cg = d[i + 1], cb = d[i + 2];
+                if (!(cr > cg && cg > cb * 0.92)) continue;      // 皮肤总是红 > 绿 > 蓝，排除镜片反光和白背景
+                int l = Math.Min(255, (int)(0.299 * cr + 0.587 * cg + 0.114 * cb));
+                count[l]++; sr[l] += cr; sg[l] += cg; sb[l] += cb; total++;
+            }
+        if (total <= 60) return null;
+        long low = total * 60 / 100, high = total * 85 / 100, seen = 0;
+        double picked = 0, ar = 0, ag = 0, ab = 0;
+        for (int l = 0; l < 256; l++)
+        {
+            if (count[l] == 0) continue;
+            double take = Math.Max(0, Math.Min(high, seen + count[l]) - Math.Max(low, seen));
+            ar += sr[l] / count[l] * take; ag += sg[l] / count[l] * take; ab += sb[l] / count[l] * take;
+            picked += take;
+            seen += count[l];
+        }
+        return picked > 0 ? new Rgb(ar / picked / 255, ag / picked / 255, ab / picked / 255) : null;
+    }
+
     /// 在一张 w × h 的透明画布上画（左上原点、y 向下），画完取像素
     public static Pixels Render(int w, int h, Action<SKCanvas> draw)
     {

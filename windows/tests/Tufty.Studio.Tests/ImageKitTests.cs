@@ -68,4 +68,27 @@ public class ImageKitTests
         Assert.True(Math.Abs(got.Value.R - shirt.R) < 0.03 && Math.Abs(got.Value.G - shirt.G) < 0.03);
         Assert.Null(ImageKit.AverageColor(ImageKit.Render(20, 20, _ => { }), SKRect.Create(0, 0, 20, 20)));
     }
+
+    /// 手的颜色取自脸的受光面：鼻影、嘴唇、镜片反光、高光都不能把它带偏；没有皮肤的地方返回 null（和 Mac 同一组数据）
+    [Fact]
+    public void SkinColorIgnoresShadowLipsAndGlare()
+    {
+        var skin = new Rgb(0.88, 0.69, 0.60);
+        static SKColor C(Rgb x) => new((byte)Math.Round(x.R * 255), (byte)Math.Round(x.G * 255), (byte)Math.Round(x.B * 255));
+        var px = ImageKit.Render(100, 100, c =>
+        {
+            void Box(Rgb color, float y, float h) { using var p = new SKPaint { Color = C(color) }; c.DrawRect(SKRect.Create(0, y, 100, h), p); }
+            Box(skin, 0, 100);
+            Box(new(0.62, 0.40, 0.33), 75, 25);     // 阴影
+            Box(new(0.75, 0.30, 0.30), 60, 15);     // 嘴唇
+            Box(new(0.85, 0.90, 0.98), 50, 10);     // 镜片反光（偏蓝）
+            Box(new(1.0, 0.95, 0.90), 0, 5);        // 高光
+        });
+        var all = SKRect.Create(0, 0, 100, 100);
+        var got = ImageKit.SkinColor(px, all);
+        Assert.NotNull(got);
+        Assert.True(Math.Abs(got.Value.R - skin.R) < 0.02 && Math.Abs(got.Value.G - skin.G) < 0.02 && Math.Abs(got.Value.B - skin.B) < 0.02, $"{got}");
+        Assert.Null(ImageKit.SkinColor(ImageKit.Render(100, 100, c => c.Clear(new SKColor(128, 128, 128))), all));
+        Assert.Null(ImageKit.SkinColor(px, SKRect.Create(500, 500, 50, 50)));
+    }
 }

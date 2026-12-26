@@ -129,4 +129,33 @@ package enum ImageKit {
         guard n > 20 else { return nil }
         return RGB(r: sr / n / 255, g: sg / n / 255, b: sb / n / 255)
     }
+
+    /// 脸部受光面的肤色：按亮度排序，取 60%–85% 这一段的平均。阴影、嘴唇、眉眼、胡子落在前面，高光落在后面
+    static func skinColor(_ px: Pixels, in rect: CGRect) -> RGB? {
+        let r = rect.intersection(CGRect(x: 0, y: 0, width: px.w, height: px.h)).integral
+        guard !r.isNull, r.width >= 4, r.height >= 4 else { return nil }
+        // 每种亮度（0–255）记一格：个数和三个颜色的总和，省得排序几十万个像素
+        var count = [Int](repeating: 0, count: 256), sum = [SIMD3<Double>](repeating: .zero, count: 256), total = 0
+        for y in stride(from: Int(r.minY), to: min(px.h, Int(r.maxY)), by: 2) {
+            for x in stride(from: Int(r.minX), to: min(px.w, Int(r.maxX)), by: 2) {
+                let i = (y * px.w + x) * 4
+                guard px.data[i + 3] > 220 else { continue }
+                let c = SIMD3(Double(px.data[i]), Double(px.data[i + 1]), Double(px.data[i + 2]))
+                guard c.x > c.y, c.y > c.z * 0.92 else { continue }      // 皮肤总是红 > 绿 > 蓝，排除镜片反光和白背景
+                let l = min(255, Int(0.299 * c.x + 0.587 * c.y + 0.114 * c.z))
+                count[l] += 1; sum[l] += c; total += 1
+            }
+        }
+        guard total > 60 else { return nil }
+        let low = total * 60 / 100, high = total * 85 / 100
+        var seen = 0, picked = 0.0, all = SIMD3<Double>.zero
+        for l in 0..<256 where count[l] > 0 {
+            let take = Double(max(0, min(high, seen + count[l]) - max(low, seen)))
+            if take > 0 { all += sum[l] / Double(count[l]) * take; picked += take }
+            seen += count[l]
+        }
+        guard picked > 0 else { return nil }
+        let c = all / picked / 255
+        return RGB(r: c.x, g: c.y, b: c.z)
+    }
 }
