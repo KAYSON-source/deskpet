@@ -194,6 +194,106 @@ public class TuftyAuditTests
         Assert.Empty(Directory.GetDirectories(t.Store.Root, ".replaced-*"));
     }
 
+    static string PetDir(TempStore t, Guid id) => t.PathOf("pets", PetStore.Name(id));
+
+    static void CopyDir(string from, string to)
+    {
+        Directory.CreateDirectory(to);
+        foreach (var f in Directory.GetFiles(from)) File.Copy(f, Path.Combine(to, Path.GetFileName(f)));
+    }
+
+    /// 换素材换到一半断电：原来的已经挪开、新的还没挪进来。下次启动放回来，聊天记录、原图一样不少
+    [Fact]
+    public void InterruptedReplaceIsRecovered()
+    {
+        using var t = new TempStore();
+        string photo = t.PathOf("photo.png");
+        PetStore.WritePng(Img.Red(16, 16), photo);
+        var p = t.Store.CreatePet("A", PetStyle.Paper, Art(), 1, photo);
+        var other = t.Store.CreatePet("B", PetStyle.Paper, Art(), 1, null);
+        var log = new ChatLog();
+        log.Add(ChatWho.You, "在吗", DateTimeOffset.UtcNow);
+        t.Store.SaveChat(p.Id, log);
+        t.Store.SaveSettings(new AppSettings { ActivePetIDs = [p.Id] });
+        CopyDir(PetDir(t, p.Id), t.PathOf(".pending-test"));
+        Directory.Move(PetDir(t, p.Id), t.PathOf(".replaced-test"));
+
+        var reopened = new PetStore(t.Dir);
+        Assert.Null(reopened.Profile(p.Id));              // 没找回之前，列表里确实没有它
+        Assert.Equal(1, reopened.RecoverReplaced());
+        Assert.Equal(2, reopened.ListPets().Count);
+        Assert.Equal("A", reopened.Profile(p.Id)?.Name);
+        Assert.Equal("B", reopened.Profile(other.Id)?.Name);
+        Assert.Equal(1, reopened.LoadChat(p.Id).Count);
+        Assert.NotNull(reopened.SourcePhotoPath(p.Id));
+        Assert.Equal([p.Id], reopened.LoadSettings().ActivePetIDs);
+        Assert.Empty(Directory.GetDirectories(t.Dir, ".replaced-*"));
+        Assert.Equal(0, reopened.RecoverReplaced());      // 再调一次什么都不做
+        reopened.UpdateAssets(p.Id, Art(), 2);            // 找回来的还能接着换素材
+        Assert.Equal(2, reopened.Profile(p.Id)?.Algo);
+    }
+
+    /// 新的已经换好、只是旧的没删干净：留新的，清掉旧的
+    [Fact]
+    public void FinishedReplaceKeepsNewCopy()
+    {
+        using var t = new TempStore();
+        var p = t.Store.CreatePet("A", PetStyle.Paper, Art(), 1, null);
+        CopyDir(PetDir(t, p.Id), t.PathOf(".replaced-test"));
+        t.Store.UpdateAssets(p.Id, Art(), 2);
+        Assert.Equal(0, t.Store.RecoverReplaced());
+        Assert.Equal(2, t.Store.Profile(p.Id)?.Algo);
+        Assert.Empty(Directory.GetDirectories(t.Dir, ".replaced-*"));
+    }
+
+    /// 同一只留下好几份：放回最近换下来的那份
+    [Fact]
+    public void NewestReplacedCopyWins()
+    {
+        using var t = new TempStore();
+        var p = t.Store.CreatePet("A", PetStyle.Paper, Art(), 1, null);
+        string stale = t.PathOf(".replaced-a"), latest = t.PathOf(".replaced-b");
+        CopyDir(PetDir(t, p.Id), stale);
+        t.Store.UpdateAssets(p.Id, Art(), 2);
+        Directory.Move(PetDir(t, p.Id), latest);
+        File.SetLastWriteTimeUtc(Path.Combine(stale, "profile.json"), DateTime.UtcNow.AddDays(-1));
+        Assert.Equal(1, t.Store.RecoverReplaced());
+        Assert.Equal(2, t.Store.Profile(p.Id)?.Algo);
+        Assert.Empty(Directory.GetDirectories(t.Dir, ".replaced-*"));
+    }
+
+    /// 读不全的旧的一份：不放回去，也不删；pets 里那份坏了的时候，旧的一份也留着
+    [Fact]
+    public void DamagedCopiesAreLeftAlone()
+    {
+        using var t = new TempStore();
+        var p = t.Store.CreatePet("A", PetStyle.Paper, Art(), 1, null);
+        var q = t.Store.CreatePet("B", PetStyle.Paper, Art(), 1, null);
+        string noBody = t.PathOf(".replaced-a"), noProfile = t.PathOf(".replaced-b"), good = t.PathOf(".replaced-c");
+        Directory.Move(PetDir(t, p.Id), noBody);
+        File.WriteAllBytes(Path.Combine(noBody, "body.png"), new byte[64]);
+        Directory.CreateDirectory(noProfile);
+        CopyDir(PetDir(t, q.Id), good);
+        File.Delete(Path.Combine(PetDir(t, q.Id), "head.png"));
+        Assert.Equal(0, t.Store.RecoverReplaced());
+        Assert.Null(t.Store.Profile(p.Id));
+        Assert.True(Directory.Exists(noBody) && Directory.Exists(noProfile) && Directory.Exists(good));
+    }
+
+    /// 删掉的桌宠不会因为留着旧的一份又回来；别的桌宠的那份不动
+    [Fact]
+    public void DeletedPetStaysDeleted()
+    {
+        using var t = new TempStore();
+        var p = t.Store.CreatePet("A", PetStyle.Paper, Art(), 1, null);
+        var q = t.Store.CreatePet("B", PetStyle.Paper, Art(), 1, null);
+        CopyDir(PetDir(t, p.Id), t.PathOf(".replaced-a"));
+        Directory.Move(PetDir(t, q.Id), t.PathOf(".replaced-b"));
+        t.Store.DeletePet(p.Id, toRecycleBin: false);
+        Assert.Equal(1, t.Store.RecoverReplaced());
+        Assert.Equal([q.Id], t.Store.ListPets().Select(x => x.Id));
+    }
+
     /// 清空聊天记录：删掉的不算失败，删不掉的（是个文件夹）算一处
     [Fact]
     public void DeleteAllChatsCountsFailures()
