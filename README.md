@@ -8,10 +8,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/KAYSON-source/deskpet/releases/download/windows-v1.0.0-rc1/Tufty-1.0.1-preview.1-Windows-x64-Setup.exe"><img width="184" src="docs/design/readme/windows.svg" alt="Windows 下载 · x64 EXE 安装版"></a>
-  <a href="https://github.com/KAYSON-source/deskpet/releases/download/macos-v1.0.0-rc1/Tufty-1.0.0-RC1-macOS-universal.dmg"><img width="184" src="docs/design/readme/mac.svg" alt="macOS 下载 · 通用 DMG"></a>
-  <a href="https://github.com/KAYSON-source/deskpet/releases/download/windows-v1.0.0-rc1/Tufty-1.0.1-preview.1-Windows-x64-Portable.zip"><img width="184" src="docs/design/readme/portable.svg" alt="便携版下载 · Windows x64 ZIP"></a>
-  <a href="https://github.com/KAYSON-source/deskpet/releases/download/windows-v1.0.0-rc1/Tufty-1.0.1-preview.1-Windows-x64.msix"><img width="184" src="docs/design/readme/msix.svg" alt="Windows MSIX 下载 · 未签名，仅供部署测试"></a>
+  <a href="https://github.com/KAYSON-source/deskpet/releases/download/windows-v1.0.2-preview.1/Tufty-1.0.2-preview.1-Windows-x64-Setup.exe"><img width="184" src="docs/design/readme/windows.svg" alt="Windows 下载 · x64 EXE 安装版"></a>
+  <a href="https://github.com/KAYSON-source/deskpet/releases/download/macos-v1.0-build435/Tufty-1.0-build435-macOS.dmg"><img width="184" src="docs/design/readme/mac.svg" alt="macOS 下载 · 通用 DMG"></a>
+  <a href="https://github.com/KAYSON-source/deskpet/releases/download/windows-v1.0.2-preview.1/Tufty-1.0.2-preview.1-Windows-x64-Portable.zip"><img width="184" src="docs/design/readme/portable.svg" alt="便携版下载 · Windows x64 ZIP"></a>
+  <a href="https://github.com/KAYSON-source/deskpet/releases/download/windows-v1.0.0-rc1/Tufty-1.0.1-preview.1-Windows-x64.msix"><img width="184" src="docs/design/readme/msix.svg" alt="Windows MSIX 下载 · 上一版，未签名，仅供部署测试"></a>
 </p>
 
 <p align="center">
@@ -20,15 +20,15 @@
 
 ## 快速开始
 
-**Tufty 公开预览 · Windows 1.0.1-preview.1 / macOS 1.0 RC1** · 请先备份已有存档。遇到系统拦截时，请保留安全防护。
+**Tufty 公开预览 · Windows 1.0.2-preview.1 / macOS 1.0 Build 435** · 请先备份已有存档。遇到系统拦截时，请保留安全防护。
 
-**[Windows 版本说明与校验](https://github.com/KAYSON-source/deskpet/releases/tag/windows-v1.0.0-rc1)** · Windows 10 22H2 或 Windows 11，x64。三个包均未签名。
+**[Windows 版本说明与校验](https://github.com/KAYSON-source/deskpet/releases/tag/windows-v1.0.2-preview.1)** · Windows 10 22H2 或 Windows 11，x64。三个包均未签名。
 
 - **EXE 安装版** · 退出 Tufty 后运行安装程序，安装到当前用户目录，默认创建桌面和开始菜单快捷方式。
 - **ZIP 便携版** · 想直接试用，选这个。完整解压后运行 `Tufty.exe`，无需另装 .NET。EXE 和 ZIP 默认共用 `%LOCALAPPDATA%\Tufty` 存档，请勿同时运行。
-- **MSIX 部署测试包** · 仅供部署测试，无法常规双击安装。
+- **MSIX 部署测试包** · 仍是上一版 1.0.1-preview.1，仅供部署测试，无法常规双击安装。
 
-**[macOS 安装与校验](https://github.com/KAYSON-source/deskpet/releases/tag/macos-v1.0.0-rc1)** · macOS 14 起，支持 Apple 芯片和 Intel。打开 DMG，将 Tufty 拖入「应用程序」。本版使用本地签名，未经 Apple 公证，系统可能阻止打开。
+**[macOS 安装与校验](https://github.com/KAYSON-source/deskpet/releases/tag/macos-v1.0-build435)** · macOS 14 起，支持 Apple 芯片和 Intel。打开 DMG，将 Tufty 拖入「应用程序」。本版使用本地签名，未经 Apple 公证，系统可能阻止打开。
 
 第一次打开，试着摸摸团子的头，或者把它拖到窗口边上。点菜单栏或系统托盘里的**爪印**，就能投喂、聊天、哄睡。找不到它时，再次打开 Tufty 就能唤出面板。
 
@@ -129,7 +129,7 @@
 ## 开发
 
 <p align="center">
-  <a href="https://github.com/KAYSON-source/deskpet/releases"><img src="https://img.shields.io/badge/Tufty-1.0%20RC1-ffdf9c?labelColor=273e57" alt="Tufty 1.0 RC1 公开预览"></a>
+  <a href="https://github.com/KAYSON-source/deskpet/releases"><img src="https://img.shields.io/badge/Tufty-1.0%20preview-ffdf9c?labelColor=273e57" alt="Tufty 1.0 公开预览"></a>
   <a href="https://github.com/KAYSON-source/deskpet/actions/workflows/windows.yml"><img src="https://github.com/KAYSON-source/deskpet/actions/workflows/windows.yml/badge.svg?branch=main" alt="Windows 构建与测试"></a>
   <a href="https://github.com/KAYSON-source/deskpet/actions/workflows/windows-ui.yml"><img src="https://github.com/KAYSON-source/deskpet/actions/workflows/windows-ui.yml/badge.svg?branch=main" alt="Windows 界面与动作"></a>
   <a href="https://github.com/KAYSON-source/deskpet/actions/workflows/shared-answers.yml"><img src="https://github.com/KAYSON-source/deskpet/actions/workflows/shared-answers.yml/badge.svg?branch=main" alt="Mac 跨平台规则校验"></a>
