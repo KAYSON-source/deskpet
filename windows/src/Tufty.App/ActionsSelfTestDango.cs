@@ -1,6 +1,8 @@
 using System.Diagnostics;
+using SkiaSharp;
 using Tufty.Core;
 using Tufty.Stage;
+using Tufty.Studio;
 using Tufty.UI;
 
 namespace Tufty.App;
@@ -188,7 +190,13 @@ sealed partial class ActionsSelfTest
             string dir = Path.Combine(outDir, $"launch-{(wantShown ? "normal" : "login")}");
             if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
             Directory.CreateDirectory(dir);
-            new PetStore(dir).SaveSettings(new AppSettings { PetsHidden = true, Onboarded = true });
+            var prepared = new PetStore(dir);
+            prepared.SaveSettings(new AppSettings { PetsHidden = true, Onboarded = true });
+            // 顺便放一只「换素材换到一半断电」的：原来那份挪开了，pets 里没有它
+            using var art = Face(SKColors.SkyBlue);
+            var lost = prepared.CreatePet("断电", PetStyle.Hoodie, new PetAssets(art, art, new Rgb(0.2, 0.2, 0.3), new Rgb(0.8, 0.6, 0.5), false), PhotoCutter.Version, null);
+            Directory.Move(Path.Combine(dir, "pets", PetStore.Name(lost.Id)), Path.Combine(dir, ".replaced-selftest"));
+            bool wasLost = prepared.Profile(lost.Id) == null;
             var p = Start(exe, dir, args);
             bool? shown = null;
             yield return Until(15, () =>
@@ -201,6 +209,8 @@ sealed partial class ActionsSelfTest
             try { shown = !new PetStore(dir).LoadSettings().PetsHidden; } catch (IOException) { }
             r.Check($"上次全藏着，{name}打开：{(wantShown ? "桌宠叫出来（不然像打不开）" : "沿用隐藏，不打扰")}",
                 !p.HasExited && shown == wantShown, p.HasExited ? $"提前退出了（{p.ExitCode}）" : $"现在 {(shown == true ? "露着" : "藏着")}");
+            r.Check($"{name}打开：换素材中断的桌宠找回来了", wasLost && prepared.Profile(lost.Id)?.Name == "断电"
+                && Directory.GetDirectories(dir, ".replaced-*").Length == 0);
             Finish(p);
         }
     }

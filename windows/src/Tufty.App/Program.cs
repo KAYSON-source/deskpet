@@ -78,6 +78,10 @@ static class Program
             return 3;
         }
 
+        // 上次换素材换到一半断电、崩溃了：把那只放回来。拿到「只开一个」的锁以后才做，免得动到别的 Tufty 正在换的
+        if (store.RecoverReplaced() is > 0 and var found)
+            new DiagLog(TuftyApp.LogDir(store)).Write($"找回了 {found} 只换素材时中断的桌宠");
+
         switch (command)
         {
             case null:

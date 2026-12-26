@@ -332,6 +332,8 @@ public sealed class PetStore
         string dir = Dir(id);
         if (Directory.Exists(dir))
         {
+            // 换素材时没删干净的旧的一份先清掉，免得下次启动把删掉的桌宠又找回来
+            foreach (var old in ReplacedCopies(id)) TryDelete(old);
             if (toRecycleBin) RecycleBin.Send(dir);
             else Directory.Delete(dir, recursive: true);
         }
@@ -339,10 +341,73 @@ public sealed class PetStore
         if (s.ActivePetIDs.Remove(id)) SaveSettings(s);
     }
 
+    // MARK: 中断后找回
+
+    /// 换素材的最后一步是「原来的挪开、新的挪进来」。正好在这中间断电或崩溃，pets 里就没有这只了，
+    /// 原来那份还完整地留在 .replaced-*。把它放回去；pets 里已经有完整一份的，留下的旧的一份删掉。
+    /// 读不全的不动，留着方便查。
+    /// 只能在启动时、确定没有别的 Tufty 在用这份数据以后调：正在换素材时也有 .replaced-*。
+    /// 返回找回了几只
+    public int RecoverReplaced()
+    {
+        int recovered = 0;
+        // 同一只有好几份：最近换下来的那份排前面，先放回去
+        foreach (var (old, id) in ReplacedCopies().OrderByDescending(c => c.SavedAt).Select(c => (c.Path, c.Id)).ToList())
+        {
+            string target = Dir(id);
+            if (Directory.Exists(target))
+            {
+                if (IsComplete(target, id)) TryDelete(old);
+                continue;
+            }
+            if (File.Exists(target) || !IsComplete(old, id)) continue;
+            try { Directory.Move(old, target); recovered++; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }   // 这次挪不动，下次启动再试
+        }
+        return recovered;
+    }
+
+    const string ReplacedPrefix = ".replaced-";
+
+    /// 换下来还没删掉的那些：在哪、是哪一只、什么时候存的。认不出是哪一只的、链接都跳过
+    List<(string Path, Guid Id, DateTime SavedAt)> ReplacedCopies()
+    {
+        var found = new List<(string, Guid, DateTime)>();
+        try
+        {
+            foreach (var d in new DirectoryInfo(Root).EnumerateDirectories(ReplacedPrefix + "*"))
+            {
+                if (d.Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
+                string profile = Path.Combine(d.FullName, "profile.json");
+                if (Load(profile, PetProfile.From) is { } p) found.Add((d.FullName, p.Id, File.GetLastWriteTimeUtc(profile)));
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return found;
+    }
+
+    List<string> ReplacedCopies(Guid id) => ReplacedCopies().Where(c => c.Id == id).Select(c => c.Path).ToList();
+
+    /// 档案对得上，两张图都在、都认得出是图片
+    static bool IsComplete(string dir, Guid id)
+    {
+        if (Load(Path.Combine(dir, "profile.json"), PetProfile.From) is not { } p || p.Id != id) return false;
+        using var head = LoadImage(Path.Combine(dir, "head.png"));
+        using var body = LoadImage(Path.Combine(dir, "body.png"));
+        return head != null && body != null;
+    }
+
+    static void TryDelete(string dir)
+    {
+        try { Directory.Delete(dir, recursive: true); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
     // MARK: 工具
 
     /// 一只桌宠的完整一份先在旁边的临时文件夹里写好、读回来核对，再换上去（Mac 审计加的）：
-    /// 新建 = 整个挪过去；替换 = 原来的先挪开、新的挪进来、再删原来的。中途出错原来那份原样不动
+    /// 新建 = 整个挪过去；替换 = 原来的先挪开、新的挪进来、再删原来的。中途出错原来那份原样不动；
+    /// 正好在两次挪动之间断电、崩溃，下次启动由 RecoverReplaced 放回去
     void Publish(PetProfile p, PetAssets assets, string? source = null, CutoutEdits? edits = null, bool replacing = false)
     {
         string target = Dir(p.Id);
@@ -368,11 +433,11 @@ public sealed class PetStore
             }
             WriteAtomic(Path.Combine(temp, "profile.json"), p.ToJson());
             if (!replacing) { Directory.Move(temp, target); return; }
-            string old = Path.Combine(Root, $".replaced-{Guid.NewGuid():N}");
+            string old = Path.Combine(Root, $"{ReplacedPrefix}{Guid.NewGuid():N}");
             Directory.Move(target, old);
             try { Directory.Move(temp, target); }
             catch { Directory.Move(old, target); throw; }
-            try { Directory.Delete(old, recursive: true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            TryDelete(old);
         }
         finally
         {
