@@ -679,6 +679,9 @@ sealed partial class ActionsSelfTest(TuftyApp app, string outDir, string? photo 
         var shotSolid = ScreenShot.Capture(app.Panel.PanelPixels);
         SavePng(shotSolid, "panel-solid-screen");
         int ry = (int)(8 * Px), rx0 = (int)(40 * Px), rx1 = (int)(app.Panel.PanelPixels.Width - 40 * Px);
+        int corners = ScreenShot.CornerDifference(shotGlass, shotSolid, Px);
+        r.Check("玻璃面板四角没有方形底色", glassArea == app.Panel.PanelPixels && corners <= 5,
+            $"四角最大通道差 {corners}/255");
         var gRow = ScreenShot.Row(shotGlass, ry, rx0, rx1);
         var sRow = ScreenShot.Row(shotSolid, ry, rx0, rx1);
         r.Note($"取样位置一致 {glassArea == app.Panel.PanelPixels}，玻璃起伏 {gRow.Spread:F2}，纯色起伏 {sRow.Spread:F2}");

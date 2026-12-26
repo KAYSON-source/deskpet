@@ -14,7 +14,7 @@ namespace Tufty.App;
 /// 点别的地方、按 Esc、再点一次爪印都会收起。
 /// 轻玻璃：面板下面垫一个切成同样圆角的小窗口，交给系统亚克力柔化桌面；面板本身铺半透明奶油纸面，
 /// 文字、图标、桌宠都不透明。系统关了透明效果、开了高对比度、亚克力打不开时直接用不透明纸面
-sealed class PanelWindow
+sealed class PanelWindow : IDisposable
 {
     /// 面板四周留给阴影的透明边（和 Mac 一样）
     public const double Pad = 22;
@@ -24,14 +24,15 @@ sealed class PanelWindow
     Window? win;
     Border? holder;
     /// 面板底下那块亚克力（只在用玻璃时显示）
-    Window? glassWin;
+    PanelGlass? backdrop;
+    Window? glassWin;  // Windows 10 仍使用旧版系统亚克力
     /// 这次打开用不用玻璃
     bool glass;
     /// 自测用：强制用纯色（检查回退）
     public bool ForceSolid { get; set; }
     /// 现在是不是玻璃外观（自测看）
-    public bool UsingGlass => glass && glassWin?.IsVisible == true;
-    public nint GlassHwnd => glassWin == null ? 0 : new WindowInteropHelper(glassWin).Handle;
+    public bool UsingGlass => glass && (backdrop?.Visible == true || glassWin?.IsVisible == true);
+    public nint GlassHwnd => backdrop?.Handle ?? (glassWin == null ? 0 : new WindowInteropHelper(glassWin).Handle);
     DateTime autoClosedAt = DateTime.MinValue;
     /// 收起来了（App 用来停掉刷新）
     public Action? OnClose;
@@ -78,6 +79,7 @@ sealed class PanelWindow
         if (holder != null && OpenMenu(holder) is { } menu) menu.IsOpen = false;
         win.Hide();
         model.CancelSelection();
+        backdrop?.Hide();
         glassWin?.Hide();
         OnClose?.Invoke();
     }
@@ -207,6 +209,14 @@ sealed class PanelWindow
         if (target != null && win?.IsActive == true) target.Focus();
     }
 
+    public void Dispose()
+    {
+        Close();
+        backdrop?.Dispose();
+        backdrop = null;
+        glassWin?.Close();
+    }
+
     Window MakeGlass()
     {
         var g = new Window
@@ -245,7 +255,24 @@ sealed class PanelWindow
     /// 玻璃垫在面板正下方：同样的位置、同样的圆角（往里缩 1 像素，锯齿藏在面板的亮边底下）
     void PlaceGlass(nint content)
     {
-        if (!glass) { glassWin?.Hide(); return; }
+        if (!glass) { backdrop?.Hide(); glassWin?.Hide(); return; }
+        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+        {
+            try
+            {
+                backdrop ??= new PanelGlass();
+                if (backdrop.Place(content, PanelPixels)) return;
+            }
+            catch (Exception e) when (e is COMException or InvalidCastException or NotSupportedException
+                or ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                // 合成目标不可用时沿用纯色回退，不显示矩形底窗。
+            }
+            backdrop?.Hide();
+            glass = false;
+            Rebuild();
+            return;
+        }
         glassWin ??= MakeGlass();
         if (!glassWin.IsVisible) glassWin.Show();
         var h = new WindowInteropHelper(glassWin).Handle;
