@@ -36,7 +36,7 @@
 
 点 **新建一只**，选一张照片，修整轮廓、调整头框，再挑一套衣服、起个名字。下面六只都来自同一张合成示例照。
 
-[![同一张示例照生成的卫衣、西装、校服、猫猫、团子和纸片人](docs/design/readme/looks.png)](docs/qa/photo-d-stress/after/sheet.png)
+[![同一张示例照生成的卫衣、西装、校服、猫猫、团子和纸片人](docs/design/readme/looks.png)](docs/qa/photo-final/README.md)
 
 卫衣会借用照片里衣服的颜色，纸片人保留原来的穿搭。想换个样子，打开宠物详情就能重新选择。
 
