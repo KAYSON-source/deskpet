@@ -1,0 +1,136 @@
+name: Windows 打包
+# 只在手动运行，或推送到 claude/windows-package* 分支时打包。
+# 结果是本次运行的附件（安装版、便携版、校验表），不发布 Release。三个文件都没有签名。
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "版本，如 1.0.2-preview.1（每次升级递增前三段）"
+        required: true
+  push:
+    branches: ["claude/windows-package*"]
+
+permissions:
+  contents: read
+
+env:
+  VERSION: ${{ inputs.version || '1.0.2-preview.1' }}
+  # 照片模型和第三方说明不在仓库里，从已发布的便携版取，按校验值核对
+  BASE_TAG: windows-v1.0.0-rc1
+  BASE_ZIP: Tufty-1.0.1-preview.1-Windows-x64-Portable.zip
+  BASE_SHA: "96F9FF91F2250A4370813F9AE9B51F7430D1A972D55EC1859D21B2853A120608"
+
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: 取模型和第三方说明
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = New-Item -ItemType Directory "$env:RUNNER_TEMP/base"
+          gh release download $env:BASE_TAG -R $env:GITHUB_REPOSITORY -p $env:BASE_ZIP -D $dir
+          if ($LASTEXITCODE) { throw '下载失败' }
+          if ((Get-FileHash "$dir/$env:BASE_ZIP" -Algorithm SHA256).Hash -ne $env:BASE_SHA) { throw '校验值不对' }
+          Expand-Archive "$dir/$env:BASE_ZIP" "$dir/files"
+          $exe = @(Get-ChildItem "$dir/files" -Recurse -Filter Tufty.exe)
+          if ($exe.Count -ne 1) { throw '找不到唯一的 Tufty.exe' }
+          "BASE_DIR=$($exe[0].DirectoryName)" >> $env:GITHUB_ENV
+
+      - name: 编译并装配便携目录
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:VERSION -notmatch '^\d+\.\d+\.\d+(-[a-zA-Z0-9.-]+)?$') { throw '版本格式不对' }
+          $file = $env:VERSION.Split('-')[0] + '.0'
+          $app = "$env:RUNNER_TEMP/Tufty"
+          dotnet publish windows/src/Tufty.App/Tufty.App.csproj -c Release -r win-x64 --self-contained true -p:SelfContained=true "-p:Version=$env:VERSION" "-p:FileVersion=$file" "-p:AssemblyVersion=$file" "-p:PathMap=$env:GITHUB_WORKSPACE=/_" -o $app -warnaserror
+          if ($LASTEXITCODE) { throw '编译没通过' }
+          Get-ChildItem $app -Filter *.lib | Remove-Item
+          Get-ChildItem $app -Filter libSkiaSharp.pdb | Remove-Item
+          Copy-Item -Recurse "$env:BASE_DIR/models" "$app/models"
+          Copy-Item -Recurse "$env:BASE_DIR/ThirdParty" "$app/ThirdParty"
+          # 文件清单和上一版对照：多了少了都列出来，少了就停
+          function Names($d) { Get-ChildItem $d -Recurse -File | ForEach-Object { [IO.Path]::GetRelativePath($d, $_.FullName) } }
+          $diff = @(Compare-Object (Names $env:BASE_DIR) (Names $app))
+          "文件数：$(@(Names $app).Count)"
+          $diff | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" }
+          if ($diff | Where-Object SideIndicator -eq '<=') { throw '比上一版少了文件' }
+          "$((Get-Item "$app/Tufty.exe").VersionInfo.ProductVersion) / $((Get-Item "$app/Tufty.exe").VersionInfo.FileVersion)"
+
+      - name: 打包
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $app = "$env:RUNNER_TEMP/Tufty"; $out = New-Item -ItemType Directory "$env:RUNNER_TEMP/out"
+          $name = "Tufty-$env:VERSION-Windows-x64"
+          Compress-Archive "$app/*" "$out/$name-Portable.zip"
+          windows/packaging/build-setup.ps1 -Payload $app -OutputDirectory "$env:RUNNER_TEMP/setup" -ProductCode ([guid]::NewGuid())
+          Copy-Item "$env:RUNNER_TEMP/setup/$name-Setup.exe" $out
+          Push-Location $out
+          Get-ChildItem *.zip, *.exe | ForEach-Object { "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } | Set-Content "$name-SHA256SUMS.txt"
+          Get-Content "$name-SHA256SUMS.txt"
+
+      - name: 真的安装一遍，核对文件和快捷方式
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $msi = "$env:RUNNER_TEMP/setup/build/Tufty.msi".Replace('/', '\')
+          $p = Start-Process msiexec "/i `"$msi`" /qn /norestart /l*v `"$env:RUNNER_TEMP\install.log`"" -Wait -PassThru
+          if ($p.ExitCode) { Get-Content "$env:RUNNER_TEMP/install.log" -Tail 40; throw "安装返回 $($p.ExitCode)" }
+          $app = "$env:RUNNER_TEMP/Tufty"; $to = "$env:LOCALAPPDATA/Programs/Tufty"
+          $files = Get-ChildItem $app -Recurse -File
+          foreach ($f in $files) {
+            $t = Join-Path $to ([IO.Path]::GetRelativePath($app, $f.FullName))
+            if ((Get-FileHash $f.FullName).Hash -ne (Get-FileHash $t).Hash) { throw "装进去的不一样：$t" }
+          }
+          foreach ($l in 'Desktop', 'Programs') { if (!(Test-Path "$([Environment]::GetFolderPath($l))/Tufty.lnk")) { throw "没有快捷方式：$l" } }
+          "装好了，$($files.Count) 个文件逐个一致"
+
+      - name: 运行装好的程序（隔离存档、合成人像）
+        run: |
+          $exe = "$env:LOCALAPPDATA/Programs/Tufty/Tufty.exe"
+          $photo = "$env:GITHUB_WORKSPACE/docs/qa/photo-a/source.png"
+          $failed = $false
+          foreach ($t in 'onboarding', 'actions') {
+            $env:DESKPET_DATA_DIR = (New-Item -ItemType Directory "$env:RUNNER_TEMP/data-$t").FullName
+            $dir = "$env:RUNNER_TEMP/check/$t"
+            $p = Start-Process $exe -ArgumentList "--self-test-$t --photo `"$photo`" --out `"$dir`"" -PassThru -Wait
+            "== $t 返回 $($p.ExitCode)"
+            Get-ChildItem $dir -Filter *.txt | Get-Content | Where-Object { $_ -match '^(✗|全部通过|没过)' }
+            if ($p.ExitCode) { $failed = $true }
+          }
+          if ($failed) { exit 1 }
+
+      - name: 卸载，核对没有留下程序文件
+        if: always()
+        run: |
+          $msi = "$env:RUNNER_TEMP/setup/build/Tufty.msi".Replace('/', '\')
+          $p = Start-Process msiexec "/x `"$msi`" /qn /norestart" -Wait -PassThru
+          if ($p.ExitCode) { throw "卸载返回 $($p.ExitCode)" }
+          if (Test-Path "$env:LOCALAPPDATA/Programs/Tufty/Tufty.exe") { throw '程序还在' }
+          if (Test-Path "$([Environment]::GetFolderPath('Desktop'))/Tufty.lnk") { throw '快捷方式还在' }
+          '卸载干净'
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tufty-windows
+          path: ${{ runner.temp }}/out
+          compression-level: 0
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: check
+          path: ${{ runner.temp }}/check
+          retention-days: 14
