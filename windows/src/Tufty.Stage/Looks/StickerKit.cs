@@ -84,6 +84,13 @@ public static class Tone
     public static double Distance(Rgb a, Rgb b) =>
         Math.Sqrt((a.R - b.R) * (a.R - b.R) + (a.G - b.G) * (a.G - b.G) + (a.B - b.B) * (a.B - b.B));
     public static Rgb Mix(Rgb a, Rgb b, double t) => new(a.R + (b.R - a.R) * t, a.G + (b.G - a.G) * t, a.B + (b.B - a.B) * t);
+    /// 加（k > 1）减饱和度，明暗不变
+    public static Rgb Vivid(Rgb c, double k)
+    {
+        double l = Luminance(c);
+        double F(double v) => Math.Clamp(l + (v - l) * k, 0, 1);
+        return new(F(c.R), F(c.G), F(c.B));
+    }
     /// 线稿颜色：深色用偏亮的线，浅色用加深的线
     public static Rgb Line(Rgb c) => Luminance(c) < 0.22 ? Mix(c, White, 0.38) : Mix(c.Scaled(0.62), Black, 0.08);
 
@@ -178,6 +185,21 @@ public static class StickerArt
         fill.Color = SKColors.Black;
         fill.Shader = g;
         c.DrawCircle(0, 0, radius, fill);
+        fill.Shader = null;
+        c.Restore();
+    }
+
+    /// 一小块柔和的暖色影子（下巴落在脖子上、袖口落在手背上）
+    public static void SoftShadow(SKCanvas c, SKPoint center, float width, float height, double alpha)
+    {
+        SKColor Shade(double k) => new Rgb(0.24, 0.09, 0.08).Sk(alpha * k);
+        c.Save();
+        c.Translate(center.X, center.Y);
+        c.Scale(1, height / width);
+        using var g = SKShader.CreateRadialGradient(new SKPoint(0, 0), width, [Shade(1), Shade(0.55), Shade(0)], [0, 0.55f, 1], SKShaderTileMode.Clamp);
+        fill.Color = SKColors.Black;
+        fill.Shader = g;
+        c.DrawCircle(0, 0, width, fill);
         fill.Shader = null;
         c.Restore();
     }

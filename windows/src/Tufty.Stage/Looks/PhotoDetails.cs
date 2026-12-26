@@ -16,7 +16,7 @@ static class PhotoDetails
             for (int i = 1; i < 10; i++)
             {
                 float a = i * MathF.PI / 5, r = i % 2 == 0 ? 5.1f : 2.65f;
-                p.LineTo(MathF.Sin(a) * r, 32.2f + MathF.Cos(a) * r);
+                p.LineTo(MathF.Sin(a) * r, 30.8f + MathF.Cos(a) * r);
             }
             p.Close();
         });

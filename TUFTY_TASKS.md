@@ -1,5 +1,7 @@
 # Tufty 产品、美术与交互改版任务书
 
+**2026-12-26 · 照片造型定稿**　两端同步更新手、脖子、领口和肤色取样，见[对照与说明](docs/qa/photo-final/README.md)。抠图算法 Mac v8、Windows v4。存档、分享协议和三语键不变。
+
 **2026-12-18 · 待机与动作衔接**　Mac `54ac6a7` 已实现 B1、B2、B5。[对照与数据](docs/qa/quiet/README.md) · [Windows 执行单](WINDOWS_PLAN_2.md#quiet-motion) · [Codex 提示词](docs/qa/windows-quiet-prompt.txt)。Windows 端待核实在途实现并验收。
 
 **2026-12-18 · 桌宠动作**　Mac `573873e` 的[走路、抬头、拖拽和落地对照](docs/qa/motion/README.md)。Windows 见[动作与 V7 执行单](WINDOWS_PLAN_2.md#motion-v7)。无存档、分享协议或三语键变更。

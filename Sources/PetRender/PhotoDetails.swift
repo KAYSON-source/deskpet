@@ -12,7 +12,7 @@ enum PhotoDetails {
         for i in 0..<10 {
             let angle = CGFloat(i) * .pi / 5
             let r: CGFloat = i.isMultiple(of: 2) ? 5.1 : 2.65
-            let point = CGPoint(x: sin(angle) * r, y: 32.2 + cos(angle) * r)
+            let point = CGPoint(x: sin(angle) * r, y: 30.8 + cos(angle) * r)
             if i == 0 { path.move(to: point) } else { path.addLine(to: point) }
         }
         path.closeSubpath()

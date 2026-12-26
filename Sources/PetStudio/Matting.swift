@@ -16,7 +16,7 @@ enum MattingError: LocalizedError {
 /// 本地抠图：macOS 自带的 Vision 框架找人，再按照片颜色精修头发边缘（MatteRefine），照片不会离开这台电脑
 package enum Matting {
     /// 改了抠图算法就 +1，已上传的照片会在启动时自动重新抠
-    package static let version = 7
+    package static let version = 8
 
     /// 自动抠图，不做任何手动修改（= analyze + render）
     package static func process(url: URL) throws -> PetAssets {
@@ -105,7 +105,8 @@ package enum Matting {
             let fx = b.minX * W, fw = b.width * W, fh = b.height * H
             let top = (1 - b.maxY) * H, chin = (1 - b.minY) * H
             let skinC = ImageKit.averageColor(px, in: CGRect(x: fx + 0.3 * fw, y: top + 0.45 * fh, width: 0.4 * fw, height: 0.25 * fh))
-            skin = skinC ?? skin
+            // 手和脖子的颜色：取整张脸的受光面。skinC 那一小块盖着鼻影和嘴唇，偏红偏暗，只留给下面排除皮肤用
+            skin = ImageKit.skinColor(px, in: CGRect(x: fx + 0.12 * fw, y: top + 0.28 * fh, width: 0.76 * fw, height: 0.55 * fh)) ?? skinC ?? skin
             // 衣服颜色：取肩膀一带，跳过和肤色接近的像素（脖子、手臂）
             shirt = ImageKit.averageColor(px, in: CGRect(x: fx - 0.8 * fw, y: chin + 0.6 * fh, width: 2.6 * fw, height: 1.2 * fh),
                                           excluding: skinC, tolerance: 0.16) ?? shirt
